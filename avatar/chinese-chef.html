@@ -1,0 +1,3395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中式厨师 3D 角色展示 | Chinese Chef 3D Avatar</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #b9afa4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #f8f2ea;
+    }
+
+    body.embed-mode {
+      background: transparent !important;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* ================= 加载进度界面 ================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: radial-gradient(circle at 50% 42%, #3a3028 0%, #221c17 62%, #130f0c 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-card {
+      width: min(420px, 88vw);
+      padding: 28px 26px 24px;
+      border-radius: 18px;
+      background: rgba(28, 22, 18, 0.88);
+      border: 1px solid rgba(255, 206, 146, 0.34);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.52);
+      text-align: center;
+    }
+    .loader-badge {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: #ffd59a;
+      background: rgba(255, 168, 76, 0.14);
+      border: 1.5px solid rgba(255, 202, 132, 0.5);
+      animation: pulseRing 2.2s ease-in-out infinite;
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 178, 92, 0.32); }
+      50% { transform: scale(1.04); box-shadow: 0 0 22px 4px rgba(255, 178, 92, 0.24); }
+    }
+    .loader-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #fff2df;
+      margin-bottom: 6px;
+    }
+    .loader-subtitle {
+      font-size: 12.5px;
+      color: rgba(244, 226, 204, 0.78);
+      margin-bottom: 18px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(255, 206, 146, 0.25);
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e86b3a, #f5a642, #ffd791);
+      transition: width 0.18s ease-out;
+    }
+    .loader-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgba(255, 232, 200, 0.85);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* ================= HUD 浮层 ================= */
+    .glass-panel {
+      background: rgba(26, 22, 19, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 220, 176, 0.22);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      padding: 11px 16px;
+      border-radius: 14px;
+      max-width: min(360px, 66vw);
+    }
+    .hud-header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffe3bc;
+      margin-bottom: 3px;
+    }
+    .hud-header p {
+      font-size: 11.5px;
+      color: rgba(244, 234, 220, 0.8);
+      line-height: 1.45;
+    }
+
+    .hud-top-right {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 220, 176, 0.28);
+      background: rgba(26, 22, 19, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f9efe2;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .hud-btn:hover {
+      background: rgba(54, 42, 34, 0.92);
+      border-color: rgba(255, 194, 118, 0.6);
+      transform: translateY(-1px);
+    }
+    .hud-btn.active {
+      background: linear-gradient(135deg, #d86434, #e58d35);
+      border-color: #ffd399;
+      color: #fff;
+    }
+
+    .fps-pill {
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: #c9f2c7;
+    }
+
+    /* 右侧组件与姿态控制面板 */
+    .inspector-panel {
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      z-index: 20;
+      width: 248px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+      padding: 13px;
+      border-radius: 14px;
+      transition: transform 0.26s ease, opacity 0.26s ease;
+    }
+    .inspector-panel.collapsed {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(16px);
+    }
+    .inspector-section {
+      margin-bottom: 12px;
+    }
+    .inspector-section:last-child {
+      margin-bottom: 0;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #ffd49c;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .chip-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .chip-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 224, 184, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f4eadc;
+      border-radius: 8px;
+      padding: 6px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .chip-btn.active {
+      background: rgba(229, 123, 53, 0.85);
+      border-color: rgba(255, 212, 152, 0.72);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .comp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .comp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .comp-row:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .comp-row.sub {
+      margin-left: 12px;
+      font-size: 11px;
+      opacity: 0.92;
+    }
+    .comp-row input {
+      accent-color: #f08a3c;
+      cursor: pointer;
+    }
+
+    /* 底部相机预设栏 & WSAD 键位提示 */
+    .hud-bottom {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .hud-bottom > * {
+      pointer-events: auto;
+    }
+
+    .wsad-card {
+      padding: 9px 13px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+    }
+    .key-cluster {
+      display: grid;
+      grid-template-columns: repeat(3, 22px);
+      grid-template-rows: repeat(2, 22px);
+      gap: 3px;
+    }
+    .key-cap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 220, 178, 0.28);
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff2df;
+      transition: all 0.1s ease;
+    }
+    .key-cap.pressed {
+      background: #ec8237;
+      border-color: #ffe2b3;
+      transform: scale(0.95);
+    }
+    .key-cap.empty {
+      visibility: hidden;
+    }
+    .wsad-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .wsad-mode-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wsad-desc {
+      font-size: 11px;
+      color: rgba(244, 232, 218, 0.8);
+    }
+
+    .cam-bar {
+      padding: 7px 9px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* 调用说明弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(10, 8, 6, 0.62);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      width: min(640px, 94vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      border-radius: 16px;
+      background: #1f1a16;
+      border: 1px solid rgba(255, 208, 148, 0.36);
+      color: #f8efe4;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .modal-header h2 {
+      font-size: 16px;
+      color: #ffd8a2;
+    }
+    .modal-box p {
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: rgba(244, 232, 218, 0.86);
+      margin-bottom: 10px;
+    }
+    .modal-box pre {
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(255, 220, 176, 0.16);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #ffe3b8;
+      overflow-x: auto;
+      user-select: text;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .inspector-panel {
+        width: 212px;
+        top: 62px;
+      }
+    }
+    @media (max-width: 760px) {
+      .inspector-panel {
+        width: 204px;
+        top: 60px;
+      }
+      .hud-header p {
+        display: none;
+      }
+      .wsad-card {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 加载进度遮罩层 -->
+  <div id="loading-screen">
+    <div class="loader-card">
+      <div class="loader-badge" aria-hidden="true">🍳</div>
+      <div class="loader-title" id="loader-title">中式厨师 3D 角色加载中</div>
+      <div class="loader-subtitle" id="loader-subtitle">纯代码生成模型与程序化贴图 · 无外部资源依赖</div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="loader-status">
+        <span id="loader-step-text">准备初始化 WebGL 舞台...</span>
+        <span id="loader-pct">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D 画布 -->
+  <div id="canvas-container"></div>
+
+  <!-- 左上角标题 -->
+  <header class="hud-header glass-panel" id="hud-header">
+    <h1 id="title-text">中式厨师 · 3D 模块化角色</h1>
+    <p id="subtitle-text">鼠标左键拖动 360° 旋转 · 滚轮缩放 · WSAD 行走/移动</p>
+  </header>
+
+  <!-- 右上角工具栏 -->
+  <div class="hud-top-right" id="hud-top-right">
+    <div class="fps-pill glass-panel" id="fps-badge">60 FPS</div>
+    <button class="hud-btn" id="btn-api-help" type="button">场景调用</button>
+    <button class="hud-btn" id="btn-toggle-panel" type="button">组件面板</button>
+    <button class="hud-btn" id="btn-lang" type="button">EN</button>
+  </div>
+
+  <!-- 右侧组件检查与姿态面板 -->
+  <aside class="inspector-panel glass-panel" id="inspector-panel">
+    <div class="inspector-section">
+      <div class="section-title"><span id="lbl-components">独立组件开关</span></div>
+      <div class="comp-list" id="component-toggles">
+        <label class="comp-row"><span data-i18n="comp_head">头与面部五官</span><input type="checkbox" data-comp="headAndFace" checked /></label>
+        <label class="comp-row"><span data-i18n="comp_hair_hat">头发与头饰</span><input type="checkbox" data-comp="hairAndHat" checked /></label>
+        <label class="comp-row sub"><span data-i18n="comp_hair">└ 利落黑色中发</span><input type="checkbox" data-comp="hair" checked /></label>
+        <label class="comp-row sub"><span data-i18n="comp_hat">└ 褶皱厨师帽</span><input type="checkbox" data-comp="chefHat" checked /></label>
+        <label class="comp-row"><span data-i18n="comp_earrings">耳饰</span><input type="checkbox" data-comp="earrings" checked /></label>
+        <label class="comp-row"><span data-i18n="comp_top">上装（双排扣厨师服）</span><input type="checkbox" data-comp="topClothes" checked /></label>
+        <label class="comp-row"><span data-i18n="comp_bottom">下装（裤与围裙）</span><input type="checkbox" data-comp="bottomWear" checked /></label>
+        <label class="comp-row sub"><span data-i18n="comp_skirt">└ 橙边围裙</span><input type="checkbox" data-comp="skirt" checked /></label>
+        <label class="comp-row sub"><span data-i18n="comp_pants">└ 灰褐长裤</span><input type="checkbox" data-comp="pants" checked /></label>
+        <label class="comp-row"><span data-i18n="comp_footwear">鞋履（厨师鞋）</span><input type="checkbox" data-comp="footwear" checked /></label>
+      </div>
+    </div>
+
+    <div class="inspector-section">
+      <div class="section-title"><span id="lbl-pose">动作姿态</span></div>
+      <div class="chip-grid">
+        <button class="chip-btn active" data-pose="idle" type="button" id="pose-idle">站立</button>
+        <button class="chip-btn" data-pose="walk" type="button" id="pose-walk">行走</button>
+        <button class="chip-btn" data-pose="run" type="button" id="pose-run">奔跑</button>
+        <button class="chip-btn" data-pose="greet" type="button" id="pose-greet">迎客</button>
+      </div>
+    </div>
+
+    <div class="inspector-section">
+      <div class="section-title"><span id="lbl-expr">面部表情</span></div>
+      <div class="chip-grid">
+        <button class="chip-btn active" data-expr="smile" type="button" id="expr-smile">微笑</button>
+        <button class="chip-btn" data-expr="happy" type="button" id="expr-happy">开心</button>
+        <button class="chip-btn" data-expr="focused" type="button" id="expr-focused">专注</button>
+        <button class="chip-btn" data-expr="surprised" type="button" id="expr-surprised">惊讶</button>
+      </div>
+    </div>
+
+    <div class="inspector-section">
+      <div class="section-title"><span id="lbl-light">舞台灯光</span></div>
+      <div class="chip-grid three">
+        <button class="chip-btn active" data-light="studio" type="button" id="light-studio">暖棚</button>
+        <button class="chip-btn" data-light="day" type="button" id="light-day">日光</button>
+        <button class="chip-btn" data-light="lantern" type="button" id="light-lantern">夜灯</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部键位与视角栏 -->
+  <div class="hud-bottom" id="hud-bottom">
+    <div class="wsad-card glass-panel">
+      <div class="key-cluster" aria-hidden="true">
+        <div class="key-cap empty"></div>
+        <div class="key-cap" data-key="KeyW">W</div>
+        <div class="key-cap empty"></div>
+        <div class="key-cap" data-key="KeyA">A</div>
+        <div class="key-cap" data-key="KeyS">S</div>
+        <div class="key-cap" data-key="KeyD">D</div>
+      </div>
+      <div class="wsad-meta">
+        <div class="wsad-mode-row">
+          <button class="chip-btn active" id="btn-mode-walk" type="button">角色移动</button>
+          <button class="chip-btn" id="btn-mode-cam" type="button">相机平移</button>
+        </div>
+        <div class="wsad-desc" id="wsad-desc">WSAD/方向键控制行走 · Q/E 升降 · R 复位</div>
+      </div>
+    </div>
+
+    <div class="cam-bar glass-panel">
+      <button class="chip-btn" data-cam="front" type="button" id="cam-front">正面</button>
+      <button class="chip-btn" data-cam="threeQuarter" type="button" id="cam-34">3/4 视角</button>
+      <button class="chip-btn" data-cam="side" type="button" id="cam-side">侧面</button>
+      <button class="chip-btn" data-cam="back" type="button" id="cam-back">背面</button>
+      <button class="chip-btn" data-cam="face" type="button" id="cam-face">面部特写</button>
+      <button class="chip-btn" id="btn-autorotate" type="button">自动旋转</button>
+      <button class="chip-btn" id="btn-reset" type="button">重置</button>
+    </div>
+  </div>
+
+  <!-- 总目录场景调用说明弹窗 -->
+  <div class="modal-backdrop" id="api-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="modal-title">总目录场景调用本角色的方法</h2>
+        <button class="hud-btn" id="btn-close-modal" type="button">关闭</button>
+      </div>
+      <p id="modal-desc-1">本文件将全部角色建模与程序化贴图封装在 <code>window.ChineseChefAvatar</code>（无外部资源、无 ES Import 依赖）。总目录（如 <code>hongyadong.html</code>、<code>index.html</code>）可通过任意一种方式直接调用：</p>
+      <pre id="modal-code-1">// 方式 1：通过隐藏 iframe 加载后，直接把角色实例化到主场景 Three.js 中
+const loaderFrame = document.createElement('iframe');
+loaderFrame.src = './avatar/chinese-chef.html?embed=1';
+loaderFrame.style.display = 'none';
+document.body.appendChild(loaderFrame);
+
+loaderFrame.onload = () => {
+  const chef = loaderFrame.contentWindow.ChineseChefAvatar.create(THREE, {
+    scale: 1.0,
+    castShadow: true
+  });
+  chef.root.position.set(0, 0, 0);
+  scene.add(chef.root);
+  // 在你的主渲染循环中调用：chef.update(dt, elapsed, { isMoving: false });
+};</pre>
+      <p id="modal-desc-2">或者使用 <code>fetch('./avatar/chinese-chef.html')</code> 提取工厂函数代码块（支持单页异步实例化与独立部件控制）：</p>
+      <pre id="modal-code-2">// 方式 2：提取 AVATAR_FACTORY 代码块并传入主场景的 THREE 实例
+const html = await fetch('./avatar/chinese-chef.html').then(r => r.text());
+const m = html.match(/\/\* === AVATAR_FACTORY_START === \*\/([\s\S]*?)\/\* === AVATAR_FACTORY_END === \*\//);
+const sandboxWin = { AVATAR_REGISTRY: {} };
+new Function('window', m[1])(sandboxWin);
+const chef = sandboxWin.ChineseChefAvatar.create(THREE, { scale: 1.2 });
+chef.setComponentVisibility('chefHat', true);
+scene.add(chef.root);</pre>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       核心可复用角色工厂（无 import 语句，可被总目录任意 Three.js 场景直接调用）
+       ========================================================================= -->
+  <script id="chinese-chef-avatar-factory">
+/* === AVATAR_FACTORY_START === */
+(function (globalScope) {
+  'use strict';
+
+  /**
+   * 程序化 Canvas2D 纹理工厂：生成皮肤、圆眼虹膜、黑发丝、棉斜纹布、裤料、皮革纹理。
+   */
+  function createProceduralTextures(THREE) {
+    function makeCanvas(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      return { canvas, ctx: canvas.getContext('2d') };
+    }
+
+    function finalizeTexture(canvas, isColor, repeatX, repeatY) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      if (repeatX && repeatY) tex.repeat.set(repeatX, repeatY);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // 1. 中式温润皮肤贴图（均匀柔和瓷感渐变与双颊红晕，杜绝下颌偏暗色阶）
+    const skin = makeCanvas(512);
+    const sCtx = skin.ctx;
+    const skinGrad = sCtx.createLinearGradient(0, 0, 0, 512);
+    skinGrad.addColorStop(0, '#f7d6c0');
+    skinGrad.addColorStop(0.60, '#f6d1ba');
+    skinGrad.addColorStop(1, '#f5ceb6');
+    sCtx.fillStyle = skinGrad;
+    sCtx.fillRect(0, 0, 512, 512);
+    // 直接绘制在正面双颊 UV 区域的柔和腮红，避免 3D 贴片穿模
+    [256 - 46, 256 + 46].forEach((cx) => {
+      const cy = 294;
+      const blushGrad = sCtx.createRadialGradient(cx, cy, 2, cx, cy, 30);
+      blushGrad.addColorStop(0, 'rgba(232, 118, 108, 0.30)');
+      blushGrad.addColorStop(0.55, 'rgba(232, 128, 114, 0.12)');
+      blushGrad.addColorStop(1, 'rgba(232, 128, 114, 0)');
+      sCtx.fillStyle = blushGrad;
+      sCtx.beginPath();
+      sCtx.ellipse(cx, cy, 30, 19, 0, 0, Math.PI * 2);
+      sCtx.fill();
+    });
+    const skinTexture = finalizeTexture(skin.canvas, true, 1, 1);
+
+    // 2. 极坐标球冠虹膜贴图（适配 SphereGeometry 极点 UV：v=1 对应瞳孔中心，v=0 对应虹膜外缘角膜缘）
+    const iris = document.createElement('canvas');
+    iris.width = 512;
+    iris.height = 256;
+    const iCtx = iris.getContext('2d');
+    const irisVGrad = iCtx.createLinearGradient(0, 0, 0, 256);
+    irisVGrad.addColorStop(0.0, '#060404');  // 瞳孔正中心（极点 v=1）
+    irisVGrad.addColorStop(0.45, '#080505'); // 浑圆自然黑瞳孔边界
+    irisVGrad.addColorStop(0.48, '#593320'); // 瞳孔缘暖深栗棕内环
+    irisVGrad.addColorStop(0.65, '#3a1f14'); // 东方人深褐棕虹膜
+    irisVGrad.addColorStop(0.85, '#21100a'); // 深棕外虹膜
+    irisVGrad.addColorStop(0.94, '#100705'); // 柔和深色角膜缘环（Limbal Ring）
+    irisVGrad.addColorStop(0.98, '#8d7d76'); // 角膜缘柔和抗锯齿过渡
+    irisVGrad.addColorStop(1.0, '#fbf8f4');  // 衔接眼白巩膜
+    iCtx.fillStyle = irisVGrad;
+    iCtx.fillRect(0, 0, 512, 256);
+    // 径向精细虹膜纤维纹理（沿 u 分布，映射到球冠即呈放射状）
+    for (let x = 0; x < 512; x += 2) {
+      const alpha = 0.08 + 0.11 * Math.sin(x * 0.31) * Math.cos(x * 0.17);
+      iCtx.fillStyle = x % 4 === 0 ? `rgba(148, 96, 62, ${Math.max(0.04, alpha)})` : 'rgba(16, 7, 5, 0.18)';
+      iCtx.fillRect(x, 118, 1.5, 116);
+    }
+    const irisTexture = new THREE.CanvasTexture(iris);
+    irisTexture.colorSpace = THREE.SRGBColorSpace;
+    irisTexture.wrapS = THREE.RepeatWrapping;
+    irisTexture.wrapT = THREE.ClampToEdgeWrapping;
+    irisTexture.needsUpdate = true;
+
+    // 2B. 柔和眼白巩膜贴图（正面润白，近眼周带极微暖粉阴影，避免生硬死白）
+    const scleraCanvas = makeCanvas(256);
+    const scCtx = scleraCanvas.ctx;
+    const scGrad = scCtx.createLinearGradient(0, 0, 0, 256);
+    scGrad.addColorStop(0, '#ebd8d3');
+    scGrad.addColorStop(0.28, '#fbf9f6');
+    scGrad.addColorStop(0.72, '#fbf9f6');
+    scGrad.addColorStop(1, '#edd9d4');
+    scCtx.fillStyle = scGrad;
+    scCtx.fillRect(0, 0, 256, 256);
+    const scleraTexture = new THREE.CanvasTexture(scleraCanvas.canvas);
+    scleraTexture.colorSpace = THREE.SRGBColorSpace;
+    scleraTexture.needsUpdate = true;
+
+    // 3. 利落乌黑发丝凹凸与漫反射贴图
+    const hairDiff = makeCanvas(256);
+    const hdCtx = hairDiff.ctx;
+    hdCtx.fillStyle = '#151519';
+    hdCtx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 2) {
+      const shade = 16 + Math.round(Math.sin(x * 0.27) * 5 + Math.cos(x * 0.61) * 4);
+      hdCtx.fillStyle = `rgb(${shade}, ${shade + 1}, ${shade + 6})`;
+      hdCtx.fillRect(x, 0, 2, 256);
+    }
+    const hairBump = makeCanvas(256);
+    const hbCtx = hairBump.ctx;
+    hbCtx.fillStyle = '#808080';
+    hbCtx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 2) {
+      const v = 110 + Math.round(Math.sin(x * 0.45) * 32 + Math.cos(x * 0.9) * 18);
+      hbCtx.fillStyle = `rgb(${v},${v},${v})`;
+      hbCtx.fillRect(x, 0, 1.5, 256);
+    }
+    const hairTexture = finalizeTexture(hairDiff.canvas, true, 2, 1);
+    const hairBumpTexture = finalizeTexture(hairBump.canvas, false, 3, 1);
+
+    // 4. 厨师白棉斜纹织物贴图与法线微凹凸
+    const cotton = makeCanvas(256);
+    const cCtx = cotton.ctx;
+    cCtx.fillStyle = '#f2efe9';
+    cCtx.fillRect(0, 0, 256, 256);
+    cCtx.strokeStyle = 'rgba(216, 210, 202, 0.34)';
+    cCtx.lineWidth = 1.2;
+    for (let i = -256; i < 512; i += 6) {
+      cCtx.beginPath();
+      cCtx.moveTo(i, 0);
+      cCtx.lineTo(i + 256, 256);
+      cCtx.stroke();
+    }
+    const cottonBump = makeCanvas(256);
+    const cbCtx = cottonBump.ctx;
+    cbCtx.fillStyle = '#808080';
+    cbCtx.fillRect(0, 0, 256, 256);
+    cbCtx.strokeStyle = '#9a9a9a';
+    cbCtx.lineWidth = 1.5;
+    for (let i = -256; i < 512; i += 6) {
+      cbCtx.beginPath();
+      cbCtx.moveTo(i, 0);
+      cbCtx.lineTo(i + 256, 256);
+      cbCtx.stroke();
+    }
+    const cottonTexture = finalizeTexture(cotton.canvas, true, 4, 4);
+    const cottonBumpTexture = finalizeTexture(cottonBump.canvas, false, 6, 6);
+
+    // 5. 灰褐色厨师长裤布纹贴图
+    const pants = makeCanvas(256);
+    const pCtx = pants.ctx;
+    pCtx.fillStyle = '#7e736b';
+    pCtx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 4) {
+      pCtx.fillStyle = y % 8 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.05)';
+      pCtx.fillRect(0, y, 256, 2);
+    }
+    for (let x = 0; x < 256; x += 4) {
+      pCtx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.035)';
+      pCtx.fillRect(x, 0, 2, 256);
+    }
+    const pantsTexture = finalizeTexture(pants.canvas, true, 3, 3);
+
+    // 6. 深炭棕厨师鞋哑光皮革纹
+    const leather = makeCanvas(128);
+    const lCtx = leather.ctx;
+    lCtx.fillStyle = '#2d2825';
+    lCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 700; i++) {
+      const x = (i * 53) % 128;
+      const y = (i * 97) % 128;
+      lCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+      lCtx.fillRect(x, y, 2, 2);
+    }
+    const leatherTexture = finalizeTexture(leather.canvas, true, 2, 2);
+
+    // 7. 柔雾毛流感自然炭褐眉毛贴图（512x160，匹配中式厨师乌发与鹅蛋脸）
+    const browCanvas = document.createElement('canvas');
+    browCanvas.width = 512;
+    browCanvas.height = 160;
+    const bCtx = browCanvas.getContext('2d');
+    const bImg = bCtx.createImageData(512, 160);
+    const bData = bImg.data;
+    for (let py = 0; py < 160; py++) {
+      const v = 1 - py / 159;
+      const vEnv = Math.pow(Math.sin(v * Math.PI), 0.95);
+      for (let px = 0; px < 512; px++) {
+        const u = px / 511;
+        let uEnv = 0;
+        if (u >= 0.02 && u < 0.20) {
+          const t = (u - 0.02) / 0.18;
+          uEnv = 0.84 * (t * t * (3 - 2 * t));
+        } else if (u >= 0.20 && u <= 0.72) {
+          const t = (u - 0.20) / 0.52;
+          uEnv = 0.84 + 0.06 * Math.sin(t * Math.PI);
+        } else if (u > 0.72 && u <= 0.98) {
+          const t = (u - 0.72) / 0.26;
+          uEnv = 0.90 * (1 - t * t * (3 - 2 * t));
+        }
+        const alpha = Math.max(0, Math.min(1, uEnv * vEnv));
+        let rCol = 76;
+        let gCol = 64;
+        let bCol = 62;
+        if (u < 0.35) {
+          const t = u / 0.35;
+          rCol = Math.round(76 + (46 - 76) * t);
+          gCol = Math.round(64 + (38 - 64) * t);
+          bCol = Math.round(62 + (38 - 62) * t);
+        } else {
+          const t = Math.min(1, (u - 0.35) / 0.65);
+          rCol = Math.round(46 + (38 - 46) * t);
+          gCol = Math.round(38 + (31 - 38) * t);
+          bCol = Math.round(38 + (32 - 38) * t);
+        }
+        const idx = (py * 512 + px) * 4;
+        bData[idx] = rCol;
+        bData[idx + 1] = gCol;
+        bData[idx + 2] = bCol;
+        bData[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+    bCtx.putImageData(bImg, 0, 0);
+
+    bCtx.lineCap = 'round';
+    for (let i = 0; i < 132; i++) {
+      const seedA = Math.sin(i * 12.9898) * 43758.5453;
+      const rand1 = seedA - Math.floor(seedA);
+      const seedB = Math.sin(i * 78.233 + 1.7) * 24634.6345;
+      const rand2 = seedB - Math.floor(seedB);
+      const u = 0.04 + (i / 131) * 0.90 + (rand1 - 0.5) * 0.02;
+      const sx = u * 511;
+      const sy = 36 + rand2 * 88;
+
+      let angleDeg = 16;
+      let len = 26 + rand1 * 15;
+      let strokeStyle = i % 2 === 0 ? 'rgba(28, 22, 23, 0.50)' : 'rgba(54, 44, 44, 0.38)';
+      if (u < 0.22) {
+        angleDeg = 50 - (u / 0.22) * 18;
+        len = 20 + rand1 * 12;
+        strokeStyle = 'rgba(48, 39, 39, 0.38)';
+      } else if (u > 0.65) {
+        const tailT = Math.min(1, (u - 0.65) / 0.32);
+        angleDeg = 8 - tailT * 18;
+        len = 22 + (1 - tailT) * 14;
+        strokeStyle = 'rgba(26, 20, 21, 0.52)';
+      }
+
+      const rad = (angleDeg * Math.PI) / 180;
+      const ex = sx + Math.cos(rad) * len;
+      const ey = u > 0.65
+        ? sy + (80 - sy) * 0.35 - Math.sin(rad) * len * 0.6
+        : sy - Math.sin(rad) * len;
+      const cx = (sx + ex) * 0.5 + (rand2 - 0.5) * 3;
+      const cy = (sy + ey) * 0.5 - 3;
+
+      bCtx.strokeStyle = strokeStyle;
+      bCtx.lineWidth = 1.2 + rand1 * 0.95;
+      bCtx.beginPath();
+      bCtx.moveTo(sx, sy);
+      bCtx.quadraticCurveTo(cx, cy, ex, ey);
+      bCtx.stroke();
+    }
+
+    const postImg = bCtx.getImageData(0, 0, 512, 160);
+    const pData = postImg.data;
+    for (let idx = 0; idx < pData.length; idx += 4) {
+      if (pData[idx + 3] < 8) {
+        pData[idx] = 58;
+        pData[idx + 1] = 48;
+        pData[idx + 2] = 48;
+      }
+    }
+    bCtx.putImageData(postImg, 0, 0);
+
+    const browTexture = new THREE.CanvasTexture(browCanvas);
+    browTexture.colorSpace = THREE.SRGBColorSpace;
+    browTexture.wrapS = THREE.ClampToEdgeWrapping;
+    browTexture.wrapT = THREE.ClampToEdgeWrapping;
+    browTexture.needsUpdate = true;
+
+    return {
+      skinTexture,
+      irisTexture,
+      scleraTexture,
+      hairTexture,
+      hairBumpTexture,
+      cottonTexture,
+      cottonBumpTexture,
+      pantsTexture,
+      leatherTexture,
+      browTexture
+    };
+  }
+
+  /**
+   * 创建统一且轻量的 PBR 材质集合，保证普通笔记本也能保持 60 FPS。
+   */
+  function createMaterials(THREE, textures) {
+    return {
+      skin: new THREE.MeshStandardMaterial({
+        map: textures.skinTexture,
+        color: 0xffffff,
+        roughness: 0.64,
+        metalness: 0.01,
+        emissive: 0x4a291c,
+        emissiveIntensity: 0.10
+      }),
+      sclera: new THREE.MeshPhysicalMaterial({
+        map: textures.scleraTexture,
+        color: 0xffffff,
+        roughness: 0.14,
+        metalness: 0.0,
+        clearcoat: 0.78,
+        clearcoatRoughness: 0.08
+      }),
+      iris: new THREE.MeshPhysicalMaterial({
+        map: textures.irisTexture,
+        color: 0xffffff,
+        roughness: 0.12,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.04
+      }),
+      cornea: new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.02,
+        transparent: true,
+        opacity: 0.13,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        depthWrite: false
+      }),
+      catchlight: new THREE.MeshBasicMaterial({
+        color: 0xffffff
+      }),
+      hair: new THREE.MeshStandardMaterial({
+        map: textures.hairTexture,
+        bumpMap: textures.hairBumpTexture,
+        bumpScale: 0.004,
+        color: 0x1a1a20,
+        roughness: 0.42,
+        metalness: 0.08
+      }),
+      eyebrow: new THREE.MeshStandardMaterial({
+        map: textures.browTexture,
+        color: 0xffffff,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.74,
+        metalness: 0.01,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+        side: THREE.DoubleSide
+      }),
+      lash: new THREE.MeshStandardMaterial({
+        color: 0x161416,
+        roughness: 0.48,
+        metalness: 0.04
+      }),
+      lidCrease: new THREE.MeshStandardMaterial({
+        color: 0xa87767,
+        roughness: 0.68
+      }),
+      lip: new THREE.MeshStandardMaterial({
+        color: 0xb61f1a,
+        roughness: 0.36
+      }),
+      lipCrease: new THREE.MeshStandardMaterial({
+        color: 0x741210,
+        roughness: 0.52
+      }),
+      mouthInterior: new THREE.MeshBasicMaterial({
+        color: 0x4a1615,
+        side: THREE.DoubleSide
+      }),
+      teeth: new THREE.MeshStandardMaterial({
+        color: 0xfaf7f0,
+        roughness: 0.28,
+        side: THREE.DoubleSide
+      }),
+      chefWhite: new THREE.MeshStandardMaterial({
+        map: textures.cottonTexture,
+        bumpMap: textures.cottonBumpTexture,
+        bumpScale: 0.003,
+        color: 0xf6f3ed,
+        roughness: 0.72,
+        metalness: 0.02
+      }),
+      chefWhiteTrim: new THREE.MeshStandardMaterial({
+        color: 0xb5aba0,
+        roughness: 0.76
+      }),
+      chefButton: new THREE.MeshPhysicalMaterial({
+        color: 0xb61f1a,
+        roughness: 0.24,
+        metalness: 0.06,
+        clearcoat: 0.75,
+        clearcoatRoughness: 0.18
+      }),
+      apronOrange: new THREE.MeshStandardMaterial({
+        color: 0xe27b26,
+        roughness: 0.65,
+        metalness: 0.03
+      }),
+      pants: new THREE.MeshStandardMaterial({
+        map: textures.pantsTexture,
+        color: 0x90857c,
+        roughness: 0.82
+      }),
+      shoe: new THREE.MeshStandardMaterial({
+        map: textures.leatherTexture,
+        color: 0x322c29,
+        roughness: 0.56,
+        metalness: 0.08
+      }),
+      shoeSole: new THREE.MeshStandardMaterial({
+        color: 0x1d1a18,
+        roughness: 0.78
+      }),
+      gold: new THREE.MeshStandardMaterial({
+        color: 0xe6b95c,
+        roughness: 0.26,
+        metalness: 0.85
+      }),
+      jade: new THREE.MeshPhysicalMaterial({
+        color: 0x62b88f,
+        roughness: 0.16,
+        metalness: 0.05,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.1
+      })
+    };
+  }
+
+  function enableShadows(obj, castShadow, receiveShadow) {
+    obj.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = !child.userData.noCastShadow && !!castShadow;
+        child.receiveShadow = !child.userData.noReceiveShadow && !!receiveShadow;
+      }
+    });
+  }
+
+  /**
+   * 构造变半径平滑曲线管道，支持 Z 向贴面压扁系数与闭合环路（用于自然贴合脸型的唇部、惊讶 O 型嘴与眉睫）。
+   */
+  function createTaperedCurveMesh(THREE, points, radiusFn, tubularSegments, radialSegments, material, zFlatten, closed) {
+    const isClosed = !!closed;
+    const curve = new THREE.CatmullRomCurve3(points, isClosed);
+    const geom = new THREE.TubeGeometry(curve, tubularSegments, 1, radialSegments, isClosed);
+    const pos = geom.attributes.position;
+    const ringSize = radialSegments + 1;
+    const center = new THREE.Vector3();
+    const vert = new THREE.Vector3();
+    const zScale = typeof zFlatten === 'number' ? zFlatten : 1.0;
+
+    for (let i = 0; i <= tubularSegments; i++) {
+      const t = i / tubularSegments;
+      curve.getPointAt(isClosed ? (t % 1) : t, center);
+      const r = radiusFn(t);
+      for (let j = 0; j < ringSize; j++) {
+        const idx = i * ringSize + j;
+        vert.fromBufferAttribute(pos, idx);
+        vert.sub(center);
+        vert.x *= r;
+        vert.y *= r;
+        vert.z *= r * zScale;
+        vert.add(center);
+        pos.setXYZ(idx, vert.x, vert.y, vert.z);
+      }
+    }
+    geom.computeVertexNormals();
+    return new THREE.Mesh(geom, material);
+  }
+
+  /**
+   * 构造带厚度与平滑睑缘唇边的立体眼睑罩（覆于眼球上下极，杜绝悬浮线条与露白边）。
+   */
+  function createThickEyelidGeometry(THREE, rInner, rOuter, thetaMax) {
+    const segs = 32;
+    const profile = [];
+    // 外表面从顶极(+Y)到睑缘(thetaMax)
+    for (let i = 0; i <= 8; i++) {
+      const t = (i / 8) * thetaMax;
+      profile.push(new THREE.Vector2(Math.max(0.0005, rOuter * Math.sin(t)), rOuter * Math.cos(t)));
+    }
+    // 圆润睑缘厚度过渡
+    const lipMid = (rInner + rOuter) * 0.5;
+    profile.push(new THREE.Vector2(lipMid * Math.sin(thetaMax + 0.015), lipMid * Math.cos(thetaMax + 0.015)));
+    // 内表面沿眼球回到顶极
+    for (let i = 8; i >= 0; i--) {
+      const t = (i / 8) * thetaMax;
+      profile.push(new THREE.Vector2(Math.max(0.0005, rInner * Math.sin(t)), rInner * Math.cos(t)));
+    }
+    const geo = new THREE.LatheGeometry(profile, segs, Math.PI, Math.PI * 2);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 解析 C∞ 连续鹅蛋脸基准轮廓（彻底消除样条曲线节点造成的横向明暗折带，同时共享给发冠对齐）。
+   */
+  function evalHeadProfile(vFrac) {
+    const theta = Math.max(0, Math.min(1, vFrac)) * Math.PI;
+    const y = 0.011 - 0.183 * Math.cos(theta);
+    const s = Math.sin(theta);
+    const r = s < 1e-4
+      ? 0.0008
+      : s * (0.163 - 0.014 * Math.cos(theta)) * (1 + 0.065 * s);
+    return { x: r, y };
+  }
+
+  /**
+   * 根据头部高度 y 精确计算正面无变形皮肤外表面 Z 坐标（用于口腔、牙齿、双唇严格贴合脸型）。
+   */
+  function evalFaceSurfaceZ(x, y) {
+    const cosT = Math.max(-1, Math.min(1, (0.011 - y) / 0.183));
+    const s = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+    const r = s * (0.163 - 0.014 * cosT) * (1 + 0.065 * s);
+    const rx = Math.max(0.001, r * 0.94);
+    const rz = r * 0.96;
+    return rz * Math.sqrt(Math.max(0, 1 - Math.min(1, (x / rx) * (x / rx))));
+  }
+
+  /**
+   * 精确还原含眼窝凹陷、眉弓微隆与山根衔接后的厨师前额皮肤表面 Z 坐标。
+   */
+  function evalSculptedChefForeheadZ(x, y) {
+    let z = evalFaceSurfaceZ(x, y);
+    if (z > 0.065 && y > -0.024 && y < 0.060) {
+      const dx = (Math.abs(x) - 0.055) / 0.033;
+      const dy = (y - 0.016) / 0.026;
+      z -= Math.exp(-(dx * dx + dy * dy) * 1.18) * 0.030;
+    }
+    if (z > 0.08 && y > 0.036 && y < 0.078) {
+      const browRidge = Math.exp(-Math.pow((y - 0.054) / 0.018, 2) - Math.pow((Math.abs(x) - 0.058) / 0.045, 2));
+      z += browRidge * 0.0038;
+    }
+    if (z > 0.095 && y > -0.044 && y < 0.042 && Math.abs(x) < 0.048) {
+      const tBridge = Math.max(0, Math.min(1, (0.026 - y) / 0.056));
+      let envY = 0;
+      if (y >= 0.026) {
+        const up = (y - 0.026) / 0.016;
+        envY = Math.pow(Math.cos(Math.min(1, up) * Math.PI * 0.5), 1.8);
+      } else if (y >= -0.030) {
+        envY = 1.0;
+      } else {
+        const dn = (-0.030 - y) / 0.014;
+        envY = Math.pow(Math.cos(Math.min(1, dn) * Math.PI * 0.5), 1.5);
+      }
+      const halfW = 0.0095 + 0.0035 * tBridge;
+      const envX = Math.exp(-Math.pow(Math.abs(x) / halfW, 1.85));
+      const targetZ = 0.165 + tBridge * 0.0235;
+      z += Math.max(0, targetZ - z) * envX * envY;
+    }
+    return z;
+  }
+
+  /**
+   * 构造贴合中式厨师前额三维曲面的柔雾毛流感眉毛带。
+   */
+  function createChefConformingBrowGeometry(THREE, side) {
+    const cols = 32;
+    const rows = 10;
+    const centerCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.023, 0.0540, 0),
+      new THREE.Vector3(0.052, 0.0610, 0),
+      new THREE.Vector3(0.081, 0.0632, 0),
+      new THREE.Vector3(0.112, 0.0508, 0)
+    ]);
+
+    function halfW(u) {
+      if (u <= 0.35) {
+        return 0.0064 + (0.0072 - 0.0064) * (u / 0.35);
+      }
+      if (u <= 0.58) {
+        return 0.0072 + (0.0067 - 0.0072) * ((u - 0.35) / 0.23);
+      }
+      const tailT = (u - 0.58) / 0.42;
+      return 0.0067 * Math.pow(Math.max(0, 1 - tailT), 1.32) + 0.0009 * (1 - u);
+    }
+
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    const pt = new THREE.Vector3();
+    const tan = new THREE.Vector3();
+
+    for (let i = 0; i <= cols; i++) {
+      const u = i / cols;
+      centerCurve.getPointAt(u, pt);
+      centerCurve.getTangentAt(u, tan);
+      const len2d = Math.hypot(tan.x, tan.y) || 1;
+      const nx = -tan.y / len2d;
+      const ny = tan.x / len2d;
+      const hw = halfW(u);
+
+      for (let j = 0; j <= rows; j++) {
+        const v = j / rows;
+        const offsetV = (v - 0.5) * 2 * hw;
+        const x = side * (pt.x + nx * offsetV);
+        const y = pt.y + ny * offsetV;
+        const z = evalSculptedChefForeheadZ(x, y) + 0.0014 + Math.sin(v * Math.PI) * 0.0010;
+        positions.push(x, y, z);
+        uvs.push(u, v);
+      }
+    }
+
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        const a = i * (rows + 1) + j;
+        const b = a + 1;
+        const d = (i + 1) * (rows + 1) + j;
+        const e = d + 1;
+        if (side > 0) {
+          indices.push(a, b, d, b, e, d);
+        } else {
+          indices.push(a, d, b, b, d, e);
+        }
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 构造 C² 连续、面颊下颌到颈部一体成型的鹅蛋脸与颈部网格（彻底消除颌颈台阶与色差断层）。
+   */
+  function createSculptedHeadGeometry(THREE) {
+    const rows = 112;
+    const radialSegs = 104;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    const v = new THREE.Vector3();
+
+    const ySplit = 0.011 - 0.183 * Math.cos(0.25 * Math.PI);
+    const dyDvSplit = 0.183 * Math.PI * Math.sin(0.25 * Math.PI);
+
+    function smoothstep5(a, b, x) {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * t * (t * (t * 6 - 15) + 10);
+    }
+
+    function smaxC2(a, b, k) {
+      const h = Math.max(k - Math.abs(a - b), 0) / k;
+      return Math.max(a, b) + (k / 6) * h * h * h;
+    }
+
+    function headRadiusAtY(yy) {
+      if (yy <= -0.172) return 0;
+      const cosT = Math.max(-1, Math.min(1, (0.011 - yy) / 0.183));
+      const s = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+      return s < 1e-4 ? 0.0008 : s * (0.163 - 0.014 * cosT) * (1 + 0.065 * s);
+    }
+
+    for (let r = 0; r <= rows; r++) {
+      const vParam = -0.11 + (r / rows) * 1.11;
+      const y = vParam >= 0.25
+        ? 0.011 - 0.183 * Math.cos(vParam * Math.PI)
+        : ySplit + dyDvSplit * (vParam - 0.25);
+
+      for (let c = 0; c <= radialSegs; c++) {
+        const uFrac = c / radialSegs;
+        const phi = Math.PI + uFrac * Math.PI * 2 + 0.42 * Math.sin(uFrac * Math.PI * 2);
+
+        if (y < -0.095) {
+          const frontW = Math.pow(Math.max(0, Math.cos(phi)), 1.8);
+          const yHead = y + frontW * 0.008 * smoothstep5(-0.105, -0.165, y);
+          const rHead = headRadiusAtY(yHead);
+          const flare = smoothstep5(-0.200, -0.265, y);
+          const rNeckX = 0.055 + 0.011 * flare;
+          const rNeckZ = 0.054 + 0.011 * flare;
+          const rx = smaxC2(rHead * 0.94, rNeckX, 0.056);
+          const rz = smaxC2(rHead * 0.96, rNeckZ, 0.046);
+          const zShift = -0.006 * smoothstep5(-0.120, -0.175, y);
+          v.set(rx * Math.sin(phi), y, rz * Math.cos(phi) + zShift);
+        } else {
+          const rHead = headRadiusAtY(y);
+          v.set(rHead * 0.94 * Math.sin(phi), y, rHead * 0.96 * Math.cos(phi));
+        }
+
+        // 立体眼窝深凹（完整包纳正球形眼球与立体上下眼睑，高阶光滑衰减）
+        if (v.z > 0.065 && v.y > -0.024 && v.y < 0.060) {
+          const dx = (Math.abs(v.x) - 0.055) / 0.033;
+          const dy = (v.y - 0.016) / 0.026;
+          const socket = Math.exp(-(dx * dx + dy * dy) * 1.18);
+          v.z -= socket * 0.030;
+        }
+
+        // 柔和眉弓微隆
+        if (v.z > 0.08 && v.y > 0.036 && v.y < 0.078) {
+          const browRidge = Math.exp(-Math.pow((v.y - 0.054) / 0.018, 2) - Math.pow((Math.abs(v.x) - 0.058) / 0.045, 2));
+          v.z += browRidge * 0.0038;
+        }
+
+        // 连续一体雕琢：山根 -> 挺拔直鼻梁 -> 鼻尖 -> 鼻翼 -> 柔和人中
+        if (v.z > 0.095) {
+          // 1. 挺拔直鼻梁与鼻尖
+          if (v.y > -0.044 && v.y < 0.042 && Math.abs(v.x) < 0.048) {
+            const tBridge = Math.max(0, Math.min(1, (0.026 - v.y) / 0.056));
+            let envY = 0;
+            if (v.y >= 0.026) {
+              const up = (v.y - 0.026) / 0.016;
+              envY = Math.pow(Math.cos(Math.min(1, up) * Math.PI * 0.5), 1.8);
+            } else if (v.y >= -0.030) {
+              envY = 1.0;
+            } else {
+              const dn = (-0.030 - v.y) / 0.014;
+              envY = Math.pow(Math.cos(Math.min(1, dn) * Math.PI * 0.5), 1.5);
+            }
+            const halfW = 0.0095 + 0.0035 * tBridge;
+            const envX = Math.exp(-Math.pow(Math.abs(v.x) / halfW, 1.85));
+            const targetZ = 0.165 + tBridge * 0.0235;
+            const lift = Math.max(0, targetZ - v.z);
+            v.z += lift * envX * envY;
+          }
+
+          // 2. 秀气对称鼻翼与轻微鼻底鼻孔隐影
+          if (v.y > -0.046 && v.y < -0.016 && Math.abs(v.x) < 0.038) {
+            const wing = Math.exp(-Math.pow((Math.abs(v.x) - 0.0135) / 0.0072, 2) - Math.pow((v.y + 0.034) / 0.0078, 2));
+            const alarGroove = Math.exp(-Math.pow((Math.abs(v.x) - 0.022) / 0.0045, 2) - Math.pow((v.y + 0.033) / 0.0085, 2));
+            const nostril = Math.exp(-Math.pow((Math.abs(v.x) - 0.0085) / 0.0040, 2) - Math.pow((v.y + 0.0405) / 0.0038, 2));
+            v.z += wing * 0.0072 - alarGroove * 0.0020 - nostril * 0.0030;
+          }
+
+          // 3. 柔和人中凹陷（平缓过渡至唇上，不产生横向折带）
+          if (v.y > -0.064 && v.y < -0.043 && Math.abs(v.x) < 0.020) {
+            const yEnv = Math.pow(Math.sin(((v.y + 0.064) / 0.021) * Math.PI), 1.5);
+            const philtrumDip = Math.exp(-Math.pow(v.x / 0.0045, 2));
+            const philtrumCol = Math.exp(-Math.pow((Math.abs(v.x) - 0.0068) / 0.0032, 2));
+            v.z += (-philtrumDip * 0.0018 + philtrumCol * 0.0010) * yEnv;
+          }
+        }
+
+        positions.push(v.x, v.y, v.z);
+        uvs.push(uFrac, Math.max(0.01, Math.min(1.0, vParam)));
+      }
+    }
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < radialSegs; c++) {
+        const a = r * (radialSegs + 1) + c;
+        const b = a + 1;
+        const d = (r + 1) * (radialSegs + 1) + c;
+        const e = d + 1;
+        indices.push(a, b, d);
+        indices.push(b, e, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 构造 360° 贴合头型的连续发冠底壳（采样同一解析鹅蛋脸轮廓，前额发际线顺滑连接刘海）。
+   */
+  function createSculptedHairCapGeometry(THREE) {
+    const cols = 52;
+    const rows = 20;
+    const profileSamples = [];
+    for (let k = 0; k <= 90; k++) {
+      profileSamples.push(evalHeadProfile(k / 90));
+    }
+
+    function sampleHeadRadius(yTarget) {
+      let best = profileSamples[0];
+      let minD = Math.abs(best.y - yTarget);
+      for (let k = 1; k < profileSamples.length; k++) {
+        const d = Math.abs(profileSamples[k].y - yTarget);
+        if (d < minD) {
+          minD = d;
+          best = profileSamples[k];
+        }
+      }
+      return best.x;
+    }
+
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
+    for (let r = 0; r <= rows; r++) {
+      const vFrac = r / rows;
+      for (let c = 0; c <= cols; c++) {
+        const uFrac = c / cols;
+        const phi = uFrac * Math.PI * 2;
+        const frontFactor = 0.5 - 0.5 * Math.cos(phi);
+        const sinP = Math.sin(phi);
+
+        const earLift = Math.exp(-Math.pow((Math.abs(sinP) - 0.94) / 0.28, 2)) * (Math.cos(phi) < 0.25 ? 1 : 0);
+        const partBias = Math.exp(-Math.pow((phi - (Math.PI + 0.22)) / 0.26, 2)) * 0.008;
+
+        const yBack = -0.135;
+        const yFront = 0.104 - partBias;
+        let yBottom = yBack * (1 - Math.pow(frontFactor, 0.85)) + yFront * Math.pow(frontFactor, 0.85);
+        yBottom = Math.max(yBottom, earLift * 0.030 + (1 - earLift) * yBottom);
+
+        const yTop = 0.196;
+        const y = yBottom + (yTop - yBottom) * Math.sin(vFrac * Math.PI * 0.5);
+        const rHead = sampleHeadRadius(y);
+        const offset = vFrac < 0.08 ? 0.001 + vFrac * 0.05 : 0.0055 + Math.sin(vFrac * Math.PI) * 0.004;
+        const rx = (rHead + offset) * 0.955;
+        const rz = (rHead + offset) * 0.985;
+
+        const x = rx * Math.sin(phi);
+        const z = -rz * Math.cos(phi);
+        positions.push(x, y, z);
+        uvs.push(uFrac * 2, vFrac);
+      }
+    }
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = r * (cols + 1) + c;
+        const b = a + 1;
+        const d = (r + 1) * (cols + 1) + c;
+        const e = d + 1;
+        indices.push(a, d, b);
+        indices.push(b, d, e);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 构造严格贴合面部曲面、绝不向外凸出的二维弯曲新月面片（用于口腔内壁与上排微笑牙齿）。
+   */
+  function createCurvedMouthStripGeometry(THREE, xMax, yTopFn, yBottomFn, yCenter, zOffset) {
+    const cols = 18;
+    const positions = [];
+    const indices = [];
+    for (let i = 0; i <= cols; i++) {
+      const u = (i / cols) * 2 - 1;
+      const x = u * xMax;
+      const yT = yTopFn(u);
+      const yB = yBottomFn(u);
+      const zT = evalFaceSurfaceZ(x, yCenter + yT) + zOffset;
+      const zB = evalFaceSurfaceZ(x, yCenter + yB) + zOffset;
+      positions.push(x, yT, zT, x, yB, zB);
+    }
+    for (let i = 0; i < cols; i++) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, b, c, c, b, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 组件 1：头与面部五官 (细腻鹅蛋脸 + 正圆立体眼球 + 厚实包覆上下眼睑 + 柳叶眉 + 自然微笑唇形)
+   */
+  function buildHeadAndFace(THREE, mats) {
+    const group = new THREE.Group();
+    group.name = 'headAndFace';
+
+    // 鹅蛋脸主轮廓（解析光滑曲线网格，关闭自阴影接收以杜绝面颊横向纹理带）
+    const headGeo = createSculptedHeadGeometry(THREE);
+    const headMesh = new THREE.Mesh(headGeo, mats.skin);
+    headMesh.name = 'ovalHeadMesh';
+    headMesh.userData.noReceiveShadow = true;
+    group.add(headMesh);
+
+    // 左右立体真圆眼（更紧凑眼白 + 更大暖褐棕虹膜/瞳孔 + 柔和上下眼睑 + 精致双眼皮线）
+    const eyelids = [];
+    const lowerLids = [];
+    const brows = [];
+    const upperLidGeo = createThickEyelidGeometry(THREE, 0.0266, 0.0292, Math.PI * 0.50);
+    const lowerLidGeo = createThickEyelidGeometry(THREE, 0.0265, 0.0278, Math.PI * 0.42);
+
+    [-1, 1].forEach((side) => {
+      const eyeSocket = new THREE.Group();
+      eyeSocket.position.set(side * 0.055, 0.016, 0.130);
+      eyeSocket.rotation.y = side * 0.14;
+      eyeSocket.scale.set(1.04, 0.98, 1.0);
+
+      // 眼眶正视组：保证正面双瞳孔平视正前方，杜绝斜视或拉伸变形
+      const gazeGroup = new THREE.Group();
+      gazeGroup.rotation.y = -side * 0.12;
+
+      // 1. 等比正球形眼白巩膜（适当收小眼白，无非均匀缩放，侧面也是真实球面曲率）
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.0258, 32, 24), mats.sclera);
+      sclera.userData.noCastShadow = true;
+      gazeGroup.add(sclera);
+
+      // 2. 同心球冠大虹膜与正圆瞳孔（thetaStart=0 极点绕 X 旋转 90° 正对 +Z，保持 1:1 正圆）
+      const irisCapGeo = new THREE.SphereGeometry(0.0260, 36, 18, 0, Math.PI * 2, 0, 0.66);
+      const irisCap = new THREE.Mesh(irisCapGeo, mats.iris);
+      irisCap.rotation.x = Math.PI / 2;
+      irisCap.userData.noCastShadow = true;
+      gazeGroup.add(irisCap);
+
+      // 3. 湿润角膜透明光泽层与贴面双高光点
+      const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.0263, 28, 20), mats.cornea);
+      cornea.userData.noCastShadow = true;
+      gazeGroup.add(cornea);
+
+      const catchMain = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), mats.catchlight);
+      catchMain.position.set(-0.0055, 0.0062, 0.0248);
+      catchMain.scale.set(1.0, 1.0, 0.45);
+      catchMain.userData.noCastShadow = true;
+      gazeGroup.add(catchMain);
+
+      const catchSub = new THREE.Mesh(new THREE.SphereGeometry(0.0015, 8, 8), mats.catchlight);
+      catchSub.position.set(0.0048, -0.0046, 0.0252);
+      catchSub.scale.set(1.0, 1.0, 0.45);
+      catchSub.userData.noCastShadow = true;
+      gazeGroup.add(catchSub);
+
+      eyeSocket.add(gazeGroup);
+
+      // 4. 实体上眼睑（柔和轻覆大虹膜上缘 rotation.x = -0.54，眼神温润自然不瞪眼）
+      const upperLidPivot = new THREE.Group();
+      upperLidPivot.rotation.x = -0.54;
+      const upperLidMesh = new THREE.Mesh(upperLidGeo, mats.skin);
+      upperLidMesh.userData.noCastShadow = true;
+      upperLidPivot.add(upperLidMesh);
+
+      // 贴附于上眼睑前缘唇边的睫毛线（半径略高于眼睑外表面，杜绝眨眼时穿模点状闪烁）
+      const lashPts = [];
+      for (let k = 0; k <= 7; k++) {
+        const phi = Math.PI * (0.10 + (k / 7) * 0.80);
+        const rLash = 0.0303;
+        lashPts.push(new THREE.Vector3(
+          rLash * Math.cos(phi),
+          0.0003 + Math.sin((k / 7) * Math.PI) * 0.0011,
+          rLash * Math.sin(phi)
+        ));
+      }
+      const upperLash = createTaperedCurveMesh(
+        THREE,
+        lashPts,
+        (t) => 0.0016 + Math.sin(t * Math.PI) * 0.0019,
+        20,
+        7,
+        mats.lash
+      );
+      upperLash.userData.noCastShadow = true;
+      upperLidPivot.add(upperLash);
+
+      eyeSocket.add(upperLidPivot);
+      eyelids.push(upperLidPivot);
+
+      // 5. 实体下眼睑（柔和薄贴收于下眶，杜绝下眼睑暗阴影与眼袋感）
+      const lowerLidPivot = new THREE.Group();
+      lowerLidPivot.rotation.x = 0.56;
+      const lowerLidMesh = new THREE.Mesh(lowerLidGeo, mats.skin);
+      lowerLidMesh.rotation.z = Math.PI;
+      lowerLidMesh.userData.noCastShadow = true;
+      lowerLidPivot.add(lowerLidMesh);
+      eyeSocket.add(lowerLidPivot);
+      lowerLids.push(lowerLidPivot);
+
+      // 6. 精致双眼皮弧线（紧贴上眼睑外表面）
+      const creasePts = [];
+      for (let k = 0; k <= 8; k++) {
+        const ang = -0.56 + (k / 8) * 1.16;
+        const pitch = 0.65 - 0.14 * ang * ang;
+        const rCrease = 0.0297;
+        creasePts.push(new THREE.Vector3(
+          rCrease * Math.sin(ang) * Math.cos(pitch),
+          rCrease * Math.sin(pitch),
+          rCrease * Math.cos(ang) * Math.cos(pitch)
+        ));
+      }
+      const crease = createTaperedCurveMesh(
+        THREE,
+        creasePts,
+        (t) => 0.00038 + Math.sin(t * Math.PI) * 0.00045,
+        14,
+        5,
+        mats.lidCrease
+      );
+      crease.userData.noCastShadow = true;
+      eyeSocket.add(crease);
+
+      group.add(eyeSocket);
+
+      // 柔雾毛流感自然弯眉（精确贴合雕塑级前额曲面，彻底告别眉心内陷）
+      const brow = new THREE.Mesh(createChefConformingBrowGeometry(THREE, side), mats.eyebrow);
+      brow.userData.side = side;
+      brow.userData.noCastShadow = true;
+      brow.renderOrder = 2;
+      brows.push(brow);
+      group.add(brow);
+    });
+
+    // 比例舒展的自然微笑双唇（位置下移至 y=-0.077，唇宽 ~0.082，紧贴曲面，口腔内凹片绝不凸出）
+    const MOUTH_Y = -0.077;
+    const mouthGroup = new THREE.Group();
+    mouthGroup.position.set(0, MOUTH_Y, 0);
+
+    function lipPt(x, yOffset, zExtra) {
+      return new THREE.Vector3(x, yOffset, evalFaceSurfaceZ(x, MOUTH_Y + yOffset) + (zExtra || 0.0018));
+    }
+
+    const upperLipPts = [
+      lipPt(-0.041, 0.0042, 0.0012),
+      lipPt(-0.022, 0.0022, 0.0018),
+      lipPt(-0.009, 0.0052, 0.0022),
+      lipPt(0.0, 0.0036, 0.0024),
+      lipPt(0.009, 0.0052, 0.0022),
+      lipPt(0.022, 0.0022, 0.0018),
+      lipPt(0.041, 0.0042, 0.0012)
+    ];
+    const upperLip = createTaperedCurveMesh(
+      THREE,
+      upperLipPts,
+      (t) => 0.0007 + Math.sin(t * Math.PI) * 0.0030,
+      28,
+      10,
+      mats.lip,
+      0.48
+    );
+    upperLip.userData.noCastShadow = true;
+    mouthGroup.add(upperLip);
+
+    const lowerLipPts = [
+      lipPt(-0.039, 0.0034, 0.0012),
+      lipPt(-0.019, -0.0026, 0.0018),
+      lipPt(0.0, -0.0040, 0.0022),
+      lipPt(0.019, -0.0026, 0.0018),
+      lipPt(0.039, 0.0034, 0.0012)
+    ];
+    const lowerLip = createTaperedCurveMesh(
+      THREE,
+      lowerLipPts,
+      (t) => 0.0007 + Math.sin(t * Math.PI) * 0.0035,
+      24,
+      10,
+      mats.lip,
+      0.48
+    );
+    lowerLip.userData.noCastShadow = true;
+    mouthGroup.add(lowerLip);
+
+    // 柔和闭合微笑唇缝线（专注表情使用）
+    const lipCreasePts = [
+      lipPt(-0.040, 0.0036, 0.0015),
+      lipPt(-0.019, 0.0002, 0.0022),
+      lipPt(0.0, 0.0000, 0.0025),
+      lipPt(0.019, 0.0002, 0.0022),
+      lipPt(0.040, 0.0036, 0.0015)
+    ];
+    const lipCrease = createTaperedCurveMesh(
+      THREE,
+      lipCreasePts,
+      (t) => 0.0005 + Math.sin(t * Math.PI) * 0.0008,
+      24,
+      6,
+      mats.lipCrease,
+      0.45
+    );
+    lipCrease.userData.noCastShadow = true;
+    mouthGroup.add(lipCrease);
+
+    // 紧贴脸面曲线的二维弯曲口腔深底与微笑上牙弧片（无受光球面凸起，彻底消除“腊肠嘴”）
+    const mouthInteriorGeo = createCurvedMouthStripGeometry(
+      THREE,
+      0.038,
+      (u) => 0.0032 * (1 - u * u) + 0.0034 * (u * u),
+      (u) => -0.0085 * Math.pow(1 - u * u, 0.85) + 0.0034 * (u * u),
+      MOUTH_Y,
+      0.0007
+    );
+    const mouthInterior = new THREE.Mesh(mouthInteriorGeo, mats.mouthInterior);
+    mouthInterior.userData.noCastShadow = true;
+    mouthInterior.userData.noReceiveShadow = true;
+    mouthGroup.add(mouthInterior);
+
+    const teethArcGeo = createCurvedMouthStripGeometry(
+      THREE,
+      0.028,
+      (u) => 0.0026 * (1 - u * u) + 0.0010 * (u * u),
+      (u) => -0.0024 * Math.pow(1 - u * u, 0.9) + 0.0010 * (u * u),
+      MOUTH_Y,
+      0.0012
+    );
+    const teethArc = new THREE.Mesh(teethArcGeo, mats.teeth);
+    teethArc.userData.noCastShadow = true;
+    teethArc.userData.noReceiveShadow = true;
+    mouthGroup.add(teethArc);
+
+    // 惊讶表情专属 O 型口腔（严格贴合面部弧面，无凸起）
+    const surprisedMouth = new THREE.Group();
+    surprisedMouth.visible = false;
+
+    const surprisedInteriorGeo = createCurvedMouthStripGeometry(
+      THREE,
+      0.0155,
+      (u) => 0.0085 * Math.sqrt(Math.max(0, 1 - u * u)),
+      (u) => -0.0095 * Math.sqrt(Math.max(0, 1 - u * u)),
+      MOUTH_Y,
+      0.0007
+    );
+    const surprisedInterior = new THREE.Mesh(surprisedInteriorGeo, mats.mouthInterior);
+    surprisedInterior.userData.noCastShadow = true;
+    surprisedInterior.userData.noReceiveShadow = true;
+    surprisedMouth.add(surprisedInterior);
+
+    const surprisedTeethGeo = createCurvedMouthStripGeometry(
+      THREE,
+      0.011,
+      (u) => 0.0080 * (1 - u * u),
+      (u) => 0.0046 * (1 - u * u),
+      MOUTH_Y,
+      0.0011
+    );
+    const surprisedTeeth = new THREE.Mesh(surprisedTeethGeo, mats.teeth);
+    surprisedTeeth.userData.noCastShadow = true;
+    surprisedTeeth.userData.noReceiveShadow = true;
+    surprisedMouth.add(surprisedTeeth);
+
+    const ovalPts = [];
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2;
+      ovalPts.push(lipPt(Math.cos(ang) * 0.016, Math.sin(ang) * 0.0095, 0.0018));
+    }
+    const surprisedLipRing = createTaperedCurveMesh(
+      THREE,
+      ovalPts,
+      () => 0.0026,
+      28,
+      10,
+      mats.lip,
+      0.46,
+      true
+    );
+    surprisedLipRing.userData.noCastShadow = true;
+    surprisedMouth.add(surprisedLipRing);
+    mouthGroup.add(surprisedMouth);
+
+    group.add(mouthGroup);
+
+    // 立体双耳（确保在正面与 3/4 视角下耳廓及耳饰清晰可见）
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Group();
+      ear.position.set(side * 0.163, -0.015, -0.004);
+      ear.rotation.y = side * 0.24;
+
+      const outerEar = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 14), mats.skin);
+      outerEar.scale.set(0.45, 1.18, 0.84);
+      ear.add(outerEar);
+
+      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), mats.skin);
+      lobe.position.set(side * 0.002, -0.030, 0.003);
+      lobe.scale.set(0.55, 0.9, 0.85);
+      ear.add(lobe);
+
+      group.add(ear);
+    });
+
+    return {
+      group,
+      eyelids,
+      lowerLids,
+      brows,
+      mouthGroup,
+      mouthInterior,
+      teethArc,
+      lipCrease,
+      upperLip,
+      lowerLip,
+      surprisedMouth
+    };
+  }
+
+  /**
+   * 组件 2：头发与头饰（利落黑色中发 + 白色褶皱厨师帽）
+   */
+  function buildHairAndHat(THREE, mats) {
+    const group = new THREE.Group();
+    group.name = 'hairAndHat';
+
+    // 2A. 利落黑色中发（360° 连续贴合发冠 + 饱满分缝刘海与鬓角衔接层 + 耳后齐肩中长发）
+    const hairGroup = new THREE.Group();
+    hairGroup.name = 'hair';
+
+    // 连续贴合头型的 360° 发冠底壳（彻底补齐分缝、前额与鬓角之间的露肤空隙）
+    const hairCapGeo = createSculptedHairCapGeometry(THREE);
+    const hairCap = new THREE.Mesh(hairCapGeo, mats.hair);
+    hairGroup.add(hairCap);
+
+    // 丰盈斜分前额刘海群（贴合发冠曲线收进帽箍内，多缕层叠扫过额际与太阳穴并汇入耳后中发）
+    const bangStrands = [
+      // 左侧分缝主刘海与内衬鬓发（3 层紧密衔接）
+      {
+        pts: [
+          new THREE.Vector3(-0.032, 0.150, 0.068),
+          new THREE.Vector3(-0.088, 0.122, 0.112),
+          new THREE.Vector3(-0.140, 0.078, 0.086),
+          new THREE.Vector3(-0.162, 0.025, -0.024)
+        ],
+        r: (t) => 0.017 + Math.sin(t * Math.PI) * 0.021
+      },
+      {
+        pts: [
+          new THREE.Vector3(-0.042, 0.140, 0.092),
+          new THREE.Vector3(-0.104, 0.108, 0.118),
+          new THREE.Vector3(-0.148, 0.066, 0.072),
+          new THREE.Vector3(-0.162, 0.024, -0.022)
+        ],
+        r: (t) => 0.015 + Math.sin(t * Math.PI) * 0.019
+      },
+      {
+        pts: [
+          new THREE.Vector3(-0.054, 0.152, 0.036),
+          new THREE.Vector3(-0.128, 0.122, 0.052),
+          new THREE.Vector3(-0.160, 0.068, 0.016),
+          new THREE.Vector3(-0.164, 0.010, -0.048)
+        ],
+        r: (t) => 0.018 + Math.sin(t * Math.PI) * 0.019
+      },
+      // 右侧斜分大弧度主刘海与太阳穴衔接层（4 层紧密衔接）
+      {
+        pts: [
+          new THREE.Vector3(-0.024, 0.150, 0.074),
+          new THREE.Vector3(0.052, 0.128, 0.122),
+          new THREE.Vector3(0.124, 0.088, 0.096),
+          new THREE.Vector3(0.162, 0.028, -0.020)
+        ],
+        r: (t) => 0.017 + Math.sin(t * Math.PI) * 0.022
+      },
+      {
+        pts: [
+          new THREE.Vector3(-0.028, 0.140, 0.098),
+          new THREE.Vector3(0.046, 0.114, 0.130),
+          new THREE.Vector3(0.116, 0.076, 0.100),
+          new THREE.Vector3(0.158, 0.026, -0.018)
+        ],
+        r: (t) => 0.015 + Math.sin(t * Math.PI) * 0.019
+      },
+      {
+        pts: [
+          new THREE.Vector3(0.012, 0.154, 0.048),
+          new THREE.Vector3(0.100, 0.132, 0.082),
+          new THREE.Vector3(0.150, 0.082, 0.048),
+          new THREE.Vector3(0.164, 0.022, -0.036)
+        ],
+        r: (t) => 0.018 + Math.sin(t * Math.PI) * 0.020
+      },
+      {
+        pts: [
+          new THREE.Vector3(0.054, 0.150, 0.016),
+          new THREE.Vector3(0.134, 0.120, 0.032),
+          new THREE.Vector3(0.162, 0.064, -0.008),
+          new THREE.Vector3(0.164, 0.006, -0.055)
+        ],
+        r: (t) => 0.019 + Math.sin(t * Math.PI) * 0.019
+      }
+    ];
+    bangStrands.forEach((b) => {
+      hairGroup.add(createTaperedCurveMesh(THREE, b.pts, b.r, 20, 10, mats.hair));
+    });
+
+    // 两侧齐肩利落中发发缕（5 缕顺耳后自然垂落至肩领微内扣，与刘海及发冠无缝交叠）
+    [-1, 1].forEach((side) => {
+      for (let layer = 0; layer < 5; layer++) {
+        const zOff = -0.032 - layer * 0.032;
+        const xBase = side * (0.168 - layer * 0.010);
+        const sideLockPts = [
+          new THREE.Vector3(xBase * 0.88, 0.118 - layer * 0.010, zOff + 0.022),
+          new THREE.Vector3(xBase * 1.02, 0.012, zOff),
+          new THREE.Vector3(xBase * 1.01, -0.115, zOff - 0.008),
+          new THREE.Vector3(xBase * 0.87, -0.222 + layer * 0.008, zOff + 0.014)
+        ];
+        const lock = createTaperedCurveMesh(
+          THREE,
+          sideLockPts,
+          (t) => 0.024 + Math.sin(t * Math.PI * 0.85) * 0.025 - t * 0.010,
+          18,
+          9,
+          mats.hair
+        );
+        hairGroup.add(lock);
+      }
+    });
+
+    // 后脑顺滑中发发片（覆盖颈后至肩领上方，360° 饱满无缺口）
+    for (let i = -4; i <= 4; i++) {
+      const ang = (i / 4.5) * 0.82;
+      const rBack = 0.172;
+      const bx = Math.sin(ang) * rBack;
+      const bz = -Math.cos(ang) * rBack - 0.014;
+      const backPts = [
+        new THREE.Vector3(bx * 0.78, 0.135, bz * 0.80),
+        new THREE.Vector3(bx * 1.02, 0.015, bz * 1.04),
+        new THREE.Vector3(bx * 1.00, -0.125, bz * 1.03),
+        new THREE.Vector3(bx * 0.88, -0.232, bz * 0.88)
+      ];
+      const backStrand = createTaperedCurveMesh(
+        THREE,
+        backPts,
+        (t) => 0.028 + Math.sin(t * Math.PI * 0.85) * 0.024 - t * 0.010,
+        16,
+        9,
+        mats.hair
+      );
+      hairGroup.add(backStrand);
+    }
+
+    group.add(hairGroup);
+
+    // 2B. 经典白色褶皱厨师帽（干净承托于黑发上方，帽箍略高于刘海起笔线避免穿模，底部封口）
+    const hatGroup = new THREE.Group();
+    hatGroup.name = 'chefHat';
+    hatGroup.position.set(0, 0.146, -0.020);
+    hatGroup.rotation.x = -0.14;
+
+    // 帽檐箍带
+    const bandGeo = new THREE.CylinderGeometry(0.198, 0.194, 0.072, 36);
+    const band = new THREE.Mesh(bandGeo, mats.chefWhite);
+    band.position.y = 0.036;
+    hatGroup.add(band);
+
+    // 帽箍底面封口圆盘（仰视不露中空）
+    const bandCap = new THREE.Mesh(new THREE.CircleGeometry(0.193, 32), mats.chefWhiteTrim);
+    bandCap.rotation.x = Math.PI / 2;
+    bandCap.position.y = 0.002;
+    hatGroup.add(bandCap);
+
+    const bandPiping = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.007, 10, 36), mats.chefWhiteTrim);
+    bandPiping.rotation.x = Math.PI / 2;
+    bandPiping.position.y = 0.004;
+    hatGroup.add(bandPiping);
+
+    // 蓬松厨师帽中心顶蓬
+    const crownGeo = new THREE.SphereGeometry(0.218, 28, 20);
+    crownGeo.scale(1.04, 0.86, 1.04);
+    const crown = new THREE.Mesh(crownGeo, mats.chefWhite);
+    crown.position.y = 0.185;
+    hatGroup.add(crown);
+
+    // 10 瓣环绕立体褶皱囊
+    const pleatCount = 10;
+    for (let i = 0; i < pleatCount; i++) {
+      const a = (i / pleatCount) * Math.PI * 2;
+      const pleat = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.115, 8, 14), mats.chefWhite);
+      pleat.position.set(Math.sin(a) * 0.168, 0.172, Math.cos(a) * 0.168);
+      pleat.rotation.y = a;
+      pleat.rotation.x = 0.22;
+      pleat.scale.set(0.95, 1.0, 0.88);
+      hatGroup.add(pleat);
+    }
+
+    group.add(hatGroup);
+
+    return { group, hairGroup, hatGroup };
+  }
+
+  /**
+   * 组件 3：耳饰（对称金色小耳钉 + 温润翡翠水滴挂坠）
+   */
+  function buildEarrings(THREE, mats) {
+    const group = new THREE.Group();
+    group.name = 'earrings';
+
+    const leftDrop = new THREE.Group();
+    const rightDrop = new THREE.Group();
+
+    [-1, 1].forEach((side) => {
+      const anchor = new THREE.Group();
+      anchor.position.set(side * 0.169, -0.048, -0.002);
+
+      // 金色圆钉底座
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 10), mats.gold);
+      anchor.add(stud);
+
+      // 金色小吊环
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0018, 8, 16), mats.gold);
+      ring.position.set(0, -0.011, 0);
+      anchor.add(ring);
+
+      // 翡翠水滴挂饰（挂在摆动枢轴下）
+      const swingPivot = side < 0 ? leftDrop : rightDrop;
+      swingPivot.position.set(0, -0.014, 0);
+
+      const dropGeo = new THREE.SphereGeometry(0.0115, 14, 12);
+      dropGeo.scale(0.86, 1.38, 0.86);
+      const drop = new THREE.Mesh(dropGeo, mats.jade);
+      drop.position.set(0, -0.013, 0);
+      swingPivot.add(drop);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.009, 12), mats.gold);
+      cap.position.set(0, -0.002, 0);
+      swingPivot.add(cap);
+
+      anchor.add(swingPivot);
+      group.add(anchor);
+    });
+
+    return { group, leftDrop, rightDrop };
+  }
+
+  /**
+   * 组件 4：上装（立领双排扣白色厨师服 + 6 颗红纽扣 + 滚边袖口 + 侧结腰带 + 手臂）
+   */
+  function buildTopClothes(THREE, mats) {
+    const group = new THREE.Group();
+    group.name = 'topClothes';
+
+    // 躯干立领厨师上衣（LatheGeometry 塑造修身柔顺上衣轮廓，phiStart=PI 保证正面无缝，下摆微收至 0.66 衔接下装）
+    const torsoProfile = [
+      new THREE.Vector2(0.001, 0.66),
+      new THREE.Vector2(0.190, 0.66),
+      new THREE.Vector2(0.195, 0.728),
+      new THREE.Vector2(0.186, 0.81),
+      new THREE.Vector2(0.205, 0.90),
+      new THREE.Vector2(0.212, 0.97),
+      new THREE.Vector2(0.184, 1.03),
+      new THREE.Vector2(0.088, 1.055),
+      new THREE.Vector2(0.001, 1.055)
+    ];
+    const torsoGeo = new THREE.LatheGeometry(torsoProfile, 40, Math.PI, Math.PI * 2);
+    torsoGeo.scale(1.06, 1.0, 0.86);
+    const torso = new THREE.Mesh(torsoGeo, mats.chefWhite);
+    group.add(torso);
+
+    // 经典中式立领与灰边包边（紧密贴合颈肩）
+    const collarGeo = new THREE.CylinderGeometry(0.076, 0.088, 0.056, 28, 1, true, 0.28, Math.PI * 2 - 0.56);
+    const collar = new THREE.Mesh(collarGeo, mats.chefWhite);
+    collar.position.set(0, 1.072, 0.003);
+    group.add(collar);
+
+    const collarInner = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.084, 0.054, 24), mats.chefWhite);
+    collarInner.position.set(0, 1.068, 0.002);
+    group.add(collarInner);
+
+    const collarTrim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.076, 0.0055, 8, 28, Math.PI * 2 - 0.56),
+      mats.chefWhiteTrim
+    );
+    collarTrim.rotation.x = Math.PI / 2;
+    collarTrim.rotation.z = -Math.PI / 2 + 0.28;
+    collarTrim.position.set(0, 1.098, 0.003);
+    group.add(collarTrim);
+
+    // 贴身双排扣前襟叠片（向下收进腰带内 y=0.715，与下装围裙叠片同一 phi=-0.40 连续对齐）
+    const placketProfile = [
+      new THREE.Vector2(0.1975, 0.715),
+      new THREE.Vector2(0.1985, 0.728),
+      new THREE.Vector2(0.1895, 0.81),
+      new THREE.Vector2(0.2085, 0.90),
+      new THREE.Vector2(0.2155, 0.97),
+      new THREE.Vector2(0.1875, 1.03),
+      new THREE.Vector2(0.130, 1.046)
+    ];
+    const placketGeo = new THREE.LatheGeometry(placketProfile, 18, -0.40, 0.90);
+    placketGeo.scale(1.06, 1.0, 0.86);
+    const placket = new THREE.Mesh(placketGeo, mats.chefWhite);
+    group.add(placket);
+
+    // 前襟左侧灰白色滚边压线（严格沿 phi=-0.40 表面生成，下探至腰带内，与围裙竖缝无缝相连）
+    function torsoSurfPt(r, y, phi) {
+      return new THREE.Vector3(r * 1.06 * Math.sin(phi), y, r * 0.86 * Math.cos(phi));
+    }
+    const seamPts = [
+      torsoSurfPt(0.145, 1.042, -0.40),
+      torsoSurfPt(0.216, 0.97, -0.40),
+      torsoSurfPt(0.209, 0.90, -0.40),
+      torsoSurfPt(0.190, 0.81, -0.40),
+      torsoSurfPt(0.199, 0.722, -0.40)
+    ];
+    const placketSeam = createTaperedCurveMesh(THREE, seamPts, () => 0.0042, 18, 6, mats.chefWhiteTrim);
+    group.add(placketSeam);
+
+    // 6 颗光泽红纽扣（两列三行，精确贴合前襟外表面）
+    const buttonRows = [
+      { y: 0.992, r: 0.205 },
+      { y: 0.905, r: 0.210 },
+      { y: 0.818, r: 0.192 }
+    ];
+    const buttonCols = [-0.040, 0.056];
+    buttonRows.forEach((row) => {
+      buttonCols.forEach((bx) => {
+        const rx = row.r * 1.06;
+        const rz = row.r * 0.86;
+        const bz = rz * Math.sqrt(Math.max(0.1, 1 - (bx / rx) * (bx / rx))) + 0.005;
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 14, 12), mats.chefButton);
+        btn.scale.set(1.0, 1.0, 0.58);
+        btn.position.set(bx, row.y, bz);
+        group.add(btn);
+      });
+    });
+
+    // 缠绕式白色腰带 + 左侧扭结与短垂带尾（以中心 z=0 均匀包裹前后腰围）
+    const beltGeo = new THREE.TorusGeometry(0.196, 0.020, 14, 44);
+    beltGeo.scale(1.06, 0.86, 1.0);
+    const belt = new THREE.Mesh(beltGeo, mats.chefWhite);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.set(0, 0.728, 0);
+    group.add(belt);
+
+    const knot = new THREE.Group();
+    knot.position.set(-0.118, 0.728, 0.138);
+    knot.rotation.y = -0.50;
+    const knotCore = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 12), mats.chefWhite);
+    knotCore.scale.set(1.2, 0.92, 0.95);
+    knot.add(knotCore);
+    const knotBand = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 8, 16), mats.chefWhiteTrim);
+    knotBand.rotation.y = Math.PI / 2;
+    knot.add(knotBand);
+    [-0.014, 0.014].forEach((offsetX, idx) => {
+      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.038, 4, 8), mats.chefWhite);
+      tail.position.set(offsetX, -0.034, 0.012);
+      tail.rotation.z = idx === 0 ? 0.25 : -0.22;
+      tail.rotation.x = -0.22;
+      knot.add(tail);
+    });
+    group.add(knot);
+
+    // 左右手臂枢纽（肩头自然融入躯干肩线，含袖筒、双层挽袖边、自然小臂与五指微曲手掌）
+    function createArm(side) {
+      const shoulderPivot = new THREE.Group();
+      shoulderPivot.position.set(side * 0.198, 0.972, 0.0);
+      shoulderPivot.rotation.z = side * 0.44;
+      shoulderPivot.rotation.x = -0.06;
+
+      // 肩部圆润过渡
+      const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 14), mats.chefWhite);
+      shoulderCap.scale.set(0.95, 0.92, 0.92);
+      shoulderPivot.add(shoulderCap);
+
+      // 上臂袖筒
+      const upperSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.058, 0.17, 18), mats.chefWhite);
+      upperSleeve.position.y = -0.082;
+      shoulderPivot.add(upperSleeve);
+
+      // 肘部枢轴（加圆滑肘部关节过渡，消除接缝线）
+      const elbowPivot = new THREE.Group();
+      elbowPivot.position.y = -0.168;
+      elbowPivot.rotation.x = -0.18;
+      shoulderPivot.add(elbowPivot);
+
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.0584, 14, 12), mats.chefWhite);
+      elbowPivot.add(elbowCap);
+
+      const lowerSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.115, 18), mats.chefWhite);
+      lowerSleeve.position.y = -0.055;
+      elbowPivot.add(lowerSleeve);
+
+      // 挽起袖口与灰边滚边
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.032, 18), mats.chefWhite);
+      cuff.position.y = -0.108;
+      elbowPivot.add(cuff);
+
+      const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.067, 0.0055, 8, 22), mats.chefWhiteTrim);
+      cuffTrim.rotation.x = Math.PI / 2;
+      cuffTrim.position.y = -0.094;
+      elbowPivot.add(cuffTrim);
+
+      // 裸露前臂手腕与手掌
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.033, 0.095, 16), mats.skin);
+      forearm.position.y = -0.145;
+      elbowPivot.add(forearm);
+
+      const hand = new THREE.Group();
+      hand.position.set(0, -0.205, 0.006);
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), mats.skin);
+      palm.scale.set(0.84, 1.12, 0.62);
+      hand.add(palm);
+
+      // 拇指
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.025, 4, 8), mats.skin);
+      thumb.position.set(-side * 0.026, -0.008, 0.016);
+      thumb.rotation.z = -side * 0.52;
+      thumb.rotation.x = -0.3;
+      hand.add(thumb);
+
+      // 四根自然微曲手指
+      for (let f = 0; f < 4; f++) {
+        const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0078, 0.034, 4, 8), mats.skin);
+        const fOffset = (f - 1.5) * 0.015;
+        finger.position.set(side * fOffset * 0.45, -0.042, fOffset * 0.72);
+        finger.rotation.z = side * 0.14;
+        hand.add(finger);
+      }
+
+      elbowPivot.add(hand);
+      return { shoulderPivot, elbowPivot };
+    }
+
+    const leftArm = createArm(-1);
+    const rightArm = createArm(1);
+    group.add(leftArm.shoulderPivot, rightArm.shoulderPivot);
+
+    return { group, leftArm, rightArm };
+  }
+
+  /**
+   * 组件 5：下装（白色 A 字围裙带暖橙底边 + 灰褐色束脚厨师长裤）
+   */
+  function buildBottomWear(THREE, mats) {
+    const group = new THREE.Group();
+    group.name = 'bottomWear';
+
+    // 5A. A字围裙（以腰际 WAIST_Y=0.728 为枢轴，上沿收进上衣内部，正面叠片与滚边竖缝无缝接续上衣）
+    const WAIST_Y = 0.728;
+    const skirtGroup = new THREE.Group();
+    skirtGroup.name = 'skirt';
+    skirtGroup.position.set(0, WAIST_Y, 0);
+
+    const skirtProfile = [
+      new THREE.Vector2(0.285, -0.366),
+      new THREE.Vector2(0.270, -0.308),
+      new THREE.Vector2(0.246, -0.208),
+      new THREE.Vector2(0.222, -0.108),
+      new THREE.Vector2(0.195, 0.0),
+      new THREE.Vector2(0.180, 0.042),
+      new THREE.Vector2(0.001, 0.042)
+    ];
+    const skirtGeo = new THREE.LatheGeometry(skirtProfile, 44, Math.PI, Math.PI * 2);
+    skirtGeo.scale(1.06, 1.0, 0.86);
+    const skirtMesh = new THREE.Mesh(skirtGeo, mats.chefWhite);
+    skirtGroup.add(skirtMesh);
+
+    // 围裙正面重叠片（与上衣前襟同角度 phi=-0.40，上探入腰带内实现上下连续）
+    const skirtWrapProfile = [
+      new THREE.Vector2(0.2885, -0.366),
+      new THREE.Vector2(0.2735, -0.308),
+      new THREE.Vector2(0.2495, -0.208),
+      new THREE.Vector2(0.2255, -0.108),
+      new THREE.Vector2(0.1985, 0.0),
+      new THREE.Vector2(0.1920, 0.012)
+    ];
+    const skirtWrapGeo = new THREE.LatheGeometry(skirtWrapProfile, 20, -0.40, 0.92);
+    skirtWrapGeo.scale(1.06, 1.0, 0.86);
+    const skirtWrap = new THREE.Mesh(skirtWrapGeo, mats.chefWhite);
+    skirtGroup.add(skirtWrap);
+
+    // 围裙正面重叠竖缝线条（严格贴合 phi=-0.40 曲面，彻底消除悬空与断裂）
+    function skirtSurfPt(r, yLocal, phi) {
+      return new THREE.Vector3(r * 1.06 * Math.sin(phi), yLocal, r * 0.86 * Math.cos(phi));
+    }
+    const skirtSeamPts = [
+      skirtSurfPt(0.195, 0.008, -0.40),
+      skirtSurfPt(0.226, -0.108, -0.40),
+      skirtSurfPt(0.250, -0.208, -0.40),
+      skirtSurfPt(0.274, -0.308, -0.40),
+      skirtSurfPt(0.289, -0.362, -0.40)
+    ];
+    const skirtSeam = createTaperedCurveMesh(THREE, skirtSeamPts, () => 0.0045, 18, 6, mats.chefWhiteTrim);
+    skirtGroup.add(skirtSeam);
+
+    // 标志性暖橙色围裙下摆包边
+    const hemGeo = new THREE.CylinderGeometry(0.283, 0.295, 0.026, 44, 1, false);
+    hemGeo.scale(1.06, 1.0, 0.86);
+    const hem = new THREE.Mesh(hemGeo, mats.apronOrange);
+    hem.position.y = -0.376;
+    skirtGroup.add(hem);
+
+    const hemTorus = new THREE.Mesh(new THREE.TorusGeometry(0.291, 0.011, 10, 44), mats.apronOrange);
+    hemTorus.scale.set(1.06, 0.86, 1.0);
+    hemTorus.rotation.x = Math.PI / 2;
+    hemTorus.position.y = -0.388;
+    skirtGroup.add(hemTorus);
+
+    group.add(skirtGroup);
+
+    // 5B. 灰褐色厨师长裤（含完整臀胯部 + 左右独立髋关节枢轴，隐藏围裙时也无缝衔接上衣）
+    const pantsGroup = new THREE.Group();
+    pantsGroup.name = 'pants';
+
+    const pelvisGeo = new THREE.CylinderGeometry(0.184, 0.194, 0.21, 28);
+    pelvisGeo.scale(1.05, 1.0, 0.84);
+    const pelvis = new THREE.Mesh(pelvisGeo, mats.pants);
+    pelvis.position.set(0, 0.605, 0.0);
+    pantsGroup.add(pelvis);
+
+    function createLeg(side) {
+      const hipPivot = new THREE.Group();
+      hipPivot.position.set(side * 0.112, 0.54, 0.0);
+
+      const legTube = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.070, 0.39, 18), mats.pants);
+      legTube.position.y = -0.195;
+      hipPivot.add(legTube);
+
+      // 裤脚束口褶边（向下延展包覆至鞋口上方，行走摆腿不露缝）
+      const ankleCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.074, 0.062, 18), mats.pants);
+      ankleCuff.position.y = -0.405;
+      hipPivot.add(ankleCuff);
+
+      const ankleRing = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.006, 8, 18), mats.pants);
+      ankleRing.rotation.x = Math.PI / 2;
+      ankleRing.position.y = -0.376;
+      hipPivot.add(ankleRing);
+
+      // 踝部衔接柱（伸入鞋领内部，保证大步摆动也不脱节）
+      const ankleBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.055, 14), mats.shoe);
+      ankleBridge.position.y = -0.432;
+      hipPivot.add(ankleBridge);
+
+      return hipPivot;
+    }
+
+    const leftLeg = createLeg(-1);
+    const rightLeg = createLeg(1);
+    pantsGroup.add(leftLeg, rightLeg);
+
+    group.add(pantsGroup);
+
+    return { group, skirtGroup, pantsGroup, leftLeg, rightLeg };
+  }
+
+  /**
+   * 组件 6：鞋履（深炭棕哑光圆头防滑厨师鞋，以脚踝枢轴 y=0.10 为中心随小腿精确联动）
+   */
+  function buildFootwear(THREE, mats) {
+    const group = new THREE.Group();
+    group.name = 'footwear';
+
+    function createShoe(side) {
+      const shoeGroup = new THREE.Group();
+      // 原点设于踝关节位置 (y = 0.10)，静止时鞋底稳贴 y = 0
+      shoeGroup.position.set(side * 0.112, 0.10, 0.0);
+
+      // 鞋底（局部 y = -0.10 .. -0.078）
+      const soleFront = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.070, 0.022, 18), mats.shoeSole);
+      soleFront.scale.set(0.95, 1.0, 1.38);
+      soleFront.position.set(0, -0.089, 0.030);
+      shoeGroup.add(soleFront);
+
+      // 圆润鞋帮鞋面
+      const upper = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 14), mats.shoe);
+      upper.scale.set(0.94, 0.82, 1.42);
+      upper.position.set(0, -0.052, 0.030);
+      shoeGroup.add(upper);
+
+      // 加高鞋口收边（局部 y = -0.030 .. +0.022，与裤脚自然衔接）
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.063, 0.052, 16), mats.shoe);
+      collar.position.set(0, -0.004, 0.002);
+      shoeGroup.add(collar);
+
+      return shoeGroup;
+    }
+
+    const leftShoe = createShoe(-1);
+    const rightShoe = createShoe(1);
+    group.add(leftShoe, rightShoe);
+
+    return { group, leftShoe, rightShoe };
+  }
+
+  /**
+   * 公共工厂函数：构建并返回完整中式厨师 3D 角色对象。
+   * 可被独立展示页面和总目录场景统一调用。
+   */
+  function create(THREE, options) {
+    if (!THREE) {
+      throw new Error('ChineseChefAvatar.create(THREE, options) requires a valid THREE instance.');
+    }
+    const opts = Object.assign(
+      {
+        scale: 1.0,
+        castShadow: true,
+        receiveShadow: true,
+        pose: 'idle',
+        expression: 'smile'
+      },
+      options || {}
+    );
+
+    const textures = createProceduralTextures(THREE);
+    const materials = createMaterials(THREE, textures);
+
+    const root = new THREE.Group();
+    root.name = 'ChineseChefAvatar';
+    root.scale.setScalar(opts.scale);
+
+    // 骨骼/动画层级节点
+    const bodyPivot = new THREE.Group();
+    bodyPivot.name = 'bodyPivot';
+    root.add(bodyPivot);
+
+    // 头部总枢轴（置于立领根部，颈部与面颊下颌一体连续成型，摆头不露缝）
+    const headPivot = new THREE.Group();
+    headPivot.name = 'headPivot';
+    headPivot.position.set(0, 1.105, 0.002);
+    bodyPivot.add(headPivot);
+
+    const headMount = new THREE.Group();
+    headMount.name = 'headMount';
+    headMount.position.set(0, 0.210, 0.002);
+    headPivot.add(headMount);
+
+    // 构建 6 大独立组件
+    const headComp = buildHeadAndFace(THREE, materials);
+    const hairHatComp = buildHairAndHat(THREE, materials);
+    const earringsComp = buildEarrings(THREE, materials);
+    const topComp = buildTopClothes(THREE, materials);
+    const bottomComp = buildBottomWear(THREE, materials);
+    const footwearComp = buildFootwear(THREE, materials);
+
+    headMount.add(headComp.group);
+    headMount.add(hairHatComp.group);
+    headMount.add(earringsComp.group);
+
+    bodyPivot.add(topComp.group);
+    bodyPivot.add(bottomComp.group);
+    bodyPivot.add(footwearComp.group);
+
+    // 精确同步鞋子踝关节位置到小腿末端（保留 footwear 独立组的同时彻底杜绝行走脱节）
+    const HIP_Y = 0.54;
+    const ANKLE_LEN = 0.44;
+    function syncShoeToLeg(shoe, side, legRotX, toePush) {
+      shoe.position.set(
+        side * 0.112,
+        HIP_Y - ANKLE_LEN * Math.cos(legRotX),
+        -ANKLE_LEN * Math.sin(legRotX)
+      );
+      shoe.rotation.x = legRotX * 0.78 + (toePush || 0);
+    }
+
+    const components = {
+      headAndFace: headComp.group,
+      hairAndHat: hairHatComp.group,
+      hair: hairHatComp.hairGroup,
+      chefHat: hairHatComp.hatGroup,
+      earrings: earringsComp.group,
+      topClothes: topComp.group,
+      bottomWear: bottomComp.group,
+      skirt: bottomComp.skirtGroup,
+      pants: bottomComp.pantsGroup,
+      footwear: footwearComp.group
+    };
+
+    enableShadows(root, opts.castShadow, opts.receiveShadow);
+
+    const rig = {
+      bodyPivot,
+      headPivot,
+      leftArm: topComp.leftArm,
+      rightArm: topComp.rightArm,
+      leftLeg: bottomComp.leftLeg,
+      rightLeg: bottomComp.rightLeg,
+      leftShoe: footwearComp.leftShoe,
+      rightShoe: footwearComp.rightShoe,
+      eyelids: headComp.eyelids,
+      lowerLids: headComp.lowerLids,
+      brows: headComp.brows,
+      leftDrop: earringsComp.leftDrop,
+      rightDrop: earringsComp.rightDrop,
+      skirt: bottomComp.skirtGroup,
+      chefHat: hairHatComp.hatGroup
+    };
+
+    const internalState = {
+      pose: opts.pose,
+      expression: opts.expression,
+      baseUpperLid: -0.54,
+      blinkTimer: 2.2,
+      blinkAmount: 0,
+      walkPhase: 0
+    };
+
+    function setComponentVisibility(key, visible) {
+      if (components[key]) {
+        components[key].visible = !!visible;
+        return true;
+      }
+      return false;
+    }
+
+    function setPose(pose) {
+      internalState.pose = pose || 'idle';
+    }
+
+    function setExpression(expr) {
+      internalState.expression = expr || 'smile';
+      const isSurprised = expr === 'surprised';
+
+      headComp.upperLip.visible = !isSurprised;
+      headComp.lowerLip.visible = !isSurprised;
+      headComp.surprisedMouth.visible = isSurprised;
+
+      internalState.baseUpperLid = isSurprised ? -0.70 : (expr === 'focused' ? -0.50 : -0.54);
+      const lowerLidRot = isSurprised ? 0.64 : (expr === 'happy' ? 0.53 : (expr === 'focused' ? 0.54 : 0.56));
+      rig.lowerLids.forEach((lid) => {
+        lid.rotation.x = lowerLidRot;
+      });
+      rig.brows.forEach((brow) => {
+        const side = brow.userData.side || 1;
+        if (isSurprised) {
+          brow.position.set(0, 0.0070, -0.0012);
+          brow.rotation.z = side * 0.048;
+        } else if (expr === 'happy') {
+          brow.position.set(0, 0.0022, -0.0004);
+          brow.rotation.z = side * 0.018;
+        } else if (expr === 'focused') {
+          brow.position.set(side * -0.0012, -0.0018, 0.0003);
+          brow.rotation.z = -side * 0.026;
+        } else {
+          brow.position.set(0, 0, 0);
+          brow.rotation.z = 0;
+        }
+      });
+
+      if (isSurprised) {
+        headComp.mouthGroup.scale.set(1.0, 1.0, 1.0);
+        headComp.lipCrease.visible = false;
+        headComp.mouthInterior.visible = false;
+        headComp.teethArc.visible = false;
+      } else if (expr === 'happy') {
+        headComp.mouthGroup.scale.set(1.04, 1.04, 1.0);
+        headComp.upperLip.position.set(0, 0, 0);
+        headComp.lowerLip.position.set(0, -0.0052, 0);
+        headComp.lipCrease.visible = false;
+        headComp.mouthInterior.visible = true;
+        headComp.mouthInterior.scale.set(1.0, 1.0, 1.0);
+        headComp.teethArc.visible = true;
+        headComp.teethArc.scale.set(1.0, 1.0, 1.0);
+      } else if (expr === 'focused') {
+        headComp.mouthGroup.scale.set(0.92, 0.88, 1.0);
+        headComp.upperLip.position.set(0, 0, 0);
+        headComp.lowerLip.position.set(0, 0.0028, 0);
+        headComp.lipCrease.visible = true;
+        headComp.mouthInterior.visible = false;
+        headComp.teethArc.visible = false;
+      } else {
+        // 默认微笑：自然舒展微张露齿微笑，比例自然饱满且绝无凸起
+        headComp.mouthGroup.scale.set(1.0, 1.0, 1.0);
+        headComp.upperLip.position.set(0, 0, 0);
+        headComp.lowerLip.position.set(0, -0.0018, 0);
+        headComp.lipCrease.visible = false;
+        headComp.mouthInterior.visible = true;
+        headComp.mouthInterior.scale.set(1.0, 0.56, 1.0);
+        headComp.teethArc.visible = true;
+        headComp.teethArc.scale.set(1.0, 0.72, 1.0);
+      }
+    }
+
+    setExpression(opts.expression);
+
+    function update(dt, elapsed, state) {
+      const s = state || {};
+      const delta = Math.min(dt || 0.016, 0.05);
+      const t = elapsed || 0;
+      const isRunning = !!s.isRunning || internalState.pose === 'run';
+      const isMoving = !isRunning && (!!s.isMoving || internalState.pose === 'walk');
+      const moveSpeed = typeof s.speedFactor === 'number' ? s.speedFactor : 1.0;
+
+      // 自然眨眼周期（兼容惊讶大眼基准开度）
+      internalState.blinkTimer -= delta;
+      if (internalState.blinkTimer <= 0) {
+        if (internalState.blinkTimer > -0.14) {
+          const p = (-internalState.blinkTimer) / 0.14;
+          internalState.blinkAmount = Math.sin(p * Math.PI);
+        } else {
+          internalState.blinkAmount = 0;
+          internalState.blinkTimer = 2.6 + ((Math.sin(t * 7.3) + 1) * 1.4);
+        }
+      }
+      const lidRot = internalState.baseUpperLid + internalState.blinkAmount * (0.48 - internalState.baseUpperLid);
+      rig.eyelids.forEach((lid) => {
+        lid.rotation.x = lidRot;
+      });
+
+      if (isRunning) {
+        // 活力奔跑姿态：身体前倾、屈肘有力摆臂、大步幅同步锁踝、帽与耳饰动感随动
+        internalState.walkPhase += delta * (12.6 * moveSpeed);
+        const w = internalState.walkPhase;
+        const swing = Math.sin(w);
+
+        rig.bodyPivot.position.y = 0.014 + Math.pow(Math.abs(Math.sin(w)), 1.3) * 0.038;
+        rig.bodyPivot.rotation.x = 0.14;
+        rig.bodyPivot.rotation.y = swing * 0.08;
+        rig.headPivot.rotation.x = -0.09 + Math.sin(w * 2) * 0.025;
+        rig.headPivot.rotation.y = -swing * 0.05;
+        rig.headPivot.rotation.z = 0;
+
+        const leftLegAngle = -swing * 0.54;
+        const rightLegAngle = swing * 0.54;
+        rig.leftLeg.rotation.x = leftLegAngle;
+        rig.rightLeg.rotation.x = rightLegAngle;
+        syncShoeToLeg(rig.leftShoe, -1, leftLegAngle, Math.max(0, leftLegAngle) * 0.18);
+        syncShoeToLeg(rig.rightShoe, 1, rightLegAngle, Math.max(0, rightLegAngle) * 0.18);
+
+        rig.leftArm.shoulderPivot.rotation.x = -0.14 + swing * 0.68;
+        rig.rightArm.shoulderPivot.rotation.x = -0.14 - swing * 0.68;
+        rig.leftArm.shoulderPivot.rotation.z = -0.32;
+        rig.rightArm.shoulderPivot.rotation.z = 0.32;
+        rig.leftArm.elbowPivot.rotation.x = -1.16 - Math.max(0, -swing) * 0.28;
+        rig.rightArm.elbowPivot.rotation.x = -1.16 - Math.max(0, swing) * 0.28;
+
+        // 围裙以腰际 y=0.728 为枢轴随步态微摆，腰围完全贴合不露底裤
+        rig.skirt.rotation.z = swing * 0.024;
+        rig.skirt.rotation.x = Math.abs(swing) * 0.022;
+        rig.chefHat.rotation.x = -0.14 - Math.sin(w * 2) * 0.03;
+        rig.leftDrop.rotation.z = swing * 0.28;
+        rig.rightDrop.rotation.z = swing * 0.28;
+      } else if (isMoving) {
+        internalState.walkPhase += delta * (7.2 * moveSpeed);
+        const w = internalState.walkPhase;
+        const swing = Math.sin(w);
+
+        rig.bodyPivot.position.y = Math.abs(Math.sin(w)) * 0.012;
+        rig.bodyPivot.rotation.x *= 0.82;
+        rig.bodyPivot.rotation.y *= 0.82;
+        rig.headPivot.rotation.y = Math.sin(w * 0.5) * 0.04;
+        rig.headPivot.rotation.x = 0.03 + Math.sin(w * 2) * 0.015;
+        rig.headPivot.rotation.z *= 0.82;
+
+        // 对侧协调步态：左腿向前(-X旋转)时右臂向前，鞋踝位置精确锁定在小腿末端
+        const leftLegAngle = -swing * 0.34;
+        const rightLegAngle = swing * 0.34;
+        rig.leftLeg.rotation.x = leftLegAngle;
+        rig.rightLeg.rotation.x = rightLegAngle;
+        syncShoeToLeg(rig.leftShoe, -1, leftLegAngle);
+        syncShoeToLeg(rig.rightShoe, 1, rightLegAngle);
+
+        rig.leftArm.shoulderPivot.rotation.x = -0.06 + swing * 0.32;
+        rig.rightArm.shoulderPivot.rotation.x = -0.06 - swing * 0.32;
+        rig.leftArm.shoulderPivot.rotation.z = -0.44;
+        rig.rightArm.shoulderPivot.rotation.z = 0.44;
+        rig.leftArm.elbowPivot.rotation.x = -0.24 - Math.max(0, -swing) * 0.18;
+        rig.rightArm.elbowPivot.rotation.x = -0.24 - Math.max(0, swing) * 0.18;
+
+        rig.skirt.rotation.z = swing * 0.015;
+        rig.skirt.rotation.x *= 0.82;
+        rig.chefHat.rotation.x += (-0.14 - rig.chefHat.rotation.x) * 0.2;
+        rig.leftDrop.rotation.z = swing * 0.16;
+        rig.rightDrop.rotation.z = swing * 0.16;
+      } else if (internalState.pose === 'greet') {
+        const wave = Math.sin(t * 4.6);
+        rig.bodyPivot.position.y = Math.sin(t * 2.1) * 0.008;
+        rig.bodyPivot.rotation.x *= 0.82;
+        rig.bodyPivot.rotation.y *= 0.82;
+        rig.headPivot.rotation.y = Math.sin(t * 1.4) * 0.06;
+        rig.headPivot.rotation.x = -0.02;
+        rig.headPivot.rotation.z = 0.035;
+
+        rig.leftLeg.rotation.x *= 0.85;
+        rig.rightLeg.rotation.x *= 0.85;
+        syncShoeToLeg(rig.leftShoe, -1, rig.leftLeg.rotation.x);
+        syncShoeToLeg(rig.rightShoe, 1, rig.rightLeg.rotation.x);
+
+        // 右手抬起热情挥手迎客
+        rig.rightArm.shoulderPivot.rotation.z = 1.92 + wave * 0.16;
+        rig.rightArm.shoulderPivot.rotation.x = -0.35;
+        rig.rightArm.elbowPivot.rotation.x = -0.55 - wave * 0.18;
+
+        rig.leftArm.shoulderPivot.rotation.z = -0.42;
+        rig.leftArm.shoulderPivot.rotation.x = -0.06 + Math.sin(t * 1.8) * 0.02;
+        rig.leftArm.elbowPivot.rotation.x = -0.18;
+
+        rig.skirt.rotation.z *= 0.85;
+        rig.skirt.rotation.x *= 0.85;
+        rig.chefHat.rotation.x += (-0.14 - rig.chefHat.rotation.x) * 0.2;
+        rig.leftDrop.rotation.z = Math.sin(t * 2.2) * 0.04;
+        rig.rightDrop.rotation.z = Math.sin(t * 2.2) * 0.04;
+      } else {
+        // 自然站立呼吸待机
+        const breathe = Math.sin(t * 1.9);
+        rig.bodyPivot.position.y = breathe * 0.007;
+        rig.bodyPivot.rotation.x *= 0.82;
+        rig.bodyPivot.rotation.y *= 0.82;
+        rig.headPivot.rotation.y = Math.sin(t * 0.7) * 0.045;
+        rig.headPivot.rotation.x = Math.sin(t * 1.1) * 0.018;
+        rig.headPivot.rotation.z = Math.sin(t * 0.55) * 0.016;
+
+        rig.leftLeg.rotation.x *= 0.82;
+        rig.rightLeg.rotation.x *= 0.82;
+        syncShoeToLeg(rig.leftShoe, -1, rig.leftLeg.rotation.x);
+        syncShoeToLeg(rig.rightShoe, 1, rig.rightLeg.rotation.x);
+
+        rig.leftArm.shoulderPivot.rotation.z = -0.44 - breathe * 0.018;
+        rig.rightArm.shoulderPivot.rotation.z = 0.44 + breathe * 0.018;
+        rig.leftArm.shoulderPivot.rotation.x = -0.06;
+        rig.rightArm.shoulderPivot.rotation.x = -0.06;
+        rig.leftArm.elbowPivot.rotation.x = -0.18;
+        rig.rightArm.elbowPivot.rotation.x = -0.18;
+
+        rig.skirt.rotation.z *= 0.85;
+        rig.skirt.rotation.x *= 0.85;
+        rig.chefHat.rotation.x += (-0.14 - rig.chefHat.rotation.x) * 0.2;
+        rig.leftDrop.rotation.z = Math.sin(t * 1.6) * 0.035;
+        rig.rightDrop.rotation.z = Math.sin(t * 1.6 + 0.4) * 0.035;
+      }
+    }
+
+    function dispose() {
+      root.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+      });
+      Object.values(materials).forEach((m) => m.dispose());
+      Object.values(textures).forEach((tx) => tx.dispose());
+    }
+
+    return {
+      id: 'chinese-chef',
+      root,
+      rig,
+      components,
+      textures,
+      materials,
+      setComponentVisibility,
+      setPose,
+      setExpression,
+      update,
+      dispose
+    };
+  }
+
+  const api = {
+    id: 'chinese-chef',
+    version: '1.0.0',
+    create
+  };
+
+  globalScope.ChineseChefAvatar = api;
+  globalScope.AVATAR_REGISTRY = globalScope.AVATAR_REGISTRY || {};
+  globalScope.AVATAR_REGISTRY['chinese-chef'] = api;
+})(window);
+/* === AVATAR_FACTORY_END === */
+  </script>
+
+  <script>
+    (function () {
+      if (!window.parent || window.parent === window) return;
+      function postFactorySource(targetWin) {
+        var el = document.getElementById('chinese-chef-avatar-factory');
+        if (!el) return;
+        try {
+          (targetWin || window.parent).postMessage({
+            type: 'AVATAR_FACTORY_SOURCE',
+            id: 'chinese-chef',
+            globalName: 'ChineseChefAvatar',
+            code: el.textContent
+          }, '*');
+        } catch (_) {}
+      }
+      postFactorySource(window.parent);
+      window.addEventListener('message', function (ev) {
+        var d = ev && ev.data;
+        if (d && d.type === 'REQUEST_AVATAR_FACTORY' && (!d.id || d.id === 'chinese-chef')) {
+          postFactorySource(ev.source || window.parent);
+        }
+      });
+    })();
+  </script>
+
+  <!-- Three.js 0.164.1 importmap（与总目录各世界文件保持完全一致） -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const isEmbed = params.get('embed') === '1';
+
+    if (isEmbed) {
+      document.body.classList.add('embed-mode');
+      document.getElementById('loading-screen').classList.add('hidden');
+      ['hud-header', 'hud-top-right', 'inspector-panel', 'hud-bottom'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+    }
+
+    // ==================== 中英文双语字典 ====================
+    const I18N = {
+      zh: {
+        pageTitle: '中式厨师 3D 角色展示 | Chinese Chef 3D Avatar',
+        loaderTitle: '中式厨师 3D 角色加载中',
+        loaderSubtitle: '纯代码生成模型与程序化贴图 · 无外部资源依赖',
+        steps: {
+          stage: '初始化 WebGL 渲染器与摄影棚舞台...',
+          lights: '布置三维布光与柔和阴影...',
+          avatar: '生成角色头部、发型、服饰与程序化贴图...',
+          ready: '就绪！即将进入 360° 展示视图'
+        },
+        title: '中式厨师 · 3D 模块化角色',
+        subtitle: '鼠标左键拖动 360° 旋转 · 滚轮缩放 · WSAD 行走/移动',
+        apiHelp: '场景调用',
+        togglePanel: '组件面板',
+        langBtn: 'EN',
+        lblComponents: '独立组件开关',
+        comp_head: '头与面部五官',
+        comp_hair_hat: '头发与头饰',
+        comp_hair: '└ 利落黑色中发',
+        comp_hat: '└ 褶皱厨师帽',
+        comp_earrings: '耳饰',
+        comp_top: '上装（双排扣厨师服）',
+        comp_bottom: '下装（裤与围裙）',
+        comp_skirt: '└ 橙边围裙',
+        comp_pants: '└ 灰褐长裤',
+        comp_footwear: '鞋履（厨师鞋）',
+        lblPose: '动作姿态',
+        poseIdle: '站立',
+        poseWalk: '行走',
+        poseRun: '奔跑',
+        poseGreet: '迎客',
+        lblExpr: '面部表情',
+        exprSmile: '微笑',
+        exprHappy: '开心',
+        exprFocused: '专注',
+        exprSurprised: '惊讶',
+        lblLight: '舞台灯光',
+        lightStudio: '暖棚',
+        lightDay: '日光',
+        lightLantern: '夜灯',
+        modeWalk: '角色移动',
+        modeCam: '相机平移',
+        wsadDesc: 'WSAD 行走 · 按住 Shift 奔跑 · Q/E 升降 · R 复位',
+        camFront: '正面',
+        cam34: '3/4 视角',
+        camSide: '侧面',
+        camBack: '背面',
+        camFace: '面部特写',
+        autoRotate: '自动旋转',
+        reset: '重置',
+        modalTitle: '总目录场景调用本角色的方法',
+        modalClose: '关闭',
+        modalDesc1: '本文件将全部角色建模与程序化贴图封装在 window.ChineseChefAvatar（无外部资源、无 ES Import 依赖）。总目录（如 hongyadong.html、index.html）可通过任意一种方式直接调用：',
+        modalDesc2: '或者使用 fetch(\'./avatar/chinese-chef.html\') 提取工厂函数代码块（支持单页异步实例化与独立部件控制）：'
+      },
+      en: {
+        pageTitle: 'Chinese Chef 3D Avatar | Modular Viewer',
+        loaderTitle: 'Loading Chinese Chef 3D Avatar',
+        loaderSubtitle: '100% Procedural Geometry & Textures · Zero External Assets',
+        steps: {
+          stage: 'Initializing WebGL renderer & turntable stage...',
+          lights: 'Setting up studio lighting & soft shadows...',
+          avatar: 'Building modular chef geometry & procedural textures...',
+          ready: 'Ready! Entering 360° interactive view'
+        },
+        title: 'Chinese Chef · Modular 3D Avatar',
+        subtitle: 'Drag to Orbit 360° · Scroll to Zoom · WSAD Walk / Pan',
+        apiHelp: 'Scene API',
+        togglePanel: 'Inspector',
+        langBtn: '中',
+        lblComponents: 'Modular Components',
+        comp_head: 'Head & Facial Features',
+        comp_hair_hat: 'Hair & Headwear',
+        comp_hair: '└ Neat Black Medium Hair',
+        comp_hat: '└ Pleated Chef Hat',
+        comp_earrings: 'Earrings',
+        comp_top: 'Top (Double-Breasted)',
+        comp_bottom: 'Bottom (Apron & Pants)',
+        comp_skirt: '└ Orange-Hem Apron',
+        comp_pants: '└ Taupe Trousers',
+        comp_footwear: 'Footwear (Chef Shoes)',
+        lblPose: 'Pose Preset',
+        poseIdle: 'Idle',
+        poseWalk: 'Walk',
+        poseRun: 'Run',
+        poseGreet: 'Greet',
+        lblExpr: 'Expression',
+        exprSmile: 'Smile',
+        exprHappy: 'Happy',
+        exprFocused: 'Focused',
+        exprSurprised: 'Surprised',
+        lblLight: 'Stage Lighting',
+        lightStudio: 'Warm',
+        lightDay: 'Daylight',
+        lightLantern: 'Lantern',
+        modeWalk: 'Walk Avatar',
+        modeCam: 'Pan Camera',
+        wsadDesc: 'WSAD / Arrows walk · Hold Shift run · Q/E height · R reset',
+        camFront: 'Front',
+        cam34: '3/4 View',
+        camSide: 'Side',
+        camBack: 'Back',
+        camFace: 'Face Close-up',
+        autoRotate: 'Auto-Rotate',
+        reset: 'Reset',
+        modalTitle: 'How Root Scenes Invoke This Avatar',
+        modalClose: 'Close',
+        modalDesc1: 'All procedural geometry and textures are packaged in window.ChineseChefAvatar with zero external assets. Any root-directory scene (e.g. hongyadong.html, index.html) can load it directly:',
+        modalDesc2: 'Or fetch ./avatar/chinese-chef.html and evaluate the AVATAR_FACTORY block with your scene\'s THREE instance:'
+      }
+    };
+
+    let currentLang = 'zh';
+    let currentStepKey = 'stage';
+    let currentProgress = 0;
+
+    function updateProgressUI(pct, stepKey) {
+      currentProgress = pct;
+      if (stepKey) currentStepKey = stepKey;
+      const bar = document.getElementById('progress-bar');
+      const pctEl = document.getElementById('loader-pct');
+      const stepEl = document.getElementById('loader-step-text');
+      if (bar) bar.style.width = `${pct}%`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (stepEl && I18N[currentLang].steps[currentStepKey]) {
+        stepEl.textContent = I18N[currentLang].steps[currentStepKey];
+      }
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      const t = I18N[lang];
+      document.title = t.pageTitle;
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+
+      document.getElementById('loader-title').textContent = t.loaderTitle;
+      document.getElementById('loader-subtitle').textContent = t.loaderSubtitle;
+      document.getElementById('loader-step-text').textContent = t.steps[currentStepKey];
+      document.getElementById('title-text').textContent = t.title;
+      document.getElementById('subtitle-text').textContent = t.subtitle;
+      document.getElementById('btn-api-help').textContent = t.apiHelp;
+      document.getElementById('btn-toggle-panel').textContent = t.togglePanel;
+      document.getElementById('btn-lang').textContent = t.langBtn;
+
+      document.getElementById('lbl-components').textContent = t.lblComponents;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (t[key]) el.textContent = t[key];
+      });
+
+      document.getElementById('lbl-pose').textContent = t.lblPose;
+      document.getElementById('pose-idle').textContent = t.poseIdle;
+      document.getElementById('pose-walk').textContent = t.poseWalk;
+      document.getElementById('pose-run').textContent = t.poseRun;
+      document.getElementById('pose-greet').textContent = t.poseGreet;
+
+      document.getElementById('lbl-expr').textContent = t.lblExpr;
+      document.getElementById('expr-smile').textContent = t.exprSmile;
+      document.getElementById('expr-happy').textContent = t.exprHappy;
+      document.getElementById('expr-focused').textContent = t.exprFocused;
+      document.getElementById('expr-surprised').textContent = t.exprSurprised;
+
+      document.getElementById('lbl-light').textContent = t.lblLight;
+      document.getElementById('light-studio').textContent = t.lightStudio;
+      document.getElementById('light-day').textContent = t.lightDay;
+      document.getElementById('light-lantern').textContent = t.lightLantern;
+
+      document.getElementById('btn-mode-walk').textContent = t.modeWalk;
+      document.getElementById('btn-mode-cam').textContent = t.modeCam;
+      document.getElementById('wsad-desc').textContent = t.wsadDesc;
+
+      document.getElementById('cam-front').textContent = t.camFront;
+      document.getElementById('cam-34').textContent = t.cam34;
+      document.getElementById('cam-side').textContent = t.camSide;
+      document.getElementById('cam-back').textContent = t.camBack;
+      document.getElementById('cam-face').textContent = t.camFace;
+      document.getElementById('btn-autorotate').textContent = t.autoRotate;
+      document.getElementById('btn-reset').textContent = t.reset;
+
+      document.getElementById('modal-title').textContent = t.modalTitle;
+      document.getElementById('btn-close-modal').textContent = t.modalClose;
+      document.getElementById('modal-desc-1').textContent = t.modalDesc1;
+      document.getElementById('modal-desc-2').textContent = t.modalDesc2;
+    }
+
+    function nextFrame() {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+
+    /**
+     * 程序化制作木质展台转盘贴图，不依赖任何外部图片。
+     */
+    function createTurntableTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(256, 256, 18, 256, 256, 252);
+      grad.addColorStop(0, '#997a5e');
+      grad.addColorStop(0.75, '#7e6249');
+      grad.addColorStop(0.95, '#644c37');
+      grad.addColorStop(1, '#c89b5a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = 'rgba(255, 224, 176, 0.22)';
+      ctx.lineWidth = 2;
+      [110, 178, 232].forEach((r) => {
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        ctx.strokeStyle = i % 6 === 0 ? 'rgba(255, 218, 156, 0.42)' : 'rgba(255, 230, 196, 0.14)';
+        ctx.lineWidth = i % 6 === 0 ? 2.2 : 1.0;
+        ctx.beginPath();
+        ctx.moveTo(256 + Math.cos(a) * 212, 256 + Math.sin(a) * 212);
+        ctx.lineTo(256 + Math.cos(a) * 234, 256 + Math.sin(a) * 234);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    async function initViewer() {
+      applyLanguage('zh');
+      updateProgressUI(15, 'stage');
+      await nextFrame();
+
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      if (!isEmbed) {
+        scene.background = new THREE.Color(0xb8aea3);
+        scene.fog = new THREE.Fog(0xb8aea3, 8.5, 22);
+      }
+
+      const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.08, 45);
+      camera.position.set(0.55, 1.18, 2.75);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: isEmbed,
+        powerPreference: 'high-performance'
+      });
+      // 控制 DPR 上限以兼顾普通笔记本电脑流畅度
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.target.set(0, 0.92, 0);
+      controls.minDistance = 0.72;
+      controls.maxDistance = 7.0;
+      controls.maxPolarAngle = Math.PI * 0.52;
+      controls.minPolarAngle = 0.14;
+
+      updateProgressUI(42, 'lights');
+      await nextFrame();
+
+      // 摄影棚柔和展台地面（嵌合于普通笔记本 GPU 的 1024 级阴影贴图）
+      const stageGroup = new THREE.Group();
+      const turntableTex = createTurntableTexture();
+      const platformMat = new THREE.MeshStandardMaterial({
+        map: turntableTex,
+        roughness: 0.72,
+        metalness: 0.06
+      });
+      const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.52, 0.06, 48), platformMat);
+      platform.position.y = -0.03;
+      platform.receiveShadow = true;
+      stageGroup.add(platform);
+
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(14, 48),
+        new THREE.MeshStandardMaterial({ color: 0xa69c90, roughness: 0.94, metalness: 0.0 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.061;
+      ground.receiveShadow = true;
+      stageGroup.add(ground);
+
+      if (!isEmbed) {
+        scene.add(stageGroup);
+      }
+
+      // 三点式经典人物灯光
+      const hemiLight = new THREE.HemisphereLight(0xfff5ea, 0xaa9687, 1.15);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff2e0, 1.92);
+      keyLight.position.set(2.1, 3.0, 3.6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 0.5;
+      keyLight.shadow.camera.far = 12;
+      keyLight.shadow.camera.left = -2.2;
+      keyLight.shadow.camera.right = 2.2;
+      keyLight.shadow.camera.top = 2.5;
+      keyLight.shadow.camera.bottom = -1.2;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.02;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xe4ecfa, 0.86);
+      fillLight.position.set(-2.5, 1.6, 2.2);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffdfb0, 1.15);
+      rimLight.position.set(-1.4, 2.4, -2.8);
+      scene.add(rimLight);
+
+      updateProgressUI(74, 'avatar');
+      await nextFrame();
+
+      // 构建角色主体
+      const chef = window.ChineseChefAvatar.create(THREE, {
+        scale: 1.0,
+        castShadow: true,
+        receiveShadow: true
+      });
+      scene.add(chef.root);
+
+      // 对外暴露调试与测试接口
+      window.__CHEF_VIEWER__ = { scene, camera, controls, chef };
+
+      updateProgressUI(100, 'ready');
+      await nextFrame();
+
+      // 平滑隐藏加载层
+      setTimeout(() => {
+        document.getElementById('loading-screen').classList.add('hidden');
+      }, 220);
+
+      // ==================== 交互逻辑（组件、姿态、灯光、视角、WSAD） ====================
+      let wsadMode = 'walk'; // 'walk' | 'camera'
+      const pressedKeys = new Set();
+      let cameraTween = null;
+
+      function setCameraPreset(preset) {
+        const p = chef.root.position;
+        const presets = {
+          front: { pos: new THREE.Vector3(p.x, 1.06, p.z + 2.75), target: new THREE.Vector3(p.x, 0.92, p.z) },
+          threeQuarter: { pos: new THREE.Vector3(p.x + 1.15, 1.22, p.z + 2.45), target: new THREE.Vector3(p.x, 0.92, p.z) },
+          side: { pos: new THREE.Vector3(p.x + 2.65, 1.06, p.z), target: new THREE.Vector3(p.x, 0.92, p.z) },
+          back: { pos: new THREE.Vector3(p.x, 1.12, p.z - 2.75), target: new THREE.Vector3(p.x, 0.92, p.z) },
+          face: { pos: new THREE.Vector3(p.x + 0.14, 1.37, p.z + 1.02), target: new THREE.Vector3(p.x, 1.32, p.z + 0.06) }
+        };
+        const cfg = presets[preset];
+        if (!cfg) return;
+        cameraTween = {
+          startPos: camera.position.clone(),
+          endPos: cfg.pos,
+          startTarget: controls.target.clone(),
+          endTarget: cfg.target,
+          t: 0
+        };
+      }
+
+      function resetAll() {
+        chef.root.position.set(0, 0, 0);
+        chef.root.rotation.set(0, 0, 0);
+        controls.autoRotate = false;
+        document.getElementById('btn-autorotate').classList.remove('active');
+        setCameraPreset('threeQuarter');
+      }
+
+      // 组件显隐开关
+      document.querySelectorAll('#component-toggles input[type="checkbox"]').forEach((chk) => {
+        chk.addEventListener('change', (e) => {
+          const compKey = e.target.getAttribute('data-comp');
+          chef.setComponentVisibility(compKey, e.target.checked);
+        });
+      });
+
+      // 姿态按钮
+      document.querySelectorAll('[data-pose]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-pose]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          chef.setPose(btn.getAttribute('data-pose'));
+        });
+      });
+
+      // 表情按钮
+      document.querySelectorAll('[data-expr]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-expr]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          chef.setExpression(btn.getAttribute('data-expr'));
+        });
+      });
+
+      // 舞台灯光切换
+      document.querySelectorAll('[data-light]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-light]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const mode = btn.getAttribute('data-light');
+          if (mode === 'day') {
+            scene.background = new THREE.Color(0xc8d2dc);
+            scene.fog.color.setHex(0xc8d2dc);
+            hemiLight.intensity = 1.25;
+            keyLight.color.setHex(0xffffff);
+            keyLight.intensity = 2.2;
+            rimLight.color.setHex(0xd6ecff);
+            rimLight.intensity = 0.9;
+          } else if (mode === 'lantern') {
+            scene.background = new THREE.Color(0x282124);
+            scene.fog.color.setHex(0x282124);
+            hemiLight.intensity = 0.65;
+            keyLight.color.setHex(0xffb86b);
+            keyLight.intensity = 2.15;
+            rimLight.color.setHex(0xff8c42);
+            rimLight.intensity = 1.5;
+          } else {
+            scene.background = new THREE.Color(0xb8aea3);
+            scene.fog.color.setHex(0xb8aea3);
+            hemiLight.intensity = 1.15;
+            keyLight.color.setHex(0xfff2e0);
+            keyLight.intensity = 1.92;
+            rimLight.color.setHex(0xffdfb0);
+            rimLight.intensity = 1.15;
+          }
+        });
+      });
+
+      // 视角按钮
+      document.querySelectorAll('[data-cam]').forEach((btn) => {
+        btn.addEventListener('click', () => setCameraPreset(btn.getAttribute('data-cam')));
+      });
+
+      document.getElementById('btn-autorotate').addEventListener('click', (e) => {
+        controls.autoRotate = !controls.autoRotate;
+        controls.autoRotateSpeed = 2.2;
+        e.target.classList.toggle('active', controls.autoRotate);
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', resetAll);
+
+      // WSAD 模式切换
+      const btnModeWalk = document.getElementById('btn-mode-walk');
+      const btnModeCam = document.getElementById('btn-mode-cam');
+      btnModeWalk.addEventListener('click', () => {
+        wsadMode = 'walk';
+        btnModeWalk.classList.add('active');
+        btnModeCam.classList.remove('active');
+      });
+      btnModeCam.addEventListener('click', () => {
+        wsadMode = 'camera';
+        btnModeCam.classList.add('active');
+        btnModeWalk.classList.remove('active');
+      });
+
+      // 中英文切换
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        applyLanguage(currentLang === 'zh' ? 'en' : 'zh');
+      });
+
+      // 面板折叠
+      document.getElementById('btn-toggle-panel').addEventListener('click', (e) => {
+        const panel = document.getElementById('inspector-panel');
+        panel.classList.toggle('collapsed');
+        e.target.classList.toggle('active', !panel.classList.contains('collapsed'));
+      });
+
+      // 调用指南弹窗
+      const modal = document.getElementById('api-modal');
+      document.getElementById('btn-api-help').addEventListener('click', () => modal.classList.add('open'));
+      document.getElementById('btn-close-modal').addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('open');
+      });
+
+      // 键盘事件监听
+      function updateKeyVisual(code, isDown) {
+        const cap = document.querySelector(`.key-cap[data-key="${code}"]`);
+        if (cap) cap.classList.toggle('pressed', isDown);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        pressedKeys.add(e.code);
+        updateKeyVisual(e.code, true);
+        if (e.code === 'KeyR') resetAll();
+        if (e.code === 'Space') {
+          controls.autoRotate = !controls.autoRotate;
+          document.getElementById('btn-autorotate').classList.toggle('active', controls.autoRotate);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        pressedKeys.delete(e.code);
+        updateKeyVisual(e.code, false);
+      });
+
+      window.addEventListener('blur', () => {
+        pressedKeys.clear();
+        document.querySelectorAll('.key-cap').forEach((el) => el.classList.remove('pressed'));
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // 帧率统计与主渲染循环
+      const clock = new THREE.Clock();
+      const forwardVec = new THREE.Vector3();
+      const rightVec = new THREE.Vector3();
+      const moveVec = new THREE.Vector3();
+      let fpsFrames = 0;
+      let fpsAccum = 0;
+      const fpsBadge = document.getElementById('fps-badge');
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        fpsFrames++;
+        fpsAccum += dt;
+        if (fpsAccum >= 0.5) {
+          const fps = Math.round(fpsFrames / fpsAccum);
+          fpsBadge.textContent = `${fps} FPS`;
+          fpsFrames = 0;
+          fpsAccum = 0;
+        }
+
+        // 平滑视角过渡动画
+        if (cameraTween) {
+          cameraTween.t = Math.min(1, cameraTween.t + dt * 3.2);
+          const ease = 1 - Math.pow(1 - cameraTween.t, 3);
+          camera.position.lerpVectors(cameraTween.startPos, cameraTween.endPos, ease);
+          controls.target.lerpVectors(cameraTween.startTarget, cameraTween.endTarget, ease);
+          if (cameraTween.t >= 1) cameraTween = null;
+        }
+
+        // 处理 WSAD / 方向键输入
+        let inputZ = 0;
+        let inputX = 0;
+        let inputY = 0;
+        if (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp')) inputZ += 1;
+        if (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown')) inputZ -= 1;
+        if (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight')) inputX += 1;
+        if (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft')) inputX -= 1;
+        if (pressedKeys.has('KeyE')) inputY += 1;
+        if (pressedKeys.has('KeyQ')) inputY -= 1;
+
+        let isWalkingNow = false;
+        let isRunningNow = false;
+        const activePoseBtn = document.querySelector('[data-pose].active');
+        const currentPose = activePoseBtn ? activePoseBtn.getAttribute('data-pose') : 'idle';
+        const shiftHeld = pressedKeys.has('ShiftLeft') || pressedKeys.has('ShiftRight');
+
+        if (inputX !== 0 || inputZ !== 0 || inputY !== 0) {
+          camera.getWorldDirection(forwardVec);
+          forwardVec.y = 0;
+          if (forwardVec.lengthSq() > 1e-5) forwardVec.normalize();
+          rightVec.crossVectors(forwardVec, THREE.Object3D.DEFAULT_UP).normalize();
+
+          moveVec.set(0, 0, 0);
+          moveVec.addScaledVector(forwardVec, inputZ);
+          moveVec.addScaledVector(rightVec, inputX);
+          if (moveVec.lengthSq() > 0) moveVec.normalize();
+
+          if (wsadMode === 'walk') {
+            if (moveVec.lengthSq() > 0) {
+              isRunningNow = shiftHeld || currentPose === 'run';
+              isWalkingNow = !isRunningNow;
+              const speed = (isRunningNow ? 2.85 : 1.65) * dt;
+              const nextX = THREE.MathUtils.clamp(chef.root.position.x + moveVec.x * speed, -4.5, 4.5);
+              const nextZ = THREE.MathUtils.clamp(chef.root.position.z + moveVec.z * speed, -4.5, 4.5);
+              const dx = nextX - chef.root.position.x;
+              const dz = nextZ - chef.root.position.z;
+              chef.root.position.set(nextX, 0, nextZ);
+
+              // 平滑转向移动方向
+              const targetAngle = Math.atan2(moveVec.x, moveVec.z);
+              let angleDiff = targetAngle - chef.root.rotation.y;
+              while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+              while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+              chef.root.rotation.y += angleDiff * Math.min(1, dt * 10);
+
+              // 相机与目标点柔和随行
+              camera.position.x += dx;
+              camera.position.z += dz;
+              controls.target.x += dx;
+              controls.target.z += dz;
+            }
+          } else {
+            const panSpeed = 1.9 * dt;
+            camera.position.addScaledVector(moveVec, panSpeed);
+            controls.target.addScaledVector(moveVec, panSpeed);
+            camera.position.y = THREE.MathUtils.clamp(camera.position.y + inputY * panSpeed, 0.2, 4.5);
+            controls.target.y = THREE.MathUtils.clamp(controls.target.y + inputY * panSpeed, 0.1, 2.5);
+          }
+        }
+
+        chef.update(dt, elapsed, { isMoving: isWalkingNow, isRunning: isRunningNow });
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    initViewer();
+  </script>
+</body>
+</html>

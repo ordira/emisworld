@@ -1,0 +1,431 @@
+/* ==========================================================================
+   Theme: Neo Console · 未来主机
+   A sci-fi game-console HUD: deep navy glass, neon cyan lines, corner
+   brackets, chamfered buttons, segmented bars, hex gear slots, scanlines.
+   Fonts: Orbitron (titles & numbers) + Exo 2 (text); ZH uses system sans.
+   ========================================================================== */
+
+:root[data-ui-theme="console"] {
+  /* ---- palette ---- */
+  --cs-bg: #050a17;
+  --cs-cyan: #2fe6ff;
+  --cs-cyan-dim: rgba(47, 230, 255, 0.32);
+  --cs-blue: #2d7dff;
+  --cs-magenta: #ff3fa4;
+  --cs-lime: #7dff7a;
+  --cs-amber: #ffbf3c;
+  --cs-red: #ff4d63;
+  --cs-violet: #a07bff;
+  --cs-text: #e6f6ff;
+  --cs-dim: #8fb4cc;
+  --cs-edge: rgba(47, 230, 255, 0.55);
+  --cs-chamfer: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  --cs-hex: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  --cs-brackets:
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) top left / 18px 2px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) top left / 2px 18px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) top right / 18px 2px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) top right / 2px 18px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) bottom left / 18px 2px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) bottom left / 2px 18px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) bottom right / 18px 2px,
+    linear-gradient(var(--cs-cyan), var(--cs-cyan)) bottom right / 2px 18px;
+  --cs-grid:
+    linear-gradient(rgba(47, 230, 255, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(47, 230, 255, 0.05) 1px, transparent 1px) 0 0 / 32px 32px;
+
+  /* ---- typography ---- */
+  --ui-font: "Exo 2", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --ui-font-display: "Orbitron", "Exo 2", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-font-num: "Orbitron", "Exo 2", "PingFang SC", monospace;
+  --ui-font-btn: "Exo 2", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-fs: 14.5px;
+  --ui-title-size: 21px;
+  --ui-title-weight: 800;
+  --ui-title-color: #e6fbff;
+  --ui-title-transform: uppercase;
+  --ui-title-letter: 0.08em;
+  --ui-btn-transform: uppercase;
+  --ui-btn-letter: 0.06em;
+  --ui-btn-weight: 700;
+  --ui-btn-fs: 12.5px;
+
+  /* ---- page ---- */
+  --ui-page-bg:
+    radial-gradient(ellipse 70% 50% at 50% -10%, rgba(47, 230, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, rgba(255, 63, 164, 0.12), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 0% 80%, rgba(45, 125, 255, 0.14), transparent 70%),
+    var(--cs-grid),
+    var(--cs-bg);
+  --ui-text: var(--cs-text);
+  --ui-text-soft: var(--cs-dim);
+  --ui-text-faint: #6f90aa;
+
+  /* ---- surfaces: glass panels ---- */
+  --ui-panel-bg: linear-gradient(180deg, rgba(14, 32, 64, 0.86), rgba(7, 18, 40, 0.88));
+  --ui-panel-border: rgba(47, 230, 255, 0.26);
+  --ui-panel-bw: 1px;
+  --ui-panel-radius: 4px;
+  --ui-panel-shadow: 0 0 0 1px rgba(47, 230, 255, 0.05), 0 16px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --ui-panel-pad: 18px;
+  --ui-topbar-bg: linear-gradient(90deg, rgba(47, 230, 255, 0.12), rgba(10, 24, 50, 0.9) 40%, rgba(10, 24, 50, 0.9));
+  --ui-card-bg: linear-gradient(160deg, rgba(18, 40, 78, 0.78), rgba(9, 22, 46, 0.84));
+  --ui-card-border: rgba(47, 230, 255, 0.2);
+  --ui-card-bw: 1px;
+  --ui-card-radius: 3px;
+  --ui-card-shadow: none;
+  --ui-card-hover-shadow: 0 0 0 1px rgba(47, 230, 255, 0.55), 0 0 22px rgba(47, 230, 255, 0.2);
+  --ui-icon-bg: radial-gradient(circle at 50% 40%, rgba(47, 230, 255, 0.24), rgba(10, 26, 52, 0.92) 72%);
+  --ui-icon-radius: 3px;
+  --ui-inset-bg: rgba(47, 230, 255, 0.05);
+  --ui-divider: rgba(47, 230, 255, 0.2);
+
+  /* ---- buttons: chamfered ---- */
+  --ui-btn-bg: rgba(47, 230, 255, 0.08);
+  --ui-btn-hover-bg: rgba(47, 230, 255, 0.2);
+  --ui-btn-text: #bff6ff;
+  --ui-btn-border: rgba(47, 230, 255, 0.5);
+  --ui-btn-bw: 1px;
+  --ui-btn-radius: 0;
+  --ui-btn-shadow: inset 0 0 14px rgba(47, 230, 255, 0.12);
+  --ui-btn-pad: 8px 15px;
+  --ui-primary-bg: linear-gradient(90deg, #22d3ff, #2d7dff);
+  --ui-primary-solid: var(--cs-cyan);
+  --ui-primary-text: #021022;
+  --ui-primary-border: transparent;
+  --ui-primary-shadow: inset 0 0 12px rgba(255, 255, 255, 0.28);
+  --ui-warm-bg: linear-gradient(90deg, #ff3fa4, #ff7a45);
+  --ui-warm-solid: var(--cs-magenta);
+  --ui-warm-text: #ffffff;
+  --ui-warm-border: transparent;
+  --ui-relic-bg: linear-gradient(90deg, #7c4dff, #c06bff);
+  --ui-relic-text: #ffffff;
+  --ui-relic-border: transparent;
+  --ui-danger-bg: rgba(255, 77, 99, 0.12);
+  --ui-danger-text: #ff8a98;
+  --ui-danger-border: rgba(255, 77, 99, 0.6);
+
+  /* ---- status ---- */
+  --ui-good: var(--cs-lime);
+  --ui-good-soft: rgba(125, 255, 122, 0.12);
+  --ui-good-card-bg: linear-gradient(160deg, rgba(16, 64, 54, 0.82), rgba(8, 30, 30, 0.88));
+  --ui-bad: #ff5a6e;
+  --ui-bad-soft: rgba(255, 77, 99, 0.14);
+  --ui-relic: var(--cs-violet);
+  --ui-relic-soft: rgba(160, 123, 255, 0.16);
+  --ui-relic-ink: #cdb8ff;
+  --ui-relic-card-bg: linear-gradient(160deg, rgba(44, 28, 88, 0.8), rgba(16, 12, 40, 0.88));
+  --ui-gold: var(--cs-amber);
+  --ui-gold-soft: rgba(255, 191, 60, 0.14);
+  --ui-gold-ink: #ffd27a;
+  --ui-hp: var(--cs-red);
+  --ui-hp-soft: rgba(255, 77, 99, 0.14);
+  --ui-hp-ink: #ff95a2;
+  --ui-mp: #2fa8ff;
+  --ui-mp-soft: rgba(47, 168, 255, 0.14);
+  --ui-mp-ink: #93d3ff;
+  --ui-xp: var(--cs-amber);
+
+  /* ---- tabs ---- */
+  --ui-tab-bg: rgba(47, 230, 255, 0.05);
+  --ui-tab-hover-bg: rgba(47, 230, 255, 0.14);
+  --ui-tab-text: #8fdcef;
+  --ui-tab-border: rgba(47, 230, 255, 0.32);
+  --ui-tab-bw: 1px;
+  --ui-tab-radius: 0;
+  --ui-tab-active-bg: linear-gradient(90deg, #2fe6ff, #6fb6ff);
+  --ui-tab-active-text: #021022;
+  --ui-tab-active-border: transparent;
+  --ui-tab-active-shadow: inset 0 0 12px rgba(255, 255, 255, 0.3);
+  --ui-tabs-gap: 6px;
+
+  /* ---- chips ---- */
+  --ui-chip-bg: rgba(47, 230, 255, 0.1);
+  --ui-chip-text: #a8f1ff;
+  --ui-chip-border: rgba(47, 230, 255, 0.28);
+  --ui-chip-bw: 1px;
+  --ui-chip-radius: 2px;
+
+  /* ---- bars: segmented ---- */
+  --ui-bar-h: 11px;
+  --ui-bar-radius: 1px;
+  --ui-bar-track: rgba(255, 255, 255, 0.05);
+  --ui-bar-border: rgba(47, 230, 255, 0.25);
+  --ui-bar-bw: 1px;
+  --ui-bar-hp: repeating-linear-gradient(90deg, #ff4d63 0 7px, transparent 7px 9px);
+  --ui-bar-mp: repeating-linear-gradient(90deg, #2fa8ff 0 7px, transparent 7px 9px);
+  --ui-bar-xp: repeating-linear-gradient(90deg, #ffbf3c 0 7px, transparent 7px 9px);
+
+  /* ---- inputs / overlays ---- */
+  --ui-input-bg: rgba(4, 12, 28, 0.85);
+  --ui-input-border: rgba(47, 230, 255, 0.4);
+  --ui-input-bw: 1px;
+  --ui-input-radius: 2px;
+  --ui-focus: var(--cs-magenta);
+  --ui-overlay: rgba(2, 6, 16, 0.74);
+  --ui-modal-bg: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(47, 230, 255, 0.1), transparent 70%), linear-gradient(180deg, rgba(10, 24, 50, 0.97), rgba(5, 12, 28, 0.98));
+  --ui-modal-border: rgba(47, 230, 255, 0.45);
+  --ui-modal-bw: 1px;
+  --ui-modal-radius: 4px;
+  --ui-pop-bg: #0a1530;
+  --ui-tooltip-bg: rgba(6, 16, 36, 0.96);
+  --ui-tooltip-text: var(--cs-text);
+  --ui-tooltip-border: rgba(47, 230, 255, 0.6);
+  --ui-tooltip-radius: 2px;
+  --ui-toast-bg: rgba(6, 16, 36, 0.96);
+  --ui-toast-text: var(--cs-text);
+  --ui-toast-radius: 2px;
+  --ui-toast-border: 1px solid rgba(47, 230, 255, 0.55);
+  --ui-sheet-head-bg: linear-gradient(90deg, rgba(47, 230, 255, 0.16), transparent 65%);
+  --ui-sheet-head-border: 1px solid rgba(47, 230, 255, 0.3);
+  --ui-sheet-sub-color: #8fb4cc;
+  --gm-price-color: var(--cs-amber);
+
+  /* ---- 3D stage: holo room ---- */
+  --ui-stage-bg:
+    radial-gradient(ellipse 46% 36% at 50% 48%, rgba(47, 230, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 80% 50% at 50% 115%, rgba(255, 63, 164, 0.22), transparent 62%),
+    linear-gradient(180deg, #071226 0%, #050b19 60%, #03060f 100%);
+  --ui-stage-divider: 1px solid rgba(47, 230, 255, 0.35);
+  --ui-stage-pedestal: #0a2142;
+  --ui-stage-ring: #2fe6ff;
+  --ui-stage-hud-bg: rgba(6, 16, 36, 0.8);
+  --ui-stage-hud-text: #dff8ff;
+  --ui-stage-hud-border: rgba(47, 230, 255, 0.4);
+  --ui-stage-hud-bw: 1px;
+  --ui-stage-hud-radius: 2px;
+  --ui-stage-hud-shadow: 0 0 16px rgba(47, 230, 255, 0.14);
+  --ui-stage-hud-active-bg: var(--cs-cyan);
+  --ui-stage-hud-active-text: #021022;
+  --ui-slot-bg: rgba(47, 230, 255, 0.42);
+  --ui-slot-border: transparent;
+  --ui-slot-bw: 0px;
+  --ui-slot-radius: 0;
+  --ui-slot-shadow: none;
+  --ui-slot-lit-bg: var(--cs-cyan);
+  --ui-slot-lit-border: transparent;
+  --ui-slot-lit-shadow: none;
+  --ui-slot-set-bg: var(--cs-violet);
+  --ui-slot-set-border: transparent;
+  --ui-slot-set-shadow: none;
+
+  /* ---- refine altar: holo projector ---- */
+  --ui-altar-bg:
+    radial-gradient(circle at 50% 42%, rgba(47, 230, 255, 0.2), transparent 60%),
+    linear-gradient(rgba(47, 230, 255, 0.06) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(90deg, rgba(47, 230, 255, 0.06) 1px, transparent 1px) 0 0 / 20px 20px,
+    #060f22;
+  --ui-altar-text: var(--cs-text);
+  --ui-altar-soft: var(--cs-dim);
+  --ui-altar-border: rgba(47, 230, 255, 0.45);
+  --ui-altar-radius: 4px;
+  --ui-altar-orbit: rgba(47, 230, 255, 0.45);
+  --ui-altar-pent: rgba(255, 63, 164, 0.5);
+  --ui-altar-star: var(--cs-cyan);
+  --ui-altar-star-fill: rgba(47, 230, 255, 0.08);
+  --ui-altar-node-bg: rgba(6, 16, 36, 0.95);
+  --ui-altar-node-have-bg: rgba(14, 60, 58, 0.95);
+  --ui-altar-node-line: rgba(47, 230, 255, 0.35);
+  --ui-altar-ok: var(--cs-lime);
+  --ui-altar-miss: #ff6b7d;
+  --ui-altar-glow: var(--cs-cyan);
+
+  --bp-lv-radius: 0;
+  --bp-lv-border: 0 solid transparent;
+  --ui-habits-bg: transparent;
+}
+
+/* ----------------------------- scanlines ------------------------------ */
+:root[data-ui-theme="console"] .ui-page::after,
+:root[data-ui-theme="console"] .ui-modal-card::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px);
+}
+:root[data-ui-theme="console"] .ui-modal-card::after { position: absolute; z-index: 6; }
+
+/* -------------------------- corner brackets --------------------------- */
+:root[data-ui-theme="console"] .ui-panel::before,
+:root[data-ui-theme="console"] .ui-topbar::before,
+:root[data-ui-theme="console"] .ui-modal-card::before,
+:root[data-ui-theme="console"] .eq-altar::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--cs-brackets);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 4px rgba(47, 230, 255, 0.7));
+}
+:root[data-ui-theme="console"] .ui-modal-card::before { inset: 0; }
+:root[data-ui-theme="console"] .ui-topbar::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--cs-cyan), transparent);
+  box-shadow: 0 0 12px var(--cs-cyan);
+}
+:root[data-ui-theme="console"] .ui-title { text-shadow: 0 0 14px rgba(47, 230, 255, 0.6); }
+:root[data-ui-theme="console"] .ui-h,
+:root[data-ui-theme="console"] .ui-acc-title { font-size: 13.5px; color: #c9f6ff; }
+:root[data-ui-theme="console"] .ui-h::before {
+  content: '';
+  width: 4px;
+  height: 14px;
+  background: var(--cs-cyan);
+  box-shadow: 0 0 8px var(--cs-cyan);
+}
+
+/* --------------------------- chamfered controls ----------------------- */
+:root[data-ui-theme="console"] .ui-btn,
+:root[data-ui-theme="console"] .ui-tab,
+:root[data-ui-theme="console"] .ui-chip.is-lg,
+:root[data-ui-theme="console"] .eq-pose,
+:root[data-ui-theme="console"] .rpg-action-btn { clip-path: var(--cs-chamfer); }
+:root[data-ui-theme="console"] .ui-btn::after,
+:root[data-ui-theme="console"] .ui-tab::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent 6.3px, var(--cs-edge) 6.3px 7.8px, transparent 7.8px) top left / 9px 9px no-repeat,
+    linear-gradient(315deg, transparent 6.3px, var(--cs-edge) 6.3px 7.8px, transparent 7.8px) bottom right / 9px 9px no-repeat;
+}
+:root[data-ui-theme="console"] .ui-btn.is-primary::after,
+:root[data-ui-theme="console"] .ui-btn.is-warm::after,
+:root[data-ui-theme="console"] .ui-btn.is-relic::after,
+:root[data-ui-theme="console"] .ui-tab.is-active::after { display: none; }
+:root[data-ui-theme="console"] .ui-btn:hover { filter: brightness(1.15); }
+:root[data-ui-theme="console"] .ui-btn.is-danger { --cs-edge: rgba(255, 77, 99, 0.6); }
+:root[data-ui-theme="console"] .ui-tabs.is-big .ui-tab { font-size: 13.5px; padding: 10px 20px; }
+:root[data-ui-theme="console"] .ui-tab .ui-count { color: inherit; }
+:root[data-ui-theme="console"] .ui-chip { letter-spacing: 0.03em; font-size: 11px; }
+:root[data-ui-theme="console"] .ui-chip.is-good { border-color: rgba(125, 255, 122, 0.4); }
+:root[data-ui-theme="console"] .ui-chip.is-bad { border-color: rgba(255, 77, 99, 0.45); }
+:root[data-ui-theme="console"] .ui-chip.is-relic { border-color: rgba(160, 123, 255, 0.45); }
+:root[data-ui-theme="console"] .ui-chip.is-gold { border-color: rgba(255, 191, 60, 0.45); }
+:root[data-ui-theme="console"] .ui-chip.is-hp { border-color: rgba(255, 77, 99, 0.45); }
+:root[data-ui-theme="console"] .ui-chip.is-mp { border-color: rgba(47, 168, 255, 0.45); }
+
+/* -------------------------------- cards ------------------------------- */
+:root[data-ui-theme="console"] .ui-icon { box-shadow: inset 0 0 0 1px rgba(47, 230, 255, 0.38), inset 0 -10px 18px rgba(47, 230, 255, 0.08); }
+:root[data-ui-theme="console"] .ui-card.is-good { box-shadow: 0 0 0 1px rgba(125, 255, 122, 0.45), 0 0 18px rgba(125, 255, 122, 0.12); }
+:root[data-ui-theme="console"] .ui-card.is-good .ui-icon { box-shadow: inset 0 0 0 1px rgba(125, 255, 122, 0.6); }
+:root[data-ui-theme="console"] .ui-card.is-relic { box-shadow: 0 0 18px rgba(160, 123, 255, 0.14); }
+:root[data-ui-theme="console"] .ui-card.is-relic .ui-icon { background: radial-gradient(circle at 50% 40%, rgba(160, 123, 255, 0.3), rgba(16, 12, 40, 0.92) 72%); box-shadow: inset 0 0 0 1px rgba(160, 123, 255, 0.5); }
+:root[data-ui-theme="console"] .ui-qty {
+  color: var(--cs-cyan);
+  background: rgba(2, 8, 20, 0.85);
+  border-color: rgba(47, 230, 255, 0.45);
+  font-size: 10.5px;
+}
+:root[data-ui-theme="console"] .ui-tile-name,
+:root[data-ui-theme="console"] .gm-name,
+:root[data-ui-theme="console"] .eq-name { letter-spacing: 0.02em; }
+:root[data-ui-theme="console"] .ui-bar.is-hp > i { filter: drop-shadow(0 0 4px rgba(255, 77, 99, 0.8)); }
+:root[data-ui-theme="console"] .ui-bar.is-mp > i { filter: drop-shadow(0 0 4px rgba(47, 168, 255, 0.8)); }
+:root[data-ui-theme="console"] .ui-bar.is-xp > i { filter: drop-shadow(0 0 4px rgba(255, 191, 60, 0.8)); }
+
+/* ------------------------------ accordion ----------------------------- */
+:root[data-ui-theme="console"] .ui-acc { border-left: 3px solid rgba(47, 230, 255, 0.45); }
+:root[data-ui-theme="console"] .ui-acc.is-open { border-left-color: var(--cs-cyan); box-shadow: -6px 0 18px -10px var(--cs-cyan); }
+:root[data-ui-theme="console"] .ui-acc.is-current { border-left-color: var(--cs-lime); }
+:root[data-ui-theme="console"] .ui-acc-head:hover { background: rgba(47, 230, 255, 0.06); }
+:root[data-ui-theme="console"] .ui-acc-arrow { color: var(--cs-cyan); }
+:root[data-ui-theme="console"] .ui-acc-body { border-top: 1px solid rgba(47, 230, 255, 0.15); padding-top: 12px; }
+:root[data-ui-theme="console"] .ui-step::before { border-radius: 0; border-width: 1.5px; }
+:root[data-ui-theme="console"] .ui-step.is-done::before { color: #021022; }
+:root[data-ui-theme="console"] .ui-step.is-now::before { border-color: var(--cs-amber); background: radial-gradient(circle, var(--cs-amber) 0 3px, transparent 3.5px); animation: cs-blink 1.4s ease-in-out infinite; }
+@keyframes cs-blink { 50% { opacity: 0.35; } }
+
+/* ------------------------------ overlays ------------------------------ */
+:root[data-ui-theme="console"] .ui-toast { box-shadow: inset 3px 0 0 var(--cs-cyan), 0 0 24px rgba(47, 230, 255, 0.25); }
+:root[data-ui-theme="console"] .ui-tooltip { box-shadow: 0 0 20px rgba(47, 230, 255, 0.22); }
+:root[data-ui-theme="console"] .ui-theme-pop { box-shadow: 0 0 0 1px rgba(47, 230, 255, 0.2), 0 0 30px rgba(47, 230, 255, 0.22); }
+:root[data-ui-theme="console"] .ui-theme-swatch i { border-color: #0a1530; }
+:root[data-ui-theme="console"] .ui-empty { border-color: rgba(47, 230, 255, 0.25); border-width: 1px; }
+:root[data-ui-theme="console"] .ui-sheet-title { font-size: 18px; text-shadow: 0 0 12px rgba(47, 230, 255, 0.6); }
+:root[data-ui-theme="console"] #ghibli-merchant-modal .gm-price { text-shadow: 0 0 10px rgba(255, 191, 60, 0.5); }
+:root[data-ui-theme="console"] .ui-sheet-avatar { box-shadow: inset 0 0 0 1px var(--cs-cyan), 0 0 16px rgba(47, 230, 255, 0.35); }
+:root[data-ui-theme="console"] .ui-input { color: var(--cs-text); }
+:root[data-ui-theme="console"] select.ui-input option { background: #0a1530; color: var(--cs-text); }
+
+/* ---------------------------- equipment stage ------------------------- */
+:root[data-ui-theme="console"] .eq-stage::before {
+  content: '';
+  position: absolute;
+  left: -40%;
+  right: -40%;
+  bottom: -6%;
+  height: 46%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(47, 230, 255, 0.42) 1px, transparent 1px) 0 0 / 46px 46px,
+    linear-gradient(90deg, rgba(47, 230, 255, 0.42) 1px, transparent 1px) 0 0 / 46px 46px;
+  transform: perspective(380px) rotateX(64deg);
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 92%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 92%);
+  animation: cs-grid-scroll 6s linear infinite;
+}
+@keyframes cs-grid-scroll { from { background-position: 0 0, 0 0; } to { background-position: 0 46px, 0 0; } }
+:root[data-ui-theme="console"] .eq-stat { font-size: 12px; letter-spacing: 0.04em; }
+:root[data-ui-theme="console"] .eq-stat > span:first-child { filter: saturate(0.85); }
+:root[data-ui-theme="console"] .eq-avatar-select,
+:root[data-ui-theme="console"] .eq-glb-btn { border-radius: 0; }
+:root[data-ui-theme="console"] .eq-avatar-select option { background: #0a1530; color: var(--cs-text); }
+
+/* hex gear slots: outer hex = neon ring, ::before = dark core */
+:root[data-ui-theme="console"] .eq-slot { clip-path: var(--cs-hex); }
+:root[data-ui-theme="console"] .eq-slot::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: var(--cs-hex);
+  background: rgba(6, 16, 36, 0.94);
+}
+:root[data-ui-theme="console"] .eq-slot.is-lit::before { background: radial-gradient(circle at 50% 45%, rgba(47, 230, 255, 0.4), rgba(6, 16, 36, 0.94) 72%); }
+:root[data-ui-theme="console"] .eq-slot.is-set::before { background: radial-gradient(circle at 50% 45%, rgba(160, 123, 255, 0.45), rgba(12, 8, 32, 0.94) 72%); }
+:root[data-ui-theme="console"] .eq-slot-wrap:has(.is-lit) { filter: drop-shadow(0 0 8px rgba(47, 230, 255, 0.65)); }
+:root[data-ui-theme="console"] .eq-slot-wrap:has(.is-set) { filter: drop-shadow(0 0 9px rgba(160, 123, 255, 0.75)); }
+:root[data-ui-theme="console"] .eq-slot.is-active { outline: none; }
+:root[data-ui-theme="console"] .eq-slot-wrap:has(.is-active) { filter: drop-shadow(0 0 10px var(--cs-magenta)); }
+:root[data-ui-theme="console"] .eq-slot-x { border-radius: 0; clip-path: var(--cs-hex); border: 0; width: 22px; height: 22px; }
+
+:root[data-ui-theme="console"] .eq-altar .pg-orbit { transform-box: view-box; transform-origin: 160px 152px; animation: cs-spin 40s linear infinite; }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+:root[data-ui-theme="console"] .pg-star { filter: drop-shadow(0 0 5px rgba(47, 230, 255, 0.8)); }
+:root[data-ui-theme="console"] .eq-pick.is-selected { border-color: var(--cs-cyan); box-shadow: 0 0 0 1px var(--cs-cyan), 0 0 16px rgba(47, 230, 255, 0.3); }
+:root[data-ui-theme="console"] .eq-piece { border-radius: 0; clip-path: var(--cs-hex); border: 0; background: rgba(47, 230, 255, 0.08); }
+:root[data-ui-theme="console"] .eq-piece.is-owned { background: rgba(160, 123, 255, 0.3); }
+:root[data-ui-theme="console"] .eq-piece.is-on { background: rgba(125, 255, 122, 0.3); }
+
+/* ------------------------------- backpack ----------------------------- */
+:root[data-ui-theme="console"] .bp-lv { clip-path: var(--cs-hex); width: 82px; height: 74px; }
+:root[data-ui-theme="console"] .bp-lv b { font-size: 26px; }
+:root[data-ui-theme="console"] .bp-zone { border-width: 1px; border-style: dashed; border-color: rgba(47, 230, 255, 0.3); border-radius: 3px; }
+:root[data-ui-theme="console"] .bp-zone.is-new { border-color: rgba(255, 63, 164, 0.55); background: rgba(255, 63, 164, 0.05); }
+:root[data-ui-theme="console"] .bp-zone-arrow { color: var(--cs-cyan); }
+:root[data-ui-theme="console"] .bp-zone-head:hover .ui-h { color: var(--cs-cyan); }
+:root[data-ui-theme="console"] .bp-npc-where { color: var(--cs-lime); }
+
+/* Habit widgets render light inline colours: re-skin them for the dark HUD. */
+:root[data-ui-theme="console"] .bp-habits .hw-card { background: rgba(9, 22, 46, 0.86) !important; border-color: rgba(47, 230, 255, 0.3) !important; border-radius: 3px !important; }
+:root[data-ui-theme="console"] .bp-habits [style*="background:#f"]:not([id^="hw-bar"]),
+:root[data-ui-theme="console"] .bp-habits [style*="background:#e"]:not([id^="hw-bar"]),
+:root[data-ui-theme="console"] .bp-habits [style*="background:#d"]:not([id^="hw-bar"]),
+:root[data-ui-theme="console"] .bp-habits [style*="background:linear-gradient(135deg,#f"],
+:root[data-ui-theme="console"] .bp-habits [style*="background:rgba(255"] { background: rgba(14, 34, 66, 0.72) !important; }
+:root[data-ui-theme="console"] .bp-habits [style*="color:#"] { color: #d6f3ff !important; }
+:root[data-ui-theme="console"] .bp-habits [style*="border:"],
+:root[data-ui-theme="console"] .bp-habits [style*="border-left"] { border-color: rgba(47, 230, 255, 0.28) !important; }

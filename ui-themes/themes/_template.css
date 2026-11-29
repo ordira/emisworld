@@ -1,0 +1,76 @@
+/* ==========================================================================
+   Theme template · copy me to make a new theme
+   1. Copy this file to themes/<your-id>.css
+   2. Replace every  data-ui-theme="my-theme"  with your id
+   3. Register it in ../theme-manager.js  (THEMES list) — or at runtime:
+        GHIBLI_RPG.UITheme.register({ id: 'my-theme', name: '我的主题', nameEn: 'My Theme',
+          icon: '🎨', css: 'themes/my-theme.css', fonts: null, swatch: ['#fff', '#09f', '#f60'] });
+   4. Open any page with ?theme=my-theme to preview.
+
+   You only need to set the tokens you want to change — everything else
+   falls back to the Classic defaults in ../ui-base.css (the full list of
+   tokens, with comments, lives at the top of that file).
+   ========================================================================== */
+
+:root[data-ui-theme="my-theme"] {
+  /* Fonts (add a web-font URL in theme-manager.js `fonts`, always keep fallbacks) */
+  --ui-font: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-font-display: var(--ui-font);
+  --ui-font-num: var(--ui-font);
+
+  /* Page + text */
+  --ui-page-bg: linear-gradient(160deg, #f4f7ff, #e6ecff);
+  --ui-text: #1f2440;
+  --ui-text-soft: #4d5578;
+  --ui-text-faint: #7d84a6;
+
+  /* Panels, cards, icons */
+  --ui-panel-bg: #ffffff;
+  --ui-panel-border: #c9d2f2;
+  --ui-panel-radius: 18px;
+  --ui-card-bg: #ffffff;
+  --ui-card-border: #d8def5;
+  --ui-card-radius: 14px;
+  --ui-icon-bg: #eef1ff;
+
+  /* Buttons */
+  --ui-btn-bg: #ffffff;
+  --ui-btn-hover-bg: #eef1ff;
+  --ui-btn-text: #1f2440;
+  --ui-btn-border: #c9d2f2;
+  --ui-primary-bg: #4a6cf7;
+  --ui-primary-solid: #4a6cf7;
+  --ui-primary-text: #ffffff;
+  --ui-warm-bg: #ff8a3d;   /* market button */
+  --ui-relic-bg: #8b5cf6;  /* boss / relic actions */
+
+  /* Tabs & chips */
+  --ui-tab-active-bg: #1f2440;
+  --ui-tab-active-text: #ffffff;
+  --ui-chip-bg: #eef1ff;
+  --ui-chip-text: #2c3360;
+
+  /* Status colours */
+  --ui-good: #1f9d63;
+  --ui-bad: #d93a3a;
+  --ui-gold-ink: #8a5a00;
+
+  /* Bars */
+  --ui-bar-hp: #ef4b5f;
+  --ui-bar-mp: #3a8ef0;
+  --ui-bar-xp: #f4b52a;
+
+  /* 3D stage on equipment.html (pedestal + ring are read by Three.js) */
+  --ui-stage-bg: radial-gradient(circle at 50% 40%, #ffffff, #dfe6ff 70%);
+  --ui-stage-pedestal: #c9d2f2;
+  --ui-stage-ring: #4a6cf7;
+}
+
+/* Optional decoration — pseudo-elements, textures, transforms.
+   Hooks you can style: .ui-page, .ui-topbar, .ui-panel, .ui-card, .ui-tile,
+   .ui-btn, .ui-tab, .ui-chip, .ui-bar, .ui-acc, .ui-step, .ui-toast,
+   .ui-modal-card, .ui-sheet-head, .ui-sheet-title (Market + lite bag), .eq-stage, .eq-slot,
+   .eq-altar, .bp-hero, .bp-zone, .bp-lv
+   Avoid setting background/colour on a generic selector like .ui-btn here —
+   it would override the .is-primary / .is-warm variants. Use tokens instead. */
+:root[data-ui-theme="my-theme"] .ui-topbar { /* … */ }

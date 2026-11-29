@@ -1,0 +1,10 @@
+/* ==========================================================================
+   Theme: Classic · 经典
+   The original parchment look. All of its tokens are the defaults in
+   ../ui-base.css, so this file only needs to exist (and is a good place
+   for small tweaks that should apply to Classic alone).
+   ========================================================================== */
+
+:root[data-ui-theme="classic"] {
+  --ui-title-size: 20px;
+}

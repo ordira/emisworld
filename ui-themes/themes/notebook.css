@@ -1,0 +1,410 @@
+/* ==========================================================================
+   Theme: Creative Notes · 创意手账
+   A planner / bullet-journal page: grid paper, ink outlines drawn by hand,
+   highlighter colours, washi tape, sticky notes and doodles.
+   Fonts: Patrick Hand + Gochi Hand (EN), ZCOOL KuaiLe (ZH) → KaiTi fallback.
+   ========================================================================== */
+
+:root[data-ui-theme="notebook"] {
+  /* ---- palette ---- */
+  --nb-ink: #2b2d42;
+  --nb-ink-soft: #5c5f7a;
+  --nb-paper: #fffdf6;
+  --nb-grid: rgba(86, 150, 196, 0.17);
+  --nb-yellow: #ffd95a;
+  --nb-yellow-l: #fff1b3;
+  --nb-pink: #ff9fb6;
+  --nb-pink-l: #ffe1e8;
+  --nb-mint: #8fe3c5;
+  --nb-mint-l: #dcf7ec;
+  --nb-blue: #8cc8ff;
+  --nb-blue-l: #ddefff;
+  --nb-lilac: #c9b6ff;
+  --nb-lilac-l: #efe8ff;
+  --nb-orange: #ffb067;
+  --nb-orange-l: #ffe7cf;
+  --nb-red: #e5533d;
+  --nb-green: #1f9466;
+  --nb-penblue: #2f6fd6;
+  /* hand-drawn box corners */
+  --nb-wobble: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  --nb-wobble-2: 14px 225px 14px 255px / 255px 14px 225px 14px;
+  --nb-gridbg:
+    linear-gradient(var(--nb-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--nb-grid) 1px, transparent 1px) 0 0 / 24px 24px;
+
+  /* ---- typography ---- */
+  --ui-font: "Patrick Hand", "ZCOOL KuaiLe", "Kaiti SC", "STKaiti", "KaiTi", "Comic Sans MS", cursive;
+  --ui-font-display: "Gochi Hand", "ZCOOL KuaiLe", "Kaiti SC", "STKaiti", "KaiTi", cursive;
+  --ui-font-num: "Patrick Hand", "ZCOOL KuaiLe", "Kaiti SC", cursive;
+  --ui-font-btn: var(--ui-font);
+  --ui-fs: 16px;
+  --ui-title-size: 32px;
+  --ui-title-weight: 400;
+  --ui-btn-weight: 400;
+  --ui-btn-fs: 16px;
+
+  /* ---- page ---- */
+  --ui-page-bg:
+    linear-gradient(90deg, transparent 0 52px, rgba(229, 83, 61, 0.32) 52px 54px, transparent 54px),
+    var(--nb-gridbg),
+    #fdfaf0;
+  --ui-text: var(--nb-ink);
+  --ui-text-soft: var(--nb-ink-soft);
+  --ui-text-faint: #8a8da6;
+
+  /* ---- surfaces: boxes drawn on the page ---- */
+  --ui-panel-bg: rgba(255, 253, 246, 0.84);
+  --ui-panel-border: var(--nb-ink);
+  --ui-panel-bw: 2px;
+  --ui-panel-radius: var(--nb-wobble);
+  --ui-panel-shadow: 4px 5px 0 rgba(43, 45, 66, 0.1);
+  --ui-panel-pad: 18px;
+  --ui-topbar-bg: var(--nb-paper);
+  --ui-card-bg: #ffffff;
+  --ui-card-border: var(--nb-ink);
+  --ui-card-bw: 1.8px;
+  --ui-card-radius: var(--nb-wobble-2);
+  --ui-card-shadow: 2px 3px 0 rgba(43, 45, 66, 0.16);
+  --ui-card-hover-shadow: 4px 6px 0 rgba(43, 45, 66, 0.2);
+  --ui-icon-bg: var(--nb-yellow-l);
+  --ui-icon-radius: 52% 46% 54% 44% / 48% 54% 44% 52%;
+  --ui-inset-bg: rgba(255, 241, 179, 0.32);
+  --ui-divider: rgba(43, 45, 66, 0.25);
+
+  /* ---- buttons: sticker outline + offset ink shadow ---- */
+  --ui-btn-bg: #ffffff;
+  --ui-btn-hover-bg: var(--nb-yellow-l);
+  --ui-btn-text: var(--nb-ink);
+  --ui-btn-border: var(--nb-ink);
+  --ui-btn-bw: 2px;
+  --ui-btn-radius: var(--nb-wobble);
+  --ui-btn-shadow: 2px 3px 0 var(--nb-ink);
+  --ui-btn-pad: 5px 14px;
+  --ui-primary-bg: var(--nb-yellow);
+  --ui-primary-solid: #f0b400;
+  --ui-primary-text: var(--nb-ink);
+  --ui-primary-border: var(--nb-ink);
+  --ui-primary-shadow: 2px 3px 0 var(--nb-ink);
+  --ui-warm-bg: var(--nb-orange);
+  --ui-warm-solid: #f08a2c;
+  --ui-warm-text: var(--nb-ink);
+  --ui-warm-border: var(--nb-ink);
+  --ui-relic-bg: var(--nb-lilac);
+  --ui-relic-text: var(--nb-ink);
+  --ui-relic-border: var(--nb-ink);
+  --ui-danger-bg: var(--nb-pink-l);
+  --ui-danger-text: #b3261e;
+  --ui-danger-border: var(--nb-ink);
+
+  /* ---- status ---- */
+  --ui-good: var(--nb-green);
+  --ui-good-soft: var(--nb-mint-l);
+  --ui-good-card-bg: #effcf6;
+  --ui-bad: var(--nb-red);
+  --ui-bad-soft: var(--nb-pink-l);
+  --ui-relic: #7a5af5;
+  --ui-relic-soft: var(--nb-lilac-l);
+  --ui-relic-ink: #4b33b5;
+  --ui-relic-card-bg: #f8f4ff;
+  --ui-gold: #e0a100;
+  --ui-gold-soft: var(--nb-yellow-l);
+  --ui-gold-ink: #7a5300;
+  --ui-hp: #ef5d74;
+  --ui-hp-soft: var(--nb-pink-l);
+  --ui-hp-ink: #b02a46;
+  --ui-mp: var(--nb-penblue);
+  --ui-mp-soft: var(--nb-blue-l);
+  --ui-mp-ink: #1f4fa8;
+  --ui-xp: #f0b400;
+
+  /* ---- tabs = sticky flags ---- */
+  --ui-tab-bg: #ffffff;
+  --ui-tab-hover-bg: var(--nb-yellow-l);
+  --ui-tab-text: var(--nb-ink);
+  --ui-tab-border: var(--nb-ink);
+  --ui-tab-bw: 2px;
+  --ui-tab-radius: var(--nb-wobble);
+  --ui-tab-active-bg: var(--nb-yellow);
+  --ui-tab-active-text: var(--nb-ink);
+  --ui-tab-active-border: var(--nb-ink);
+  --ui-tab-active-shadow: 3px 4px 0 var(--nb-ink);
+  --ui-tabs-gap: 9px;
+
+  /* ---- chips ---- */
+  --ui-chip-bg: #ffffff;
+  --ui-chip-text: var(--nb-ink);
+  --ui-chip-border: rgba(43, 45, 66, 0.55);
+  --ui-chip-bw: 1.5px;
+  --ui-chip-radius: var(--nb-wobble);
+
+  /* ---- bars = coloured-pencil hatching ---- */
+  --ui-bar-h: 15px;
+  --ui-bar-radius: var(--nb-wobble);
+  --ui-bar-track: #ffffff;
+  --ui-bar-border: var(--nb-ink);
+  --ui-bar-bw: 2px;
+  --ui-bar-hp: repeating-linear-gradient(-45deg, #ef5d74 0 3px, #ffb8c6 3px 6px);
+  --ui-bar-mp: repeating-linear-gradient(-45deg, #4f8fe8 0 3px, #bcd8ff 3px 6px);
+  --ui-bar-xp: repeating-linear-gradient(-45deg, #f6c12e 0 3px, #ffeaa6 3px 6px);
+
+  /* ---- inputs / overlays ---- */
+  --ui-input-bg: #ffffff;
+  --ui-input-border: var(--nb-ink);
+  --ui-input-bw: 2px;
+  --ui-input-radius: var(--nb-wobble);
+  --ui-focus: #ff7aa2;
+  --ui-overlay: rgba(43, 45, 66, 0.42);
+  --ui-modal-bg: var(--nb-gridbg), var(--nb-paper);
+  --ui-modal-border: var(--nb-ink);
+  --ui-modal-bw: 2.5px;
+  --ui-modal-radius: var(--nb-wobble-2);
+  --ui-pop-bg: var(--nb-paper);
+  --ui-tooltip-bg: #fff6c2;
+  --ui-tooltip-text: var(--nb-ink);
+  --ui-tooltip-border: var(--nb-ink);
+  --ui-tooltip-radius: 3px 6px 4px 5px;
+  --ui-toast-bg: #fff1a8;
+  --ui-toast-text: var(--nb-ink);
+  --ui-toast-radius: 3px 5px 4px 6px;
+  --ui-toast-border: 2px solid var(--nb-ink);
+  --ui-sheet-head-border: 2px dashed rgba(43, 45, 66, 0.4);
+
+  /* ---- 3D stage ---- */
+  --ui-stage-bg:
+    radial-gradient(circle at 50% 62%, rgba(255, 217, 90, 0.42) 0 18%, transparent 46%),
+    var(--nb-gridbg),
+    #fbf7ea;
+  --ui-stage-divider: 2.5px dashed rgba(43, 45, 66, 0.35);
+  --ui-stage-pedestal: #ffc4d3;
+  --ui-stage-ring: #2b2d42;
+  --ui-stage-hud-bg: rgba(255, 255, 255, 0.94);
+  --ui-stage-hud-text: var(--nb-ink);
+  --ui-stage-hud-border: var(--nb-ink);
+  --ui-stage-hud-bw: 2px;
+  --ui-stage-hud-radius: var(--nb-wobble);
+  --ui-stage-hud-shadow: 2px 3px 0 rgba(43, 45, 66, 0.3);
+  --ui-stage-hud-active-bg: var(--nb-yellow);
+  --ui-stage-hud-active-text: var(--nb-ink);
+  --ui-slot-bg: rgba(255, 255, 255, 0.8);
+  --ui-slot-border: rgba(43, 45, 66, 0.55);
+  --ui-slot-bw: 2px;
+  --ui-slot-radius: 50%;
+  --ui-slot-shadow: none;
+  --ui-slot-lit-bg: radial-gradient(circle at 35% 30%, #ffffff, var(--nb-mint-l));
+  --ui-slot-lit-border: var(--nb-ink);
+  --ui-slot-lit-shadow: 2px 3px 0 var(--nb-ink);
+  --ui-slot-set-bg: radial-gradient(circle at 35% 30%, #ffffff, var(--nb-lilac-l));
+  --ui-slot-set-border: var(--nb-ink);
+  --ui-slot-set-shadow: 2px 3px 0 #7a5af5;
+
+  /* ---- refine altar = a star drawn in red pen ---- */
+  --ui-altar-bg: var(--nb-gridbg), var(--nb-paper);
+  --ui-altar-text: var(--nb-ink);
+  --ui-altar-soft: var(--nb-ink-soft);
+  --ui-altar-border: var(--nb-ink);
+  --ui-altar-radius: var(--nb-wobble-2);
+  --ui-altar-orbit: rgba(43, 45, 66, 0.35);
+  --ui-altar-pent: rgba(122, 90, 245, 0.55);
+  --ui-altar-star: #e5533d;
+  --ui-altar-star-fill: rgba(255, 217, 90, 0.35);
+  --ui-altar-node-bg: #ffffff;
+  --ui-altar-node-have-bg: var(--nb-mint-l);
+  --ui-altar-node-line: var(--nb-ink);
+  --ui-altar-ok: var(--nb-green);
+  --ui-altar-miss: var(--nb-red);
+  --ui-altar-glow: #ffd95a;
+
+  --bp-lv-radius: 52% 46% 54% 44% / 48% 54% 44% 52%;
+  --bp-lv-border: 2.5px solid var(--nb-ink);
+}
+
+/* Handwriting fonts have one weight: never fake-bold them. */
+:root[data-ui-theme="notebook"] .ui-page,
+:root[data-ui-theme="notebook"] .ui-scope { font-synthesis: none; letter-spacing: 0.01em; }
+
+/* --------------------------- page doodles ----------------------------- */
+:root[data-ui-theme="notebook"] .ui-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.7;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 5l5.5 12.5 13.5 1.2-10.3 8.9 3.1 13.2L24 33.9 12.2 40.8l3.1-13.2L5 18.7l13.5-1.2z' fill='%23ffe27a' stroke='%232b2d42' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E") right 26px bottom 120px / 44px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 41S7 30.5 7 18.5C7 12 11.8 8 17 8c3.4 0 5.8 2 7 4.4C25.2 10 27.6 8 31 8c5.2 0 10 4 10 10.5C41 30.5 24 41 24 41z' fill='%23ffb3c4' stroke='%232b2d42' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E") left 12px bottom 36px / 36px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 40'%3E%3Cpath d='M4 30c10-18 22-18 24-8s-10 12-8 2 18-16 28-6 6 14 0 10 4-18 24-14' fill='none' stroke='%232f6fd6' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") right 70px bottom 36px / 74px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 4v32M4 20h32M9 9l22 22M31 9L9 31' stroke='%23ff7aa2' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") left 10px top 140px / 26px no-repeat;
+}
+
+/* ------------------------ washi tape & titles ------------------------- */
+:root[data-ui-theme="notebook"] .ui-panel::before,
+:root[data-ui-theme="notebook"] .ui-topbar::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 30px;
+  z-index: 3;
+  width: 96px;
+  height: 24px;
+  pointer-events: none;
+  opacity: 0.92;
+  background: repeating-linear-gradient(-45deg, rgba(255, 217, 90, 0.95) 0 7px, rgba(255, 240, 180, 0.95) 7px 14px);
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 97% 52%, 100% 78%, 96% 100%, 4% 96%, 0 72%, 3% 50%, 0 26%);
+  transform: rotate(-4deg);
+}
+:root[data-ui-theme="notebook"] .ui-topbar::before {
+  left: auto;
+  right: 36px;
+  width: 84px;
+  transform: rotate(3deg);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 2.2px, transparent 2.8px) 0 0 / 11px 11px, rgba(255, 159, 182, 0.92);
+}
+:root[data-ui-theme="notebook"] .bp-hero::before {
+  left: auto;
+  right: 26%;
+  transform: rotate(2deg);
+  background: repeating-linear-gradient(90deg, rgba(143, 227, 197, 0.95) 0 9px, rgba(220, 247, 236, 0.95) 9px 18px);
+}
+:root[data-ui-theme="notebook"] .bp-panel::before {
+  background: repeating-linear-gradient(45deg, rgba(140, 200, 255, 0.95) 0 6px, rgba(221, 239, 255, 0.95) 6px 12px);
+  left: 18px;
+  transform: rotate(-2.5deg);
+}
+:root[data-ui-theme="notebook"] .ui-title {
+  padding: 0 8px;
+  background: linear-gradient(transparent 58%, rgba(255, 159, 182, 0.55) 58% 90%, transparent 90%);
+}
+:root[data-ui-theme="notebook"] .ui-h,
+:root[data-ui-theme="notebook"] .ui-sheet-title {
+  width: fit-content;
+  padding: 0 4px;
+  font-size: 19px;
+  background: linear-gradient(transparent 56%, var(--nb-yellow-l) 56% 92%, transparent 92%);
+}
+:root[data-ui-theme="notebook"] .ui-acc-title { font-size: 19px; }
+:root[data-ui-theme="notebook"] .eq-name,
+:root[data-ui-theme="notebook"] .bp-boss-name,
+:root[data-ui-theme="notebook"] .bp-clue-title { font-size: 18px; }
+
+/* --------------------------- buttons & tabs --------------------------- */
+:root[data-ui-theme="notebook"] .ui-btn:hover { transform: translate(-1px, -2px) rotate(-0.6deg); }
+:root[data-ui-theme="notebook"] .ui-btn:active { transform: translate(2px, 3px); box-shadow: 0 0 0 var(--nb-ink); }
+:root[data-ui-theme="notebook"] .ui-tab.is-active { transform: rotate(-1.6deg); }
+:root[data-ui-theme="notebook"] .ui-tabs.is-big .ui-tab { font-size: 18px; padding: 6px 18px; }
+:root[data-ui-theme="notebook"] .ui-chip { font-size: 13.5px; padding: 0 8px; }
+:root[data-ui-theme="notebook"] .ui-chip.is-good { border-color: var(--nb-green); }
+:root[data-ui-theme="notebook"] .ui-chip.is-bad { border-color: var(--nb-red); }
+:root[data-ui-theme="notebook"] .ui-chip.is-relic { border-color: #7a5af5; }
+:root[data-ui-theme="notebook"] .ui-chip.is-gold { border-color: #e0a100; }
+:root[data-ui-theme="notebook"] .ui-chip.is-hp { border-color: #ef5d74; }
+:root[data-ui-theme="notebook"] .ui-chip.is-mp { border-color: var(--nb-penblue); }
+
+/* --------------------- sticker tiles, slightly tilted ------------------ */
+:root[data-ui-theme="notebook"] .ui-icon { border: 2px solid var(--nb-ink); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(5n+2) .ui-icon,
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(5n+2) .ui-icon,
+:root[data-ui-theme="notebook"] .eq-gear-grid > :nth-child(5n+2) .ui-icon { background: var(--nb-pink-l); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(5n+3) .ui-icon,
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(5n+3) .ui-icon,
+:root[data-ui-theme="notebook"] .eq-gear-grid > :nth-child(5n+3) .ui-icon { background: var(--nb-mint-l); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(5n+4) .ui-icon,
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(5n+4) .ui-icon,
+:root[data-ui-theme="notebook"] .eq-gear-grid > :nth-child(5n+4) .ui-icon { background: var(--nb-blue-l); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(5n) .ui-icon,
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(5n) .ui-icon,
+:root[data-ui-theme="notebook"] .eq-gear-grid > :nth-child(5n) .ui-icon { background: var(--nb-lilac-l); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(4n+1),
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(4n+1) { transform: rotate(-0.8deg); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(4n+2),
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(4n+2) { transform: rotate(0.6deg); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(4n+3),
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(4n+3) { transform: rotate(-0.3deg); }
+:root[data-ui-theme="notebook"] .ui-tiles > :nth-child(4n),
+:root[data-ui-theme="notebook"] .gm-grid > :nth-child(4n) { transform: rotate(0.9deg); }
+:root[data-ui-theme="notebook"] .ui-tiles > .ui-tile:hover,
+:root[data-ui-theme="notebook"] .gm-grid > .ui-card:hover,
+:root[data-ui-theme="notebook"] .ui-card.is-hover:hover { transform: rotate(0deg) translateY(-3px) scale(1.02); }
+:root[data-ui-theme="notebook"] .ui-tile-name { font-size: 15px; }
+:root[data-ui-theme="notebook"] .ui-qty {
+  background: var(--nb-yellow);
+  border-color: var(--nb-ink);
+  transform: rotate(6deg);
+}
+:root[data-ui-theme="notebook"] .gm-item.is-good::after {
+  content: '✔';
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  font-size: 22px;
+  color: var(--nb-green);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+/* ----------------------- bullet-journal checklist --------------------- */
+:root[data-ui-theme="notebook"] .ui-step { font-size: 15px; }
+:root[data-ui-theme="notebook"] .ui-step::before { border-color: var(--nb-ink); border-radius: 3px 5px 3px 4px; }
+:root[data-ui-theme="notebook"] .ui-step.is-done { color: var(--nb-ink-soft); text-decoration: line-through; text-decoration-color: rgba(31, 148, 102, 0.6); text-decoration-thickness: 2px; }
+:root[data-ui-theme="notebook"] .ui-step.is-done::before { content: '✔'; color: var(--nb-green); background: transparent; border-color: var(--nb-ink); font-size: 14px; }
+:root[data-ui-theme="notebook"] .ui-step.is-now { color: var(--nb-ink); background: linear-gradient(transparent 55%, var(--nb-yellow-l) 55%); }
+:root[data-ui-theme="notebook"] .ui-step.is-now::before { border-color: var(--nb-ink); background: radial-gradient(circle, #ff7aa2 0 3px, transparent 3.5px); }
+
+/* --------------------------- misc components -------------------------- */
+:root[data-ui-theme="notebook"] .ui-acc-head:hover { background: rgba(255, 241, 179, 0.35); }
+:root[data-ui-theme="notebook"] .ui-acc-arrow { color: var(--nb-ink); font-size: 14px; }
+:root[data-ui-theme="notebook"] .ui-acc-body { border-top: 2px dashed rgba(43, 45, 66, 0.22); padding-top: 10px; }
+:root[data-ui-theme="notebook"] .ui-empty { border-color: rgba(43, 45, 66, 0.4); font-size: 17px; }
+:root[data-ui-theme="notebook"] .ui-toast { transform: translateY(10px) rotate(-1.5deg); box-shadow: 3px 4px 0 rgba(43, 45, 66, 0.25); font-size: 17px; }
+:root[data-ui-theme="notebook"] .ui-toast.is-show { transform: translateY(0) rotate(-1.5deg); }
+:root[data-ui-theme="notebook"] .ui-tooltip { box-shadow: 3px 4px 0 rgba(43, 45, 66, 0.25); font-size: 14.5px; }
+:root[data-ui-theme="notebook"] .ui-theme-pop { border-width: 2px; box-shadow: 4px 5px 0 rgba(43, 45, 66, 0.25); }
+
+/* Market: spiral-bound notebook page */
+:root[data-ui-theme="notebook"] .ui-modal-card { box-shadow: 6px 8px 0 rgba(43, 45, 66, 0.28); }
+:root[data-ui-theme="notebook"] .ui-sheet-head { padding-top: 30px; }
+:root[data-ui-theme="notebook"] .ui-sheet-head::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 18px;
+  right: 18px;
+  height: 18px;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, #e9e3d2 0 4.5px, var(--nb-ink) 4.5px 6.5px, transparent 7px) 0 0 / 30px 18px repeat-x;
+}
+:root[data-ui-theme="notebook"] #ghibli-merchant-modal .gm-price { font-size: 18px; color: var(--nb-red); }
+:root[data-ui-theme="notebook"] #ghibli-merchant-modal .gm-name { font-size: 16px; }
+
+/* Equipment stage: doodles behind the 3D canvas */
+:root[data-ui-theme="notebook"] .eq-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 5l5.5 12.5 13.5 1.2-10.3 8.9 3.1 13.2L24 33.9 12.2 40.8l3.1-13.2L5 18.7l13.5-1.2z' fill='%23ffe27a' stroke='%232b2d42' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E") 22% 30% / 38px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 4v32M4 20h32M9 9l22 22M31 9L9 31' stroke='%23ff7aa2' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") 80% 26% / 24px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 40'%3E%3Cpath d='M4 30c10-18 22-18 24-8s-10 12-8 2 18-16 28-6 6 14 0 10 4-18 24-14' fill='none' stroke='%232f6fd6' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 78% 74% / 70px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 41S7 30.5 7 18.5C7 12 11.8 8 17 8c3.4 0 5.8 2 7 4.4C25.2 10 27.6 8 31 8c5.2 0 10 4 10 10.5C41 30.5 24 41 24 41z' fill='%23ffb3c4' stroke='%232b2d42' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E") 20% 76% / 30px no-repeat;
+}
+:root[data-ui-theme="notebook"] .eq-stat { font-size: 15px; padding: 2px 8px; }
+:root[data-ui-theme="notebook"] .ui-tab { font-size: 15.5px; }
+:root[data-ui-theme="notebook"] .eq-pose { font-size: 15px; }
+:root[data-ui-theme="notebook"] .eq-slot.is-lit,
+:root[data-ui-theme="notebook"] .eq-slot.is-set { border-style: solid; border-width: 2.5px; }
+:root[data-ui-theme="notebook"] .eq-slots.is-left .eq-slot-wrap:nth-child(2),
+:root[data-ui-theme="notebook"] .eq-slots.is-right .eq-slot-wrap:nth-child(2) { transform: rotate(-5deg); }
+:root[data-ui-theme="notebook"] .eq-slots .eq-slot-wrap:nth-child(3) { transform: rotate(4deg); }
+:root[data-ui-theme="notebook"] .eq-altar { box-shadow: 4px 5px 0 rgba(43, 45, 66, 0.18); border-width: 2px; }
+:root[data-ui-theme="notebook"] .eq-altar-title { font-size: 19px; }
+:root[data-ui-theme="notebook"] .pg-orbit { stroke-dasharray: 3 6; }
+:root[data-ui-theme="notebook"] .pg-star { stroke-width: 3; }
+:root[data-ui-theme="notebook"] .pg-lbl { font-size: 13px; }
+:root[data-ui-theme="notebook"] .eq-piece { border-radius: 4px 7px 5px 6px; border-color: rgba(43, 45, 66, 0.45); }
+:root[data-ui-theme="notebook"] .bp-zone { border-color: rgba(43, 45, 66, 0.4); border-radius: var(--nb-wobble-2); }
+:root[data-ui-theme="notebook"] .bp-zone.is-new { border-color: #f08a2c; background: rgba(255, 231, 207, 0.4); }
+:root[data-ui-theme="notebook"] .bp-lv b { font-size: 32px; }
+:root[data-ui-theme="notebook"] .bp-bar-row { font-size: 16px; }

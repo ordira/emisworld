@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Valley of the Wind · Adventurer Backpack</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #2f261c;
+      background:
+        radial-gradient(circle at 14% 16%, rgba(255, 224, 150, 0.35), transparent 44%),
+        radial-gradient(circle at 86% 18%, rgba(120, 212, 180, 0.25), transparent 42%),
+        linear-gradient(160deg, #f7efd8 0%, #efe2c1 52%, #e4d3aa 100%);
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 16px 22px;
+      border-radius: 18px;
+      background: rgba(255, 250, 238, 0.88);
+      border: 1px solid rgba(164, 128, 72, 0.32);
+      box-shadow: 0 12px 32px rgba(92, 66, 30, 0.1);
+    }
+
+    .title-group h1 {
+      font-size: 22px;
+      letter-spacing: 0.6px;
+      color: #3a2a18;
+    }
+
+    .title-group p {
+      font-size: 13px;
+      color: #6d5840;
+      margin-top: 3px;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(138, 102, 54, 0.35);
+      background: #fff9eb;
+      color: #46321b;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: #f5e4bc;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4b9c6e, #337953);
+      color: #fffef8;
+      border-color: rgba(34, 92, 59, 0.45);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #54ac7b, #3a895e);
+    }
+
+    .btn-danger {
+      background: #fff0ed;
+      color: #a13426;
+      border-color: rgba(185, 62, 46, 0.35);
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 251, 240, 0.85);
+      border: 1px solid rgba(164, 128, 72, 0.25);
+      box-shadow: 0 6px 18px rgba(82, 58, 28, 0.07);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #7c6448;
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: #2f2213;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(154, 118, 66, 0.3);
+      background: rgba(255, 249, 236, 0.72);
+      color: #5c462d;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #402e1a;
+      color: #fff9ec;
+      border-color: #402e1a;
+    }
+
+    .panel {
+      display: none;
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(255, 251, 242, 0.9);
+      border: 1px solid rgba(164, 128, 72, 0.28);
+      box-shadow: 0 12px 30px rgba(84, 58, 28, 0.08);
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .item-card {
+      padding: 15px;
+      border-radius: 14px;
+      background: #fffdf6;
+      border: 1px solid rgba(170, 134, 80, 0.24);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .item-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qty-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #efe2be;
+      color: #4d381d;
+    }
+
+    .item-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #6b563f;
+    }
+
+    .clue-card {
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: #fffdf5;
+      border-left: 4px solid #4c9a70;
+      border-top: 1px solid rgba(164, 128, 72, 0.2);
+      border-right: 1px solid rgba(164, 128, 72, 0.2);
+      border-bottom: 1px solid rgba(164, 128, 72, 0.2);
+      margin-bottom: 12px;
+    }
+
+    .clue-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .clue-source {
+      font-size: 12px;
+      color: #826a4d;
+      margin-bottom: 6px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #5b452d;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(154, 118, 66, 0.35);
+      background: #ffffff;
+      font-size: 14px;
+      color: #2f2213;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 36px 16px;
+      color: #7d674d;
+      font-size: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: rgba(34, 52, 42, 0.92);
+      color: #fffef5;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .rpg-action-btn {
+      appearance: none;
+      border: 1px solid rgba(138, 102, 54, 0.35);
+      background: #fff9eb;
+      color: #46321b;
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .rpg-action-btn:hover {
+      background: #f5e4bc;
+    }
+
+    .rpg-action-btn.primary {
+      background: linear-gradient(135deg, #4b9c6e, #337953);
+      color: #fffef8;
+      border-color: rgba(34, 92, 59, 0.45);
+    }
+
+    .herb-name-tip {
+      position: relative;
+      display: inline-block;
+      cursor: help;
+      border-bottom: 1px dashed rgba(76, 154, 112, 0.55);
+      outline: none;
+    }
+
+    .herb-lore-pop {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 6px);
+      z-index: 40;
+      width: 240px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(28, 44, 34, 0.96);
+      color: #fffdf4;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.5;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(4px);
+      transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+    }
+
+    .herb-name-tip:hover .herb-lore-pop,
+    .herb-name-tip:focus .herb-lore-pop {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .herb-stat-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .herb-stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    .herb-stat-pill.hp {
+      background: #ffe8e6;
+      color: #9e2a22;
+      border: 1px solid rgba(196, 62, 52, 0.25);
+    }
+
+    .herb-stat-pill.mp {
+      background: #e3f2fd;
+      color: #155c96;
+      border: 1px solid rgba(36, 122, 194, 0.25);
+    }
+
+    .quad-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #1f6e43;
+      background: #e6f6ec;
+      border: 1px solid rgba(52, 160, 98, 0.32);
+      margin-top: 5px;
+    }
+
+    .bp-zone-section {
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(255, 253, 245, 0.72);
+      border: 1.5px dashed rgba(154, 118, 66, 0.34);
+      margin-bottom: 12px;
+      transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.25s ease;
+    }
+
+    .bp-zone-section.unsorted {
+      background: rgba(255, 246, 232, 0.85);
+      border-color: rgba(206, 128, 48, 0.48);
+    }
+
+    .bp-zone-section.drop-active {
+      border-color: #2e8b57;
+      border-style: solid;
+      background: #ebf9f0;
+      box-shadow: 0 0 0 3px rgba(68, 158, 103, 0.22);
+    }
+
+    .bp-zone-section.flash-focus {
+      border-color: #2e8b57;
+      border-style: solid;
+      box-shadow: 0 0 0 4px rgba(68, 158, 103, 0.35);
+      background: #eefaf2;
+    }
+
+    .bp-zone-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .bp-zone-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #245739;
+    }
+
+    .bp-zone-sub {
+      font-size: 12px;
+      color: #6b563f;
+    }
+
+    .bp-zone-empty {
+      padding: 14px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 12.5px;
+      color: #7d674d;
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .item-card[draggable="true"] {
+      cursor: grab;
+    }
+
+    .item-card.dragging {
+      opacity: 0.45;
+      cursor: grabbing;
+    }
+
+    .world-acc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .world-accordion {
+      border-radius: 16px;
+      border: 1.5px solid rgba(154, 118, 66, 0.34);
+      background: rgba(255, 253, 246, 0.94);
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(84, 58, 28, 0.06);
+    }
+
+    .world-accordion.current-world {
+      border-color: rgba(45, 138, 86, 0.55);
+      box-shadow: 0 8px 22px rgba(45, 138, 86, 0.12);
+    }
+
+    .world-accordion.locked {
+      background: rgba(242, 236, 224, 0.72);
+      border-color: rgba(150, 140, 126, 0.3);
+      opacity: 0.78;
+    }
+
+    .world-acc-head {
+      width: 100%;
+      appearance: none;
+      border: none;
+      background: rgba(249, 242, 226, 0.86);
+      padding: 13px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      text-align: left;
+      cursor: pointer;
+      color: #2f2213;
+      font-family: inherit;
+    }
+
+    .world-acc-head:hover:not(:disabled) {
+      background: rgba(243, 232, 208, 0.96);
+    }
+
+    .world-acc-head:disabled {
+      cursor: not-allowed;
+      background: rgba(235, 229, 217, 0.72);
+      color: #6f6558;
+    }
+
+    .world-acc-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .world-here-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #dff5e6;
+      color: #1f6b41;
+      border: 1px solid rgba(46, 140, 86, 0.35);
+    }
+
+    .world-acc-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .world-acc-arrow {
+      font-size: 12px;
+      color: #6b5438;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .world-acc-body {
+      padding: 14px 16px 16px;
+      border-top: 1px solid rgba(164, 128, 72, 0.2);
+      display: none;
+    }
+
+    .world-accordion.open .world-acc-body {
+      display: block;
+    }
+
+    .clue-slot-locked {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(245, 240, 230, 0.78);
+      border: 1.5px dashed rgba(154, 134, 108, 0.42);
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #6e5c47;
+    }
+
+    .npc-stage-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px dashed rgba(164, 128, 72, 0.25);
+    }
+
+    .npc-stage-step {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      line-height: 1.35;
+    }
+
+    .npc-stage-step.done {
+      background: #eaf7ef;
+      color: #1e6b3f;
+      font-weight: 700;
+    }
+
+    .npc-stage-step.current {
+      background: #fff4df;
+      color: #8c5214;
+      font-weight: 800;
+      border: 1px solid rgba(212, 138, 42, 0.35);
+    }
+
+    .npc-stage-step.pending {
+      background: rgba(242, 237, 227, 0.7);
+      color: #7c6f5e;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="title-group">
+        <h1 id="bp-heading">🎒 Adventurer Backpack &amp; Clues · Valley of the Wind</h1>
+        <p id="cloud-banner">Local save mode (syncs automatically with Cloudflare D1 when deployed)</p>
+      </div>
+      <div class="nav-actions">
+        <button class="btn" id="btn-lang">中文</button>
+        <button class="btn" id="btn-open-merchant" style="background:linear-gradient(135deg,#c94b32,#d9822b);color:#fff9eb;border-color:transparent;">🏮 Market</button>
+        <a class="btn" id="btn-equip-page" href="equipment.html">🛡️ 3D Equip</a>
+        <a class="btn btn-primary" id="btn-back-valley" href="ghibli-valley.html">← Back to Valley</a>
+        <a class="btn" id="btn-world-atlas" href="index.html">🌍 World Atlas</a>
+      </div>
+    </div>
+
+    <div class="stats-strip" id="stats-strip"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="items" id="tab-btn-items">🎒 Items</button>
+      <button class="tab-btn" data-tab="herbs" id="tab-btn-herbs">🌿 Herbs</button>
+      <button class="tab-btn" data-tab="clues" id="tab-btn-clues">📜 Clues &amp; Lore</button>
+      <button class="tab-btn" data-tab="quests" id="tab-btn-quests">🧭 Quests</button>
+      <button class="tab-btn" data-tab="habits" id="tab-btn-habits">📋 Habits &amp; Planner</button>
+      <button class="tab-btn" data-tab="profile" id="tab-btn-profile">☁️ Profile &amp; Sync</button>
+    </div>
+
+    <div class="panel active" id="tab-items"></div>
+    <div class="panel" id="tab-herbs"></div>
+    <div class="panel" id="tab-clues"></div>
+    <div class="panel" id="tab-quests"></div>
+    <div class="panel" id="tab-habits"></div>
+    <div class="panel" id="tab-profile">
+      <div class="form-grid">
+        <div class="field">
+          <label for="inp-nickname" id="lbl-nick">Traveler Nickname</label>
+          <input id="inp-nickname" type="text" maxlength="24" />
+        </div>
+        <div class="field">
+          <label for="inp-room" id="lbl-room">Friend Room Code</label>
+          <input id="inp-room" type="text" maxlength="24" />
+        </div>
+        <div class="field">
+          <label for="inp-age" id="lbl-age">Explorer Age (10-15)</label>
+          <select id="inp-age" style="padding:9px 12px;border-radius:10px;border:1px solid #d7c7aa;background:#fff;font-size:14px;">
+            <option value="10">10</option>
+            <option value="11" selected>11</option>
+            <option value="12">12</option>
+            <option value="13">13</option>
+            <option value="14">14</option>
+            <option value="15">15</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="btn-save-profile">Save Profile</button>
+        <button class="btn" id="btn-cloud-sync">Sync to Cloudflare D1</button>
+        <button class="btn" id="btn-export-save">📤 Export JSON</button>
+        <button class="btn" id="btn-import-save">📥 Import JSON</button>
+        <input type="file" id="inp-import-save" accept=".json,application/json" style="display:none;" />
+        <button class="btn btn-danger" id="btn-reset-save">Reset Local Progress</button>
+      </div>
+      <p id="profile-note" style="margin-top:14px; font-size:12.5px; color:#745e45; line-height:1.6;">
+        Player ID: <code id="lbl-player-id"></code><br />
+        <span id="profile-note-sub">Friends sharing the same room code appear in Valley of the Wind when deployed on Cloudflare Pages + D1.</span>
+      </p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/habit-widgets.js"></script>
+  <script src="game/market-merchant.js"></script>
+  <script>
+    const DATA = window.GHIBLI_RPG.DATA;
+    const Store = window.GHIBLI_RPG.PlayerStore;
+    const I18N = window.GHIBLI_RPG.I18N;
+    I18N.initLang();
+
+    const expandedClueWorlds = new Set();
+    let cluesAccordionInit = false;
+    const expandedQuestWorlds = new Set();
+    let questsAccordionInit = false;
+
+    (() => {
+      const NAV0 = window.GHIBLI_RPG.NAV;
+      const ret0 = NAV0 ? NAV0.getReturnInfo(I18N.getLang(), { from: 'backpack' }) : null;
+      if (ret0 && ret0.sceneId && Store.markWorldVisited && Store.isWorldVisited && !Store.isWorldVisited(ret0.sceneId)) {
+        Store.markWorldVisited(ret0.sceneId);
+      }
+    })();
+
+    function buildWorldRegistry(st, activeSceneId) {
+      const WCFG = window.GHIBLI_RPG.WORLD_CONFIGS || (DATA && DATA.WORLD_CONFIGS) || {};
+      const seen = st.seenOpenings || {};
+      const visited = st.visitedWorlds || {};
+      const clears = st.bossClears || {};
+      const doneNpcs = st.completedNpcs || {};
+      const npcStages = st.npcStages || {};
+      const clueSet = new Set((st.clues || []).map((c) => c && c.id).filter(Boolean));
+
+      function hasAnyWorldActivity(worldId, clueIds, npcs) {
+        if (activeSceneId === worldId || Boolean(visited[worldId]) || Boolean(seen[worldId])) return true;
+        if ((clueIds || []).some((cid) => clueSet.has(cid))) return true;
+        return (npcs || []).some((n) => Boolean(doneNpcs[n.id]) || (npcStages[n.id] && (npcStages[n.id].stage > 0 || npcStages[n.id].mistakes > 0)));
+      }
+
+      function resolveUnlocked(orderIdx, baseFlag, unlockFlags) {
+        return Boolean(baseFlag || unlockFlags.some(Boolean));
+      }
+
+      const defs = [
+        {
+          id: 'ghibli-valley',
+          idx: 1,
+          icon: '🌬️',
+          title: '风之河谷',
+          titleEn: 'Valley of the Wind',
+          npcs: DATA.NPCS || [],
+          clueIds: (DATA.CLUES_BY_ID ? Object.keys(DATA.CLUES_BY_ID) : ['clue_portal', 'clue_herbs', 'clue_beasts', 'clue_windmill']),
+          requiresClues: true,
+          bossInstanceId: 'boss_portal_warden',
+          bossBeastId: 'portal_warden',
+          bossMaxClears: 3,
+          portalPermanentClears: 3,
+          nextPortalFile: 'taohuagu.html',
+          nextPortalIcon: '❀',
+          nextPortalZh: '十里桃花谷',
+          nextPortalEn: 'Peach Blossom Valley',
+          unlocked: true
+        }
+      ];
+
+      const worldSpecs = [
+        { id: 'taohuagu', idx: 2, icon: '🌸', nextPortalIcon: '🐉', prevBossId: 'boss_portal_warden' },
+        { id: 'dragon-masters-world', idx: 3, icon: '🐉', nextPortalIcon: '🎨', prevBossId: 'boss_sylvan_guardian' },
+        { id: 'van-gogh-world', idx: 4, icon: '🎨', nextPortalIcon: '🖼️', prevBossId: 'boss_dragon_master' },
+        { id: 'qingming-shanghe-tu', idx: 5, icon: '🖼️', nextPortalIcon: '🌆', prevBossId: 'boss_vangogh_spirit' },
+        { id: 'oriental-cyberpunk-world', idx: 6, icon: '🌆', nextPortalIcon: '🔺', prevBossId: 'boss_qingming_qilin', prevSceneKey: 'chocolate-world' },
+        { id: 'egypt-giza-world', idx: 7, icon: '🔺', nextPortalIcon: '🚀', prevBossId: 'boss_cyber_overlord' },
+        { id: 'mars-world', idx: 8, icon: '🚀', nextPortalIcon: '🌈', prevBossId: 'boss_egypt_guardian', prevSceneKey: 'egypt-giza-world' },
+        { id: 'rainbow-crystal-world', idx: 9, icon: '🌈', nextPortalIcon: '☁️', prevBossId: 'boss_pyro_overlord' },
+        { id: 'celestial-palace', idx: 10, icon: '☁️', nextPortalIcon: '⚡', prevBossId: 'boss_crystal_guardian', prevSceneKey: 'rainbow-crystal-world' }
+      ];
+
+      worldSpecs.forEach((sp) => {
+        const cfg = WCFG[sp.id];
+        if (!cfg) return;
+        const bDef = (cfg.boss && cfg.boss.beastId && DATA.BEASTS) ? DATA.BEASTS[cfg.boss.beastId] : null;
+        const bossMaxC = (bDef && bDef.maxClears) || 3;
+        const permC = (bDef && bDef.portalPermanentClears) || bossMaxC || 3;
+        const bossClearOk = sp.prevBossId ? ((clears[sp.prevBossId]?.count || 0) >= 1) : false;
+        const prevVisitOk = sp.prevSceneKey ? Boolean(seen[sp.prevSceneKey] || visited[sp.prevSceneKey]) : false;
+        const activeOrProg = hasAnyWorldActivity(sp.id, cfg.clueIds, cfg.npcs);
+        const reqClues = cfg.boss && cfg.boss.requiresClues !== undefined ? Boolean(cfg.boss.requiresClues) : (Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0);
+        defs.push({
+          id: sp.id,
+          idx: sp.idx,
+          icon: sp.icon,
+          title: cfg.title,
+          titleEn: cfg.titleEn,
+          npcs: cfg.npcs || [],
+          clueIds: cfg.clueIds || [],
+          requiresClues: reqClues,
+          bossInstanceId: cfg.boss ? cfg.boss.instanceId : null,
+          bossBeastId: cfg.boss ? cfg.boss.beastId : null,
+          bossMaxClears: bossMaxC,
+          portalPermanentClears: permC,
+          nextPortalFile: sp.id === 'celestial-palace' ? 'oriental-cyberpunk-world.html' : (cfg.nextPortalFile || null),
+          nextPortalIcon: sp.nextPortalIcon,
+          nextPortalZh: sp.id === 'celestial-palace' ? '重返赛博终局' : (cfg.nextPortalZh || ''),
+          nextPortalEn: sp.id === 'celestial-palace' ? 'Return to Cyberpunk Finale' : (cfg.nextPortalEn || ''),
+          unlocked: resolveUnlocked(sp.idx, bossClearOk || prevVisitOk, [activeOrProg])
+        });
+      });
+
+      const finaleClearOk = (clears.boss_celestial_guardian?.count || 0) >= 1;
+      defs.push({
+        id: 'oriental-cyberpunk-finale',
+        idx: 11,
+        icon: '⚡',
+        title: '重返赛博 · 末日地堡三巨头',
+        titleEn: 'Return to Cyberpunk · Bunker Trio Finale',
+        npcs: [],
+        clueIds: [],
+        requiresClues: false,
+        bossInstanceId: 'boss_cyber_finale_trio',
+        bossBeastId: 'cyber_finale_darry',
+        finaleNamesZh: '算力先知·达里·奥尔特 / 幻乐造梦主·莫菲斯·金 / 铁壳永生者·维克多·克劳 (Lv.55 ×3)',
+        finaleNamesEn: 'Darry Aurt / Morpheus Jin / Victor Krall (Lv.55 ×3)',
+        bossMaxClears: 3,
+        portalPermanentClears: 3,
+        nextPortalFile: 'oriental-cyberpunk-world.html',
+        nextPortalIcon: '🌌',
+        nextPortalZh: '前往赛博终局广场',
+        nextPortalEn: 'Cyberpunk Finale Plaza',
+        unlocked: resolveUnlocked(11, finaleClearOk, [(clears.boss_cyber_finale_trio?.count || 0) > 0])
+      });
+
+      return defs;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function render() {
+      const NAV = window.GHIBLI_RPG.NAV;
+      const lang = I18N.getLang();
+      const isEn = lang === 'en';
+      const retInfo = NAV ? NAV.getReturnInfo(lang, { from: 'backpack' }) : {
+        file: 'ghibli-valley.html',
+        zh: '风之河谷',
+        en: 'Valley of the Wind',
+        sceneId: 'ghibli-valley',
+        backText: isEn ? '← Back to Valley' : '← 返回风之河谷',
+        href: I18N.withLang('ghibli-valley.html')
+      };
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      document.title = isEn ? `${retInfo.en} · Adventurer Backpack` : `${retInfo.zh} · 冒险者背包与情报录`;
+
+      document.getElementById('btn-lang').textContent = isEn ? '中文' : 'EN';
+      document.getElementById('btn-open-merchant').textContent = isEn ? '🏮 Market' : '🏮 集市贩子';
+      document.getElementById('bp-heading').textContent = isEn
+        ? `🎒 Adventurer Backpack & Clues · ${retInfo.en}`
+        : `🎒 冒险者背包与情报录 · ${retInfo.zh}`;
+      document.getElementById('btn-back-valley').textContent = retInfo.backText;
+      document.getElementById('btn-back-valley').href = retInfo.href;
+      const eqBtn = document.getElementById('btn-equip-page');
+      eqBtn.textContent = isEn ? '🛡️ 3D Equip' : '🛡️ 3D 装备页';
+      eqBtn.href = NAV ? NAV.withReturn('equipment.html', retInfo.file, lang) : I18N.withLang('equipment.html');
+      document.getElementById('btn-world-atlas').textContent = isEn ? '🌍 World Atlas' : '🌍 首页世界地图';
+      document.getElementById('btn-world-atlas').href = 'index.html';
+
+      document.getElementById('tab-btn-items').textContent = isEn ? '🎒 Items' : '🎒 物品';
+      document.getElementById('tab-btn-herbs').textContent = isEn ? '🌿 Herbs' : '🌿 草药';
+      document.getElementById('tab-btn-clues').textContent = isEn ? '📜 Clues & Lore' : '📜 情报与线索';
+      document.getElementById('tab-btn-quests').textContent = isEn ? '🧭 Quests' : '🧭 探险成就';
+      document.getElementById('tab-btn-habits').textContent = isEn ? '📋 Habits & Planner' : '📋 成长习惯手账';
+      document.getElementById('tab-btn-profile').textContent = isEn ? '☁️ Profile & Sync' : '☁️ 档案与云端联机';
+
+      document.getElementById('lbl-nick').textContent = isEn ? 'Traveler Nickname' : '旅人昵称';
+      document.getElementById('lbl-room').textContent = isEn ? 'Friend Room Code' : '熟人联机房间号';
+      const ageLbl = document.getElementById('lbl-age');
+      if (ageLbl) ageLbl.textContent = isEn ? 'Explorer Age (10–15)' : '探索者年龄（10–15岁）';
+      document.getElementById('btn-save-profile').textContent = isEn ? 'Save Profile' : '保存档案设置';
+      document.getElementById('btn-cloud-sync').textContent = isEn ? 'Sync to Cloudflare D1' : '立即同步云端 D1';
+      document.getElementById('btn-export-save').textContent = isEn ? '📤 Export JSON' : '📤 导出存档 JSON';
+      document.getElementById('btn-import-save').textContent = isEn ? '📥 Import JSON' : '📥 导入存档 JSON';
+      document.getElementById('btn-reset-save').textContent = isEn ? 'Reset Local Progress' : '重置本地冒险进度';
+      document.getElementById('profile-note-sub').textContent = isEn
+        ? 'Friends using the same Room Code can see each other in Valley of the Wind when deployed on Cloudflare Pages + D1.'
+        : '将网站通过 Cloudflare Pages + D1 部署上线后，同一个房间号的朋友进入风之河谷即可互相看到彼此的 3D 化身与昵称。';
+
+      const st = Store.getState();
+      const EQUIP = window.GHIBLI_EQUIP;
+      const eqStats = (EQUIP && typeof EQUIP.computeStats === 'function')
+        ? EQUIP.computeStats(st)
+        : { effectiveMaxHp: st.maxHp, effectiveMaxMp: st.maxMp, hpBonus: 0, mpBonus: 0 };
+      const cloudStatus = Store.getCloudStatus();
+      document.getElementById('cloud-banner').textContent = cloudStatus === 'synced'
+        ? (isEn ? '☁️ Synced with Cloudflare D1 Database' : '☁️ 已连接 Cloudflare D1 云端数据库')
+        : (isEn
+          ? '💾 Local save active (auto-syncs to Cloudflare D1 when deployed)'
+          : '💾 本地存档实时保存（部署至 Cloudflare Pages 后自动切换云端 D1 同步）');
+
+      const hpSub = eqStats.hpBonus > 0
+        ? `<div style="font-size:11px;color:#7a6347;font-weight:500;margin-top:2px;">${isEn ? `Base ${st.maxHp} + Gear/Habits ${eqStats.hpBonus}` : `基础 ${st.maxHp} + 装备/习惯 ${eqStats.hpBonus}`}</div>`
+        : '';
+      const mpSub = eqStats.mpBonus > 0
+        ? `<div style="font-size:11px;color:#7a6347;font-weight:500;margin-top:2px;">${isEn ? `Base ${st.maxMp} + Gear/Habits ${eqStats.mpBonus}` : `基础 ${st.maxMp} + 装备/习惯 ${eqStats.mpBonus}`}</div>`
+        : '';
+
+      document.getElementById('stats-strip').innerHTML = `
+        <div class="stat-card"><div class="stat-label">${isEn ? 'Level' : '旅人等级'}</div><div class="stat-val">Lv.${st.level} (${st.xp}/${st.level * 80} XP)</div></div>
+        <div class="stat-card"><div class="stat-label">${isEn ? 'Health (HP)' : '当前气血'}</div><div class="stat-val">❤️ ${st.hp} / ${eqStats.effectiveMaxHp}</div>${hpSub}</div>
+        <div class="stat-card"><div class="stat-label">${isEn ? 'Spirit (MP)' : '当前灵力'}</div><div class="stat-val">💧 ${st.mp} / ${eqStats.effectiveMaxMp}</div>${mpSub}</div>
+        <div class="stat-card"><div class="stat-label">${isEn ? 'Gold' : '持有金币'}</div><div class="stat-val">💰 ${st.gold}</div></div>
+        <div class="stat-card"><div class="stat-label">${isEn ? 'Wins / Herbs' : '击败野兽 / 采草'}</div><div class="stat-val">⚔️ ${st.battleStats.wins || 0} / 🌿 ${st.battleStats.totalHerbs || 0}</div></div>
+      `;
+
+      // Items & Herbs tabs (separated)
+      const isHerbItem = (id, item) => (item && item.category === 'herb') || String(id || '').startsWith('herb_');
+      const allEntries = Object.entries(st.inventory || {});
+      const herbEntries = allEntries.filter(([id]) => isHerbItem(id, DATA.ITEMS[id]));
+      const buckets = Store.getItemSortBuckets
+        ? Store.getItemSortBuckets()
+        : { unsorted: allEntries.filter(([id]) => !isHerbItem(id, DATA.ITEMS[id])), essence: [], crystal: [], relic: [] };
+
+      const COMP_META = {
+        essence: { icon: '✨', name: '五行精魄匣', nameEn: 'Five-Element Box', desc: '用于装备五行炼化', descEn: 'Used in Pentagram refinement' },
+        crystal: { icon: '💎', name: '晶核锻造匣', nameEn: 'Crystal & Core Case', desc: '炼化晶石与龙核重器', descEn: 'Crystals & boss cores' },
+        relic: { icon: '📜', name: '秘卷战利品夹', nameEn: 'Scroll & Relic Binder', desc: '秘籍卷轴与冒险战利品', descEn: 'Scrolls, emblems & loot' }
+      };
+
+      const getQuadMeta = (id, item) => {
+        const key = Store.getItemCompartment ? Store.getItemCompartment(id, item) : 'relic';
+        return COMP_META[key] || COMP_META.relic;
+      };
+
+      const renderItemCardHtml = ([id, qty]) => {
+        const item = DATA.ITEMS[id] || { name: id, nameEn: id, icon: '📦', desc: 'Item', descEn: 'Adventurer item', usable: false };
+        const iName = I18N.pick(item, 'name', lang);
+        const iDesc = I18N.pick(item, 'desc', lang);
+        const qMeta = getQuadMeta(id, item);
+        return `
+          <div class="item-card" draggable="true" data-drag-item="${id}">
+            <div>
+              <div class="item-head">
+                <div class="item-title"><span>${item.icon}</span><span>${iName}</span></div>
+                <span class="qty-badge">×${qty}</span>
+              </div>
+              <div><span class="quad-tag">${qMeta.icon} ${isEn ? qMeta.nameEn : qMeta.name}</span></div>
+              <p class="item-desc" style="margin-top:6px;">${iDesc}</p>
+            </div>
+            ${item.usable ? `<button class="btn btn-primary" data-use="${id}">${isEn ? 'Use 1' : '使用 1 个'}</button>` : ''}
+          </div>
+        `;
+      };
+
+      const sortedFlag = Boolean(st.habitState && st.habitState.bagOrganized);
+      const habitSummary = Store.getHabitSummary ? Store.getHabitSummary() : { potentialBuffs: { speedPct: 5 } };
+      const spdPct = (habitSummary.potentialBuffs && habitSummary.potentialBuffs.speedPct) || 5;
+      const itemsEl = document.getElementById('tab-items');
+      if (itemsEl) {
+        const totalItemsQty = ['unsorted', 'essence', 'crystal', 'relic'].reduce(
+          (sum, k) => sum + (buckets[k] || []).reduce((s, [, q]) => s + q, 0), 0
+        );
+        const sortBannerHtml = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:#f4fbf6;border:1px solid rgba(68,158,103,0.3);">
+            <div style="font-size:13px;font-weight:700;color:#214a32;">
+              🎒 ${sortedFlag
+                ? (isEn ? `3-Compartment Sorting Active (+${spdPct}% SPD)` : `今日分区整理已激活（+${spdPct}% 移动速度）`)
+                : (isEn ? `Drag items into their matching zones below or sort all (+${spdPct}% SPD)` : `将下方物品拖拽至对应区隔，或一键整理可获 +${spdPct}% 移速加成！`)}
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-bp-sort-4">${isEn ? '🧹 Sort All' : '🧹 一键整理归位'}</button>
+          </div>
+        `;
+
+        if (totalItemsQty === 0) {
+          itemsEl.innerHTML = sortBannerHtml + `<div class="empty">${isEn
+            ? 'No items yet. Talk to NPCs, defeat wild beasts, or visit the Market!'
+            : '背包里还没有物品，去和 NPC 对话、击败野兽或逛逛集市吧！'}</div>`;
+        } else {
+          const unsortedList = buckets.unsorted || [];
+          const unsortedHtml = unsortedList.length > 0 ? `
+            <div class="bp-zone-section unsorted" id="bp-zone-unsorted">
+              <div class="bp-zone-head">
+                <div>
+                  <span class="bp-zone-title" style="color:#9e5314;">📥 ${isEn ? 'Unsorted / Newly Acquired' : '未整理区（新获得物品）'}</span>
+                  <span class="bp-zone-sub" style="margin-left:8px;">${isEn ? 'Drag each card into its matching compartment below' : '请按绿色象限标签，将物品拖拽放入下方三个区隔'}</span>
+                </div>
+                <span class="qty-badge">×${unsortedList.reduce((s, [, q]) => s + q, 0)}</span>
+              </div>
+              <div class="grid-cards">${unsortedList.map(renderItemCardHtml).join('')}</div>
+            </div>
+          ` : '';
+
+          const zonesHtml = ['essence', 'crystal', 'relic'].map((zId) => {
+            const meta = COMP_META[zId];
+            const list = buckets[zId] || [];
+            const cnt = list.reduce((s, [, q]) => s + q, 0);
+            return `
+              <div class="bp-zone-section" id="bp-zone-${zId}" data-drop-zone="${zId}">
+                <div class="bp-zone-head">
+                  <div>
+                    <span class="bp-zone-title">${meta.icon} ${isEn ? meta.nameEn : meta.name}</span>
+                    <span class="bp-zone-sub" style="margin-left:8px;">${isEn ? meta.descEn : meta.desc}</span>
+                  </div>
+                  <span class="qty-badge">×${cnt}</span>
+                </div>
+                ${list.length > 0
+                  ? `<div class="grid-cards">${list.map(renderItemCardHtml).join('')}</div>`
+                  : `<div class="bp-zone-empty">${isEn ? `Drag "${meta.nameEn}" items here` : `将「${meta.name}」物品拖拽到这里`}</div>`}
+              </div>
+            `;
+          }).join('');
+
+          itemsEl.innerHTML = sortBannerHtml + unsortedHtml + zonesHtml;
+
+          itemsEl.querySelectorAll('[draggable="true"][data-drag-item]').forEach((card) => {
+            card.addEventListener('dragstart', (e) => {
+              card.classList.add('dragging');
+              if (e.dataTransfer) {
+                e.dataTransfer.setData('text/plain', card.dataset.dragItem);
+                e.dataTransfer.effectAllowed = 'move';
+              }
+            });
+            card.addEventListener('dragend', () => {
+              card.classList.remove('dragging');
+              itemsEl.querySelectorAll('.drop-active').forEach((z) => z.classList.remove('drop-active'));
+            });
+          });
+
+          itemsEl.querySelectorAll('[data-drop-zone]').forEach((zoneEl) => {
+            zoneEl.addEventListener('dragover', (e) => {
+              e.preventDefault();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              zoneEl.classList.add('drop-active');
+            });
+            zoneEl.addEventListener('dragleave', (e) => {
+              if (!zoneEl.contains(e.relatedTarget)) {
+                zoneEl.classList.remove('drop-active');
+              }
+            });
+            zoneEl.addEventListener('drop', (e) => {
+              e.preventDefault();
+              zoneEl.classList.remove('drop-active');
+              const draggedId = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+              if (!draggedId || !Store.placeItemInCompartment) return;
+              const res = Store.placeItemInCompartment(draggedId, zoneEl.dataset.dropZone);
+              const enNow = I18N.getLang() === 'en';
+              if (!res.ok) {
+                showToast(res.reason);
+                return;
+              }
+              if (res.allSorted && res.firstTime) {
+                showToast(enNow
+                  ? `🎒 All items sorted! +${spdPct}% SPD active (+15 Gold / +10 XP)`
+                  : `🎒 全部物品整理完成！激活 +${spdPct}% 移速（+15 金币 / +10 XP）`);
+              } else {
+                const def = DATA.ITEMS[draggedId];
+                const nm = def ? I18N.pick(def, 'name', lang) : draggedId;
+                showToast(enNow ? `Moved ${nm} into compartment!` : `已将「${nm}」收入对应区隔！`);
+              }
+            });
+          });
+        }
+
+        itemsEl.querySelector('#btn-bp-sort-4')?.addEventListener('click', () => {
+          const res = Store.organizeBackpack();
+          const enNow = I18N.getLang() === 'en';
+          showToast(enNow
+            ? `🎒 Backpack sorted cleanly! (+${spdPct}% SPD)${res.firstTime ? ' +15 Gold / +10 XP' : ''}`
+            : `🎒 背包已按区隔整理归类！（+${spdPct}% 移速）${res.firstTime ? ' +15 金币 / +10 XP' : ''}`);
+        });
+      }
+
+      // Herbs tab: direct HP/MP restore pills on card; lore only on hovering herb name
+      const herbsEl = document.getElementById('tab-herbs');
+      if (herbsEl) {
+        if (herbEntries.length === 0) {
+          herbsEl.innerHTML = `<div class="empty">${isEn
+            ? 'No herbs yet. Forage glowing herbs in the valley outskirts or buy from the Market!'
+            : '背包里还没有草药，去风之河谷郊区采摘发光草药或在集市购买吧！'}</div>`;
+        } else {
+          herbsEl.innerHTML = '<div class="grid-cards">' + herbEntries.map(([id, qty]) => {
+            const item = DATA.ITEMS[id] || { name: id, nameEn: id, icon: '🌿', desc: 'Herb', descEn: 'Medicinal herb', usable: true };
+            const iName = I18N.pick(item, 'name', lang);
+            const iDesc = I18N.pick(item, 'desc', lang);
+            const hpVal = Number(item.hpRestore) || 0;
+            const mpVal = Number(item.mpRestore) || 0;
+            const pills = [
+              hpVal > 0 ? `<span class="herb-stat-pill hp">❤️ +${hpVal} HP</span>` : '',
+              mpVal > 0 ? `<span class="herb-stat-pill mp">💧 +${mpVal} MP</span>` : ''
+            ].filter(Boolean).join('');
+            return `
+              <div class="item-card">
+                <div>
+                  <div class="item-head">
+                    <div class="item-title">
+                      <span>${item.icon}</span>
+                      <span class="herb-name-tip" tabindex="0">${iName}<span class="herb-lore-pop">${iDesc}</span></span>
+                    </div>
+                    <span class="qty-badge">×${qty}</span>
+                  </div>
+                  <div class="herb-stat-row">${pills}</div>
+                </div>
+                <button class="btn btn-primary" data-use="${id}">${isEn ? 'Use 1' : '使用 1 个'}</button>
+              </div>
+            `;
+          }).join('') + '</div>';
+        }
+      }
+
+      document.querySelectorAll('#tab-items [data-use], #tab-herbs [data-use]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = Store.useItem(btn.dataset.use);
+          const curEn = I18N.getLang() === 'en';
+          if (res.ok) {
+            const nm = I18N.pick(res.item, 'name');
+            showToast(curEn
+              ? `Used ${nm} (+${res.hpGain} HP / +${res.mpGain} MP)`
+              : `已使用 ${nm}（+${res.hpGain} HP / +${res.mpGain} MP）`);
+          } else {
+            showToast(res.reason);
+          }
+        });
+      });
+
+      const activeSceneId = (retInfo && retInfo.sceneId) || 'ghibli-valley';
+      const worldList = buildWorldRegistry(st, activeSceneId);
+      const clueOwnerLookup = {};
+      worldList.forEach((w) => {
+        (w.npcs || []).forEach((npc) => {
+          const cid = npc && npc.rewards && npc.rewards.clue && npc.rewards.clue.id;
+          if (cid) clueOwnerLookup[cid] = npc;
+        });
+      });
+
+      if (!cluesAccordionInit) {
+        cluesAccordionInit = true;
+        const defaultClueWorld = worldList.some((w) => w.id === activeSceneId && w.unlocked) ? activeSceneId : 'ghibli-valley';
+        expandedClueWorlds.add(defaultClueWorld);
+      }
+      if (!questsAccordionInit) {
+        questsAccordionInit = true;
+        worldList.forEach((w) => {
+          if (w.unlocked) expandedQuestWorlds.add(w.id);
+        });
+      }
+
+      // Clues tab: per-world collapsible sections; locked realms show ??? and cannot expand
+      const cluesEl = document.getElementById('tab-clues');
+      const clueLookupById = {};
+      (st.clues || []).forEach((c) => { if (c && c.id) clueLookupById[c.id] = c; });
+
+      const clueWorlds = worldList.filter((w) => w.requiresClues);
+      cluesEl.innerHTML = '<div class="world-acc-list">' + clueWorlds.map((w) => {
+        if (!w.unlocked) {
+          return `
+            <div class="world-accordion locked" data-clue-world="${w.id}">
+              <button type="button" class="world-acc-head" disabled aria-disabled="true">
+                <div class="world-acc-title-wrap">
+                  <span>🔒 ${isEn ? `Realm 0${w.idx} · ???` : `第 ${w.idx} 域 · ？？？`}</span>
+                </div>
+                <div class="world-acc-meta">
+                  <span class="qty-badge" style="background:#e5dfd2;color:#6f6558;">？？？</span>
+                  <span style="font-size:12px;">${isEn ? 'Locked · Clear prior realm' : '未打通 · 暂无法展开'}</span>
+                </div>
+              </button>
+            </div>
+          `;
+        }
+
+        const isOpen = expandedClueWorlds.has(w.id);
+        const wTitle = isEn ? w.titleEn : w.title;
+        const wClueProg = Store.getClueProgress ? Store.getClueProgress(w.clueIds) : { collected: 0, total: w.clueIds.length, allCollected: false };
+        const wBossRec = (w.bossInstanceId && Store.getBossClearRecord)
+          ? Store.getBossClearRecord(w.bossInstanceId, { maxClears: w.bossMaxClears || 3, portalPermanentClears: w.portalPermanentClears || 3, requiresClues: true, requiredClueIds: w.clueIds })
+          : { count: 0, portalPermanentClears: 3, portalOpen: false, permanentUnlocked: false, remainingMs: 0, lastClearedAt: 0 };
+        const bossDef = w.bossBeastId && DATA.BEASTS ? DATA.BEASTS[w.bossBeastId] : null;
+        const bossName = bossDef ? I18N.pick(bossDef, 'name', lang) : 'Boss';
+
+        let portalDesc = '';
+        let portalBtn = '';
+        if (wBossRec.portalOpen && w.nextPortalFile) {
+          const nextName = isEn ? w.nextPortalEn : w.nextPortalZh;
+          portalDesc = isEn
+            ? `✨ Time Portal Unlocked! You may step directly into 「${nextName}」.`
+            : `✨ 时空隧道已解锁！现在可以直接点击下方链接穿越进入「${nextName}」。`;
+          portalBtn = `<div style="margin-top:10px;"><a href="${I18N.withLang(w.nextPortalFile, lang)}" class="use-btn" style="display:inline-block;text-decoration:none;">${w.nextPortalIcon || '❀'} ${isEn ? `Enter Time Portal · ${nextName} ↗` : `穿越时空隧道 · ${nextName} ↗`}</a></div>`;
+        } else if (wBossRec.portalOpen) {
+          portalDesc = isEn
+            ? `✨ Realm Master Trial Cleared (${wBossRec.count}/${w.portalPermanentClears || 3})!`
+            : `✨ 本域守护神已通关认证（${wBossRec.count}/${w.portalPermanentClears || 3}）！`;
+        } else if (wClueProg.allCollected) {
+          portalDesc = isEn
+            ? `👑 All ${wClueProg.total}/${wClueProg.total} clues gathered!「${bossName}」(${wBossRec.count}/${w.bossMaxClears}) has awakened — defeat it to unlock the route forward.`
+            : `👑 全部 ${wClueProg.total}/${wClueProg.total} 条情报已集齐！「${bossName}」(${wBossRec.count}/${w.bossMaxClears}) 已苏醒，前往击败即可激活时空隧道。`;
+        } else {
+          portalDesc = isEn
+            ? `🪨 Portal Seal Dormant. Gather all ${wClueProg.total} clues (${wClueProg.collected}/${wClueProg.total}) in ${wTitle} to awaken 「${bossName}」.`
+            : `🪨 本域时空封印尚在沉睡。请在「${wTitle}」向导师答题集齐全部 ${wClueProg.total} 条情报 (${wClueProg.collected}/${wClueProg.total})，唤醒「${bossName}」。`;
+        }
+
+        const cluesHtml = w.clueIds.map((cid) => {
+          const savedClue = clueLookupById[cid];
+          const ref = (DATA.WORLD_CLUES_BY_ID && DATA.WORLD_CLUES_BY_ID[cid]) || (DATA.CLUES_BY_ID && DATA.CLUES_BY_ID[cid]) || savedClue;
+          if (savedClue && ref) {
+            return `
+              <div class="clue-card">
+                <div class="clue-title">📜 ${I18N.pick(ref, 'title', lang)}</div>
+                <div class="clue-source">${isEn ? 'Source: ' : '来源：'}${I18N.pick(ref, 'source', lang)}</div>
+                <div style="font-size:13.5px;line-height:1.6;">${I18N.pick(ref, 'text', lang)}</div>
+              </div>
+            `;
+          }
+          const ownerNpc = clueOwnerLookup[cid];
+          const ownerName = ownerNpc ? I18N.pick(ownerNpc, 'name', lang) : (isEn ? 'World Mentor' : '本域导师');
+          return `
+            <div class="clue-slot-locked">
+              🔒 ${isEn
+                ? `Uncollected Clue · Complete「${ownerName}」3-stage trial to unlock`
+                : `待收集情报 · 向「${ownerName}」完成 3 阶试炼即可解锁`}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="world-accordion ${isOpen ? 'open' : ''} ${w.id === activeSceneId ? 'current-world' : ''}" data-clue-world="${w.id}">
+            <button type="button" class="world-acc-head" data-toggle-clue-world="${w.id}" aria-expanded="${isOpen ? 'true' : 'false'}">
+              <div class="world-acc-title-wrap">
+                <span>${w.icon} ${wTitle}</span>
+                ${w.id === activeSceneId ? `<span class="world-here-pill">📍 ${isEn ? 'Current' : '当前所在'}</span>` : ''}
+              </div>
+              <div class="world-acc-meta">
+                <span class="qty-badge" style="background:${wClueProg.allCollected ? '#e4f7ea' : '#f3e5c7'};color:${wClueProg.allCollected ? '#1d693d' : '#654621'};">📜 ${isEn ? `Clues ${wClueProg.collected}/${wClueProg.total}` : `情报进度 ${wClueProg.collected}/${wClueProg.total}`}</span>
+                <span class="world-acc-arrow">${isOpen ? (isEn ? '▲ Collapse' : '▲ 收起') : (isEn ? '▼ Expand' : '▼ 展开')}</span>
+              </div>
+            </button>
+            <div class="world-acc-body">
+              <div class="clue-card" style="border-left-color:${wBossRec.portalOpen ? '#4b9c6e' : (wClueProg.allCollected ? '#7d4bc9' : '#9c8c78')};background:${wBossRec.portalOpen ? 'linear-gradient(155deg,#f2fbf4,#e4f7ea)' : 'linear-gradient(155deg,#fffcf3,#f7efe0)'};">
+                <div class="clue-title">${w.icon} ${isEn ? `${wTitle} · Intelligence Progress: ${wClueProg.collected}/${wClueProg.total}` : `${wTitle} · 世界情报收集进度：${wClueProg.collected}/${wClueProg.total}`}</div>
+                <div style="font-size:13.5px;line-height:1.6;margin-top:6px;">${portalDesc}</div>
+                ${portalBtn}
+              </div>
+              ${cluesHtml}
+            </div>
+          </div>
+        `;
+      }).join('') + '</div>';
+
+      cluesEl.querySelectorAll('[data-toggle-clue-world]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const wid = btn.dataset.toggleClueWorld;
+          if (expandedClueWorlds.has(wid)) expandedClueWorlds.delete(wid);
+          else expandedClueWorlds.add(wid);
+          render();
+        });
+      });
+
+      // Quests tab: per-world Boss + every NPC's 1/3 -> 3/3 stage tracking; locked worlds show ???
+      const questsEl = document.getElementById('tab-quests');
+      questsEl.innerHTML = '<div class="world-acc-list">' + worldList.map((w) => {
+        if (!w.unlocked) {
+          return `
+            <div class="world-accordion locked" data-quest-world="${w.id}">
+              <button type="button" class="world-acc-head" disabled aria-disabled="true">
+                <div class="world-acc-title-wrap">
+                  <span>🔒 ${isEn ? `Realm 0${w.idx} · ???` : `第 ${w.idx} 域 · ？？？`}</span>
+                </div>
+                <div class="world-acc-meta">
+                  <span class="qty-badge" style="background:#e5dfd2;color:#6f6558;">？/？</span>
+                  <span style="font-size:12px;">${isEn ? 'Locked · Explore prior realms' : '未开启 · 探索前置世界后解锁'}</span>
+                </div>
+              </button>
+            </div>
+          `;
+        }
+
+        const isOpen = expandedQuestWorlds.has(w.id);
+        const wTitle = isEn ? w.titleEn : w.title;
+        const wClueProg = Store.getClueProgress ? Store.getClueProgress(w.clueIds) : { collected: 0, total: w.clueIds.length, allCollected: false };
+        const wBossRec = (w.bossInstanceId && Store.getBossClearRecord)
+          ? Store.getBossClearRecord(w.bossInstanceId, { maxClears: w.bossMaxClears || 3, portalPermanentClears: w.portalPermanentClears || 3, requiresClues: Boolean(w.requiresClues), requiredClueIds: w.clueIds })
+          : { count: 0, maxClears: 3, portalPermanentClears: 3, portalOpen: false, permanentUnlocked: false, remainingMs: 0, lastClearedAt: 0 };
+        const bossDef = w.bossBeastId && DATA.BEASTS ? DATA.BEASTS[w.bossBeastId] : null;
+        const bossTitleBase = bossDef ? I18N.pick(bossDef, 'name', lang) : 'Boss';
+        const bossLvTag = bossDef ? `Lv.${bossDef.level}` : '';
+        const bossRoleTag = bossDef && bossDef.isBenevolentBoss
+          ? (isEn ? ' · 🌸 Benevolent Spar' : ' · 🌸 善良守护Boss')
+          : (bossDef && bossDef.isFinalBoss ? (isEn ? ' · ⚡ Final Trio ×3' : ' · ⚡ 终局三巨头 ×3') : '');
+        const bossTitle = `${bossTitleBase}${bossLvTag ? ` (${bossLvTag})` : ''}${bossRoleTag}`;
+
+        let portalStatusText = w.requiresClues
+          ? (isEn
+            ? `🪨 Dormant · Gather all ${wClueProg.total} Clues (${wClueProg.collected}/${wClueProg.total}) to awaken Boss`
+            : `🪨 未激活 · 需集齐全部 ${wClueProg.total} 条情报 (${wClueProg.collected}/${wClueProg.total}) 才可唤醒大Boss`)
+          : (isEn
+            ? `⚔️ Boss Trial Ready · Challenge「${bossTitleBase} (${bossLvTag})」directly in world`
+            : `⚔️ 试炼待开启 · 前往本世界即可迎战「${bossTitleBase} (${bossLvTag})」`);
+        if (wBossRec.permanentUnlocked) {
+          portalStatusText = isEn ? '✨ Permanently Unlocked (3/3 Cleared)' : '✨ 已永久开放（累计 3/3 次通关）';
+        } else if (wBossRec.portalOpen) {
+          const hrs = Math.max(1, Math.ceil(wBossRec.remainingMs / 3600000));
+          const d = Math.floor(hrs / 24);
+          const h = hrs % 24;
+          const remStr = d > 0 ? (isEn ? `${d}d ${h}h` : `${d}天${h}小时`) : (isEn ? `${hrs}h` : `${hrs}小时`);
+          portalStatusText = isEn ? `⏳ Open for ${remStr} (Free Entry)` : `⏳ 免战开放中（剩余 ${remStr}）`;
+        } else if (w.requiresClues && wClueProg.allCollected) {
+          portalStatusText = isEn
+            ? `🔒 Boss Awakened · Defeat「${bossTitleBase}」to open 3 days (3x = permanent)`
+            : `🔒 大Boss已苏醒 · 击败「${bossTitleBase}」1 次开放 3 天，3 次永久开放`;
+        }
+
+        const lastDateText = wBossRec.lastClearedAt
+          ? new Date(wBossRec.lastClearedAt).toLocaleString(isEn ? 'en-US' : 'zh-CN')
+          : (isEn ? 'Not cleared yet' : '尚未通关');
+        const nextName = isEn ? w.nextPortalEn : w.nextPortalZh;
+        const questPortalAction = (wBossRec.portalOpen && w.nextPortalFile)
+          ? `<div style="margin-top:10px;"><a href="${I18N.withLang(w.nextPortalFile, lang)}" class="use-btn" style="display:inline-block;text-decoration:none;">${w.nextPortalIcon || '❀'} ${isEn ? `Enter Time Portal · ${nextName} ↗` : `穿越时空隧道 · ${nextName} ↗`}</a></div>`
+          : '';
+        const finaleRosterHtml = (w.finaleNamesZh)
+          ? `<p class="item-desc" style="margin-top:4px;color:#5a2ca0;font-weight:700;">👥 ${isEn ? w.finaleNamesEn : w.finaleNamesZh}</p>`
+          : '';
+        const clueMetaStr = w.requiresClues
+          ? `${isEn ? 'Clues Progress: ' : '情报进度：'}${wClueProg.collected}/${wClueProg.total} · `
+          : '';
+
+        const bossRecordCard = `
+          <div class="item-card" style="margin-bottom:14px;border:1.5px solid rgba(132,92,204,0.45);background:linear-gradient(155deg,#fffdf8,#f3ecfc);">
+            <div>
+              <div class="item-head">
+                <div class="item-title">👑 ${bossTitle}</div>
+                <span class="qty-badge" style="background:#ece0fc;color:#4a2685;">${isEn ? `Clears: ${wBossRec.count}/3` : `挑战通关：${wBossRec.count}/3`}</span>
+              </div>
+              ${finaleRosterHtml}
+              <p class="item-desc" style="margin-top:7px;font-weight:700;color:#3d246e;">${isEn ? 'Portal Status: ' : '时空隧道状态：'}${portalStatusText}</p>
+              <p class="item-desc" style="margin-top:4px;">${clueMetaStr}${isEn ? 'Last Cleared: ' : '最近通关时间：'}${lastDateText}</p>
+              ${questPortalAction}
+            </div>
+          </div>
+        `;
+
+        let doneNpcCount = 0;
+        const GUIDE = window.GHIBLI_RPG && window.GHIBLI_RPG.GUIDE;
+        const sortedNpcs = (GUIDE && typeof GUIDE.sortNpcsBySpawn === 'function')
+          ? GUIDE.sortNpcsBySpawn(w.npcs || [], w.spawnPos || DATA.SPAWN_POS)
+          : (w.npcs || []);
+        const npcsHtml = sortedNpcs.map((npc) => {
+          const stagesArr = Array.isArray(npc.stages) && npc.stages.length ? npc.stages : [{ title: '试炼', titleEn: 'Trial' }];
+          const totalStages = stagesArr.length;
+          const prog = Store.getNpcProgress
+            ? Store.getNpcProgress(npc.id, totalStages)
+            : { stage: st.completedNpcs[npc.id] ? totalStages : 0, totalStages, done: Boolean(st.completedNpcs[npc.id]) };
+          if (prog.done) doneNpcCount++;
+
+          const statusTxt = prog.done
+            ? (isEn ? `${prog.totalStages}/${prog.totalStages} Done` : `${prog.totalStages}/${prog.totalStages} 已圆满`)
+            : (prog.onCooldown
+              ? (isEn ? `⏳ ${prog.stage}/${prog.totalStages} Reflecting` : `⏳ ${prog.stage}/${prog.totalStages} 沉淀中`)
+              : (prog.stage === 0
+                ? (isEn ? `0/${prog.totalStages} Ready` : `0/${prog.totalStages} 待开启`)
+                : (isEn ? `${prog.stage}/${prog.totalStages} Active` : `${prog.stage}/${prog.totalStages} 进行中`)));
+
+          const stageStepsHtml = stagesArr.map((stg, idx) => {
+            const stgDone = idx < prog.stage || prog.done;
+            const stgCur = !prog.done && idx === prog.stage;
+            const cls = stgDone ? 'done' : (stgCur ? 'current' : 'pending');
+            const ic = stgDone ? '✅' : (stgCur ? (prog.onCooldown ? '⏳' : '🎯') : '🔒');
+            const rawTitle = (isEn ? stg.titleEn : stg.title) || (isEn ? `Stage ${idx + 1}` : `第 ${idx + 1} 阶`);
+            return `<div class="npc-stage-step ${cls}"><span>${ic}</span><span>${idx + 1}/${totalStages} · ${rawTitle}</span></div>`;
+          }).join('');
+
+          return `
+            <div class="item-card">
+              <div>
+                <div class="item-head">
+                  <div class="item-title">${prog.done ? '✅' : (prog.onCooldown ? '⏳' : '💬')} ${I18N.pick(npc, 'name', lang)}</div>
+                  <span class="qty-badge">${statusTxt}</span>
+                </div>
+                <p class="item-desc" style="margin-top:6px;">${I18N.pick(npc, 'role', lang)} · (${npc.x}, ${npc.z})</p>
+                ${npc.locationHint ? `<p class="item-desc" style="margin-top:3px;color:#2b6f4a;font-weight:600;">📍 ${I18N.pick(npc, 'locationHint', lang)}</p>` : ''}
+                <div class="npc-stage-strip">${stageStepsHtml}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="world-accordion ${isOpen ? 'open' : ''} ${w.id === activeSceneId ? 'current-world' : ''}" data-quest-world="${w.id}">
+            <button type="button" class="world-acc-head" data-toggle-quest-world="${w.id}" aria-expanded="${isOpen ? 'true' : 'false'}">
+              <div class="world-acc-title-wrap">
+                <span>${w.icon} ${wTitle}</span>
+                ${w.id === activeSceneId ? `<span class="world-here-pill">📍 ${isEn ? 'Current' : '当前所在'}</span>` : ''}
+              </div>
+              <div class="world-acc-meta">
+                ${w.npcs.length ? `<span class="qty-badge">${isEn ? `Mentors ${doneNpcCount}/${w.npcs.length}` : `导师通关 ${doneNpcCount}/${w.npcs.length}`}</span>` : ''}
+                ${bossLvTag ? `<span class="qty-badge" style="background:#fff2d6;color:#7a4e10;">⚔️ ${bossLvTag}</span>` : ''}
+                <span class="qty-badge" style="background:#ece0fc;color:#4a2685;">👑 ${wBossRec.count}/3</span>
+                <span class="world-acc-arrow">${isOpen ? (isEn ? '▲ Collapse' : '▲ 收起') : (isEn ? '▼ Expand' : '▼ 展开')}</span>
+              </div>
+            </button>
+            <div class="world-acc-body">
+              ${bossRecordCard}
+              <div class="grid-cards">${npcsHtml}</div>
+            </div>
+          </div>
+        `;
+      }).join('') + '</div>';
+
+      questsEl.querySelectorAll('[data-toggle-quest-world]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const wid = btn.dataset.toggleQuestWorld;
+          if (expandedQuestWorlds.has(wid)) expandedQuestWorlds.delete(wid);
+          else expandedQuestWorlds.add(wid);
+          render();
+        });
+      });
+
+      function navigateToCompartment(compId) {
+        const targetTab = compId === 'herb' ? 'herbs' : 'items';
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tab === targetTab);
+        });
+        document.querySelectorAll('.panel').forEach((p) => {
+          p.classList.toggle('active', p.id === 'tab-' + targetTab);
+        });
+        setTimeout(() => {
+          const targetEl = compId === 'herb'
+            ? document.getElementById('tab-herbs')
+            : (document.getElementById('bp-zone-' + compId) || document.getElementById('tab-items'));
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetEl.classList.add('flash-focus');
+            setTimeout(() => targetEl.classList.remove('flash-focus'), 1500);
+          }
+        }, 40);
+      }
+
+      const habitsEl = document.getElementById('tab-habits');
+      if (habitsEl && window.GHIBLI_RPG.HabitWidgets) {
+        window.GHIBLI_RPG.HabitWidgets.renderDashboard(habitsEl, {
+          lang,
+          onToast: showToast,
+          onNavigateCompartment: navigateToCompartment
+        });
+      }
+
+      document.getElementById('inp-nickname').value = st.nickname;
+      document.getElementById('inp-room').value = st.roomCode;
+      const ageInp = document.getElementById('inp-age');
+      if (ageInp) ageInp.value = String(st.playerAge || 11);
+      document.getElementById('lbl-player-id').textContent = st.playerId;
+    }
+
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      I18N.toggleLang();
+      render();
+    });
+    document.getElementById('btn-open-merchant').addEventListener('click', () => {
+      const NAV = window.GHIBLI_RPG.NAV;
+      const retInfo = NAV ? NAV.getReturnInfo(I18N.getLang()) : null;
+      window.GHIBLI_RPG.MarketMerchant?.open((retInfo && retInfo.sceneId) || 'ghibli-valley');
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-save-profile').addEventListener('click', () => {
+      const ageVal = document.getElementById('inp-age')?.value;
+      Store.setProfile({
+        nickname: document.getElementById('inp-nickname').value,
+        roomCode: document.getElementById('inp-room').value,
+        playerAge: ageVal ? Number(ageVal) : 11
+      });
+      showToast(I18N.getLang() === 'en' ? 'Profile, age and room code saved' : '旅人档案、年龄与联机房间已保存');
+    });
+
+    document.getElementById('btn-cloud-sync').addEventListener('click', async () => {
+      const res = await Store.syncToCloud();
+      const isEn = I18N.getLang() === 'en';
+      showToast(res.ok
+        ? (isEn ? 'Synced with Cloudflare D1' : '已成功同步到 Cloudflare D1')
+        : (isEn ? 'Offline local mode: saved safely in browser storage' : '当前处于离线静态模式，已安全保存至浏览器本地'));
+    });
+
+    document.getElementById('btn-export-save').addEventListener('click', () => {
+      const json = Store.exportSaveJson ? Store.exportSaveJson() : JSON.stringify(Store.getState(), null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ghibli-rpg-save-${Store.getState().playerId || 'backup'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(I18N.getLang() === 'en' ? 'Save JSON exported!' : '存档 JSON 已导出下载！');
+    });
+
+    document.getElementById('btn-import-save').addEventListener('click', () => {
+      document.getElementById('inp-import-save').click();
+    });
+
+    document.getElementById('inp-import-save').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = Store.importSaveJson ? Store.importSaveJson(String(reader.result || '')) : { ok: false, reason: 'Unsupported' };
+        const isEn = I18N.getLang() === 'en';
+        showToast(res.ok
+          ? (isEn ? 'Save JSON imported successfully!' : '存档 JSON 导入恢复成功！')
+          : (res.reason || (isEn ? 'Import failed' : '导入失败')));
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btn-reset-save').addEventListener('click', () => {
+      const isEn = I18N.getLang() === 'en';
+      if (confirm(isEn ? 'Reset local adventurer backpack and level progress?' : '确定要重置当前冒险背包与等级进度吗？')) {
+        Store.reset();
+        showToast(isEn ? 'Progress reset' : '冒险进度已重置');
+      }
+    });
+
+    Store.subscribe(render);
+    Store.syncFromCloud();
+    render();
+  </script>
+</body>
+</html>

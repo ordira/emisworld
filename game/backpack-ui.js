@@ -1,0 +1,1147 @@
+/* ==========================================================================
+   Amy's World · Backpack UI  (GHIBLI_RPG.BackpackUI)
+   --------------------------------------------------------------------------
+   One module for every backpack screen:
+     • VIEWS — items / herbs / clues / quests / habits / profile + stats hero.
+       backpack.html (the full page) renders its panels with these.
+     • LITE BAG — the in-scene pop-up bag. On any 3D world page it:
+         - opens instead of leaving the scene when the world's Bag button
+           (#btn-backpack, #wrpg-lnk-bag or any [data-bag-lite]) is clicked,
+         - toggles with the B key, closes with Esc,
+         - adds a 🎒 Bag button next to the Market button on worlds that
+           have no Bag button of their own.
+   Look & feel come from ui-themes (same tokens as the full page and Market).
+   Words live in STR below (EN + 中文).
+
+   Page hooks (optional):
+     BackpackUI.configure({ beforeLeave: fn, onMoodSelect: fn })
+     BackpackUI.openLite({ tab: 'herbs', focusZone: 'essence' })
+   ========================================================================== */
+(function (global) {
+  'use strict';
+  if (global.GHIBLI_RPG && global.GHIBLI_RPG.BackpackUI) return;
+
+  const doc = global.document;
+  const SELF_SRC = (doc && doc.currentScript && doc.currentScript.src) || '';
+  const ROOT = SELF_SRC ? SELF_SRC.replace(/game\/backpack-ui\.js(\?.*)?$/, '') : '';
+
+  const refs = () => {
+    const R = global.GHIBLI_RPG || {};
+    return { DATA: R.DATA, Store: R.PlayerStore, I18N: R.I18N, NAV: R.NAV, UITheme: R.UITheme, Habit: R.HabitWidgets, EQUIP: global.GHIBLI_EQUIP };
+  };
+
+  /* ------------------------- All words (EN / 中文) ------------------------ */
+  const STR = {
+    en: {
+      title: '🎒 Backpack', market: '🏮 Market', gear: '🛡️ Gear', atlas: '🌍 Map',
+      full: '↗ Full page', fullTip: 'Open the full backpack page', close: 'Close (B)', bagBtn: () => '🎒 Bag', story: '📖 Story',
+      tabs: { items: '🎒 Items', herbs: '🌿 Herbs', clues: '📜 Clues', quests: '🧭 Quests', habits: '📋 Habits', profile: '👤 Me' },
+      xp: 'XP', hp: 'HP', mp: 'MP', gold: 'Gold', wins: 'Wins', herbsPicked: 'Herbs picked',
+      cloudOn: '☁️ Synced', cloudOff: '💾 Saved', cloudOnTip: 'Synced with the cloud', cloudOffTip: 'Saved on this device',
+      hpTip: (b, x) => `Base ${b} + gear & habits ${x}`,
+      dragHint: 'Drag items into their boxes', sortAll: (p) => `🧹 Sort all · ⚡+${p}%`, sorted: (p) => `✅ Sorted · ⚡+${p}% speed`,
+      collapseAll: 'Collapse all', expandAll: 'Expand all',
+      zones: { new: '📥 New', essence: '✨ Essences', crystal: '💎 Crystals & Cores', relic: '📜 Scrolls & Loot' },
+      dropHere: 'Drop here', use: 'Use', loading: 'Loading…',
+      emptyItems: 'Your bag is empty — talk to mentors, win fights or visit the market!',
+      emptyHerbs: 'No herbs yet — pick glowing herbs outside or buy some.',
+      here: '📍 Here', locked: '🔒 ???', lockedRealm: (i) => `Realm ${i}`,
+      clues: (a, b) => `📜 ${a}/${b}`, mentors: (a, b) => `💬 ${a}/${b}`,
+      portalGo: (n) => `Go to ${n} ↗`, portalOpen: '✨ Portal open!', portalCleared: (a, b) => `✨ Guardian beaten (${a}/${b})`,
+      bossAwake: (b) => `👑 ${b} is awake — go win!`, needClues: (t, b) => `🪨 Find all ${t} clues to wake ${b}`,
+      clueLocked: (n) => `🔒 Finish ${n}'s trial to unlock`, aMentor: 'a mentor',
+      forever: '✨ Open forever', openFor: (t) => `⏳ Open · ${t} left`, awakeRule: '👑 Awake! 1 win = 3 days · 3 wins = forever',
+      needCluesShort: (a, b) => `🪨 Clues ${a}/${b}`, bossReady: '⚔️ Boss ready', lastWin: '🕒', never: 'Not beaten yet',
+      kind: '🌸 Friendly', finale: '⚡ Final ×3', wins3: (a) => `👑 ${a}/3`,
+      dh: (d, h) => `${d}d ${h}h`, h: (h) => `${h}h`,
+      npcDone: (t) => `✅ ${t}/${t}`, npcWait: (s, t) => `⏳ ${s}/${t}`, npcReady: (t) => `0/${t}`, npcNow: (s, t) => `🎯 ${s}/${t}`,
+      stage: (i) => `Stage ${i}`,
+      nick: '🙂 Nickname', room: '🏠 Room code', age: '🎂 Age', gender: '🧑 Gender',
+      genderGirl: '👧 Girl (Candy Clay World)', genderBoy: '👦 Boy (Chocolate World)',
+      save: '💾 Save', sync: '☁️ Sync', exp: '📤 Export', imp: '📥 Import', reset: '🗑️ Reset',
+      roomNote: 'Friends with the same room code can meet online.',
+      tUsed: (n, h, m) => `✓ ${n}  +${h} HP / +${m} MP`, tMoved: (n) => `✓ ${n} put away`,
+      tAllSorted: (p) => `🎒 All sorted! ⚡+${p}% speed (+15💰 +10 XP)`, tSorted: (p, f) => `🎒 Sorted! ⚡+${p}%${f ? ' (+15💰 +10 XP)' : ''}`,
+      tSaved: '✓ Profile saved', tSync: '☁️ Synced', tOffline: '💾 Saved on this device (offline)',
+      tExport: '📤 Save file downloaded', tImport: '📥 Save restored', tImportFail: 'Import failed',
+      confirmReset: 'Reset your backpack and level progress?', tReset: 'Progress reset'
+    },
+    zh: {
+      title: '🎒 背包', market: '🏮 集市', gear: '🛡️ 装备', atlas: '🌍 地图',
+      full: '↗ 完整背包', fullTip: '打开完整背包页', close: '关闭 (B)', bagBtn: () => '🎒 背包', story: '📖 故事',
+      tabs: { items: '🎒 物品', herbs: '🌿 草药', clues: '📜 线索', quests: '🧭 任务', habits: '📋 习惯', profile: '👤 我的' },
+      xp: '经验', hp: '气血', mp: '灵力', gold: '金币', wins: '胜场', herbsPicked: '采草药',
+      cloudOn: '☁️ 已同步', cloudOff: '💾 已保存', cloudOnTip: '已与云端同步', cloudOffTip: '已保存在本机',
+      hpTip: (b, x) => `基础 ${b} + 装备/习惯 ${x}`,
+      dragHint: '把物品拖进对应的格子', sortAll: (p) => `🧹 一键整理 · ⚡+${p}%`, sorted: (p) => `✅ 已整理 · 移速 ⚡+${p}%`,
+      collapseAll: '全部收起', expandAll: '全部展开',
+      zones: { new: '📥 新物品', essence: '✨ 五行精魄', crystal: '💎 晶石与核心', relic: '📜 卷轴与战利品' },
+      dropHere: '拖到这里', use: '使用', loading: '加载中…',
+      emptyItems: '背包是空的——去找导师、打怪或逛集市吧！',
+      emptyHerbs: '还没有草药——去野外采发光的草药，或在集市购买。',
+      here: '📍 当前', locked: '🔒 ？？？', lockedRealm: (i) => `第 ${i} 域`,
+      clues: (a, b) => `📜 ${a}/${b}`, mentors: (a, b) => `💬 ${a}/${b}`,
+      portalGo: (n) => `前往 ${n} ↗`, portalOpen: '✨ 传送门已开启！', portalCleared: (a, b) => `✨ 守护者已击败（${a}/${b}）`,
+      bossAwake: (b) => `👑「${b}」已苏醒——去挑战吧！`, needClues: (t, b) => `🪨 集齐 ${t} 条线索，唤醒「${b}」`,
+      clueLocked: (n) => `🔒 完成「${n}」的试炼解锁`, aMentor: '本域导师',
+      forever: '✨ 永久开放', openFor: (t) => `⏳ 开放中 · 还剩 ${t}`, awakeRule: '👑 已苏醒！赢 1 次开 3 天 · 赢 3 次永久',
+      needCluesShort: (a, b) => `🪨 线索 ${a}/${b}`, bossReady: '⚔️ 可以挑战', lastWin: '🕒', never: '尚未通关',
+      kind: '🌸 善良守护', finale: '⚡ 终局 ×3', wins3: (a) => `👑 ${a}/3`,
+      dh: (d, h) => `${d}天${h}小时`, h: (h) => `${h}小时`,
+      npcDone: (t) => `✅ ${t}/${t}`, npcWait: (s, t) => `⏳ ${s}/${t}`, npcReady: (t) => `0/${t}`, npcNow: (s, t) => `🎯 ${s}/${t}`,
+      stage: (i) => `第 ${i} 阶`,
+      nick: '🙂 昵称', room: '🏠 房间号', age: '🎂 年龄', gender: '🧑 性别',
+      genderGirl: '👧 女孩（彩泥糖果世界）', genderBoy: '👦 男孩（醇香巧克力世界）',
+      save: '💾 保存', sync: '☁️ 同步', exp: '📤 导出', imp: '📥 导入', reset: '🗑️ 重置',
+      roomNote: '同一房间号的朋友可以在线相遇。',
+      tUsed: (n, h, m) => `✓ ${n}  +${h} 气血 / +${m} 灵力`, tMoved: (n) => `✓「${n}」已放好`,
+      tAllSorted: (p) => `🎒 全部整理好了！移速 ⚡+${p}%（+15💰 +10 经验）`, tSorted: (p, f) => `🎒 整理好了！⚡+${p}%${f ? '（+15💰 +10 经验）' : ''}`,
+      tSaved: '✓ 档案已保存', tSync: '☁️ 已同步', tOffline: '💾 已保存在本机（离线）',
+      tExport: '📤 存档已下载', tImport: '📥 存档已恢复', tImportFail: '导入失败',
+      confirmReset: '确定要重置背包和等级进度吗？', tReset: '进度已重置'
+    }
+  };
+  const TAB_IDS = ['items', 'herbs', 'clues', 'quests', 'habits', 'profile'];
+
+  const T = (lang) => (lang === 'en' ? STR.en : STR.zh);
+  const curLang = () => { const { I18N } = refs(); return I18N ? I18N.getLang() : 'en'; };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pctOf = (a, b) => {
+    const n = Number(b) > 0 ? Math.round((Number(a) / Number(b)) * 100) : 0;
+    return Math.max(0, Math.min(100, n));
+  };
+
+  /* ------------------------- lazy dependencies -------------------------- */
+  const scriptPromises = {};
+  function loadScript(path, id) {
+    if (scriptPromises[path]) return scriptPromises[path];
+    scriptPromises[path] = new Promise((resolve) => {
+      if (!doc) { resolve(); return; }
+      const s = doc.createElement('script');
+      if (id) s.id = id;
+      s.src = ROOT + path;
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      (doc.head || doc.documentElement).appendChild(s);
+    });
+    return scriptPromises[path];
+  }
+
+  /** World pages load different script sets — fetch what the bag needs. */
+  function ensureDeps() {
+    const R = global.GHIBLI_RPG || {};
+    const jobs = [];
+    if (!R.UITheme && !(doc && doc.getElementById('ui-theme-manager-js'))) jobs.push(loadScript('ui-themes/theme-manager.js', 'ui-theme-manager-js'));
+    if (!R.WORLD_CONFIGS && !(R.DATA && R.DATA.WORLD_CONFIGS)) jobs.push(loadScript('game/world-rpg-data.js'));
+    if (!R.HabitWidgets) jobs.push(loadScript('game/habit-widgets.js'));
+    return Promise.all(jobs);
+  }
+
+  /* --------------------------- world registry --------------------------- */
+  function buildWorldRegistry(st, activeSceneId) {
+    const { DATA } = refs();
+    const WCFG = (global.GHIBLI_RPG && global.GHIBLI_RPG.WORLD_CONFIGS) || (DATA && DATA.WORLD_CONFIGS) || {};
+    const seen = st.seenOpenings || {};
+    const visited = st.visitedWorlds || {};
+    const clears = st.bossClears || {};
+    const doneNpcs = st.completedNpcs || {};
+    const npcStages = st.npcStages || {};
+    const clueSet = new Set((st.clues || []).map((c) => c && c.id).filter(Boolean));
+
+    function hasAnyWorldActivity(worldId, clueIds, npcs) {
+      if (activeSceneId === worldId || Boolean(visited[worldId]) || Boolean(seen[worldId])) return true;
+      if ((clueIds || []).some((cid) => clueSet.has(cid))) return true;
+      return (npcs || []).some((n) => Boolean(doneNpcs[n.id]) || (npcStages[n.id] && (npcStages[n.id].stage > 0 || npcStages[n.id].mistakes > 0)));
+    }
+
+    const defs = [{
+      id: 'ghibli-valley', idx: 1, icon: '🌬️', title: '风之河谷', titleEn: 'Valley of the Wind',
+      npcs: DATA.NPCS || [],
+      clueIds: (DATA.CLUES_BY_ID ? Object.keys(DATA.CLUES_BY_ID) : ['clue_portal', 'clue_herbs', 'clue_beasts', 'clue_windmill']),
+      requiresClues: true, bossInstanceId: 'boss_portal_warden', bossBeastId: 'portal_warden',
+      bossMaxClears: 3, portalPermanentClears: 3,
+      nextPortalFile: 'taohuagu.html', nextPortalIcon: '❀', nextPortalZh: '十里桃花谷', nextPortalEn: 'Peach Blossom Valley',
+      unlocked: true
+    }];
+
+    const worldSpecs = [
+      { id: 'taohuagu', idx: 2, icon: '🌸', nextPortalIcon: '🐉', prevBossId: 'boss_portal_warden' },
+      { id: 'dragon-masters-world', idx: 3, icon: '🐉', nextPortalIcon: '🎨', prevBossId: 'boss_sylvan_guardian' },
+      { id: 'van-gogh-world', idx: 4, icon: '🎨', nextPortalIcon: '🖼️', prevBossId: 'boss_dragon_master' },
+      { id: 'qingming-shanghe-tu', idx: 5, icon: '🖼️', nextPortalIcon: '🌆', prevBossId: 'boss_vangogh_spirit' },
+      { id: 'oriental-cyberpunk-world', idx: 6, icon: '🌆', nextPortalIcon: '🔺', prevBossId: 'boss_qingming_qilin', prevSceneKey: 'chocolate-world' },
+      { id: 'egypt-giza-world', idx: 7, icon: '🔺', nextPortalIcon: '🚀', prevBossId: 'boss_cyber_overlord' },
+      { id: 'mars-world', idx: 8, icon: '🚀', nextPortalIcon: '🌈', prevBossId: 'boss_egypt_guardian', prevSceneKey: 'egypt-giza-world' },
+      { id: 'rainbow-crystal-world', idx: 9, icon: '🌈', nextPortalIcon: '☁️', prevBossId: 'boss_pyro_overlord' },
+      { id: 'celestial-palace', idx: 10, icon: '☁️', nextPortalIcon: '⚡', prevBossId: 'boss_crystal_guardian', prevSceneKey: 'rainbow-crystal-world' }
+    ];
+
+    worldSpecs.forEach((sp) => {
+      const cfg = WCFG[sp.id];
+      if (!cfg) return;
+      const bDef = (cfg.boss && cfg.boss.beastId && DATA.BEASTS) ? DATA.BEASTS[cfg.boss.beastId] : null;
+      const bossMaxC = (bDef && bDef.maxClears) || 3;
+      const permC = (bDef && bDef.portalPermanentClears) || bossMaxC || 3;
+      const bossClearOk = sp.prevBossId ? ((clears[sp.prevBossId]?.count || 0) >= 1) : false;
+      const prevVisitOk = sp.prevSceneKey ? Boolean(seen[sp.prevSceneKey] || visited[sp.prevSceneKey]) : false;
+      const reqClues = cfg.boss && cfg.boss.requiresClues !== undefined ? Boolean(cfg.boss.requiresClues) : (Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0);
+      defs.push({
+        id: sp.id, idx: sp.idx, icon: sp.icon, title: cfg.title, titleEn: cfg.titleEn,
+        npcs: cfg.npcs || [], clueIds: cfg.clueIds || [], requiresClues: reqClues, spawnPos: cfg.spawnPos,
+        bossInstanceId: cfg.boss ? cfg.boss.instanceId : null,
+        bossBeastId: cfg.boss ? cfg.boss.beastId : null,
+        bossMaxClears: bossMaxC, portalPermanentClears: permC,
+        nextPortalFile: sp.id === 'celestial-palace' ? 'oriental-cyberpunk-world.html' : (cfg.nextPortalFile || null),
+        nextPortalIcon: sp.nextPortalIcon,
+        nextPortalZh: sp.id === 'celestial-palace' ? '重返赛博终局' : (cfg.nextPortalZh || ''),
+        nextPortalEn: sp.id === 'celestial-palace' ? 'Return to Cyberpunk Finale' : (cfg.nextPortalEn || ''),
+        unlocked: Boolean(bossClearOk || prevVisitOk || hasAnyWorldActivity(sp.id, cfg.clueIds, cfg.npcs))
+      });
+    });
+
+    defs.push({
+      id: 'oriental-cyberpunk-finale', idx: 11, icon: '⚡',
+      title: '重返赛博 · 末日地堡三巨头', titleEn: 'Return to Cyberpunk · Bunker Trio Finale',
+      npcs: [], clueIds: [], requiresClues: false,
+      bossInstanceId: 'boss_cyber_finale_trio', bossBeastId: 'cyber_finale_darry',
+      finaleNamesZh: '算力先知·达里·奥尔特 / 幻乐造梦主·莫菲斯·金 / 铁壳永生者·维克多·克劳 (Lv.55 ×3)',
+      finaleNamesEn: 'Darry Aurt / Morpheus Jin / Victor Krall (Lv.55 ×3)',
+      bossMaxClears: 3, portalPermanentClears: 3,
+      nextPortalFile: 'oriental-cyberpunk-world.html', nextPortalIcon: '🌌',
+      nextPortalZh: '前往赛博终局广场', nextPortalEn: 'Cyberpunk Finale Plaza',
+      unlocked: Boolean((clears.boss_celestial_guardian?.count || 0) >= 1 || (clears.boss_cyber_finale_trio?.count || 0) > 0)
+    });
+    return defs;
+  }
+
+  /* -------------------------------- context ------------------------------ */
+  function createHostState() {
+    return {
+      expandedClues: new Set(),
+      expandedQuests: new Set(),
+      collapsedZones: new Set(),
+      cluesInit: false,
+      questsInit: false
+    };
+  }
+
+  /** ctx = everything a view needs. Hosts (page / lite bag) build one per render. */
+  function makeCtx(o) {
+    const { Store } = refs();
+    const lang = o.lang || curLang();
+    return {
+      lang,
+      isEn: lang === 'en',
+      T: T(lang),
+      st: Store.getState(),
+      sceneId: o.sceneId || 'ghibli-valley',
+      host: o.host || createHostState(),
+      toast: o.toast || (() => {}),
+      rerender: o.rerender || (() => {}),
+      navigateCompartment: o.navigateCompartment || (() => {}),
+      onMoodSelect: o.onMoodSelect
+    };
+  }
+
+  function tabCounts(st) {
+    const { DATA, Store } = refs();
+    const isHerb = (id) => { const it = DATA.ITEMS[id]; return (it && it.category === 'herb') || String(id || '').startsWith('herb_'); };
+    const all = Object.entries(st.inventory || {});
+    const herbs = all.filter(([id]) => isHerb(id)).reduce((s, [, q]) => s + q, 0);
+    const buckets = Store.getItemSortBuckets ? Store.getItemSortBuckets() : null;
+    const items = buckets
+      ? ['unsorted', 'essence', 'crystal', 'relic'].reduce((sum, k) => sum + (buckets[k] || []).reduce((s, [, q]) => s + q, 0), 0)
+      : all.filter(([id]) => !isHerb(id)).reduce((s, [, q]) => s + q, 0);
+    return { items, herbs };
+  }
+
+  function tabsHtml(ctx, activeTab, tabIds) {
+    const counts = tabCounts(ctx.st);
+    return (tabIds || TAB_IDS).map((id) => `
+      <button type="button" role="tab" class="ui-tab ${id === activeTab ? 'is-active' : ''}" aria-selected="${id === activeTab}" data-bp-tab="${id}">
+        ${ctx.T.tabs[id]}${counts[id] ? ` <span class="ui-count">${counts[id]}</span>` : ''}
+      </button>
+    `).join('');
+  }
+
+  /* ================================ VIEWS ================================ */
+  function renderStats(el, ctx) {
+    const { Store, EQUIP } = refs();
+    const { st, T: t } = ctx;
+    const eq = (EQUIP && typeof EQUIP.computeStats === 'function')
+      ? EQUIP.computeStats(st)
+      : { effectiveMaxHp: st.maxHp, effectiveMaxMp: st.maxMp, hpBonus: 0, mpBonus: 0 };
+    const cloudOn = Store.getCloudStatus && Store.getCloudStatus() === 'synced';
+    const xpMax = st.level * 80;
+    el.innerHTML = `
+      <div class="bp-lv" title="Lv.${st.level}"><b>${st.level}</b><small>LV</small></div>
+      <div class="bp-bars">
+        <div class="bp-bar-row" title="${t.xp}"><span>⭐</span><div class="ui-bar is-xp"><i style="--pct:${pctOf(st.xp, xpMax)}%"></i></div><span class="bp-val">${st.xp}/${xpMax}</span></div>
+        <div class="bp-bar-row" title="${t.hp}${eq.hpBonus > 0 ? ' · ' + t.hpTip(st.maxHp, eq.hpBonus) : ''}"><span>❤️</span><div class="ui-bar is-hp"><i style="--pct:${pctOf(st.hp, eq.effectiveMaxHp)}%"></i></div><span class="bp-val">${st.hp}/${eq.effectiveMaxHp}</span></div>
+        <div class="bp-bar-row" title="${t.mp}${eq.mpBonus > 0 ? ' · ' + t.hpTip(st.maxMp, eq.mpBonus) : ''}"><span>💧</span><div class="ui-bar is-mp"><i style="--pct:${pctOf(st.mp, eq.effectiveMaxMp)}%"></i></div><span class="bp-val">${st.mp}/${eq.effectiveMaxMp}</span></div>
+      </div>
+      <div class="bp-counters">
+        <span class="ui-chip is-gold is-lg" title="${t.gold}">💰 ${st.gold}</span>
+        <span class="ui-chip is-lg" title="${t.wins}">⚔️ ${(st.battleStats && st.battleStats.wins) || 0}</span>
+        <span class="ui-chip is-good is-lg" title="${t.herbsPicked}">🌿 ${(st.battleStats && st.battleStats.totalHerbs) || 0}</span>
+        <span class="ui-chip" title="${cloudOn ? t.cloudOnTip : t.cloudOffTip}">${cloudOn ? t.cloudOn : t.cloudOff}</span>
+      </div>
+    `;
+  }
+
+  function bindUseButtons(el, ctx) {
+    const { Store, I18N } = refs();
+    el.querySelectorAll('[data-use]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = Store.useItem(btn.dataset.use);
+        const t = T(curLang());
+        ctx.toast(res.ok ? t.tUsed(I18N.pick(res.item, 'name'), res.hpGain, res.mpGain) : res.reason);
+      });
+    });
+  }
+
+  function renderItems(el, ctx) {
+    const { DATA, Store, I18N } = refs();
+    const { st, T: t, lang } = ctx;
+    const COMP_ICON = { essence: '✨', crystal: '💎', relic: '📜' };
+    const isHerb = (id, item) => (item && item.category === 'herb') || String(id || '').startsWith('herb_');
+    const all = Object.entries(st.inventory || {});
+    const buckets = Store.getItemSortBuckets
+      ? Store.getItemSortBuckets()
+      : { unsorted: all.filter(([id]) => !isHerb(id, DATA.ITEMS[id])), essence: [], crystal: [], relic: [] };
+    const total = ['unsorted', 'essence', 'crystal', 'relic'].reduce((sum, k) => sum + (buckets[k] || []).reduce((s, [, q]) => s + q, 0), 0);
+    const sorted = Boolean(st.habitState && st.habitState.bagOrganized);
+    const summary = Store.getHabitSummary ? Store.getHabitSummary() : { potentialBuffs: { speedPct: 5 } };
+    const spdPct = (summary.potentialBuffs && summary.potentialBuffs.speedPct) || 5;
+    const compOf = (id, item) => (Store.getItemCompartment ? Store.getItemCompartment(id, item) : 'relic');
+
+    const tile = ([id, qty], showTarget) => {
+      const item = DATA.ITEMS[id] || { name: id, nameEn: id, icon: '📦', desc: '', descEn: '', usable: false };
+      return `
+        <div class="ui-tile bp-item" draggable="true" data-drag-item="${id}" title="${esc(I18N.pick(item, 'desc', lang))}">
+          <span class="ui-qty">×${qty}</span>
+          <div class="ui-icon">${item.icon}</div>
+          <div class="ui-tile-name">${esc(I18N.pick(item, 'name', lang))}</div>
+          ${showTarget ? `<span class="ui-chip is-good bp-target">→ ${COMP_ICON[compOf(id, item)] || '📜'}</span>` : ''}
+          ${item.usable ? `<button type="button" class="ui-btn is-primary is-sm" data-use="${id}">${t.use}</button>` : ''}
+        </div>
+      `;
+    };
+    const collapsedZones = (ctx.host && ctx.host.collapsedZones) || new Set();
+    const zone = (zId, list, isNew) => {
+      const isCollapsed = collapsedZones.has(zId);
+      return `
+        <div class="bp-zone ${isNew ? 'is-new' : ''}${isCollapsed ? ' is-collapsed' : ''}" data-bp-zone="${zId}" ${isNew ? '' : `data-drop-zone="${zId}"`}>
+          <button type="button" class="bp-zone-head" data-bp-zone-toggle="${zId}" aria-expanded="${!isCollapsed}">
+            <span class="bp-zone-title-wrap">
+              <span class="bp-zone-arrow" aria-hidden="true">▾</span>
+              <h3 class="ui-h">${t.zones[zId]}</h3>
+            </span>
+            <span class="bp-zone-meta">
+              ${isCollapsed && !isNew ? `<span class="bp-zone-drop-hint">${t.dropHere}</span>` : ''}
+              <span class="ui-chip">×${list.reduce((s, [, q]) => s + q, 0)}</span>
+            </span>
+          </button>
+          <div class="bp-zone-body">
+            ${list.length ? `<div class="ui-tiles">${list.map((e) => tile(e, isNew)).join('')}</div>` : `<div class="bp-zone-empty">${t.dropHere}</div>`}
+          </div>
+        </div>
+      `;
+    };
+    const unsorted = buckets.unsorted || [];
+    const visibleZones = (unsorted.length ? ['new'] : []).concat(['essence', 'crystal', 'relic']);
+    const allZonesCollapsed = total > 0 && visibleZones.every((z) => collapsedZones.has(z));
+    const sortBar = `
+      <div class="bp-sortbar">
+        ${sorted ? `<span class="ui-chip is-good is-lg">${t.sorted(spdPct)}</span>` : `<span class="bp-sortbar-text">${t.dragHint}</span>`}
+        <div class="bp-sortbar-actions">
+          ${total > 0 ? `<button type="button" class="ui-btn is-sm" data-bp-toggle-all>${allZonesCollapsed ? t.expandAll : t.collapseAll}</button>` : ''}
+          <button type="button" class="ui-btn is-primary" data-bp-sort>${t.sortAll(spdPct)}</button>
+        </div>
+      </div>
+    `;
+
+    if (total === 0) {
+      el.innerHTML = sortBar + `<div class="ui-empty"><b>🎒</b>${t.emptyItems}</div>`;
+    } else {
+      el.innerHTML = sortBar
+        + (unsorted.length ? zone('new', unsorted, true) : '')
+        + ['essence', 'crystal', 'relic'].map((z) => zone(z, buckets[z] || [], false)).join('');
+
+      el.querySelectorAll('[data-bp-zone-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const zId = btn.dataset.bpZoneToggle;
+          if (!zId || !ctx.host || !ctx.host.collapsedZones) return;
+          if (ctx.host.collapsedZones.has(zId)) ctx.host.collapsedZones.delete(zId);
+          else ctx.host.collapsedZones.add(zId);
+          renderItems(el, ctx);
+        });
+      });
+
+      el.querySelector('[data-bp-toggle-all]')?.addEventListener('click', () => {
+        if (!ctx.host || !ctx.host.collapsedZones) return;
+        if (visibleZones.every((z) => ctx.host.collapsedZones.has(z))) {
+          visibleZones.forEach((z) => ctx.host.collapsedZones.delete(z));
+        } else {
+          visibleZones.forEach((z) => ctx.host.collapsedZones.add(z));
+        }
+        renderItems(el, ctx);
+      });
+
+      el.querySelectorAll('[data-drag-item]').forEach((card) => {
+        card.addEventListener('dragstart', (e) => {
+          card.classList.add('is-dragging');
+          if (e.dataTransfer) { e.dataTransfer.setData('text/plain', card.dataset.dragItem); e.dataTransfer.effectAllowed = 'move'; }
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('is-dragging');
+          el.querySelectorAll('.is-drop').forEach((z) => z.classList.remove('is-drop'));
+        });
+      });
+      el.querySelectorAll('[data-drop-zone]').forEach((zoneEl) => {
+        zoneEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          zoneEl.classList.add('is-drop');
+        });
+        zoneEl.addEventListener('dragleave', (e) => { if (!zoneEl.contains(e.relatedTarget)) zoneEl.classList.remove('is-drop'); });
+        zoneEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove('is-drop');
+          const id = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+          if (!id || !Store.placeItemInCompartment) return;
+          const res = Store.placeItemInCompartment(id, zoneEl.dataset.dropZone);
+          const tn = T(curLang());
+          if (!res.ok) { ctx.toast(res.reason); return; }
+          if (res.allSorted && res.firstTime) ctx.toast(tn.tAllSorted(spdPct));
+          else { const def = DATA.ITEMS[id]; ctx.toast(tn.tMoved(def ? I18N.pick(def, 'name') : id)); }
+        });
+      });
+    }
+    el.querySelector('[data-bp-sort]')?.addEventListener('click', () => {
+      const res = Store.organizeBackpack();
+      ctx.toast(T(curLang()).tSorted(spdPct, res && res.firstTime));
+    });
+    bindUseButtons(el, ctx);
+  }
+
+  function renderHerbs(el, ctx) {
+    const { DATA, I18N } = refs();
+    const { st, T: t, lang } = ctx;
+    const herbs = Object.entries(st.inventory || {}).filter(([id]) => {
+      const it = DATA.ITEMS[id];
+      return (it && it.category === 'herb') || String(id || '').startsWith('herb_');
+    });
+    if (!herbs.length) {
+      el.innerHTML = `<div class="ui-empty"><b>🌿</b>${t.emptyHerbs}</div>`;
+      return;
+    }
+    el.innerHTML = '<div class="ui-tiles" data-bp-zone="herb">' + herbs.map(([id, qty]) => {
+      const item = DATA.ITEMS[id] || { name: id, nameEn: id, icon: '🌿', desc: '', descEn: '' };
+      const hp = Number(item.hpRestore) || 0;
+      const mp = Number(item.mpRestore) || 0;
+      return `
+        <div class="ui-tile" title="${esc(I18N.pick(item, 'desc', lang))}">
+          <span class="ui-qty">×${qty}</span>
+          <div class="ui-icon">${item.icon}</div>
+          <div class="ui-tile-name">${esc(I18N.pick(item, 'name', lang))}</div>
+          <div class="ui-chips" style="justify-content:center;">
+            ${hp > 0 ? `<span class="ui-chip is-hp">❤️ +${hp}</span>` : ''}
+            ${mp > 0 ? `<span class="ui-chip is-mp">💧 +${mp}</span>` : ''}
+          </div>
+          <button type="button" class="ui-btn is-primary is-sm" data-use="${id}">${t.use}</button>
+        </div>
+      `;
+    }).join('') + '</div>';
+    bindUseButtons(el, ctx);
+  }
+
+  function lockedAcc(w, t) {
+    return `
+      <div class="ui-acc is-locked">
+        <button type="button" class="ui-acc-head" disabled aria-disabled="true">
+          <span class="ui-acc-title">${t.locked} <span class="ui-faint">${t.lockedRealm(w.idx)}</span></span>
+        </button>
+      </div>
+    `;
+  }
+
+  function portalLink(w, ctx) {
+    const { I18N } = refs();
+    return `<a class="ui-btn is-primary" href="${I18N.withLang(w.nextPortalFile, ctx.lang)}">${w.nextPortalIcon || '❀'} ${esc(ctx.T.portalGo(ctx.isEn ? w.nextPortalEn : w.nextPortalZh))}</a>`;
+  }
+
+  function worldRegistryFor(ctx) {
+    const list = buildWorldRegistry(ctx.st, ctx.sceneId);
+    const h = ctx.host;
+    if (!h.cluesInit) {
+      h.cluesInit = true;
+      h.expandedClues.add(list.some((w) => w.id === ctx.sceneId && w.unlocked) ? ctx.sceneId : 'ghibli-valley');
+    }
+    if (!h.questsInit) {
+      h.questsInit = true;
+      const here = list.find((w) => w.id === ctx.sceneId && w.unlocked);
+      if (here) h.expandedQuests.add(here.id); else list.forEach((w) => { if (w.unlocked) h.expandedQuests.add(w.id); });
+    }
+    return list;
+  }
+
+  function renderClues(el, ctx) {
+    const { DATA, Store, I18N } = refs();
+    const { st, T: t, lang, isEn } = ctx;
+    const worldList = worldRegistryFor(ctx);
+    const owners = {};
+    worldList.forEach((w) => (w.npcs || []).forEach((npc) => {
+      const cid = npc && npc.rewards && npc.rewards.clue && npc.rewards.clue.id;
+      if (cid) owners[cid] = npc;
+    }));
+    const saved = {};
+    (st.clues || []).forEach((c) => { if (c && c.id) saved[c.id] = c; });
+
+    el.innerHTML = '<div class="ui-acc-list">' + worldList.filter((w) => w.requiresClues).map((w) => {
+      if (!w.unlocked) return lockedAcc(w, t);
+      const isOpen = ctx.host.expandedClues.has(w.id);
+      const prog = Store.getClueProgress ? Store.getClueProgress(w.clueIds) : { collected: 0, total: w.clueIds.length, allCollected: false };
+      const rec = (w.bossInstanceId && Store.getBossClearRecord)
+        ? Store.getBossClearRecord(w.bossInstanceId, { maxClears: w.bossMaxClears || 3, portalPermanentClears: w.portalPermanentClears || 3, requiresClues: true, requiredClueIds: w.clueIds })
+        : { count: 0, portalPermanentClears: 3, portalOpen: false };
+      const bossDef = w.bossBeastId && DATA.BEASTS ? DATA.BEASTS[w.bossBeastId] : null;
+      const bossName = bossDef ? I18N.pick(bossDef, 'name', lang) : 'Boss';
+      let status;
+      if (rec.portalOpen && w.nextPortalFile) status = `<div class="bp-status is-open"><span>${t.portalOpen}</span>${portalLink(w, ctx)}</div>`;
+      else if (rec.portalOpen) status = `<div class="bp-status is-open">${t.portalCleared(rec.count, w.portalPermanentClears || 3)}</div>`;
+      else if (prog.allCollected) status = `<div class="bp-status is-awake">${esc(t.bossAwake(bossName))}</div>`;
+      else status = `<div class="bp-status">${esc(t.needClues(prog.total, bossName))}</div>`;
+      const clues = w.clueIds.map((cid) => {
+        const s = saved[cid];
+        const ref = (DATA.WORLD_CLUES_BY_ID && DATA.WORLD_CLUES_BY_ID[cid]) || (DATA.CLUES_BY_ID && DATA.CLUES_BY_ID[cid]) || s;
+        if (s && ref) {
+          return `
+            <div class="ui-card bp-clue">
+              <div class="bp-clue-title">📜 ${esc(I18N.pick(ref, 'title', lang))}</div>
+              <div class="bp-clue-text">${esc(I18N.pick(ref, 'text', lang))}</div>
+              <div class="bp-clue-src ui-faint">— ${esc(I18N.pick(ref, 'source', lang))}</div>
+            </div>
+          `;
+        }
+        const owner = owners[cid];
+        return `<div class="ui-card bp-clue is-locked">${esc(t.clueLocked(owner ? I18N.pick(owner, 'name', lang) : t.aMentor))}</div>`;
+      }).join('');
+      return `
+        <div class="ui-acc ${isOpen ? 'is-open' : ''} ${w.id === ctx.sceneId ? 'is-current' : ''}">
+          <button type="button" class="ui-acc-head" data-toggle-clue-world="${w.id}" aria-expanded="${isOpen}">
+            <span class="ui-acc-title">${w.icon} ${esc(isEn ? w.titleEn : w.title)} ${w.id === ctx.sceneId ? `<span class="ui-chip is-good">${t.here}</span>` : ''}</span>
+            <span class="ui-acc-meta">
+              <span class="ui-chip ${prog.allCollected ? 'is-good' : ''}">${t.clues(prog.collected, prog.total)}</span>
+              <span class="ui-acc-arrow">▼</span>
+            </span>
+          </button>
+          <div class="ui-acc-body">${status}${clues}</div>
+        </div>
+      `;
+    }).join('') + '</div>';
+    el.querySelectorAll('[data-toggle-clue-world]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const set = ctx.host.expandedClues;
+        const id = btn.dataset.toggleClueWorld;
+        if (set.has(id)) set.delete(id); else set.add(id);
+        ctx.rerender();
+      });
+    });
+  }
+
+  function renderQuests(el, ctx) {
+    const { DATA, Store, I18N } = refs();
+    const { st, T: t, lang, isEn } = ctx;
+    const worldList = worldRegistryFor(ctx);
+    const GUIDE = global.GHIBLI_RPG && global.GHIBLI_RPG.GUIDE;
+    el.innerHTML = '<div class="ui-acc-list">' + worldList.map((w) => {
+      if (!w.unlocked) return lockedAcc(w, t);
+      const isOpen = ctx.host.expandedQuests.has(w.id);
+      const prog = Store.getClueProgress ? Store.getClueProgress(w.clueIds) : { collected: 0, total: w.clueIds.length, allCollected: false };
+      const rec = (w.bossInstanceId && Store.getBossClearRecord)
+        ? Store.getBossClearRecord(w.bossInstanceId, { maxClears: w.bossMaxClears || 3, portalPermanentClears: w.portalPermanentClears || 3, requiresClues: Boolean(w.requiresClues), requiredClueIds: w.clueIds })
+        : { count: 0, portalOpen: false, permanentUnlocked: false, remainingMs: 0, lastClearedAt: 0 };
+      const bossDef = w.bossBeastId && DATA.BEASTS ? DATA.BEASTS[w.bossBeastId] : null;
+      const bossName = bossDef ? I18N.pick(bossDef, 'name', lang) : 'Boss';
+      const bossLv = bossDef ? `Lv.${bossDef.level}` : '';
+      const roleChip = bossDef && bossDef.isBenevolentBoss
+        ? `<span class="ui-chip is-good">${t.kind}</span>`
+        : (bossDef && bossDef.isFinalBoss ? `<span class="ui-chip is-bad">${t.finale}</span>` : '');
+      let portalText = w.requiresClues ? t.needCluesShort(prog.collected, prog.total) : t.bossReady;
+      if (rec.permanentUnlocked) portalText = t.forever;
+      else if (rec.portalOpen) {
+        const hrs = Math.max(1, Math.ceil(rec.remainingMs / 3600000));
+        const d = Math.floor(hrs / 24);
+        portalText = t.openFor(d > 0 ? t.dh(d, hrs % 24) : t.h(hrs));
+      } else if (w.requiresClues && prog.allCollected) portalText = t.awakeRule;
+      const last = rec.lastClearedAt ? new Date(rec.lastClearedAt).toLocaleString(isEn ? 'en-US' : 'zh-CN') : t.never;
+      const bossCard = `
+        <div class="ui-card is-relic bp-boss">
+          <div class="bp-boss-top">
+            <span class="bp-boss-name">👑 ${esc(bossName)} ${bossLv ? `<span class="ui-chip is-gold">${bossLv}</span>` : ''} ${roleChip}</span>
+            <span class="ui-chip is-relic">${t.wins3(rec.count)}</span>
+          </div>
+          ${w.finaleNamesZh ? `<div class="ui-faint">👥 ${esc(isEn ? w.finaleNamesEn : w.finaleNamesZh)}</div>` : ''}
+          <div style="font-weight:700;">${portalText}</div>
+          <div class="ui-faint">${t.lastWin} ${last}</div>
+          ${(rec.portalOpen && w.nextPortalFile) ? `<div>${portalLink(w, ctx)}</div>` : ''}
+        </div>
+      `;
+      let done = 0;
+      const npcs = (GUIDE && typeof GUIDE.sortNpcsBySpawn === 'function')
+        ? GUIDE.sortNpcsBySpawn(w.npcs || [], w.spawnPos || DATA.SPAWN_POS)
+        : (w.npcs || []);
+      const npcHtml = npcs.map((npc) => {
+        const stages = Array.isArray(npc.stages) && npc.stages.length ? npc.stages : [{ title: '试炼', titleEn: 'Trial' }];
+        const total = stages.length;
+        const p = Store.getNpcProgress
+          ? Store.getNpcProgress(npc.id, total)
+          : { stage: st.completedNpcs[npc.id] ? total : 0, totalStages: total, done: Boolean(st.completedNpcs[npc.id]) };
+        if (p.done) done++;
+        const chip = p.done
+          ? `<span class="ui-chip is-good">${t.npcDone(p.totalStages)}</span>`
+          : (p.onCooldown
+            ? `<span class="ui-chip is-gold">${t.npcWait(p.stage, p.totalStages)}</span>`
+            : `<span class="ui-chip">${p.stage === 0 ? t.npcReady(p.totalStages) : t.npcNow(p.stage, p.totalStages)}</span>`);
+        const steps = stages.map((stg, idx) => {
+          const isDone = idx < p.stage || p.done;
+          const isNow = !p.done && idx === p.stage;
+          const cls = isDone ? 'is-done' : (isNow ? (p.onCooldown ? 'is-now is-wait' : 'is-now') : '');
+          return `<li class="ui-step ${cls}">${esc((isEn ? stg.titleEn : stg.title) || t.stage(idx + 1))}</li>`;
+        }).join('');
+        return `
+          <div class="ui-card ${p.done ? 'is-good' : ''}">
+            <div class="bp-npc-top"><span class="bp-npc-name">${esc(I18N.pick(npc, 'name', lang))}</span>${chip}</div>
+            <div class="bp-npc-role">${esc(I18N.pick(npc, 'role', lang))}</div>
+            ${npc.locationHint ? `<div class="bp-npc-where">📍 ${esc(I18N.pick(npc, 'locationHint', lang))}</div>` : ''}
+            <ul class="ui-steps">${steps}</ul>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="ui-acc ${isOpen ? 'is-open' : ''} ${w.id === ctx.sceneId ? 'is-current' : ''}">
+          <button type="button" class="ui-acc-head" data-toggle-quest-world="${w.id}" aria-expanded="${isOpen}">
+            <span class="ui-acc-title">${w.icon} ${esc(isEn ? w.titleEn : w.title)} ${w.id === ctx.sceneId ? `<span class="ui-chip is-good">${t.here}</span>` : ''}</span>
+            <span class="ui-acc-meta">
+              ${w.npcs.length ? `<span class="ui-chip">${t.mentors(done, w.npcs.length)}</span>` : ''}
+              <span class="ui-chip is-relic">${t.wins3(rec.count)}</span>
+              <span class="ui-acc-arrow">▼</span>
+            </span>
+          </button>
+          <div class="ui-acc-body">${bossCard}${npcHtml ? `<div class="bp-npcs">${npcHtml}</div>` : ''}</div>
+        </div>
+      `;
+    }).join('') + '</div>';
+    el.querySelectorAll('[data-toggle-quest-world]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const set = ctx.host.expandedQuests;
+        const id = btn.dataset.toggleQuestWorld;
+        if (set.has(id)) set.delete(id); else set.add(id);
+        ctx.rerender();
+      });
+    });
+  }
+
+  function renderHabits(el, ctx) {
+    const { Habit } = refs();
+    el.classList.add('bp-habits');
+    if (!Habit) {
+      el.innerHTML = `<div class="ui-empty">${ctx.T.loading}</div>`;
+      ensureDeps().then(() => { if (refs().Habit) ctx.rerender(); });
+      return;
+    }
+    Habit.renderDashboard(el, {
+      lang: ctx.lang,
+      onToast: ctx.toast,
+      onNavigateCompartment: ctx.navigateCompartment,
+      onMoodSelect: ctx.onMoodSelect
+    });
+  }
+
+  function renderProfile(el, ctx) {
+    const { Store } = refs();
+    const { st, T: t, lang } = ctx;
+    if (el.dataset.bpLang !== lang || !el.querySelector('[data-bp-profile]')) {
+      el.dataset.bpLang = lang;
+      el.innerHTML = `
+        <div data-bp-profile>
+          <div class="bp-form">
+            <div class="ui-field"><label>${t.nick}</label><input class="ui-input" data-pf="nick" type="text" maxlength="24" /></div>
+            <div class="ui-field"><label>${t.room}</label><input class="ui-input" data-pf="room" type="text" maxlength="24" /></div>
+            <div class="ui-field"><label>${t.age}</label>
+              <select class="ui-input" data-pf="age">${[10, 11, 12, 13, 14, 15].map((a) => `<option value="${a}">${a}</option>`).join('')}</select>
+            </div>
+            <div class="ui-field"><label>${t.gender}</label>
+              <select class="ui-input" data-pf="gender"><option value="girl">${t.genderGirl}</option><option value="boy">${t.genderBoy}</option></select>
+            </div>
+          </div>
+          <div class="bp-profile-actions">
+            <button type="button" class="ui-btn is-primary" data-pf-act="save">${t.save}</button>
+            <button type="button" class="ui-btn" data-pf-act="sync">${t.sync}</button>
+            <button type="button" class="ui-btn" data-pf-act="export">${t.exp}</button>
+            <button type="button" class="ui-btn" data-pf-act="import">${t.imp}</button>
+            <input type="file" data-pf="file" accept=".json,application/json" style="display:none;" />
+            <button type="button" class="ui-btn is-danger" data-pf-act="reset">${t.reset}</button>
+          </div>
+          <p class="bp-id ui-faint">${t.roomNote}<br />ID: <code data-pf="id"></code></p>
+        </div>
+      `;
+      const q = (k) => el.querySelector(`[data-pf="${k}"]`);
+      const tn = () => T(curLang());
+      el.querySelector('[data-pf-act="save"]').addEventListener('click', () => {
+        Store.setProfile({
+          nickname: q('nick').value,
+          roomCode: q('room').value,
+          playerAge: Number(q('age').value) || 11,
+          playerGender: q('gender').value || 'girl'
+        });
+        ctx.toast(tn().tSaved);
+      });
+      el.querySelector('[data-pf-act="sync"]').addEventListener('click', async () => {
+        const res = await Store.syncToCloud();
+        ctx.toast(res && res.ok ? tn().tSync : tn().tOffline);
+      });
+      el.querySelector('[data-pf-act="export"]').addEventListener('click', () => {
+        const json = Store.exportSaveJson ? Store.exportSaveJson() : JSON.stringify(Store.getState(), null, 2);
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const a = doc.createElement('a');
+        a.href = url;
+        a.download = `ghibli-rpg-save-${Store.getState().playerId || 'backup'}.json`;
+        doc.body.appendChild(a);
+        a.click();
+        doc.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        ctx.toast(tn().tExport);
+      });
+      el.querySelector('[data-pf-act="import"]').addEventListener('click', () => q('file').click());
+      q('file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = Store.importSaveJson ? Store.importSaveJson(String(reader.result || '')) : { ok: false };
+          ctx.toast(res.ok ? tn().tImport : (res.reason || tn().tImportFail));
+        };
+        reader.readAsText(file);
+      });
+      el.querySelector('[data-pf-act="reset"]').addEventListener('click', () => {
+        if (global.confirm(tn().confirmReset)) {
+          Store.reset();
+          ctx.toast(tn().tReset);
+        }
+      });
+    }
+    const set = (k, v) => { const inp = el.querySelector(`[data-pf="${k}"]`); if (inp && doc.activeElement !== inp) inp.value = v; };
+    set('nick', st.nickname || '');
+    set('room', st.roomCode || '');
+    set('age', String(st.playerAge || 11));
+    set('gender', st.playerGender || 'girl');
+    const idEl = el.querySelector('[data-pf="id"]');
+    if (idEl) idEl.textContent = st.playerId || '';
+  }
+
+  const VIEWS = {
+    stats: renderStats,
+    items: renderItems,
+    herbs: renderHerbs,
+    clues: renderClues,
+    quests: renderQuests,
+    habits: renderHabits,
+    profile: renderProfile
+  };
+
+  function renderView(name, el, ctx) {
+    if (!el || !VIEWS[name]) return;
+    if (name !== 'habits') el.classList.remove('bp-habits');
+    if (name !== 'profile') delete el.dataset.bpLang;
+    VIEWS[name](el, ctx);
+  }
+
+  /** Scroll to and flash a compartment ('herb' | 'essence' | 'crystal' | 'relic'). */
+  function flashZone(rootEl, compId) {
+    if (!rootEl) return;
+    setTimeout(() => {
+      const target = rootEl.querySelector(`[data-bp-zone="${compId}"]`) || rootEl;
+      if (target.classList.contains('is-collapsed')) {
+        target.classList.remove('is-collapsed');
+        target.querySelector('[data-bp-zone-toggle]')?.setAttribute('aria-expanded', 'true');
+      }
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('is-flash');
+      setTimeout(() => target.classList.remove('is-flash'), 1500);
+    }, 40);
+  }
+
+  /* ============================== LITE BAG ============================== */
+  const lite = {
+    el: null,
+    tab: 'items',
+    host: createHostState(),
+    opts: {},
+    source: null,
+    subscribed: false,
+    toastTimer: null
+  };
+  const NATIVE_BAG_SELECTOR = '#btn-backpack, #wrpg-lnk-bag, [data-bag-lite]';
+  const OTHER_MODAL_SELECTOR = '.rpg-modal-backdrop.active, .wrpg-modal-bg.active, .amys-story-backdrop, #npc-modal.active, #ghibli-merchant-modal.is-open';
+
+  function currentWorld() {
+    const { NAV } = refs();
+    const file = (NAV && NAV.getCurrentWorldFile && NAV.getCurrentWorldFile()) || '';
+    const meta = (NAV && NAV.WORLD_PAGES && NAV.WORLD_PAGES[file]) || null;
+    return { file, meta, sceneId: (meta && meta.sceneId) || 'ghibli-valley' };
+  }
+
+  function liteToast(msg) {
+    const el = lite.el && lite.el.querySelector('[data-bl="toast"]');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(lite.toastTimer);
+    lite.toastTimer = setTimeout(() => el.classList.remove('is-show'), 2400);
+  }
+
+  function ensureLiteModal() {
+    if (lite.el) return lite.el;
+    const m = doc.createElement('div');
+    m.id = 'bag-lite-modal';
+    m.className = 'ui-modal ui-scope';
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `
+      <div class="ui-modal-card ui-sheet bl-card" tabindex="-1">
+        <header class="ui-sheet-head">
+          <div class="ui-sheet-who">
+            <div class="ui-icon ui-sheet-avatar" aria-hidden="true">🎒</div>
+            <div>
+              <div class="ui-sheet-title" data-bl="title"></div>
+              <div class="ui-sheet-sub" data-bl="sub"></div>
+            </div>
+          </div>
+          <div class="ui-sheet-tools">
+            <a class="ui-btn is-sm" data-bl="full" href="backpack.html"></a>
+            <span data-bl="theme"></span>
+            <button type="button" class="ui-btn is-icon" data-bl="lang"></button>
+            <button type="button" class="ui-btn is-icon" data-bl="close">✕</button>
+          </div>
+        </header>
+        <div class="ui-sheet-nav"><div class="ui-tabs is-big" data-bl="tabs" role="tablist"></div></div>
+        <div class="ui-sheet-body" data-bl="body">
+          <div class="ui-card bp-hero bl-hero" data-bl="hero"></div>
+          <div class="bl-view" data-bl="view"></div>
+        </div>
+        <div class="ui-sheet-toast" data-bl="toast" role="status" aria-live="polite"></div>
+      </div>
+    `;
+    doc.body.appendChild(m);
+    lite.el = m;
+
+    m.addEventListener('click', (e) => { if (e.target === m) closeLite(); });
+    m.querySelector('[data-bl="close"]').addEventListener('click', closeLite);
+    m.querySelector('[data-bl="lang"]').addEventListener('click', () => { const { I18N } = refs(); if (I18N) I18N.toggleLang(); renderLite(); });
+    m.querySelector('[data-bl="full"]').addEventListener('click', onFullPage);
+    // Keep typing / WASD inside the bag from steering the 3D scene.
+    m.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (e.key === 'Escape' || (!typing && (e.key || '').toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        e.preventDefault();
+        closeLite();
+      }
+      e.stopPropagation();
+    });
+    return m;
+  }
+
+  /** "Full page" keeps each world's own leave logic (it saves where you stood). */
+  function onFullPage(e) {
+    if (typeof lite.opts.beforeLeave === 'function') {
+      try { lite.opts.beforeLeave(); } catch (_) {}
+      return;
+    }
+    const src = (lite.source && doc.contains(lite.source)) ? lite.source : doc.querySelector('#btn-backpack, #wrpg-lnk-bag');
+    if (src && src.tagName === 'A' && src.getAttribute('href')) {
+      e.preventDefault();
+      src.dataset.bagLiteBypass = '1';
+      src.click();
+      setTimeout(() => { delete src.dataset.bagLiteBypass; }, 0);
+    }
+  }
+
+  function navigateLiteCompartment(compId) {
+    lite.tab = compId === 'herb' ? 'herbs' : 'items';
+    if (compId && lite.host && lite.host.collapsedZones) lite.host.collapsedZones.delete(compId);
+    renderLite();
+    flashZone(lite.el.querySelector('[data-bl="view"]'), compId);
+  }
+
+  function renderLite() {
+    if (!lite.el || !isLiteOpen()) return;
+    const { NAV, UITheme, I18N } = refs();
+    const lang = curLang();
+    const t = T(lang);
+    const w = currentWorld();
+    const ctx = makeCtx({
+      lang,
+      sceneId: w.sceneId,
+      host: lite.host,
+      toast: liteToast,
+      rerender: renderLite,
+      navigateCompartment: navigateLiteCompartment,
+      onMoodSelect: lite.opts.onMoodSelect
+    });
+    const m = lite.el;
+    m.querySelector('[data-bl="title"]').textContent = t.title;
+    m.querySelector('[data-bl="sub"]').textContent = w.meta ? `📍 ${lang === 'en' ? w.meta.en : w.meta.zh}` : '';
+    const full = m.querySelector('[data-bl="full"]');
+    full.textContent = t.full;
+    full.title = t.fullTip;
+    full.href = NAV && w.file ? NAV.withReturn('backpack.html', w.file, lang) : (I18N ? I18N.withLang('backpack.html', lang) : 'backpack.html');
+    const langBtn = m.querySelector('[data-bl="lang"]');
+    langBtn.textContent = lang === 'en' ? '中' : 'EN';
+    langBtn.title = lang === 'en' ? '中文' : 'English';
+    const closeBtn = m.querySelector('[data-bl="close"]');
+    closeBtn.title = t.close;
+    closeBtn.setAttribute('aria-label', t.close);
+    m.setAttribute('aria-label', t.title);
+    if (UITheme) UITheme.mountPicker(m.querySelector('[data-bl="theme"]'));
+
+    const tabsEl = m.querySelector('[data-bl="tabs"]');
+    tabsEl.innerHTML = tabsHtml(ctx, lite.tab);
+    tabsEl.querySelectorAll('[data-bp-tab]').forEach((b) => {
+      b.onclick = () => { lite.tab = b.dataset.bpTab; renderLite(); };
+    });
+    renderView('stats', m.querySelector('[data-bl="hero"]'), ctx);
+    renderView(lite.tab, m.querySelector('[data-bl="view"]'), ctx);
+  }
+
+  function isLiteOpen() {
+    return Boolean(lite.el && lite.el.classList.contains('is-open'));
+  }
+
+  function openLite(opts = {}) {
+    if (!doc) return;
+    const { Store, I18N } = refs();
+    if (!Store) return;
+    ensureLiteModal();
+    if (opts.tab && TAB_IDS.includes(opts.tab)) lite.tab = opts.tab;
+    if (opts.source) lite.source = opts.source;
+    Store.reloadFromLocal?.();
+    if (!lite.subscribed) {
+      lite.subscribed = true;
+      Store.subscribe(() => { if (isLiteOpen() && lite.tab !== 'profile') renderLite(); else if (isLiteOpen()) renderView('stats', lite.el.querySelector('[data-bl="hero"]'), makeCtx({ host: lite.host })); });
+      I18N?.subscribe?.(() => renderLite());
+    }
+    lite.el.classList.add('is-open');
+    renderLite();
+    ensureDeps().then(() => renderLite());
+    lite.el.querySelector('.bl-card').focus({ preventScroll: true });
+    if (opts.focusZone) flashZone(lite.el.querySelector('[data-bl="view"]'), opts.focusZone);
+  }
+
+  function closeLite() {
+    if (lite.el) lite.el.classList.remove('is-open');
+  }
+
+  function toggleLite(opts) {
+    if (isLiteOpen()) closeLite(); else openLite(opts);
+  }
+
+  function configure(o = {}) {
+    Object.assign(lite.opts, o);
+  }
+
+  /* ------------------- world wiring (runs automatically) ----------------- */
+  let mounted = false;
+  let hudBtn = null;
+  let mapBtn = null;
+  let storyBtn = null;
+
+  function injectHudStyles() {
+    if (doc.getElementById('bag-lite-hud-css')) return;
+    const st = doc.createElement('style');
+    st.id = 'bag-lite-hud-css';
+    st.textContent = `
+      #ghibli-bag-btn, #ghibli-map-btn, #ghibli-story-btn {
+        position: fixed; right: 16px; bottom: 66px; z-index: 82;
+        appearance: none; border-radius: 999px;
+        padding: 9px 15px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 13px; font-weight: 800; cursor: pointer;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34); backdrop-filter: blur(8px);
+        transition: transform 0.16s ease, opacity 0.2s ease;
+        text-decoration: none; display: inline-flex; align-items: center;
+      }
+      #ghibli-bag-btn {
+        border: 1.5px solid rgba(255, 236, 170, 0.85);
+        background: linear-gradient(135deg, rgba(244, 198, 102, 0.94), rgba(222, 152, 64, 0.96));
+        color: #2c2010;
+      }
+      #ghibli-map-btn {
+        border: 1.5px solid rgba(170, 236, 224, 0.85);
+        background: linear-gradient(135deg, rgba(46, 128, 122, 0.94), rgba(32, 92, 118, 0.96));
+        color: #fffdf8;
+      }
+      #ghibli-story-btn {
+        border: 1.5px solid rgba(255, 224, 152, 0.68);
+        background: linear-gradient(135deg, rgba(24, 34, 54, 0.92), rgba(44, 58, 84, 0.94));
+        color: #fff8e6;
+      }
+      #ghibli-bag-btn:hover, #ghibli-map-btn:hover, #ghibli-story-btn:hover { transform: translateY(-2px); }
+      body.hud-hidden #ghibli-bag-btn,
+      body.hud-hidden #ghibli-map-btn,
+      body.hud-hidden #ghibli-story-btn { opacity: 0; pointer-events: none; }
+    `;
+    doc.head.appendChild(st);
+  }
+
+  function hasNativeBag() {
+    return Boolean(doc.querySelector('#btn-backpack, #wrpg-lnk-bag'));
+  }
+
+  function getSceneStoryId() {
+    const id = String(currentWorld().file || '').replace(/\.html$/i, '');
+    const SO = global.GHIBLI_RPG && global.GHIBLI_RPG.StoryOpenings;
+    return (SO && SO.SCENES && SO.SCENES[id]) ? id : null;
+  }
+
+  function placeHudBtn() {
+    if (!hudBtn && !mapBtn && !storyBtn) return;
+    const m = doc.getElementById('ghibli-merchant-btn');
+    const mr = m && m.getBoundingClientRect ? m.getBoundingClientRect() : null;
+    const hasMarket = Boolean(mr && mr.width > 0);
+    let anchorLeft = hasMarket ? mr.left : (global.innerWidth - 10);
+    const bottomPx = hasMarket ? Math.round(global.innerHeight - mr.bottom) : 66;
+    for (const el of [storyBtn, mapBtn, hudBtn]) {
+      if (!el) continue;
+      el.style.right = `${Math.round(global.innerWidth - anchorLeft + 8)}px`;
+      el.style.bottom = `${bottomPx}px`;
+      const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      const w = (rect && rect.width > 0) ? rect.width : 88;
+      anchorLeft -= (w + 8);
+    }
+  }
+
+  function refreshHudBtn() {
+    const lang = curLang();
+    const { I18N } = refs();
+    if (hudBtn) {
+      hudBtn.textContent = T(lang).bagBtn();
+      hudBtn.title = 'B';
+    }
+    if (mapBtn) {
+      mapBtn.textContent = T(lang).atlas;
+      mapBtn.href = I18N ? I18N.withLang('index.html', lang) : 'index.html';
+    }
+    if (storyBtn) {
+      storyBtn.textContent = T(lang).story;
+    }
+    requestAnimationFrame(placeHudBtn);
+  }
+
+  /** Add 🎒 Bag · 🌍 Map · 📖 Story floating pills for worlds without a native bar. */
+  function syncHudBtn() {
+    if (hasNativeBag()) {
+      if (hudBtn) { hudBtn.remove(); hudBtn = null; }
+      if (mapBtn) { mapBtn.remove(); mapBtn = null; }
+      if (storyBtn) { storyBtn.remove(); storyBtn = null; }
+      return;
+    }
+    if (hudBtn) { placeHudBtn(); return; }
+    injectHudStyles();
+    hudBtn = doc.createElement('button');
+    hudBtn.type = 'button';
+    hudBtn.id = 'ghibli-bag-btn';
+    hudBtn.setAttribute('data-bag-lite', '');
+    doc.body.appendChild(hudBtn);
+
+    mapBtn = doc.createElement('a');
+    mapBtn.id = 'ghibli-map-btn';
+    mapBtn.href = 'index.html';
+    doc.body.appendChild(mapBtn);
+
+    const storyId = getSceneStoryId();
+    if (storyId) {
+      storyBtn = doc.createElement('button');
+      storyBtn.type = 'button';
+      storyBtn.id = 'ghibli-story-btn';
+      storyBtn.addEventListener('click', () => {
+        global.GHIBLI_RPG?.StoryOpenings?.showSceneOpening?.(storyId, { force: true, getLang: curLang });
+      });
+      doc.body.appendChild(storyBtn);
+    }
+
+    refreshHudBtn();
+    const { I18N } = refs();
+    I18N?.subscribe?.(refreshHudBtn);
+  }
+
+  function mountWorld() {
+    if (mounted || !doc) return;
+    const w = currentWorld();
+    if (!w.file || w.file === 'index.html') return;
+    mounted = true;
+
+    // 1) Bag buttons/links open the lite bag instead of leaving the scene.
+    doc.addEventListener('click', (e) => {
+      const el = e.target && e.target.closest && e.target.closest(NATIVE_BAG_SELECTOR);
+      if (!el || el.dataset.bagLiteBypass) return;
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // allow "open in new tab"
+      e.preventDefault();
+      e.stopPropagation();
+      openLite({ source: el });
+    }, true);
+
+    // 2) B toggles the bag anywhere in the world.
+    doc.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if ((e.key || '').toLowerCase() !== 'b') return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (isLiteOpen()) { closeLite(); return; }
+      if (doc.querySelector(OTHER_MODAL_SELECTOR)) return;
+      openLite();
+    });
+
+    // 3) Worlds without a Bag button get one next to the Market button.
+    const start = () => {
+      let tries = 0;
+      syncHudBtn();
+      const timer = setInterval(() => {
+        tries += 1;
+        syncHudBtn();
+        if (tries >= 20) clearInterval(timer);
+      }, 1500);
+      global.addEventListener('resize', placeHudBtn);
+    };
+    if (doc.readyState === 'complete') setTimeout(start, 800);
+    else global.addEventListener('load', () => setTimeout(start, 800));
+
+    // Warm up optional scripts and theme files in the background.
+    setTimeout(() => { ensureDeps(); }, 2500);
+  }
+
+  global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  global.GHIBLI_RPG.BackpackUI = {
+    STR,
+    TAB_IDS,
+    VIEWS,
+    buildWorldRegistry,
+    createHostState,
+    makeCtx,
+    tabsHtml,
+    renderView,
+    flashZone,
+    ensureDeps,
+    openLite,
+    closeLite,
+    toggleLite,
+    isLiteOpen,
+    configure,
+    mountWorld
+  };
+
+  mountWorld();
+})(window);

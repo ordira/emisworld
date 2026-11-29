@@ -1,0 +1,9 @@
+name = "hongyadong-3d-worlds"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "."
+
+# 在运行 `npx wrangler d1 create wind_valley_rpg_db` 后，把下面 database_id 替换为控制台输出的真实 ID
+[[d1_databases]]
+binding = "DB"
+database_name = "wind_valley_rpg_db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

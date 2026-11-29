@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wardrobe · Amy's World</title>
+  <!-- UI themes: sets data-ui-theme + loads theme CSS/fonts (see ui-themes/README.md) -->
+  <link rel="stylesheet" id="ui-base-css" href="ui-themes/ui-base.css" />
+  <script src="ui-themes/theme-manager.js"></script>
+  <style>
+    /* Layout only — colours, fonts and shapes come from ui-themes tokens. */
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+
+    .eq-layout { display: grid; grid-template-columns: minmax(340px, 44%) 1fr; height: 100vh; }
+    @media (max-width: 900px) {
+      .eq-layout { grid-template-columns: 1fr; grid-template-rows: 48vh 1fr; }
+    }
+
+    /* ---------- 3D stage ---------- */
+    .eq-stage { position: relative; overflow: hidden; background: var(--ui-stage-bg); border-right: var(--ui-stage-divider); isolation: isolate; }
+    #stage-canvas { position: absolute; inset: 0; z-index: 1; }
+    .eq-stage-top {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 14;
+      display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+    }
+    .eq-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: auto; }
+    .eq-stat, .eq-avatar-pill, .eq-poses, .eq-hint {
+      color: var(--ui-stage-hud-text);
+      background: var(--ui-stage-hud-bg);
+      border: var(--ui-stage-hud-bw) solid var(--ui-stage-hud-border);
+      border-radius: var(--ui-stage-hud-radius);
+      box-shadow: var(--ui-stage-hud-shadow);
+      backdrop-filter: blur(8px);
+    }
+    .eq-stat { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; font-family: var(--ui-font-num); font-size: 13px; font-weight: 800; }
+    .eq-stat.is-off { opacity: 0.55; }
+    .eq-avatar-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; pointer-events: auto; font-size: 12.5px; font-weight: 700; }
+    .eq-avatar-select, .eq-glb-btn {
+      appearance: auto; font: inherit; font-weight: 700; cursor: pointer;
+      color: inherit; background: transparent;
+      border: 1px solid var(--ui-stage-hud-border); border-radius: var(--ui-stage-hud-radius); padding: 3px 8px;
+    }
+    .eq-avatar-select option { color: #1d2630; background: #fff; }
+
+    .eq-slots { position: absolute; top: 52%; transform: translateY(-50%); z-index: 12; display: flex; flex-direction: column; gap: 12px; }
+    .eq-slots.is-left { left: 14px; }
+    .eq-slots.is-right { right: 14px; }
+    .eq-slot-wrap { position: relative; width: 58px; height: 58px; }
+    .eq-slot {
+      appearance: none; position: relative; width: 100%; height: 100%; padding: 0;
+      display: grid; place-items: center; font-size: 26px; line-height: 1; cursor: pointer;
+      background: var(--ui-slot-bg); border: var(--ui-slot-bw) solid var(--ui-slot-border);
+      border-radius: var(--ui-slot-radius); box-shadow: var(--ui-slot-shadow);
+      transition: transform 0.15s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .eq-slot:hover { transform: scale(1.07); }
+    .eq-slot-icon { position: relative; z-index: 1; opacity: 0.38; filter: grayscale(0.9); transition: opacity 0.18s ease, filter 0.18s ease; user-select: none; }
+    .eq-slot.is-lit { background: var(--ui-slot-lit-bg); border-color: var(--ui-slot-lit-border); box-shadow: var(--ui-slot-lit-shadow); }
+    .eq-slot.is-set { background: var(--ui-slot-set-bg); border-color: var(--ui-slot-set-border); box-shadow: var(--ui-slot-set-shadow); }
+    .eq-slot.is-lit .eq-slot-icon { opacity: 1; filter: none; }
+    .eq-slot.is-active { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
+    .eq-slot-x {
+      position: absolute; top: -7px; right: -7px; z-index: 3; width: 21px; height: 21px; padding: 0;
+      display: none; place-items: center; font-size: 12px; font-weight: 900; line-height: 1; cursor: pointer;
+      color: #fff; background: var(--ui-bad); border: 2px solid #fff; border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .eq-slot-wrap:hover .eq-slot-x, .eq-slot-wrap.is-touch .eq-slot-x { display: grid; }
+
+    .eq-tip-slot { font-size: 11px; opacity: 0.72; }
+    .eq-tip-name { margin-top: 1px; font-size: 13.5px; font-weight: 800; }
+    .eq-tip-set { margin-top: 2px; font-size: 11px; opacity: 0.85; }
+    .eq-tip-ref { color: var(--ui-xp); }
+    .eq-tip-tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 8px; font-weight: 700; }
+
+    .eq-poses { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: 3px; padding: 4px; width: max-content; max-width: calc(100% - 20px); white-space: nowrap; }
+    .eq-pose {
+      appearance: none; display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px;
+      font: inherit; font-family: var(--ui-font-btn); font-size: 12.5px; font-weight: 700;
+      text-transform: var(--ui-btn-transform); letter-spacing: var(--ui-btn-letter);
+      color: inherit; background: transparent; border: 0; border-radius: var(--ui-stage-hud-radius); cursor: pointer;
+    }
+    .eq-pose.is-active { color: var(--ui-stage-hud-active-text); background: var(--ui-stage-hud-active-bg); }
+    @media (max-width: 520px) { .eq-pose-label { display: none; } .eq-pose { font-size: 16px; } }
+    .eq-hint {
+      position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); z-index: 10; pointer-events: none;
+      padding: 3px 11px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+      animation: eq-hint-fade 7s ease forwards;
+    }
+    @keyframes eq-hint-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* ---------- Right column ---------- */
+    .eq-side { height: 100%; overflow-y: auto; padding: 16px 18px 36px; display: flex; flex-direction: column; gap: 14px; }
+    .eq-side > * { flex-shrink: 0; }
+    .eq-view[hidden] { display: none !important; }
+    .eq-gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .eq-card { display: flex; flex-direction: column; gap: 10px; }
+    .eq-card-top { display: flex; gap: 10px; align-items: flex-start; }
+    .eq-card-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+    .eq-name { font-family: var(--ui-font-display); font-size: 15px; font-weight: 800; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .eq-card-actions { display: flex; gap: 6px; margin-top: auto; }
+    .eq-card-actions .ui-btn:first-child { flex: 1; }
+    .eq-mystery-tip { font-size: 12.5px; font-weight: 700; color: var(--ui-relic-ink); }
+    .eq-desc { margin: 0; font-size: 12.5px; color: var(--ui-text-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    .eq-sets .ui-acc-title .ui-chip { font-size: 11px; }
+    .eq-sets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; padding-top: 6px; }
+    .eq-set { display: flex; flex-direction: column; gap: 7px; }
+    .eq-set.is-upcoming { opacity: 0.7; border-style: dashed; }
+    .eq-set-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; }
+    .eq-pieces { display: flex; gap: 4px; flex-wrap: wrap; }
+    .eq-piece {
+      width: 28px; height: 28px; display: grid; place-items: center; font-size: 15px;
+      background: var(--ui-inset-bg); border: 1.5px dashed var(--ui-card-border); border-radius: 8px; opacity: 0.7;
+    }
+    .eq-piece.is-owned { opacity: 1; border-style: solid; border-color: var(--ui-relic); background: var(--ui-relic-soft); }
+    .eq-piece.is-on { opacity: 1; border-style: solid; border-color: var(--ui-good); background: var(--ui-good-soft); }
+
+    .eq-note { padding: 7px 12px; font-size: 12.5px; font-weight: 700; border-radius: var(--ui-card-radius); background: var(--ui-inset-bg); color: var(--ui-text-soft); }
+    .eq-note.is-boost { background: var(--ui-relic-soft); color: var(--ui-relic-ink); }
+    .eq-refine { display: grid; grid-template-columns: minmax(220px, 0.9fr) minmax(290px, 1.1fr); gap: 14px; align-items: start; }
+    @media (max-width: 780px) { .eq-refine { grid-template-columns: 1fr; } }
+    .eq-refine-left { display: flex; flex-direction: column; gap: 10px; }
+    .eq-pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 330px; overflow-y: auto; padding: 2px; }
+    .eq-pick { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 11px; cursor: pointer; font-weight: 700; }
+    .eq-pick.is-selected { border-color: var(--ui-relic); box-shadow: 0 0 0 2px var(--ui-relic); }
+    .eq-forge-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0 8px; }
+    .eq-forge-tabs .ui-tab { justify-content: center; padding: 6px 4px; font-size: 12px; }
+    .eq-forge-btns { display: flex; flex-direction: column; gap: 6px; }
+    .eq-forge-btns .ui-btn { justify-content: space-between; white-space: normal; text-align: left; }
+
+    .eq-altar {
+      display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px;
+      color: var(--ui-altar-text); background: var(--ui-altar-bg);
+      border: 1.5px solid var(--ui-altar-border); border-radius: var(--ui-altar-radius);
+      box-shadow: 0 14px 36px rgba(24, 14, 48, 0.28); position: relative; overflow: hidden;
+    }
+    .eq-altar-title { font-family: var(--ui-font-display); font-size: 15px; font-weight: 800; text-align: center; }
+    .eq-altar svg { width: 100%; max-width: 300px; height: auto; overflow: visible; }
+    .eq-altar.is-forging svg { filter: drop-shadow(0 0 18px var(--ui-altar-glow)); }
+    .pg-orbit { fill: none; stroke: var(--ui-altar-orbit); stroke-width: 1.5; stroke-dasharray: 5 5; }
+    .pg-pent { fill: none; stroke: var(--ui-altar-pent); stroke-width: 1.5; }
+    .pg-star { fill: var(--ui-altar-star-fill); stroke: var(--ui-altar-star); stroke-width: 2.2; stroke-linejoin: round; }
+    .pg-node circle { fill: var(--ui-altar-node-bg); stroke: var(--ui-altar-node-line); stroke-width: 2.5; }
+    .pg-node.is-have circle { fill: var(--ui-altar-node-have-bg); }
+    .pg-center circle { fill: var(--ui-altar-node-bg); stroke: var(--ui-altar-node-line); stroke-width: 3; }
+    .pg-center.is-ready circle { fill: var(--ui-altar-node-have-bg); stroke: var(--ui-altar-star); }
+    .pg-ico { font-size: 15px; }
+    .pg-lbl { font-size: 11px; font-weight: 800; font-family: var(--ui-font-num); }
+    .pg-ok { fill: var(--ui-altar-ok); }
+    .pg-miss { fill: var(--ui-altar-miss); }
+    .eq-altar-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .eq-altar-roll { font-size: 12px; font-weight: 700; color: var(--ui-altar-soft); text-align: center; font-family: var(--ui-font-num); }
+
+    .eq-skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+    .eq-skill { display: flex; flex-direction: column; gap: 8px; }
+    .eq-skill.is-off { opacity: 0.72; }
+    .eq-lock-line { font-size: 12.5px; font-weight: 700; color: var(--ui-bad); }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="ui-page">
+  <div class="eq-layout">
+    <section class="eq-stage" aria-label="3D preview">
+      <div id="stage-canvas"></div>
+      <div class="eq-stage-top">
+        <div class="eq-stats" id="stage-stats-bar"></div>
+        <div class="eq-avatar-pill">
+          <label for="stage-avatar-select" id="lbl-avatar-choose">👤</label>
+          <select id="stage-avatar-select" class="eq-avatar-select"></select>
+          <button type="button" id="btn-load-glb" class="eq-glb-btn" title="Preview local .glb">📂</button>
+          <input type="file" id="glb-file-input" accept=".glb,.gltf" style="display:none;" />
+        </div>
+      </div>
+      <div class="eq-slots is-left" id="stage-slots-left"></div>
+      <div class="eq-slots is-right" id="stage-slots-right"></div>
+      <div class="ui-tooltip" id="stage-slot-tooltip"></div>
+      <div class="eq-hint" id="stage-hint">↻ Drag to spin</div>
+      <div class="eq-poses" id="pose-bar"></div>
+    </section>
+
+    <main class="eq-side">
+      <header class="ui-topbar">
+        <h1 class="ui-title" id="page-title">🛡️ Wardrobe</h1>
+        <div class="ui-actions">
+          <span id="theme-picker"></span>
+          <button type="button" class="ui-btn is-icon" id="btn-lang">中</button>
+          <button type="button" class="ui-btn is-warm" id="btn-open-merchant">🏮 Market</button>
+          <a class="ui-btn" id="lnk-backpack" href="backpack.html">🎒 Bag</a>
+          <a class="ui-btn is-primary" id="lnk-valley" href="ghibli-valley.html">← Back</a>
+        </div>
+      </header>
+
+      <nav class="ui-tabs is-big" id="main-modes" role="tablist"></nav>
+
+      <div class="eq-view" id="view-gear">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="ui-acc eq-sets" id="sets-accordion">
+            <button type="button" class="ui-acc-head" id="sets-toggle-btn" aria-expanded="false">
+              <span class="ui-acc-title" id="sets-toggle-label">👑 Relic Sets</span>
+              <span class="ui-acc-arrow">▼</span>
+            </button>
+            <div class="ui-acc-body"><div class="eq-sets-grid" id="sets-bar"></div></div>
+          </div>
+          <nav class="ui-tabs" id="cat-tabs" role="tablist"></nav>
+          <div class="eq-gear-grid" id="gear-grid"></div>
+        </div>
+      </div>
+
+      <div class="eq-view" id="refine-panel" hidden></div>
+      <div class="eq-view" id="skills-panel" hidden></div>
+      <div class="eq-view" id="alchemy-panel" hidden></div>
+    </main>
+  </div>
+
+  <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script>
+  <script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script>
+  <script src="skills/gale-storm.js"></script>
+  <script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script>
+  <script src="skills/starfall-breaker.js"></script>
+  <script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script>
+  <script src="skills/cyber-mind.js"></script>
+  <script src="game/market-merchant.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const DATA = window.GHIBLI_RPG.DATA;
+    const I18N = window.GHIBLI_RPG.I18N;
+    const Store = window.GHIBLI_RPG.PlayerStore;
+    const Loader = window.GHIBLI_RPG.AvatarLoader;
+    const UITheme = window.GHIBLI_RPG.UITheme;
+    const EQUIP = window.GHIBLI_EQUIP;
+    const SKILLS = (window.GHIBLI_SKILLS || []).slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+    I18N.initLang();
+
+    /* ---------------- All page words (short on purpose) ---------------- */
+    const STR = {
+      en: {
+        docTitle: 'Wardrobe · Amy\'s World', title: '🛡️ Wardrobe',
+        market: '🏮 Market', bag: '🎒 Bag', hint: '↻ Drag to spin · scroll to zoom', character: 'Character', glb: 'Preview a local .glb file',
+        modes: { wardrobe: '🛡️ Gear', refine: '⭐ Refine', skills: '✨ Skills', alchemy: '🧪 Alchemy' },
+        poses: { idle: ['🧍', 'Idle'], walk: ['🚶', 'Walk'], run: ['🏃', 'Run'], fly: ['🪽', 'Fly'], attack: ['⚔️', 'Attack'] },
+        stat: { atk: 'Attack', def: 'Defense', hp: 'Max HP', mp: 'Max MP', spd: 'Speed', fly: 'Flight', gold: 'Gold' },
+        slotEmpty: 'Empty · tap to choose', unequip: 'Take off',
+        sets: '👑 Relic Sets', wearSet: (n) => `⚡ Wear set (${n})`, world: '🗺️', boss: '👑',
+        wear: 'Wear', takeOff: 'Take off', on: '✓ On', buy: 'Buy', refine: 'Refine', exclusive: 'Market only', fly: 'Fly', blink: 'Blink (T)',
+        beat: (b) => `🔒 Beat ${b} to unlock`,
+        boost: (cap, lv) => `⚡ Overclock on · max +${lv} · skills Lv.${5 + cap}`,
+        boostTip: '💡 Beat the Cyber Overlord to raise the max to +7',
+        pick: '① Pick gear', noRefine: 'No refinable gear yet — get high-tier or boss gear first.',
+        buyMats: '🏮 Buy essences & crystals', forge: '🔮 Core Forge',
+        makeCrystal: (n) => `Make ${n}`, makeRelic: (c) => `👑 Forge a ${c} relic`, setDone: (c) => `✅ ${c} set complete`,
+        cost: (core, g) => `${core}🔮 + ${g}💰`,
+        altar: 'Five-Element Altar', unrefined: '+0', crystal: '② Center crystal',
+        roll: (p) => `+${p.minPct}–${p.maxPct}% · ${Math.round((p.critChance || 0) * 100)}% 💥 +${p.critPct}%`,
+        ignite: '⭐ Refine!', maxed: (lv) => `✨ Max (+${lv})`, ready: '✓', missing: '✗',
+        lvl: (a, b) => `Lv.${a}/${b}`, locked: '🔒', power: 'Power', heal: 'Heal', skillLock: (s) => `🔒 Beat ${s}`, levelLock: (lv, cur) => `🔒 Reach Lv.${lv} to unlock (Now Lv.${cur})`,
+        upgrade: (lv) => `⬆️ Level ${lv}`, maxLevel: '✨ Max level',
+        tEquipped: '✓ Equipped!', tRemoved: 'Taken off', tBought: '✓ Bought & equipped!', tSetOn: (n) => `⚡ ${n} set pieces on!`,
+        tCrystal: (a, b) => `✨ ${a} → ${b}`, tRelic: (n) => `👑 Forged ${n}!`,
+        tRefine: (r) => `${r.isCrit ? '💥 Crit! ' : '⭐ '}+${r.level}  (+${r.rollPct}%, total +${r.totalBonusPct}%)`,
+        tSkill: (lv) => `✨ Level ${lv}!`, tAvatar: (n) => `Now playing as ${n}`, tGlb: (n) => `Loaded ${n}`,
+        alchemyTip: '🧪 Combine lower-tier herbs, monster materials & Gold to brew higher-tier healing herbs!',
+        owned: (n) => `Owned: ${n}`, brewBtn: '🧪 Brew Herb', tBrew: (n) => `🧪 Brewed ${n}!`,
+        fileGlb: 'Built-in .glb needs a local server (start.bat) — or use 📂 to pick a file'
+      },
+      zh: {
+        docTitle: '装备试衣间 · 艾米的奇幻世界', title: '🛡️ 装备试衣间',
+        market: '🏮 集市', bag: '🎒 背包', hint: '↻ 拖动旋转 · 滚轮缩放', character: '角色', glb: '预览本地 .glb 模型',
+        modes: { wardrobe: '🛡️ 装备', refine: '⭐ 炼化', skills: '✨ 技能', alchemy: '🧪 炼药' },
+        poses: { idle: ['🧍', '待机'], walk: ['🚶', '行走'], run: ['🏃', '快跑'], fly: ['🪽', '飞行'], attack: ['⚔️', '攻击'] },
+        stat: { atk: '攻击', def: '防御', hp: '气血上限', mp: '灵力上限', spd: '速度', fly: '飞行', gold: '金币' },
+        slotEmpty: '空 · 点击挑选', unequip: '卸下',
+        sets: '👑 神装套装', wearSet: (n) => `⚡ 一键穿戴 (${n})`, world: '🗺️', boss: '👑',
+        wear: '穿上', takeOff: '脱下', on: '✓ 穿戴中', buy: '购买', refine: '炼化', exclusive: '集市限定', fly: '飞行', blink: '瞬移 (T)',
+        beat: (b) => `🔒 击败「${b}」解锁`,
+        boost: (cap, lv) => `⚡ 超频已开启 · 炼化上限 +${lv} · 技能 Lv.${5 + cap}`,
+        boostTip: '💡 击败零号机皇，炼化上限升到 +7',
+        pick: '① 选择装备', noRefine: '还没有可炼化的装备，先获得高阶或 Boss 装备吧。',
+        buyMats: '🏮 去集市买精魄和晶石', forge: '🔮 核心工坊',
+        makeCrystal: (n) => `提炼${n}`, makeRelic: (c) => `👑 锻造${c}神器`, setDone: (c) => `✅ ${c}套装已集齐`,
+        cost: (core, g) => `${core}🔮 + ${g}💰`,
+        altar: '五行炼化法阵', unrefined: '+0', crystal: '② 中央晶石',
+        roll: (p) => `+${p.minPct}–${p.maxPct}% · ${Math.round((p.critChance || 0) * 100)}% 💥 +${p.critPct}%`,
+        ignite: '⭐ 开始炼化', maxed: (lv) => `✨ 已满级 (+${lv})`, ready: '✓', missing: '✗',
+        lvl: (a, b) => `Lv.${a}/${b}`, locked: '🔒', power: '威力', heal: '治疗', skillLock: (s) => `🔒 击败「${s}」开启`, levelLock: (lv, cur) => `🔒 升至 Lv.${lv} 解锁（当前 Lv.${cur}）`,
+        upgrade: (lv) => `⬆️ 升到 Lv.${lv}`, maxLevel: '✨ 已满级',
+        tEquipped: '✓ 已穿上！', tRemoved: '已脱下', tBought: '✓ 购买并穿上！', tSetOn: (n) => `⚡ 已穿上 ${n} 件套装`,
+        tCrystal: (a, b) => `✨ ${a} → ${b}`, tRelic: (n) => `👑 锻造出「${n}」！`,
+        tRefine: (r) => `${r.isCrit ? '💥 暴击！' : '⭐ '}+${r.level}（本次 +${r.rollPct}%，累计 +${r.totalBonusPct}%）`,
+        tSkill: (lv) => `✨ 升到 Lv.${lv}！`, tAvatar: (n) => `已切换：${n}`, tGlb: (n) => `已加载 ${n}`,
+        alchemyTip: '🧪 使用低阶草药 + 怪物战利品 + 金币，即可炼制更高阶的恢复草药！',
+        owned: (n) => `背包已有 ${n}`, brewBtn: '🧪 开始炼制', tBrew: (n) => `🧪 成功炼出「${n}」！`,
+        fileGlb: '内置 .glb 需本地服务器（运行 start.bat），或点 📂 选择文件'
+      }
+    };
+    const SLOT_ICONS = { weapon: '⚔️', top: '👕', pants: '👖', boots: '🥾', flyer: '🪽', accessory: '💍' };
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    /* ---------------------------- 3D stage ---------------------------- */
+    const stageEl = document.getElementById('stage-canvas');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, Math.max(1, stageEl.clientWidth) / Math.max(1, stageEl.clientHeight), 0.1, 80);
+    camera.position.set(0.45, 1.42, 3.55);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(Math.max(1, stageEl.clientWidth), Math.max(1, stageEl.clientHeight));
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    stageEl.appendChild(renderer.domElement);
+
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const envGeo = new THREE.SphereGeometry(12, 20, 12);
+      const envMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: 'varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 sky=mix(vec3(0.93,0.97,1.0), vec3(0.49,0.78,1.0), clamp(d.y,0.0,1.0)); vec3 gnd=vec3(0.48,0.66,0.36); vec3 c=d.y>=0.0 ? sky : mix(vec3(0.85,0.92,0.82), gnd, clamp(-d.y*2.0,0.0,1.0)); gl_FragColor=vec4(c,1.0); }'
+      });
+      envScene.add(new THREE.Mesh(envGeo, envMat));
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      if ('environmentIntensity' in scene) scene.environmentIntensity = 0.90;
+      envGeo.dispose(); envMat.dispose(); pmrem.dispose();
+    } catch (_) {}
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.02, 0);
+    controls.minDistance = 1.6;
+    controls.maxDistance = 6.0;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xf4faff, 0x8eb374, 1.55));
+    const keyLight = new THREE.DirectionalLight(0xfff7e6, 2.15);
+    keyLight.position.set(3.2, 5.4, 3.8);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+    const frontFillLight = new THREE.DirectionalLight(0xfff0d8, 1.05);
+    frontFillLight.position.set(-3.2, 2.6, 3.6);
+    scene.add(frontFillLight);
+    const rimLight = new THREE.DirectionalLight(0xc2eaff, 0.85);
+    rimLight.position.set(-2.5, 3.0, -3.5);
+    scene.add(rimLight);
+
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.32, 0.24, 36),
+      new THREE.MeshStandardMaterial({ color: 0x7bc268, roughness: 0.85 })
+    );
+    pedestal.position.y = -0.12;
+    pedestal.receiveShadow = true;
+    scene.add(pedestal);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.16, 0.025, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfff0b2 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.01;
+    scene.add(ring);
+
+    /** Pedestal + ring colours follow the active UI theme (CSS tokens). */
+    function applyStageTheme() {
+      const read = (name, fb) => (UITheme ? UITheme.readVar(name, fb) : fb);
+      try { pedestal.material.color.set(read('--ui-stage-pedestal', '#7bc268')); } catch (_) {}
+      try { ring.material.color.set(read('--ui-stage-ring', '#fff0b2')); } catch (_) {}
+    }
+    window.addEventListener('ui-theme-change', applyStageTheme);
+    applyStageTheme();
+
+    let activeAvatar = null;
+    let activeEquipCtrl = null;
+    let activeCat = 'weapon';
+    let setsExpanded = false;
+    const eqParams = new URLSearchParams(window.location.search);
+    const reqTab = eqParams.get('tab');
+    let activeMainTab = (reqTab === 'refine' || reqTab === 'skills' || reqTab === 'alchemy') ? reqTab : 'wardrobe';
+    let selectedRefineItemId = null;
+    let selectedCrystalId = null;
+    let selectedForgeClanId = 'dragon';
+    let touchPreviewSlot = null;
+    let forgeFlashUntil = 0;
+    let previewPose = 'idle';
+    let loadingSeq = 0;
+    let localGlbPreviewId = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('is-show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('is-show'), 2200);
+    }
+
+    function populateAvatarSelect(lang) {
+      const sel = document.getElementById('stage-avatar-select');
+      if (!sel || !Loader) return;
+      if (typeof Loader.getSelectableAvatars === 'function') {
+        sel.innerHTML = Loader.getSelectableAvatars(lang).map((av) =>
+          `<option value="${av.id}">${av.icon} ${esc(av.label)}</option>`
+        ).join('');
+        return;
+      }
+      if (!Loader.AVATAR_CATALOG) return;
+      const isEn = lang === 'en';
+      sel.innerHTML = Object.values(Loader.AVATAR_CATALOG).map((spec) => {
+        const label = isEn ? (spec.nameEn || spec.name) : (spec.name || spec.nameEn);
+        return `<option value="${spec.id}">${spec.icon || '👤'} ${esc(label)}</option>`;
+      }).join('');
+    }
+
+    async function ensureStageAvatar(avatarId) {
+      await Loader.initManifest?.();
+      const targetId = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[avatarId]) ? avatarId : 'casual-girl';
+      const spec = Loader.AVATAR_CATALOG[targetId];
+      if (spec && spec.type === 'glb' && !spec.isTempPreview && window.location.protocol === 'file:') {
+        showToast(STR[I18N.getLang() === 'en' ? 'en' : 'zh'].fileGlb);
+      }
+      if (activeAvatar && activeAvatar.id === targetId) {
+        activeEquipCtrl = EQUIP.applyToAvatar(THREE, activeAvatar, Store.getState().equipped);
+        return;
+      }
+      const seq = ++loadingSeq;
+      const inst = await Loader.loadAvatar(THREE, targetId, {
+        scale: (spec && spec.type === 'glb') ? 1.0 : 1.05,
+        pose: previewPose === 'fly' ? 'idle' : previewPose
+      });
+      if (seq !== loadingSeq) {
+        inst.dispose?.();
+        return;
+      }
+      if (activeAvatar) {
+        scene.remove(activeAvatar.root);
+        activeAvatar.dispose?.();
+      }
+      activeAvatar = inst;
+      scene.add(activeAvatar.root);
+      activeEquipCtrl = EQUIP.applyToAvatar(THREE, activeAvatar, Store.getState().equipped);
+    }
+
+    function statTagsHtml(s, T) {
+      const tags = [];
+      if (s.atk) tags.push(`<span class="ui-chip">⚔️ +${s.atk}</span>`);
+      if (s.def) tags.push(`<span class="ui-chip">🛡️ +${s.def}</span>`);
+      if (s.maxHp) tags.push(`<span class="ui-chip is-hp">❤️ +${s.maxHp}</span>`);
+      if (s.maxMp) tags.push(`<span class="ui-chip is-mp">💧 +${s.maxMp}</span>`);
+      if (s.speed) tags.push(`<span class="ui-chip">⚡ +${Math.round(s.speed * 100)}%</span>`);
+      if (s.canFly) tags.push(`<span class="ui-chip is-good">🪽 ${T.fly}</span>`);
+      if (s.canTeleport) tags.push(`<span class="ui-chip is-relic">⚡ ${T.blink}</span>`);
+      return tags.join('');
+    }
+
+    function renderUI() {
+      const lang = I18N.getLang();
+      const isEn = lang === 'en';
+      const T = isEn ? STR.en : STR.zh;
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      document.title = T.docTitle;
+
+      /* ---------- Top bar ---------- */
+      const langBtn = document.getElementById('btn-lang');
+      langBtn.textContent = isEn ? '中' : 'EN';
+      langBtn.title = isEn ? '中文' : 'English';
+      document.getElementById('page-title').textContent = T.title;
+      document.getElementById('stage-hint').textContent = T.hint;
+      document.getElementById('lbl-avatar-choose').title = T.character;
+      document.getElementById('btn-load-glb').title = T.glb;
+      if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
+
+      const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
+      const retInfo = NAV ? NAV.getReturnInfo(lang, { from: 'equip' }) : {
+        file: 'ghibli-valley.html', sceneId: 'ghibli-valley', zh: '风之河谷', en: 'Valley of the Wind',
+        backText: isEn ? '← Back to Valley' : '← 返回风之河谷',
+        href: I18N.withLang('ghibli-valley.html')
+      };
+      const lnkBp = document.getElementById('lnk-backpack');
+      lnkBp.textContent = T.bag;
+      lnkBp.href = NAV ? NAV.withReturn('backpack.html', retInfo.file, lang) : I18N.withLang('backpack.html');
+      const mBtn = document.getElementById('btn-open-merchant');
+      mBtn.textContent = T.market;
+      mBtn.onclick = () => window.GHIBLI_RPG.MarketMerchant?.open(retInfo.sceneId || 'ghibli-valley');
+      const lnkVal = document.getElementById('lnk-valley');
+      lnkVal.textContent = `← ${isEn ? retInfo.en : retInfo.zh}`;
+      lnkVal.title = retInfo.backText;
+      lnkVal.href = retInfo.href;
+
+      const st = Store.getState();
+      const derived = EQUIP.computeStats(st);
+      const refines = st.equipRefines || {};
+
+      populateAvatarSelect(lang);
+      const activeId = localGlbPreviewId || st.avatarId;
+      const curAvatar = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[activeId]) ? activeId : 'casual-girl';
+      const avatarSelEl = document.getElementById('stage-avatar-select');
+      if (avatarSelEl) avatarSelEl.value = curAvatar;
+
+      /* ---------- Stage HUD: stats ---------- */
+      const stats = [
+        ['⚔️', `+${derived.atkBonus}`, T.stat.atk],
+        ['🛡️', `+${derived.defBonus}`, T.stat.def],
+        ['❤️', derived.effectiveMaxHp, T.stat.hp],
+        ['💧', derived.effectiveMaxMp, T.stat.mp],
+        ['⚡', `${Math.round(derived.speedMult * 100)}%`, T.stat.spd],
+        ['🪽', derived.canFly ? '✓' : '—', T.stat.fly, !derived.canFly],
+        ['💰', st.gold, T.stat.gold]
+      ];
+      document.getElementById('stage-stats-bar').innerHTML = stats.map(([ic, v, lbl, off]) =>
+        `<span class="eq-stat ${off ? 'is-off' : ''}" title="${lbl}"><span>${ic}</span><b>${v}</b></span>`
+      ).join('');
+
+      /* ---------- Stage HUD: poses ---------- */
+      document.getElementById('pose-bar').innerHTML = Object.entries(T.poses).map(([id, [ic, lbl]]) =>
+        `<button type="button" class="eq-pose ${id !== 'attack' && previewPose === id ? 'is-active' : ''}" data-pose="${id}" title="${lbl}"><span>${ic}</span><span class="eq-pose-label">${lbl}</span></button>`
+      ).join('');
+      document.querySelectorAll('[data-pose]').forEach((btn) => {
+        btn.onclick = () => {
+          const pose = btn.dataset.pose;
+          if (pose === 'attack') {
+            if (activeAvatar) activeAvatar.playAction?.('attack');
+            return;
+          }
+          previewPose = pose;
+          document.querySelectorAll('[data-pose]').forEach((b) => b.classList.toggle('is-active', b.dataset.pose === pose));
+          if (activeAvatar) activeAvatar.setPose?.(previewPose === 'fly' ? 'idle' : previewPose);
+        };
+      });
+
+      /* ---------- Stage HUD: 6 slots ---------- */
+      const stageColEl = document.querySelector('.eq-stage');
+      const tooltipEl = document.getElementById('stage-slot-tooltip');
+
+      function renderSlotTile(catId, side) {
+        const catDef = EQUIP.CATEGORIES.find((c) => c.id === catId) || { id: catId, name: catId, nameEn: catId };
+        const eqId = st.equipped && st.equipped[catId];
+        const item = eqId ? EQUIP.getItem(eqId) : null;
+        const cls = item ? ('is-lit' + ((item.setId || item.bossDropOnly) ? ' is-set' : '')) : '';
+        const activeCls = (activeMainTab === 'wardrobe' && activeCat === catId) ? ' is-active' : '';
+        return `
+          <div class="eq-slot-wrap" data-slot-wrap="${catId}">
+            <button type="button" class="eq-slot ${cls}${activeCls}" data-slot-tile="${catId}" data-slot-side="${side}" aria-label="${esc(I18N.pick(catDef, 'name', lang))}">
+              <span class="eq-slot-icon">${item ? item.icon : (SLOT_ICONS[catId] || '✨')}</span>
+            </button>
+            ${item ? `<button type="button" class="eq-slot-x" data-unequip="${catId}" title="${T.unequip}" aria-label="${T.unequip}">×</button>` : ''}
+          </div>
+        `;
+      }
+      document.getElementById('stage-slots-left').innerHTML = ['weapon', 'top', 'pants'].map((c) => renderSlotTile(c, 'left')).join('');
+      document.getElementById('stage-slots-right').innerHTML = ['boots', 'flyer', 'accessory'].map((c) => renderSlotTile(c, 'right')).join('');
+      tooltipEl.classList.remove('is-show');
+
+      function showSlotTooltip(tile, catId, side) {
+        const catDef = EQUIP.CATEGORIES.find((c) => c.id === catId) || { id: catId, name: catId, nameEn: catId };
+        const slotLabel = I18N.pick(catDef, 'name', lang);
+        const eqId = st.equipped && st.equipped[catId];
+        const item = eqId ? EQUIP.getItem(eqId) : null;
+        if (item) {
+          const refRec = refines[item.id];
+          const rs = EQUIP.getRefinedItemStats ? EQUIP.getRefinedItemStats(item, refRec) : (item.stats || {});
+          const setDef = item.setId && EQUIP.getSet ? EQUIP.getSet(item.setId) : null;
+          const tags = [];
+          if (rs.atk) tags.push(`⚔️ +${rs.atk}`);
+          if (rs.def) tags.push(`🛡️ +${rs.def}`);
+          if (rs.maxHp) tags.push(`❤️ +${rs.maxHp}`);
+          if (rs.maxMp) tags.push(`💧 +${rs.maxMp}`);
+          if (rs.speed) tags.push(`⚡ +${Math.round(rs.speed * 100)}%`);
+          if (rs.canFly) tags.push(`🪽 ${T.fly}`);
+          if (rs.canTeleport) tags.push(`⚡ ${T.blink}`);
+          tooltipEl.innerHTML = `
+            <div class="eq-tip-slot">${esc(slotLabel)}</div>
+            <div class="eq-tip-name">${item.icon} ${esc(I18N.pick(item, 'name', lang))}${refRec ? ` <span class="eq-tip-ref">+${refRec.level}</span>` : ''}</div>
+            ${setDef ? `<div class="eq-tip-set">${setDef.icon} ${esc(I18N.pick(setDef, 'name', lang))}</div>` : ''}
+            <div class="eq-tip-tags">${tags.map((t) => `<span>${t}</span>`).join('')}</div>
+          `;
+        } else {
+          tooltipEl.innerHTML = `
+            <div class="eq-tip-name">${SLOT_ICONS[catId] || '✨'} ${esc(slotLabel)}</div>
+            <div class="eq-tip-slot" style="margin-top:3px;">${T.slotEmpty}</div>
+          `;
+        }
+        const stageRect = stageColEl.getBoundingClientRect();
+        const tileRect = tile.getBoundingClientRect();
+        tooltipEl.classList.add('is-show');
+        const topPx = Math.max(76, Math.min(stageRect.height - 115, tileRect.top - stageRect.top));
+        tooltipEl.style.top = `${topPx}px`;
+        if (side === 'left') {
+          tooltipEl.style.left = `${tileRect.right - stageRect.left + 12}px`;
+          tooltipEl.style.right = 'auto';
+        } else {
+          tooltipEl.style.left = 'auto';
+          tooltipEl.style.right = `${stageRect.right - tileRect.left + 12}px`;
+        }
+      }
+
+      if (!stageColEl._touchCloseWired) {
+        stageColEl._touchCloseWired = true;
+        stageColEl.addEventListener('pointerdown', (e) => {
+          if (e.target && e.target.closest && e.target.closest('[data-slot-wrap]')) return;
+          touchPreviewSlot = null;
+          tooltipEl.classList.remove('is-show');
+          document.querySelectorAll('.eq-slot-wrap.is-touch').forEach((w) => w.classList.remove('is-touch'));
+        });
+      }
+
+      document.querySelectorAll('[data-slot-tile]').forEach((tile) => {
+        const catId = tile.dataset.slotTile;
+        const side = tile.dataset.slotSide;
+        const wrap = tile.parentElement;
+        let lastPointerType = 'mouse';
+        tile.addEventListener('pointerdown', (e) => { lastPointerType = e.pointerType || 'mouse'; });
+        tile.onclick = () => {
+          if (lastPointerType === 'touch' && touchPreviewSlot !== catId) {
+            touchPreviewSlot = catId;
+            document.querySelectorAll('.eq-slot-wrap.is-touch').forEach((w) => w.classList.remove('is-touch'));
+            wrap.classList.add('is-touch');
+            showSlotTooltip(tile, catId, side);
+            return;
+          }
+          touchPreviewSlot = null;
+          activeMainTab = 'wardrobe';
+          activeCat = catId;
+          renderUI();
+        };
+        tile.addEventListener('mouseenter', () => showSlotTooltip(tile, catId, side));
+        tile.addEventListener('mouseleave', () => {
+          if (touchPreviewSlot !== catId) tooltipEl.classList.remove('is-show');
+        });
+      });
+
+      document.querySelectorAll('[data-unequip]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          touchPreviewSlot = null;
+          Store.unequipSlot(btn.dataset.unequip);
+          showToast(T.tRemoved);
+        };
+      });
+
+      /* ---------- Mode tabs ---------- */
+      document.getElementById('main-modes').innerHTML = Object.entries(T.modes).map(([id, lbl]) =>
+        `<button type="button" role="tab" aria-selected="${activeMainTab === id}" class="ui-tab ${activeMainTab === id ? 'is-active' : ''}" data-maintab="${id}">${lbl}</button>`
+      ).join('');
+      document.querySelectorAll('[data-maintab]').forEach((b) => {
+        b.onclick = () => {
+          activeMainTab = b.dataset.maintab;
+          renderUI();
+        };
+      });
+      document.getElementById('view-gear').hidden = activeMainTab !== 'wardrobe';
+      document.getElementById('refine-panel').hidden = activeMainTab !== 'refine';
+      document.getElementById('skills-panel').hidden = activeMainTab !== 'skills';
+      document.getElementById('alchemy-panel').hidden = activeMainTab !== 'alchemy';
+
+      /* ---------- Relic sets (collapsible) ---------- */
+      const setsAcc = document.getElementById('sets-accordion');
+      const setsBtn = document.getElementById('sets-toggle-btn');
+      const setsLabel = document.getElementById('sets-toggle-label');
+      const setsBarEl = document.getElementById('sets-bar');
+      const allCatalogItems = EQUIP.getAllItems ? EQUIP.getAllItems() : [];
+      const ownedSet = new Set(st.ownedEquip || []);
+
+      if (typeof EQUIP.getSetProgress === 'function') {
+        const progresses = EQUIP.getSetProgress(st);
+        const badges = progresses
+          .filter((p) => p.equippedCount > 0 || p.ownedCount > 0)
+          .map((p) => `<span class="ui-chip ${p.equippedCount >= 2 ? 'is-good' : 'is-relic'}">${p.set.icon} ${p.equippedCount}/${p.set.totalPieces}</span>`)
+          .join('');
+        setsLabel.innerHTML = `${T.sets} ${badges}`;
+        setsAcc.classList.toggle('is-open', setsExpanded);
+        setsBtn.setAttribute('aria-expanded', setsExpanded ? 'true' : 'false');
+        setsBtn.onclick = () => {
+          setsExpanded = !setsExpanded;
+          renderUI();
+        };
+
+        setsBarEl.innerHTML = progresses.map(({ set, ownedCount, equippedCount }) => {
+          const hasBonus = equippedCount >= 2;
+          const tiers = (set.bonuses || []).map((b) => {
+            const on = equippedCount >= b.count;
+            return `<span class="ui-chip ${on ? 'is-good' : ''}">${on ? '✓ ' : ''}${esc(I18N.pick(b, 'label', lang))}</span>`;
+          }).join('');
+          const pieces = EQUIP.CATEGORIES.map((cat) => {
+            const it = allCatalogItems.find((x) => x.setId === set.id && x.slot === cat.id);
+            if (!it) return '';
+            const isOw = ownedSet.has(it.id);
+            const isEq = st.equipped && st.equipped[cat.id] === it.id;
+            const catLabel = I18N.pick(cat, 'name', lang);
+            return `<span class="eq-piece ${isEq ? 'is-on' : (isOw ? 'is-owned' : '')}" title="${esc(catLabel)}: ${isOw ? esc(I18N.pick(it, 'name', lang)) : '???'}">${isEq ? '✓' : (isOw ? it.icon : '❓')}</span>`;
+          }).join('');
+          return `
+            <div class="ui-card eq-set ${hasBonus ? 'is-good' : ''} ${!set.available ? 'is-upcoming' : ''}">
+              <div class="eq-set-top">
+                <span>${set.icon} ${esc(I18N.pick(set, 'name', lang))}</span>
+                <span class="ui-chip ${hasBonus ? 'is-good' : 'is-relic'}">${ownedCount}/${set.totalPieces}</span>
+              </div>
+              <div class="ui-faint">${T.world} ${esc(I18N.pick(set, 'sourceWorld', lang))} · ${T.boss} ${esc(I18N.pick(set, 'bossName', lang))}</div>
+              <div class="eq-pieces">${pieces}</div>
+              <div class="ui-chips">${tiers}</div>
+              ${ownedCount >= 2 ? `<button type="button" class="ui-btn is-primary is-sm" data-equipset="${set.id}">${T.wearSet(ownedCount)}</button>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        setsBarEl.querySelectorAll('[data-equipset]').forEach((btn) => {
+          btn.onclick = () => {
+            const res = Store.equipSet ? Store.equipSet(btn.dataset.equipset) : { ok: false };
+            if (res.ok) showToast(T.tSetOn(res.equippedCount));
+          };
+        });
+      }
+
+      /* ---------- Category tabs + gear grid ---------- */
+      document.getElementById('cat-tabs').innerHTML = EQUIP.CATEGORIES.map((cat) => `
+        <button type="button" role="tab" aria-selected="${cat.id === activeCat}" class="ui-tab ${cat.id === activeCat ? 'is-active' : ''}" data-cat="${cat.id}">
+          ${SLOT_ICONS[cat.id] || ''} ${esc(I18N.pick(cat, 'name', lang))} <span class="ui-count">${EQUIP.getByCategory(cat.id).length}</span>
+        </button>
+      `).join('');
+      document.querySelectorAll('[data-cat]').forEach((btn) => {
+        btn.onclick = () => {
+          activeCat = btn.dataset.cat;
+          renderUI();
+        };
+      });
+
+      const list = EQUIP.getByCategory(activeCat);
+      const curEquippedId = st.equipped && st.equipped[activeCat];
+
+      document.getElementById('gear-grid').innerHTML = list.map((item) => {
+        const isOwned = ownedSet.has(item.id);
+        const isEq = curEquippedId === item.id;
+        const setDef = item.setId && EQUIP.getSet ? EQUIP.getSet(item.setId) : null;
+        const setIcon = setDef ? setDef.icon : '👑';
+        const clanTitle = setDef ? I18N.pick(setDef, 'clanName', lang) : (isEn ? 'Boss' : '领主');
+        const refinable = EQUIP.isRefinable && EQUIP.isRefinable(item);
+        const refRec = refines[item.id];
+
+        if (!isOwned && item.bossDropOnly) {
+          const dropSource = setDef
+            ? I18N.pick(setDef, 'bossName', lang)
+            : (item.dropSource ? I18N.pick(item, 'dropSource', lang) : (isEn ? 'the Portal Boss' : '时空隧道大Boss'));
+          return `
+            <div class="ui-card eq-card is-relic is-mystery">
+              <div class="eq-card-top">
+                <div class="ui-icon">❓</div>
+                <div class="eq-card-info">
+                  <div class="eq-name">???</div>
+                  <div class="ui-chips"><span class="ui-chip is-relic">${setIcon} ${esc(clanTitle)}</span></div>
+                </div>
+              </div>
+              <div class="eq-mystery-tip">${T.beat(esc(dropSource))}</div>
+            </div>
+          `;
+        }
+
+        const s = (EQUIP.getRefinedItemStats && refRec) ? EQUIP.getRefinedItemStats(item, refRec) : (item.stats || {});
+        let mainBtn;
+        if (isEq) mainBtn = `<button type="button" class="ui-btn" data-remove="${item.slot}">${T.takeOff}</button>`;
+        else if (isOwned) mainBtn = `<button type="button" class="ui-btn is-primary" data-equip="${item.id}" data-slot="${item.slot}">${T.wear}</button>`;
+        else if (item.merchantExclusive) mainBtn = `<button type="button" class="ui-btn is-warm" data-openmarket-gear="${item.id}">🏮 ${T.buy} 💰${item.price}</button>`;
+        else mainBtn = `<button type="button" class="ui-btn" data-buy="${item.id}" data-price="${item.price}">${T.buy} 💰${item.price}</button>`;
+        const refineBtn = (isOwned && refinable)
+          ? `<button type="button" class="ui-btn is-icon is-relic" data-gorefine="${item.id}" title="${T.refine}" aria-label="${T.refine}">⭐</button>`
+          : '';
+        const badge = item.bossDropOnly
+          ? `<span class="ui-chip is-relic" title="${esc(clanTitle)}">${setIcon}</span>`
+          : (item.merchantExclusive ? `<span class="ui-chip is-gold" title="${T.exclusive}">🏮</span>` : '');
+
+        return `
+          <div class="ui-card is-hover eq-card ${isEq ? 'is-good' : ''}" title="${esc(I18N.pick(item, 'desc', lang))}">
+            <div class="eq-card-top">
+              <div class="ui-icon">${item.icon}</div>
+              <div class="eq-card-info">
+                <div class="eq-name">${esc(I18N.pick(item, 'name', lang))} ${refRec ? `<span class="ui-chip is-gold">+${refRec.level}</span>` : ''} ${badge}</div>
+                <div class="ui-chips">${isEq ? `<span class="ui-chip is-good">${T.on}</span>` : ''}${statTagsHtml(s, T)}</div>
+              </div>
+            </div>
+            <div class="eq-card-actions">${mainBtn}${refineBtn}</div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-equip]').forEach((btn) => {
+        btn.onclick = () => {
+          Store.equipItem(btn.dataset.slot, btn.dataset.equip);
+          showToast(T.tEquipped);
+        };
+      });
+      document.querySelectorAll('[data-remove]').forEach((btn) => {
+        btn.onclick = () => Store.unequipSlot(btn.dataset.remove);
+      });
+      document.querySelectorAll('[data-buy]').forEach((btn) => {
+        btn.onclick = () => {
+          const res = Store.buyEquip(btn.dataset.buy, Number(btn.dataset.price));
+          if (res.ok) {
+            const it = EQUIP.getItem(btn.dataset.buy);
+            if (it) Store.equipItem(it.slot, it.id);
+            showToast(T.tBought);
+          } else {
+            showToast(res.reason);
+          }
+        };
+      });
+      document.querySelectorAll('[data-openmarket-gear]').forEach((btn) => {
+        btn.onclick = () => window.GHIBLI_RPG.MarketMerchant?.open(retInfo.sceneId || 'ghibli-valley', { mode: 'buy', buyCat: 'gear' });
+      });
+      document.querySelectorAll('[data-gorefine]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedRefineItemId = btn.dataset.gorefine;
+          activeMainTab = 'refine';
+          renderUI();
+        };
+      });
+
+      /* ---------- Refine (pentagram altar) ---------- */
+      const refinePanelEl = document.getElementById('refine-panel');
+      const refinableOwned = (st.ownedEquip || []).map((id) => EQUIP.getItem(id)).filter((it) => it && EQUIP.isRefinable(it));
+      if (!selectedRefineItemId || !refinableOwned.some((x) => x.id === selectedRefineItemId)) {
+        selectedRefineItemId = refinableOwned.length ? refinableOwned[0].id : null;
+      }
+      const selItem = selectedRefineItemId ? EQUIP.getItem(selectedRefineItemId) : null;
+      const allowedCrystals = selItem ? EQUIP.getAllowedCenterCrystals(selItem) : ['crystal_arcane', 'crystal_star'];
+      if (!selectedCrystalId || !allowedCrystals.includes(selectedCrystalId)) selectedCrystalId = allowedCrystals[0];
+      const elements = (DATA && DATA.FIVE_ELEMENTS) || [];
+      const inv = st.inventory || {};
+      const selRec = selItem ? (refines[selItem.id] || { level: 0, bonusPct: 0 }) : { level: 0, bonusPct: 0 };
+      const capBonus = Store.getUpgradeCapBonus ? Store.getUpgradeCapBonus() : 0;
+      const maxRefineLv = Store.getMaxRefineLevel ? Store.getMaxRefineLevel() : 5;
+      const all5Ready = elements.every((el) => (inv[el.itemId] || 0) >= 1);
+      const centerReady = selectedCrystalId && (inv[selectedCrystalId] || 0) >= 1;
+      const canForge = Boolean(selItem && selRec.level < maxRefineLv && all5Ready && centerReady);
+      const crystalDef = DATA && DATA.ITEMS && selectedCrystalId ? DATA.ITEMS[selectedCrystalId] : null;
+      const prof = (crystalDef && crystalDef.refineProfile) || { minPct: 8, maxPct: 15, critChance: 0.15, critPct: 20 };
+
+      const cx = 160, cy = 152, R = 104;
+      const verts = elements.map((el, i) => {
+        const ang = ((-90 + i * 72) * Math.PI) / 180;
+        return { el, x: Math.round(cx + Math.cos(ang) * R), y: Math.round(cy + Math.sin(ang) * R) };
+      });
+      const starPoints = [0, 2, 4, 1, 3].filter((i) => verts[i]).map((i) => `${verts[i].x},${verts[i].y}`).join(' ');
+      const pentPoints = verts.map((v) => `${v.x},${v.y}`).join(' ');
+
+      const pickListHtml = refinableOwned.length
+        ? refinableOwned.map((it) => {
+            const rec = refines[it.id];
+            return `
+              <div class="ui-card eq-pick ${it.id === selectedRefineItemId ? 'is-selected' : ''}" data-pickref="${it.id}" role="button" tabindex="0">
+                <span>${it.icon} ${esc(I18N.pick(it, 'name', lang))} ${it.bossDropOnly ? '👑' : ''}</span>
+                <span class="ui-chip is-gold">+${rec ? rec.level : 0}</span>
+              </div>
+            `;
+          }).join('')
+        : `<div class="ui-empty">${T.noRefine}</div>`;
+
+      const crystalButtons = allowedCrystals.map((cId) => {
+        const cd = DATA.ITEMS[cId];
+        if (!cd) return '';
+        return `<button type="button" class="ui-btn is-sm ${cId === selectedCrystalId ? 'is-primary' : ''}" data-pickcry="${cId}">${cd.icon} ${esc(I18N.pick(cd, 'name', lang))} ×${inv[cId] || 0}</button>`;
+      }).join('');
+
+      const coreCfgs = (DATA && DATA.BOSS_CORES_CONFIG) || {};
+      if (!coreCfgs[selectedForgeClanId]) selectedForgeClanId = 'dragon';
+      const forgeCfg = coreCfgs[selectedForgeClanId] || {
+        clanId: 'dragon', name: '龙族', nameEn: 'Dragon Clan', icon: '🐉', coreId: 'rift_core', crystalId: 'crystal_dragon',
+        transmuteGold: 60, forgeGold: 120,
+        relicIds: ['wp_rift_blade', 'top_chrono_aegis', 'pants_rift_greaves', 'boot_rift_treads', 'fly_rift_wings', 'acc_chrono_halo']
+      };
+      const forgeRelics = forgeCfg.relicIds || [];
+      const missingClanRelics = forgeRelics.filter((id) => !ownedSet.has(id));
+      const coreDef = DATA && DATA.ITEMS && DATA.ITEMS[forgeCfg.coreId];
+      const targetCrystalDef = DATA && DATA.ITEMS && DATA.ITEMS[forgeCfg.crystalId];
+      const coreName = coreDef ? I18N.pick(coreDef, 'name', lang) : forgeCfg.coreId;
+      const targetCrystalName = targetCrystalDef ? I18N.pick(targetCrystalDef, 'name', lang) : forgeCfg.crystalId;
+      const clanLabel = I18N.pick(forgeCfg, 'name', lang);
+      const coreCnt = inv[forgeCfg.coreId] || 0;
+      const tGold = forgeCfg.transmuteGold || 60;
+      const fGold = forgeCfg.forgeGold || 120;
+      const canTransmuteCore = coreCnt >= 1 && st.gold >= tGold;
+      const canForgeRelic = missingClanRelics.length > 0 && coreCnt >= 2 && st.gold >= fGold;
+      const forgeTabsHtml = ['dragon', 'celestial', 'elf', 'pyro'].map((cid) => {
+        const c = coreCfgs[cid];
+        if (!c) return '';
+        const cnt = inv[c.coreId] || 0;
+        return `<button type="button" class="ui-tab ${cid === selectedForgeClanId ? 'is-active' : ''}" data-forgeclan="${cid}" title="${esc(I18N.pick(c, 'name', lang))}">${c.icon}${cnt > 0 ? ` <span class="ui-count">${cnt}</span>` : ''}</button>`;
+      }).join('');
+
+      refinePanelEl.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eq-note ${capBonus > 0 ? 'is-boost' : ''}">${capBonus > 0 ? T.boost(capBonus, maxRefineLv) : T.boostTip}</div>
+          <div class="eq-refine">
+            <div class="eq-refine-left">
+              <h3 class="ui-h">${T.pick}</h3>
+              <div class="eq-pick-list">${pickListHtml}</div>
+              <button type="button" class="ui-btn is-warm is-block" id="btn-refine-shop">${T.buyMats}</button>
+              <div class="ui-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <h3 class="ui-h" style="margin:0;">${T.forge}</h3>
+                  <span class="ui-chip is-relic" title="${esc(coreName)}">${coreDef ? coreDef.icon : '🔮'} ×${coreCnt}</span>
+                </div>
+                <div class="ui-tabs eq-forge-tabs">${forgeTabsHtml}</div>
+                <div class="eq-forge-btns">
+                  <button type="button" class="ui-btn" id="btn-core-crystal" ${canTransmuteCore ? '' : 'disabled'}>
+                    <span>${targetCrystalDef ? targetCrystalDef.icon : '💎'} ${esc(T.makeCrystal(targetCrystalName))}</span><span class="ui-chip">${T.cost(1, tGold)}</span>
+                  </button>
+                  <button type="button" class="ui-btn is-relic" id="btn-core-relic" ${canForgeRelic ? '' : 'disabled'}>
+                    ${missingClanRelics.length === 0
+                      ? `<span>${esc(T.setDone(clanLabel))}</span>`
+                      : `<span>${esc(T.makeRelic(clanLabel))}</span><span class="ui-chip">${T.cost(2, fGold)}</span>`}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="eq-altar ${Date.now() < forgeFlashUntil ? 'is-forging' : ''}">
+              <div class="eq-altar-title">
+                ${selItem ? `${selItem.icon} ${esc(I18N.pick(selItem, 'name', lang))} · +${selRec.level}${selRec.bonusPct ? ` (+${selRec.bonusPct}%)` : ''}` : T.altar}
+              </div>
+              <svg viewBox="0 0 320 300" role="img" aria-label="${T.altar}">
+                <circle class="pg-orbit" cx="${cx}" cy="${cy}" r="${R + 12}"/>
+                <polygon class="pg-pent" points="${pentPoints}"/>
+                <polygon class="pg-star" points="${starPoints}"/>
+                ${verts.map((v) => {
+                  const have = inv[v.el.itemId] || 0;
+                  return `
+                    <g class="pg-node ${have > 0 ? 'is-have' : ''}">
+                      <title>${esc(I18N.pick(v.el, 'name', lang))}</title>
+                      <circle cx="${v.x}" cy="${v.y}" r="24" ${have > 0 ? `style="stroke:${v.el.color}"` : ''}/>
+                      <text class="pg-ico" x="${v.x}" y="${v.y - 2}" text-anchor="middle">${v.el.icon}</text>
+                      <text class="pg-lbl ${have > 0 ? 'pg-ok' : 'pg-miss'}" x="${v.x}" y="${v.y + 15}" text-anchor="middle">${Math.min(have, 99)}/1</text>
+                    </g>
+                  `;
+                }).join('')}
+                <g class="pg-center ${centerReady ? 'is-ready' : ''}">
+                  <circle cx="${cx}" cy="${cy}" r="34"/>
+                  <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="20">${crystalDef ? crystalDef.icon : '💎'}</text>
+                  <text class="pg-lbl ${centerReady ? 'pg-ok' : 'pg-miss'}" x="${cx}" y="${cy + 17}" text-anchor="middle">${centerReady ? T.ready : T.missing}</text>
+                </g>
+              </svg>
+              <div style="font-size:12px;font-weight:800;color:var(--ui-altar-soft);">${T.crystal}</div>
+              <div class="eq-altar-row">${crystalButtons}</div>
+              <div class="eq-altar-roll">${T.roll(prof)}</div>
+              <button type="button" class="ui-btn is-primary is-block" id="btn-forge-pentagram" ${canForge ? '' : 'disabled'} style="font-size:15px;padding:10px;">
+                ${selRec.level >= maxRefineLv ? T.maxed(maxRefineLv) : T.ignite}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      refinePanelEl.querySelectorAll('[data-pickref]').forEach((el) => {
+        const pick = () => {
+          selectedRefineItemId = el.dataset.pickref;
+          selectedCrystalId = null;
+          renderUI();
+        };
+        el.onclick = pick;
+        el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+      });
+      refinePanelEl.querySelectorAll('[data-pickcry]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedCrystalId = btn.dataset.pickcry;
+          renderUI();
+        };
+      });
+      refinePanelEl.querySelectorAll('[data-forgeclan]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedForgeClanId = btn.dataset.forgeclan;
+          renderUI();
+        };
+      });
+      document.getElementById('btn-refine-shop').onclick = () =>
+        window.GHIBLI_RPG.MarketMerchant?.open(retInfo.sceneId || 'ghibli-valley', { mode: 'buy', buyCat: 'essences' });
+      document.getElementById('btn-core-crystal').onclick = () => {
+        const res = Store.transmuteBossCoreToCrystal
+          ? Store.transmuteBossCoreToCrystal(selectedForgeClanId)
+          : Store.transmuteRiftCoreToCrystal();
+        showToast(res.ok ? T.tCrystal(coreName, targetCrystalName) : res.reason);
+        renderUI();
+      };
+      document.getElementById('btn-core-relic').onclick = () => {
+        const res = Store.forgeClanRelicFromCore
+          ? Store.forgeClanRelicFromCore(selectedForgeClanId)
+          : Store.forgeDragonRelicFromCore();
+        if (res.ok) {
+          const it = EQUIP.getItem(res.itemId);
+          selectedRefineItemId = res.itemId;
+          showToast(T.tRelic(I18N.pick(it, 'name', lang)));
+        } else {
+          showToast(res.reason);
+        }
+        renderUI();
+      };
+      document.getElementById('btn-forge-pentagram').onclick = () => {
+        if (!selItem || !selectedCrystalId) return;
+        const res = Store.refineEquip(selItem.id, selectedCrystalId);
+        if (res.ok) {
+          forgeFlashUntil = Date.now() + 900;
+          showToast(T.tRefine(res));
+        } else {
+          showToast(res.reason);
+        }
+        renderUI();
+      };
+
+      /* ---------- Skills ---------- */
+      const skillsPanelEl = document.getElementById('skills-panel');
+      const upgCfgMap = (DATA && DATA.SKILL_UPGRADES) || {};
+      skillsPanelEl.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eq-note ${capBonus > 0 ? 'is-boost' : ''}">${capBonus > 0 ? T.boost(capBonus, maxRefineLv) : T.boostTip}</div>
+          <div class="eq-skill-grid">
+            ${SKILLS.map((sk) => {
+              const cfg = upgCfgMap[sk.id] || { maxLevel: 5 };
+              const isLevelLocked = Boolean(sk.unlockLevel && (st.level || 1) < sk.unlockLevel);
+              const isUnlocked = !isLevelLocked && (!sk.requiresUnlock || (Store.isSkillUnlocked && Store.isSkillUnlocked(sk.id)));
+              const cost = Store.getSkillUpgradeCost(sk.id);
+              const curLv = cost ? cost.level : 1;
+              const maxLv = cost ? cost.maxLevel : 5;
+              const cdNow = (typeof sk.getCooldown === 'function') ? sk.getCooldown(st) : (sk.cooldownSec || 0);
+              const powerPct = (curLv - 1) * (cfg.dmgPctPerLv || cfg.healPctPerLv || 15);
+              const costChips = isUnlocked && cost && !cost.maxed
+                ? cost.materials.map((m) => {
+                    const md = DATA.ITEMS[m.itemId];
+                    const have = inv[m.itemId] || 0;
+                    return `<span class="ui-chip ${have >= m.qty ? 'is-good' : 'is-bad'}" title="${md ? esc(I18N.pick(md, 'name', lang)) : m.itemId}">${md ? md.icon : '✨'} ${have}/${m.qty}</span>`;
+                  }).join('') + `<span class="ui-chip ${st.gold >= cost.gold ? 'is-gold' : 'is-bad'}">💰 ${cost.gold}</span>`
+                : '';
+              const canUpg = Boolean(isUnlocked && cost && !cost.maxed && st.gold >= cost.gold && cost.materials.every((m) => (inv[m.itemId] || 0) >= m.qty));
+              const lockSrc = isEn ? (sk.unlockSourceEn || 'a boss') : (sk.unlockSource || '特定大Boss');
+              const lockLineText = isLevelLocked
+                ? T.levelLock(sk.unlockLevel, st.level || 1)
+                : T.skillLock(esc(lockSrc));
+              let btn;
+              if (!isUnlocked) btn = '';
+              else if (cost && cost.maxed) btn = `<button type="button" class="ui-btn is-block" disabled>${T.maxLevel}</button>`;
+              else btn = `<button type="button" class="ui-btn is-primary is-block" data-upgskill="${sk.id}" ${canUpg ? '' : 'disabled'}>${T.upgrade(curLv + 1)}</button>`;
+              return `
+                <div class="ui-card eq-skill ${isUnlocked ? '' : 'is-off'}">
+                  <div class="eq-card-top">
+                    <div class="ui-icon">${sk.icon}</div>
+                    <div class="eq-card-info">
+                      <div class="eq-name">${esc(I18N.pick(sk, 'name', lang))}</div>
+                      <div class="ui-chips">
+                        <span class="ui-chip is-gold">${isUnlocked ? T.lvl(curLv, maxLv) : T.locked}</span>
+                        ${powerPct > 0 ? `<span class="ui-chip">💥 +${powerPct}% ${cfg.healPctPerLv ? T.heal : T.power}</span>` : ''}
+                        ${cdNow > 0 ? `<span class="ui-chip">⏱️ ${cdNow}s</span>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <p class="eq-desc">${esc(I18N.pick(sk, 'desc', lang))}</p>
+                  ${!isUnlocked ? `<div class="eq-lock-line">${lockLineText}</div>` : (costChips ? `<div class="ui-chips">${costChips}</div>` : '')}
+                  ${btn}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      skillsPanelEl.querySelectorAll('[data-upgskill]').forEach((btn) => {
+        btn.onclick = () => {
+          const res = Store.upgradeSkill(btn.dataset.upgskill);
+          showToast(res.ok ? T.tSkill(res.level) : res.reason);
+          renderUI();
+        };
+      });
+
+      /* ---------- Herb Alchemy ---------- */
+      const alchemyPanelEl = document.getElementById('alchemy-panel');
+      const recipes = (DATA && DATA.HERB_ALCHEMY_RECIPES) || [];
+      alchemyPanelEl.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eq-note">${T.alchemyTip}</div>
+          <div class="eq-skill-grid">
+            ${recipes.map((rec) => {
+              const outItem = DATA.ITEMS[rec.outputId];
+              if (!outItem) return '';
+              const ownedQty = inv[rec.outputId] || 0;
+              const hpPart = outItem.hpRestore > 0 ? `<span class="ui-chip is-good">❤️ +${outItem.hpRestore}</span>` : '';
+              const mpPart = outItem.mpRestore > 0 ? `<span class="ui-chip is-relic">💧 +${outItem.mpRestore}</span>` : '';
+              const bossPart = outItem.bossLevel ? `<span class="ui-chip">👑 Lv.${outItem.bossLevel}</span>` : '';
+              const ingChips = (rec.inputs || []).map((inp) => {
+                const it = DATA.ITEMS[inp.itemId];
+                const have = inv[inp.itemId] || 0;
+                const label = it ? esc(I18N.pick(it, 'name', lang)) : inp.itemId;
+                return `<span class="ui-chip ${have >= inp.qty ? 'is-good' : 'is-bad'}" title="${label}">${it ? it.icon : '🌿'} ${label} ${have}/${inp.qty}</span>`;
+              }).join('') + `<span class="ui-chip ${st.gold >= rec.goldCost ? 'is-gold' : 'is-bad'}">💰 ${rec.goldCost}</span>`;
+              const canBrew = st.gold >= rec.goldCost && (rec.inputs || []).every((inp) => (inv[inp.itemId] || 0) >= inp.qty);
+              return `
+                <div class="ui-card eq-skill">
+                  <div class="eq-card-top">
+                    <div class="ui-icon">${outItem.icon || '🌿'}</div>
+                    <div class="eq-card-info">
+                      <div class="eq-name">${esc(I18N.pick(outItem, 'name', lang))}</div>
+                      <div class="ui-chips">
+                        ${hpPart}
+                        ${mpPart}
+                        ${bossPart}
+                        <span class="ui-chip">${T.owned(ownedQty)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="ui-chips">${ingChips}</div>
+                  <button type="button" class="ui-btn is-primary is-block" data-brew="${rec.id}" ${canBrew ? '' : 'disabled'}>${T.brewBtn}</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      alchemyPanelEl.querySelectorAll('[data-brew]').forEach((btn) => {
+        btn.onclick = () => {
+          const res = Store.craftHerb(btn.dataset.brew);
+          const outName = res.outputItem ? I18N.pick(res.outputItem, 'name', lang) : '';
+          showToast(res.ok ? T.tBrew(outName) : res.reason);
+          renderUI();
+        };
+      });
+
+      ensureStageAvatar(localGlbPreviewId || st.avatarId);
+    }
+
+    document.getElementById('stage-avatar-select').onchange = (e) => {
+      const val = e.target.value;
+      const spec = Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[val];
+      if (!spec) return;
+      if (spec.isTempPreview) {
+        localGlbPreviewId = val;
+        ensureStageAvatar(val);
+        return;
+      }
+      localGlbPreviewId = null;
+      const T = I18N.getLang() === 'en' ? STR.en : STR.zh;
+      const blockedGlb = spec.type === 'glb' && !spec.isTempPreview && window.location.protocol === 'file:';
+      if (blockedGlb) showToast(T.fileGlb);
+      Store.setAvatarId(val);
+      const label = I18N.getLang() === 'en' ? (spec.nameEn || spec.name) : (spec.name || spec.nameEn);
+      if (!blockedGlb) showToast(T.tAvatar(label));
+    };
+
+    const glbInput = document.getElementById('glb-file-input');
+    const glbBtn = document.getElementById('btn-load-glb');
+    let lastBlobUrl = null;
+    glbBtn.onclick = () => glbInput.click();
+    glbInput.onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+      lastBlobUrl = URL.createObjectURL(file);
+      const previewId = 'glb_preview_local';
+      Loader.registerGlbAvatar({
+        id: previewId,
+        name: `${file.name} (预览)`,
+        nameEn: `${file.name} (Preview)`,
+        icon: '✨',
+        url: lastBlobUrl,
+        targetHeight: 1.65,
+        isTempPreview: true
+      });
+      localGlbPreviewId = previewId;
+      if (activeAvatar && activeAvatar.id === previewId) {
+        scene.remove(activeAvatar.root);
+        activeAvatar.dispose?.();
+        activeAvatar = null;
+      }
+      renderUI();
+      showToast((I18N.getLang() === 'en' ? STR.en : STR.zh).tGlb(file.name));
+      glbInput.value = '';
+    };
+    // Any language switch (page button or the Market's) re-renders the page.
+    I18N.subscribe(() => renderUI());
+    document.getElementById('btn-lang').onclick = () => I18N.toggleLang();
+
+    function onResize() {
+      const w = Math.max(1, stageEl.clientWidth);
+      const h = Math.max(1, stageEl.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    window.GHIBLI_EQUIP_RUNTIME = {
+      getActiveAvatar: () => activeAvatar,
+      store: Store,
+      equip: EQUIP
+    };
+
+    Loader.initManifest?.().then(() => { renderUI(); }).catch(() => {});
+    Store.subscribe(renderUI);
+    renderUI();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      const isFly = previewPose === 'fly';
+      if (activeAvatar) {
+        activeAvatar.root.position.y = isFly ? (0.35 + Math.sin(elapsed * 3.0) * 0.12) : 0;
+        activeAvatar.update(dt, elapsed, {
+          isMoving: previewPose === 'walk',
+          isRunning: previewPose === 'run',
+          isFlying: isFly
+        });
+      }
+      if (activeEquipCtrl) activeEquipCtrl.update(dt, elapsed, isFly);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

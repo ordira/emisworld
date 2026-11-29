@@ -1,0 +1,4242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>艾米的奇幻世界 · 3D 立体羊皮卷轴地图 | Amy’s World 3D Parchment Atlas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a110b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif;
+      color: #fff8ea;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* ================= 加载进度遮罩层 ================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: radial-gradient(circle at 50% 42%, #4a3320 0%, #261910 58%, #120b06 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-compass {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 224, 152, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      color: #ffe39a;
+      box-shadow: 0 0 32px rgba(255, 198, 102, 0.38);
+      animation: spinSlow 8s linear infinite;
+      margin-bottom: 18px;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .loader-title {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: #ffefd2;
+      margin-bottom: 8px;
+      text-align: center;
+      padding: 0 16px;
+    }
+    .loader-subtitle {
+      font-size: 13px;
+      color: rgba(255, 236, 206, 0.8);
+      margin-bottom: 20px;
+      letter-spacing: 0.6px;
+      text-align: center;
+      padding: 0 16px;
+    }
+    .progress-track {
+      width: min(360px, 78vw);
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      border: 1px solid rgba(255, 224, 158, 0.35);
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffbe73, #ffe9a8, #7be4e8);
+      transition: width 0.2s ease;
+    }
+    .loader-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgba(255, 232, 196, 0.78);
+    }
+
+    /* ================= HUD 浮层 ================= */
+    .hud-layer {
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+    body.hud-hidden .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .parchment-glass {
+      background: rgba(29, 20, 14, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 218, 154, 0.42);
+      box-shadow: 0 10px 30px rgba(10, 6, 3, 0.52);
+    }
+
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 18px;
+      z-index: 20;
+      padding: 12px 17px;
+      border-radius: 16px;
+      max-width: min(460px, 52vw);
+    }
+    .hud-header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: #ffefd0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hud-badge {
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(255, 190, 118, 0.28), rgba(118, 224, 220, 0.24));
+      border: 1px solid rgba(255, 222, 162, 0.55);
+      color: #ffe8b8;
+      letter-spacing: 0.6px;
+    }
+    .hud-header p {
+      margin-top: 5px;
+      font-size: 11.8px;
+      line-height: 1.46;
+      color: rgba(255, 239, 212, 0.82);
+    }
+    .entrance-cta {
+      margin-top: 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6.5px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 196, 224, 0.78);
+      background: linear-gradient(135deg, rgba(255, 134, 188, 0.34), rgba(112, 178, 255, 0.3));
+      color: #fff7fc;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(255, 130, 186, 0.28);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+    .entrance-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(255, 146, 198, 0.48);
+      filter: brightness(1.1);
+    }
+
+    /* ================= 右上角控制栏与层级快捷切换 ================= */
+    .hud-top-right {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 44vw;
+    }
+    .hud-btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .strata-bar {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .hud-btn, .strata-btn {
+      border: 1px solid rgba(255, 218, 154, 0.42);
+      background: rgba(34, 24, 17, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffefd0;
+      font-size: 11.8px;
+      font-weight: 600;
+      padding: 6.5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .strata-btn {
+      border-color: transparent;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 11.5px;
+    }
+    .hud-btn:hover, .strata-btn:hover {
+      background: rgba(94, 64, 40, 0.85);
+      border-color: rgba(255, 224, 168, 0.72);
+      transform: translateY(-1px);
+    }
+    .hud-btn.active, .strata-btn.active {
+      background: linear-gradient(135deg, #f6be72, #d48341);
+      color: #24140a;
+      border-color: #ffe6b2;
+      font-weight: 700;
+    }
+
+    #hud-restore-btn {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 30;
+      display: none;
+    }
+    body.hud-hidden #hud-restore-btn {
+      display: inline-flex;
+    }
+
+    /* ================= 选中世界浮窗卡片 ================= */
+    #world-card {
+      position: fixed;
+      right: 18px;
+      bottom: 84px;
+      z-index: 22;
+      width: min(325px, 86vw);
+      padding: 14px 16px;
+      border-radius: 16px;
+      display: none;
+    }
+    #world-card.visible {
+      display: block;
+    }
+    .wc-top-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .wc-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffd084;
+      letter-spacing: 0.7px;
+    }
+    .wc-stratum {
+      font-size: 10.8px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(122, 218, 255, 0.16);
+      border: 1px solid rgba(138, 224, 255, 0.45);
+      color: #bceeff;
+      white-space: nowrap;
+    }
+    .wc-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff7e8;
+      margin-bottom: 5px;
+    }
+    .wc-desc {
+      font-size: 12px;
+      line-height: 1.48;
+      color: rgba(255, 240, 214, 0.85);
+      margin-bottom: 11px;
+    }
+    .wc-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .wc-enter {
+      flex: 1;
+      border: none;
+      border-radius: 999px;
+      padding: 7.5px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #26160b;
+      background: linear-gradient(135deg, #ffdf9a, #f3a65e);
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+    .wc-enter:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+    .wc-enter:disabled {
+      cursor: default;
+      background: rgba(118, 178, 198, 0.24);
+      color: #c2eefc;
+      border: 1px solid rgba(146, 224, 255, 0.35);
+    }
+    .wc-close {
+      border: 1px solid rgba(255, 218, 154, 0.38);
+      background: transparent;
+      color: rgba(255, 236, 206, 0.82);
+      border-radius: 999px;
+      padding: 6.5px 11px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    /* ================= 底部十三界顺序探索路线导航条 ================= */
+    .hud-route-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      max-width: 96vw;
+      padding: 7px 12px;
+      border-radius: 26px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 214, 148, 0.45) transparent;
+    }
+    .hud-route-bar::-webkit-scrollbar {
+      height: 4px;
+    }
+    .hud-route-bar::-webkit-scrollbar-thumb {
+      background: rgba(255, 214, 148, 0.45);
+      border-radius: 999px;
+    }
+    .route-step {
+      border: 1px solid transparent;
+      background: rgba(255, 244, 224, 0.08);
+      color: #f9e8c8;
+      font-size: 11.3px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .route-step:hover {
+      background: rgba(255, 214, 148, 0.24);
+      border-color: rgba(255, 224, 166, 0.55);
+      transform: translateY(-1px);
+    }
+    .route-step.active {
+      background: linear-gradient(135deg, #ffd894, #e6944e);
+      color: #261408;
+      font-weight: 700;
+    }
+    .route-step.portal-step {
+      border-color: rgba(255, 178, 218, 0.55);
+      background: rgba(255, 138, 194, 0.2);
+      color: #ffeaf6;
+    }
+    .route-step.portal-step:hover,
+    .route-step.portal-step.active {
+      background: linear-gradient(135deg, #ffb3da, #90d5ff);
+      color: #241328;
+    }
+    .route-arrow {
+      font-size: 10.5px;
+      color: rgba(255, 212, 142, 0.6);
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .route-step.locked {
+      opacity: 0.42;
+      filter: grayscale(0.82);
+      border-color: rgba(168, 174, 186, 0.24);
+      color: rgba(214, 220, 232, 0.72);
+    }
+    .route-step.locked:hover {
+      opacity: 0.72;
+      transform: translateY(-1px);
+    }
+    .route-arrow.locked {
+      opacity: 0.28;
+    }
+    body.atlas-awaiting-opening #route-bar,
+    body.atlas-awaiting-opening #btn-enter-hongyadong {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(18px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    /* ================= 悬停提示与时空隧道穿越过场 ================= */
+    #portal-tooltip {
+      position: fixed;
+      z-index: 45;
+      pointer-events: none;
+      padding: 9px 15px;
+      border-radius: 14px;
+      background: rgba(20, 26, 44, 0.9);
+      border: 1px solid rgba(255, 212, 168, 0.78);
+      color: #fff8f2;
+      font-size: 12.2px;
+      line-height: 1.45;
+      box-shadow: 0 10px 28px rgba(12, 10, 22, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      transform: translate(-50%, -120%) scale(0.95);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      max-width: 310px;
+    }
+    #portal-tooltip.visible {
+      opacity: 1;
+      transform: translate(-50%, -132%) scale(1);
+    }
+    #portal-tooltip .tt-title {
+      font-weight: 700;
+      color: #ffe2a4;
+      margin-bottom: 2px;
+    }
+    #portal-tooltip .tt-sub {
+      font-size: 11.4px;
+      color: rgba(255, 245, 236, 0.88);
+    }
+    #portal-tooltip .tt-hint {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #9beeff;
+    }
+
+    #portal-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      pointer-events: none;
+      opacity: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 50%, #fff6fa 0%, #ffb7d2 36%, #7c56b8 76%, #1c1d3d 100%);
+      transition: opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #portal-transition.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .portal-warp-text {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: #fffdf9;
+      text-shadow: 0 2px 20px rgba(32, 16, 48, 0.72);
+      margin-bottom: 8px;
+      text-align: center;
+      padding: 0 18px;
+    }
+    .portal-warp-sub {
+      font-size: 13.5px;
+      letter-spacing: 1.5px;
+      color: rgba(255, 250, 245, 0.94);
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      padding: 0 18px;
+    }
+
+    @media (max-width: 900px) {
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        padding: 9px 12px;
+        max-width: 56vw;
+      }
+      .hud-header p { display: none; }
+      .hud-top-right { top: 10px; right: 10px; max-width: 40vw; }
+      .strata-bar { display: none; }
+      .route-arrow { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 加载进度遮罩 -->
+  <div id="loading-screen">
+    <div class="loader-compass">✦</div>
+    <div class="loader-title" id="loader-title">艾米的奇幻世界 · 3D 立体羊皮卷轴</div>
+    <div class="loader-subtitle" id="loader-subtitle">先读一段开篇故事，再展开古董羊皮卷轴，从风之河谷出发跨越十三重奇幻时空</div>
+    <div class="progress-track">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="loader-status" id="loader-status">正在铺展古董航海羊皮卷轴... 0%</div>
+  </div>
+
+  <!-- 3D 渲染画布 -->
+  <div id="canvas-container"></div>
+
+  <!-- 悬停提示与穿越过场 -->
+  <div id="portal-tooltip">
+    <div class="tt-title"></div>
+    <div class="tt-sub"></div>
+    <div class="tt-hint"></div>
+  </div>
+  <div id="portal-transition">
+    <div class="portal-warp-text" id="warp-title">❀ 正在穿越时空隧道 ❀</div>
+    <div class="portal-warp-sub" id="warp-sub">即将抵达 · 风之河谷 3D 奇幻世界</div>
+  </div>
+
+  <!-- 左上角探索指南与入口时空隧道直达按钮 -->
+  <div class="hud-header parchment-glass hud-layer">
+    <h1>
+      <span id="hud-title">艾米的奇幻世界 · 3D 立体卷轴</span>
+      <span class="hud-badge" id="hud-badge">13 界时空卷轴</span>
+    </h1>
+    <p id="hud-subtitle">按故事主线从第一站「风之河谷」启程；点击任意世界时空隧道直接穿越，或点击岛屿放大鉴赏</p>
+    <button class="entrance-cta" id="btn-enter-hongyadong">❀ 穿越入口时空隧道 · 进入风之河谷</button>
+  </div>
+
+  <!-- 右上角控制按钮 + 空间层级视角切换 -->
+  <div class="hud-top-right">
+    <div class="strata-bar parchment-glass hud-layer" id="strata-bar">
+      <button class="strata-btn active" data-view="panorama" id="btn-view-panorama">全景</button>
+      <button class="strata-btn" data-view="sky" id="btn-view-sky">天穹</button>
+      <button class="strata-btn" data-view="surface" id="btn-view-surface">海图</button>
+      <button class="strata-btn" data-view="subsurface" id="btn-view-subsurface">深海地心</button>
+    </div>
+    <div class="hud-btn-row">
+      <button class="hud-btn hud-layer" id="btn-opening-story">📖 开篇故事</button>
+      <button class="hud-btn hud-layer" id="btn-replay">重播展开</button>
+      <button class="hud-btn hud-layer" id="btn-orbit">自动巡览</button>
+      <button class="hud-btn hud-layer" id="btn-lang">EN</button>
+      <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
+    </div>
+  </div>
+  <button class="hud-btn" id="hud-restore-btn">显示界面 (H)</button>
+
+  <!-- 选中世界预览卡片 -->
+  <div id="world-card" class="parchment-glass hud-layer">
+    <div class="wc-top-meta">
+      <div class="wc-kicker" id="wc-kicker"></div>
+      <div class="wc-stratum" id="wc-stratum"></div>
+    </div>
+    <div class="wc-title" id="wc-title"></div>
+    <div class="wc-desc" id="wc-desc"></div>
+    <div class="wc-actions">
+      <button class="wc-enter" id="wc-enter-btn">穿越时光隧道进入 ✦</button>
+      <button class="wc-close" id="wc-close-btn">关闭</button>
+    </div>
+  </div>
+
+  <!-- 底部十三界顺序探索路线栏 -->
+  <div class="hud-route-bar parchment-glass hud-layer" id="route-bar"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/story-openings.js"></script>
+  <script src="game/bgm-manager.js"></script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* ========================================================================
+       0. 世界顺序字典与配置 (13 WORLDS + ENTRANCE + MULTI-STRATA, 按 story.md 故事主线排列)
+       顺序严格为：
+       入口时空隧道 -> 01 风之河谷 -> 02 十里桃花谷 -> 03 驯龙大师 -> 04 梵高星夜
+         -> 05 清明上河图 -> 06 彩泥糖果 -> 07 醇香巧克力 -> 08 东方赛博
+         -> 09 洪崖洞 -> 10 埃及吉萨 -> 11 火星秘境 -> 12 七彩水晶 -> 13 九霄天宫
+       ======================================================================== */
+    const SCROLL_SPEC = {
+      width: 146,
+      depth: 96,
+      seaWidth: 130,
+      seaDepth: 82,
+      startHalfW: 4.5,
+      endHalfW: 74.5,
+      unfurlDuration: 2.8
+    };
+
+    const ENTRANCE_PORTAL = {
+      id: 'entrance',
+      x: -57,
+      y: 2.0,
+      z: 31,
+      yaw: 0.72,
+      scale: 0.74,
+      url: 'ghibli-valley.html',
+      urlEn: 'ghibli-valley.html?lang=en',
+      portalColors: {
+        inner: '#f4fff6',
+        mid: '#6ad892',
+        outer: '#1d6b56',
+        crystal: '#a6f4bc',
+        haloA: '#8cf0a8',
+        haloB: '#ffb3d4'
+      },
+      warpGradient: 'radial-gradient(circle at 50% 50%, #f4fff6 0%, #68d094 40%, #1d6454 76%, #0d2420 100%)',
+      camPos: [-48, 18, 46],
+      camTarget: [-56, 4.5, 30]
+    };
+
+    const WORLD_STOPS = [
+      {
+        id: 'ghibli',
+        order: '01',
+        x: -43,
+        z: 28,
+        radius: 6.2,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.4, 0.1, 4.3],
+        portalYaw: 0.25,
+        url: 'ghibli-valley.html',
+        urlEn: 'ghibli-valley.html?lang=en',
+        accent: '#76d496',
+        bannerBg: '#1c3b2c',
+        bannerBorder: '#a8f0bc',
+        portalColors: { inner: '#f4fff6', mid: '#6ad892', outer: '#1d6b56', crystal: '#a6f4bc', haloA: '#8cf0a8', haloB: '#9ee8ff' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #f4fff6 0%, #68d094 40%, #1d6454 76%, #0d2420 100%)',
+        zh: {
+          short: '01 风之河谷',
+          title: '第一站 · 风之河谷（故事起点）',
+          stratumLabel: '🌊 苍翠海平面 · 艾米的家园',
+          desc: '故事第一站！红蓝风车在翠绿河谷转动，完成四位导师三阶试炼与生活习惯挑战，唤醒石拱！',
+          banner: '① 风之河谷'
+        },
+        en: {
+          short: '01 Wind Valley',
+          title: 'Stop 01 · Valley of the Wind',
+          stratumLabel: '🌊 Sea Level · Amy’s Sanctuary',
+          desc: 'Story Start! Emerald meadows, turning windmills, 3-stage mentor math/Go trials & daily habits.',
+          banner: '01 · Wind Valley'
+        },
+        camPos: [-36, 15, 42],
+        camTarget: [-43, 2.8, 28]
+      },
+      {
+        id: 'taohuagu',
+        order: '02',
+        x: -22,
+        z: 31,
+        radius: 6.1,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.6, 0.1, 4.0],
+        portalYaw: 0.48,
+        url: 'taohuagu.html',
+        urlEn: 'taohuagu.html?lang=en',
+        accent: '#ffa2c4',
+        bannerBg: '#462133',
+        bannerBorder: '#ffb8d4',
+        portalColors: { inner: '#fff3f8', mid: '#ff8ab8', outer: '#66284a', crystal: '#ffc2dc', haloA: '#ff9ec8', haloB: '#b8f5dc' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fff4f8 0%, #ff9ac2 40%, #6c294c 78%, #1e0d1a 100%)',
+        zh: {
+          short: '02 十里桃花谷',
+          title: '第二站 · 十里桃花谷',
+          stratumLabel: '🌊 苍翠海平面 · 百草与共情',
+          desc: '喀斯特碧峰环抱万树桃林，采灵草、听溪声，平息山猿与水鲤焦躁，觉醒万物共情！',
+          banner: '② 十里桃花谷'
+        },
+        en: {
+          short: '02 Peach Valley',
+          title: 'Stop 02 · Peach Blossom Valley',
+          stratumLabel: '🌊 Sea Level · Herbal Empathy',
+          desc: 'Karst peaks and peach groves—brew healing herbs and listen closely to calm hills & streams.',
+          banner: '02 · Peach Valley'
+        },
+        camPos: [-17, 15, 45],
+        camTarget: [-22, 2.6, 31]
+      },
+      {
+        id: 'dragon',
+        order: '03',
+        x: 0,
+        z: 30,
+        radius: 6.4,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [3.4, 0.1, 4.4],
+        portalYaw: -0.22,
+        url: 'dragon-masters-world.html',
+        urlEn: 'dragon-masters-world.html?lang=en',
+        accent: '#68e28e',
+        bannerBg: '#1c3224',
+        bannerBorder: '#9cf298',
+        portalColors: { inner: '#f4ffea', mid: '#56d87e', outer: '#224830', crystal: '#9ef6a2', haloA: '#68e88c', haloB: '#ff9a52' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #f2ffeb 0%, #56cf78 38%, #224432 76%, #0c1710 100%)',
+        zh: {
+          short: '03 驯龙大师',
+          title: '第三站 · 驯龙大师世界',
+          stratumLabel: '🌊 苍翠海平面 · 韵律与御空',
+          desc: '吹响木笛与古龙合鸣，在广阔草地结识幼龙，解锁自由御空飞行并开启东西方艺术画卷！',
+          banner: '③ 驯龙大师'
+        },
+        en: {
+          short: '03 Dragon Masters',
+          title: 'Stop 03 · Dragon Masters World',
+          stratumLabel: '🌊 Sea Level · Rhythm & Flight',
+          desc: 'Play wooden flutes with dragons, master 3D aerial flight, and unlock twin art realms.',
+          banner: '03 · Dragon Masters'
+        },
+        camPos: [5, 16, 44],
+        camTarget: [0, 3.0, 30]
+      },
+      {
+        id: 'vangogh',
+        order: '04',
+        x: 23,
+        z: 28,
+        radius: 6.2,
+        stratum: 'floating',
+        altitude: 10.0,
+        bobAmp: 0.34,
+        portalOffset: [-3.4, 0.2, 4.2],
+        portalYaw: 0.28,
+        url: 'van-gogh-world.html',
+        urlEn: 'van-gogh-world.html?lang=en',
+        accent: '#ffd85e',
+        bannerBg: '#192a54',
+        bannerBorder: '#ffe074',
+        portalColors: { inner: '#eef6ff', mid: '#4b8eff', outer: '#1a368a', crystal: '#8ec4ff', haloA: '#6aa8ff', haloB: '#a6e2ff' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fffce0 0%, #ffd24e 36%, #1f48a4 76%, #0b1636 100%)',
+        zh: {
+          short: '04 🌙 梵高星夜',
+          title: '第四站 · 梵高星月夜小镇',
+          stratumLabel: '🌙 梦幻浮空 · 悬浮 +1000m',
+          desc: '艺术三部曲西卷！在厚涂旋转星夜中感受生命冷暖色彩，明白真诚的一笔胜过机器完美。',
+          banner: '④ 🌙 梵高星夜'
+        },
+        en: {
+          short: '04 🌙 Van Gogh',
+          title: 'Stop 04 · Van Gogh Starry Town',
+          stratumLabel: '🌙 Floating Canvas · Alt +1000m',
+          desc: 'Western Art chapter! Swirling impasto skies teach why honest brushstrokes beat AI airbrushing.',
+          banner: '04 · Van Gogh'
+        },
+        camPos: [28, 25, 44],
+        camTarget: [23, 12.6, 28]
+      },
+      {
+        id: 'qingming',
+        order: '05',
+        x: 44,
+        z: 20,
+        radius: 6.0,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.5, 0.1, 4.1],
+        portalYaw: 0.2,
+        url: 'qingming-shanghe-tu.html',
+        urlEn: 'qingming-shanghe-tu.html?lang=en',
+        accent: '#8ed8b8',
+        bannerBg: '#27352c',
+        bannerBorder: '#d8e4b8',
+        portalColors: { inner: '#f8f5e6', mid: '#88cfad', outer: '#2d4f48', crystal: '#ccecd4', haloA: '#a6e0c2', haloB: '#f2dea4' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #f8f5e6 0%, #7fc4a4 38%, #2e4a44 76%, #141c1a 100%)',
+        zh: {
+          short: '05 清明上河图',
+          title: '第五站 · 清明上河图',
+          stratumLabel: '🌊 苍翠海平面 · 宋韵作息',
+          desc: '艺术三部曲东卷！漫步汴河虹桥与孙羊正店，体悟日出而作、日落而息的天人合一。',
+          banner: '⑤ 清明上河图'
+        },
+        en: {
+          short: '05 Qingming',
+          title: 'Stop 05 · Qingming Scroll',
+          stratumLabel: '🌊 Sea Level · Song Harmony',
+          desc: 'Eastern Art chapter! Rainbow Bridge and river barges teach calm dawn-to-dusk balance.',
+          banner: '05 · Qingming'
+        },
+        camPos: [48, 15, 34],
+        camTarget: [44, 2.8, 20]
+      },
+      {
+        id: 'candyclay',
+        order: '06',
+        x: 46,
+        z: -2,
+        radius: 6.0,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [3.2, 0.1, 4.1],
+        portalYaw: -0.25,
+        url: 'candy-clay-world.html',
+        urlEn: 'candy-clay-world.html',
+        accent: '#ff9ec8',
+        bannerBg: '#4c263b',
+        bannerBorder: '#ffc0de',
+        portalColors: { inner: '#fff8fc', mid: '#ff8cc6', outer: '#7c48a8', crystal: '#ffbde0', haloA: '#ffa3d8', haloB: '#9cebff' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fff7fb 0%, #ffa3d2 38%, #8854ba 76%, #241436 100%)',
+        zh: {
+          short: '06 彩泥糖果',
+          title: '第六站 · 彩泥糖果世界（创客秘境）',
+          stratumLabel: '🌊 苍翠海平面 · 女童创客园',
+          desc: '艺术通关解锁！轻粘土丘陵与奶油蛋糕城堡，用冒险素材捏塑涂鸦、打造梦幻工作室。',
+          banner: '⑥ 彩泥糖果'
+        },
+        en: {
+          short: '06 Candy Clay',
+          title: 'Stop 06 · Candy Clay World',
+          stratumLabel: '🌊 Sea Level · Maker Haven',
+          desc: 'Unlocked by Art Mastery! Pastel clay hills and cake spires for sculpting & studio building.',
+          banner: '06 · Candy Clay'
+        },
+        camPos: [50, 15, 13],
+        camTarget: [46, 2.8, -2]
+      },
+      {
+        id: 'chocolate',
+        order: '07',
+        x: 24,
+        z: 2,
+        radius: 5.9,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.2, 0.1, 4.2],
+        portalYaw: 0.18,
+        url: 'chocolate-world.html',
+        urlEn: 'chocolate-world.html?lang=en',
+        accent: '#d98a4c',
+        bannerBg: '#341c10',
+        bannerBorder: '#f0b878',
+        portalColors: { inner: '#ffe8de', mid: '#b8684c', outer: '#4f2118', crystal: '#e69f84', haloA: '#d47f62', haloB: '#f2c0aa' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fff4db 0%, #e09145 38%, #632f14 76%, #201008 100%)',
+        zh: {
+          short: '07 巧克力世界',
+          title: '第七站 · 醇香巧克力世界（创客秘境）',
+          stratumLabel: '🌊 苍翠海平面 · 男童创客园',
+          desc: '热可可河与松露城堡！动手拼装齿轮手作并连通糖果世界跨界集市，分享独一无二的作品。',
+          banner: '⑦ 巧克力世界'
+        },
+        en: {
+          short: '07 Chocolate',
+          title: 'Stop 07 · Rich Chocolate World',
+          stratumLabel: '🌊 Sea Level · Cocoa Maker',
+          desc: 'Molten cocoa rivers, truffle spires & gearwork crafts linked to the cross-world bazaar.',
+          banner: '07 · Chocolate'
+        },
+        camPos: [28, 15, 16],
+        camTarget: [24, 2.6, 2]
+      },
+      {
+        id: 'cyberpunk',
+        order: '08',
+        x: 1,
+        z: 4,
+        radius: 6.3,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.6, 0.1, 4.3],
+        portalYaw: 0.25,
+        url: 'oriental-cyberpunk-world.html',
+        urlEn: 'oriental-cyberpunk-world.html?lang=en',
+        accent: '#42f0ff',
+        bannerBg: '#161b38',
+        bannerBorder: '#5ef2ff',
+        portalColors: { inner: '#e8feff', mid: '#38e8ff', outer: '#a8289c', crystal: '#72f4ff', haloA: '#3cf2ff', haloB: '#ff5ed6' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #ebfeff 0%, #3ce6ff 36%, #9b2496 76%, #120d26 100%)',
+        zh: {
+          short: '08 东方赛博',
+          title: '第八站 · 2076 东方赛博世界',
+          stratumLabel: '🌊 苍翠海平面 · 霓虹天枢城',
+          desc: '地面无怪，飞上高空拦截巡逻飞行器！寻访 Harry Hinton 线索并击败零号机皇开启 +7 上限。',
+          banner: '⑧ 东方赛博'
+        },
+        en: {
+          short: '08 Cyber Orient',
+          title: 'Stop 08 · Oriental Cyberpunk 2076',
+          stratumLabel: '🌊 Sea Level · Neon Citadel',
+          desc: 'Soar into sky lanes to battle drones, seek Harry Hinton’s legacy & unlock +7 / Lv.7 caps!',
+          banner: '08 · Cyber Orient'
+        },
+        camPos: [5, 16, 18],
+        camTarget: [1, 3.0, 4]
+      },
+      {
+        id: 'hongyadong',
+        order: '09',
+        x: -23,
+        z: 5,
+        radius: 6.1,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.4, 0.2, 4.4],
+        portalYaw: 0.35,
+        url: 'hongyadong.html',
+        urlEn: 'hongyadong.html?lang=en',
+        accent: '#ff7854',
+        bannerBg: '#3c1e16',
+        bannerBorder: '#ffb86c',
+        portalColors: { inner: '#fff3d6', mid: '#ff7847', outer: '#7a1c1a', crystal: '#ffb078', haloA: '#ff9658', haloB: '#ffe08a' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fff5dc 0%, #ff9852 38%, #8f221b 76%, #1a0d12 100%)',
+        zh: {
+          short: '09 洪崖洞',
+          title: '第九站 · 洪崖洞（秘密匠人古坊）',
+          stratumLabel: '🌊 苍翠海平面 · 匠心据点',
+          desc: '连通东方赛博的秘密手作古坊！层叠朱红吊脚楼、千厮门大桥与踏实拧紧每一颗螺丝的匠魂。',
+          banner: '⑨ 洪崖洞古坊'
+        },
+        en: {
+          short: '09 Hongyadong',
+          title: 'Stop 09 · Hongyadong Craft Haven',
+          stratumLabel: '🌊 Sea Level · Tinker Haven',
+          desc: 'Secret craft haven below Cyberpunk City—glowing stilt towers & real hands-on making.',
+          banner: '09 · Hongyadong'
+        },
+        camPos: [-18, 15, 19],
+        camTarget: [-23, 2.8, 5]
+      },
+      {
+        id: 'egypt',
+        order: '10',
+        x: -46,
+        z: 2,
+        radius: 6.3,
+        stratum: 'surface',
+        altitude: 0,
+        bobAmp: 0,
+        portalOffset: [-3.6, 0.1, 4.3],
+        portalYaw: 0.3,
+        url: 'egypt-giza-world.html',
+        urlEn: 'egypt-giza-world.html?lang=en',
+        accent: '#f4c862',
+        bannerBg: '#3e2d14',
+        bannerBorder: '#ffe08a',
+        portalColors: { inner: '#e6fcff', mid: '#3ac8d8', outer: '#14586e', crystal: '#7ceef8', haloA: '#50e0ee', haloB: '#9ef6ff' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fff7de 0%, #f0bb52 38%, #7c4c18 76%, #241608 100%)',
+        zh: {
+          short: '10 埃及吉萨',
+          title: '第十站 · 埃及吉萨金字塔',
+          stratumLabel: '🌊 苍翠海平面 · 黄沙密码',
+          desc: '观察 24 分钟昼夜沙海麦田圈，测算 0.618 黄金分割与摩斯码，开启「高维灵视」精神门！',
+          banner: '⑩ 埃及吉萨'
+        },
+        en: {
+          short: '10 Egypt Giza',
+          title: 'Stop 10 · Egypt Giza Plateau',
+          stratumLabel: '🌊 Sea Level · Desert Cipher',
+          desc: 'Decode ephemeral sand rings, 0.618 Golden Ratio & Morse code to awaken Spirit Sight!',
+          banner: '10 · Egypt Giza'
+        },
+        camPos: [-40, 15, 17],
+        camTarget: [-46, 2.8, 2]
+      },
+      {
+        id: 'mars',
+        order: '11',
+        x: -42,
+        z: -23,
+        radius: 6.2,
+        stratum: 'orbital',
+        altitude: 19.0,
+        bobAmp: 0.36,
+        portalOffset: [0.2, 0.2, 4.5],
+        portalYaw: -0.1,
+        url: 'mars-world.html',
+        urlEn: 'mars-world.html?lang=en',
+        accent: '#ff7b52',
+        bannerBg: '#3e1a14',
+        bannerBorder: '#ffaa78',
+        portalColors: { inner: '#fff0dc', mid: '#ff7048', outer: '#7a2216', crystal: '#ffa478', haloA: '#ff8a5c', haloB: '#70e8ff' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fff0dc 0%, #ff7348 38%, #7a2214 76%, #1c0908 100%)',
+        zh: {
+          short: '11 🪐 火星秘境',
+          title: '第十一站 · 双维火星红岩世界',
+          stratumLabel: '🪐 轨道星穹 · 高空 +1900m',
+          desc: '穿透荒凉红岩表象显影光体火星圣城！旁藏云端仙堡与森林小屋彩蛋，并接通七彩水晶。',
+          banner: '⑪ 🪐 火星秘境'
+        },
+        en: {
+          short: '11 🪐 Mars World',
+          title: 'Stop 11 · Dual-State Mars',
+          stratumLabel: '🪐 Orbital Vault · Alt +1900m',
+          desc: 'See past red rocks into the luminous Martian city, two cozy easter eggs & crystal beam!',
+          banner: '11 · Mars World'
+        },
+        camPos: [-37, 31, -6],
+        camTarget: [-42, 21.5, -23]
+      },
+      {
+        id: 'crystal',
+        order: '12',
+        x: -12,
+        z: -25,
+        radius: 6.0,
+        stratum: 'floating',
+        altitude: 5.5,
+        bobAmp: 0.32,
+        portalOffset: [3.2, 0.2, 4.1],
+        portalYaw: -0.35,
+        url: 'rainbow-crystal-world.html',
+        urlEn: 'rainbow-crystal-world.html?lang=en',
+        accent: '#b6e4ff',
+        bannerBg: '#23284f',
+        bannerBorder: '#e2ccff',
+        portalColors: { inner: '#ffffff', mid: '#86d8ff', outer: '#a864ff', crystal: '#d4b8ff', haloA: '#82e4ff', haloB: '#ffb4e6' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #ffffff 0%, #92dcff 35%, #9c62ff 74%, #1a153a 100%)',
+        zh: {
+          short: '12 ✨ 七彩水晶',
+          title: '第十二站 · 七彩水晶世界',
+          stratumLabel: '✨ 浮空晶屿 · 悬浮 +550m',
+          desc: '人体七脉轮逐日修习！从赤红海底轮到紫白顶轮，练就抵御多巴胺幻觉的纯净专注力。',
+          banner: '⑫ ✨ 七彩水晶'
+        },
+        en: {
+          short: '12 ✨ Rainbow Crystal',
+          title: 'Stop 12 · Rainbow Crystal World',
+          stratumLabel: '✨ Levitating Isle · Alt +550m',
+          desc: 'Seven chakras awakened one steady day at a time—building unbreakable focus & clarity.',
+          banner: '12 · Rainbow Crystal'
+        },
+        camPos: [-8, 19, -9],
+        camTarget: [-12, 8.2, -25]
+      },
+      {
+        id: 'celestial',
+        order: '13',
+        x: 20,
+        z: -25,
+        radius: 6.5,
+        stratum: 'sky',
+        altitude: 16.0,
+        bobAmp: 0.42,
+        portalOffset: [0.0, 0.4, 4.8],
+        portalYaw: -0.15,
+        url: 'celestial-palace.html',
+        urlEn: 'celestial-palace.html',
+        accent: '#ffe07c',
+        bannerBg: '#1e2c48',
+        bannerBorder: '#ffe294',
+        portalColors: { inner: '#eefcff', mid: '#6ec8ff', outer: '#2a468c', crystal: '#a6e4ff', haloA: '#7cd4ff', haloB: '#d0e8ff' },
+        warpGradient: 'radial-gradient(circle at 50% 50%, #fffce8 0%, #ffd56e 38%, #345294 78%, #101936 100%)',
+        zh: {
+          short: '13 ☁ 九霄天宫',
+          title: '第十三站 · 九霄天宫（心灯归尘）',
+          stratumLabel: '☁ 九霄云海 · 高空 +1600m',
+          desc: '于云海玉台澄明冥想！带着七境心灵力量捧起心灯重返东方赛博，唤醒地球并跨向星海！',
+          banner: '⑬ ☁ 九霄天宫'
+        },
+        en: {
+          short: '13 ☁ Celestial',
+          title: 'Stop 13 · Celestial Palace',
+          stratumLabel: '☁ High Sky · Alt +1600m',
+          desc: 'Lucid meditation atop cloud seas—carrying the warm Mind-Lamp back to awaken 2076 Earth!',
+          banner: '13 · Celestial'
+        },
+        camPos: [24, 29, -7],
+        camTarget: [20, 19.2, -25]
+      }
+    ];
+
+    const FUTURE_ANCHORS = [
+      {
+        id: 'abyssal',
+        x: 15,
+        y: -7.5,
+        z: 16,
+        accent: '#48f0e4',
+        bannerBg: '#0c2d3a',
+        bannerBorder: '#6cf8ec',
+        zh: {
+          kicker: '未来垂域 · 海平面以下 -750m',
+          stratumLabel: '🐠 深海海沟 · 平面地图之外',
+          title: '深海秘境 · 亚特兰蒂斯海沟 (未来空间)',
+          desc: '潜藏在半透明海图水层之下：沉没白玉神柱拱门、荧光珊瑚丛与游弋光水母。未来新水下世界可直接锚定此深度！',
+          banner: '🐠 深海秘境 · 未来空间'
+        },
+        en: {
+          kicker: 'Future Stratum · Depth -750m',
+          stratumLabel: '🐠 Abyssal Trench · Below Sea',
+          title: 'Abyssal Trench · Sunken Realm (Future)',
+          desc: 'Suspended beneath the translucent ocean chart: sunken marble columns, glowing coral & bioluminescent jellies.',
+          banner: '🐠 Abyssal · Future'
+        },
+        camPos: [22, -13, 34],
+        camTarget: [15, -7.2, 16]
+      },
+      {
+        id: 'subterranean',
+        x: -18,
+        y: -8.5,
+        z: -9,
+        accent: '#d888ff',
+        bannerBg: '#27143a',
+        bannerBorder: '#e29eff',
+        zh: {
+          kicker: '未来垂域 · 地壳以下 -850m',
+          stratumLabel: '💎 地心晶窟 · 平面地图之外',
+          title: '地心秘境 · 晶脉熔岩洞窟 (未来空间)',
+          desc: '倒悬于卷轴大陆底部：玄武岩钟乳石群、紫晶与琥珀晶簇、炽热熔岩脉络。预留给未来的地下洞窟或地心世界！',
+          banner: '💎 地心晶窟 · 未来空间'
+        },
+        en: {
+          kicker: 'Future Stratum · Depth -850m',
+          stratumLabel: '💎 Subterranean Geode · Below Crust',
+          title: 'Subterranean Geode Cavern (Future)',
+          desc: 'Hanging beneath the continental crust: basalt stalactites, amethyst crystal clusters & glowing magma veins.',
+          banner: '💎 Geode Cavern · Future'
+        },
+        camPos: [-10, -14, 10],
+        camTarget: [-18, -8.2, -9]
+      }
+    ];
+
+    const STRATA_VIEWS = {
+      panorama: { pos: [0, 72, 92], target: [0, 4, -2] },
+      sky: { pos: [0, 38, 30], target: [-6, 13, -12] },
+      surface: { pos: [0, 96, 36], target: [0, 0, 4] },
+      subsurface: { pos: [6, -15, 58], target: [-2, -7.5, 2] }
+    };
+
+    const ATLAS_I18N = {
+      zh: {
+        htmlLang: 'zh-CN',
+        pageTitle: '艾米的奇幻世界 · 3D 立体羊皮卷轴地图',
+        loaderTitle: '艾米的奇幻世界 · 3D 立体羊皮卷轴',
+        loaderSubtitle: '先读一段开篇故事，再展开古董羊皮卷轴，从风之河谷出发跨越十三重奇幻时空',
+        hudTitle: '艾米的奇幻世界 · 3D 立体卷轴',
+        hudBadge: '13 界时空卷轴',
+        hudSubtitle: '按故事主线从第一站「风之河谷」启程；点击任意世界时空隧道直接穿越，或点击岛屿放大鉴赏',
+        entranceCta: '❀ 穿越入口时空隧道 · 进入风之河谷',
+        entranceRouteShort: '❀ 入口隧道',
+        entranceTitle: '地图入口 · 时空隧道传送门',
+        entranceDesc: '矗立在海图西南入口崖台的时空隧道，连接故事第一站「风之河谷」。',
+        entranceBanner: '❀ 入口隧道 · 风之河谷',
+        viewPanorama: '全景',
+        viewSky: '天穹',
+        viewSurface: '海图',
+        viewSubsurface: '深海地心',
+        btnStory: '📖 开篇故事',
+        btnReplay: '重播展开',
+        btnOrbit: '自动巡览',
+        btnLang: 'EN',
+        btnHide: '纯净画面',
+        btnShow: '显示界面 (H)',
+        wcEnter: '穿越时光隧道进入 ✦',
+        wcFuture: '未来秘境 · 敬请期待',
+        wcClose: '关闭',
+        hintPortal: '✦ 单击时空隧道 · 立即穿越进入 →',
+        hintIsland: '🔍 单击放大鉴赏细节（再次点击进入）',
+        hintFuture: '🌌 垂域未来空间锚点 · 单击拉近查看',
+        warpTitle: '❀ 正在穿越时空隧道 ❀',
+        warpSubTpl: (title) => `即将抵达 · ${title}`,
+        lockedBanner: '🔒 ？？？',
+        lockedTitle: '？？？ · 尚未解锁时空',
+        lockedKicker: '封印航线 · 等待前站首领觉醒',
+        lockedTag: '🔒 未解锁',
+        lockedEnterBtn: '🔒 尚未解锁 · 暂不可进入',
+        lockedHintTooltip: '🔒 尚未解锁 · 请先通过上一站试炼',
+        lockedRequireBossTpl: (prevZh, bossZh) => `尚未显形！请先前往「${prevZh}」并击败首领【${bossZh}】（通关 1 次即可，无需 3/3 全收集），下一站与对应时空隧道便会自动展开。`,
+        lockedRequireVisitTpl: (prevZh) => `尚未显形！请先穿过时空隧道探索前一站「${prevZh}」，再归来唤醒这片未知时空。`,
+        lockedAwaitOpening: '请先阅读完「开篇故事」，展开第一站「风之河谷」后再启程。'
+      },
+      en: {
+        htmlLang: 'en',
+        pageTitle: 'Amy’s World · 3D Relief Parchment Atlas',
+        loaderTitle: 'AMY’S WORLD · 3D RELIEF PARCHMENT ATLAS',
+        loaderSubtitle: 'Read the opening story, unroll the scroll, and set off from Stop 01 Valley of the Wind',
+        hudTitle: 'Amy’s World · 3D Relief Atlas',
+        hudBadge: '13-Realm Scroll',
+        hudSubtitle: 'Start at Stop 01 Valley of the Wind along the story route; click any Time Tunnel to warp in',
+        entranceCta: '❀ Enter Time Portal · Wind Valley',
+        entranceRouteShort: '❀ Entrance',
+        entranceTitle: 'Map Entrance · Time-Space Portal',
+        entranceDesc: 'Anchored on the southwest cliff beside Stop 01 (Valley of the Wind).',
+        entranceBanner: '❀ Entrance · Wind Valley',
+        viewPanorama: 'Overview',
+        viewSky: 'Sky',
+        viewSurface: 'Surface',
+        viewSubsurface: 'Abyssal',
+        btnStory: '📖 Story',
+        btnReplay: 'Replay Unfurl',
+        btnOrbit: 'Auto Orbit',
+        btnLang: '中文',
+        btnHide: 'Clean View',
+        btnShow: 'Show UI (H)',
+        wcEnter: 'Enter Time Tunnel ✦',
+        wcFuture: 'Future Stratum · Coming Soon',
+        wcClose: 'Close',
+        hintPortal: '✦ Click Time Tunnel · Warp inside now →',
+        hintIsland: '🔍 Click to zoom & inspect (click again to enter)',
+        hintFuture: '🌌 Future vertical stratum anchor · Click to inspect',
+        warpTitle: '❀ Entering Time-Space Portal ❀',
+        warpSubTpl: (title) => `Arriving at · ${title}`,
+        lockedBanner: '🔒 ???',
+        lockedTitle: '??? · Uncharted Realm',
+        lockedKicker: 'Sealed Route · Clear Previous Stop First',
+        lockedTag: '🔒 Locked',
+        lockedEnterBtn: '🔒 Locked · Clear Previous Stop First',
+        lockedHintTooltip: '🔒 Locked · Clear the previous realm first',
+        lockedRequireBossTpl: (prevEn, bossEn) => `Shrouded in mist! Visit "${prevEn}" and defeat Boss [${bossEn}] once (no 3/3 required) to reveal this realm and its Time Tunnel.`,
+        lockedRequireVisitTpl: (prevEn) => `Shrouded in mist! Step through the portal into "${prevEn}" first to awaken this uncharted realm.`,
+        lockedAwaitOpening: 'Please finish reading the Opening Story first to unroll Stop 01 (Valley of the Wind).'
+      }
+    };
+
+    const ATLAS_UNLOCK_RULES = {
+      ghibli:     { prevStopId: null },
+      taohuagu:   { prevStopId: 'ghibli',     bossId: 'boss_portal_warden',   bossZh: '苍岚魔龙',     bossEn: 'Zephyr Wyrm' },
+      dragon:     { prevStopId: 'taohuagu',   bossId: 'boss_sylvan_guardian', bossZh: '翠影妖精王',   bossEn: 'Sylvan Elder' },
+      vangogh:    { prevStopId: 'dragon',     bossId: 'boss_dragon_master',   bossZh: '龙域统御者',   bossEn: 'Dragon Master' },
+      qingming:   { prevStopId: 'vangogh',    prevSceneKey: 'van-gogh-world' },
+      candyclay:  { prevStopId: 'qingming',   prevSceneKey: 'qingming-shanghe-tu' },
+      chocolate:  { prevStopId: 'candyclay',  prevSceneKey: 'candy-clay-world' },
+      cyberpunk:  { prevStopId: 'chocolate',  prevSceneKey: 'chocolate-world' },
+      hongyadong: { prevStopId: 'cyberpunk',  bossId: 'boss_cyber_overlord',  bossZh: '赛博机械霸主', bossEn: 'Cyber Overlord' },
+      egypt:      { prevStopId: 'hongyadong', prevSceneKey: 'hongyadong' },
+      mars:       { prevStopId: 'egypt',      prevSceneKey: 'egypt-giza-world' },
+      crystal:    { prevStopId: 'mars',       bossId: 'boss_pyro_overlord',   bossZh: '熔火炎魔君王', bossEn: 'Pyro Overlord' },
+      celestial:  { prevStopId: 'crystal',    prevSceneKey: 'rainbow-crystal-world' }
+    };
+
+    function computeAtlasUnlockState(openingDoneOverride) {
+      const StoryOpenings = window.GHIBLI_RPG && window.GHIBLI_RPG.StoryOpenings;
+      const PlayerStore = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+      const state = PlayerStore && typeof PlayerStore.getState === 'function' ? (PlayerStore.getState() || {}) : {};
+      const bossClears = state.bossClears || {};
+      const seenOpenings = state.seenOpenings || {};
+      const openingDone = typeof openingDoneOverride === 'boolean'
+        ? openingDoneOverride
+        : Boolean((StoryOpenings && StoryOpenings.hasSeen('atlas_intro')) || seenOpenings.atlas_intro);
+
+      const directUnlocked = new Set();
+      if (openingDone) {
+        directUnlocked.add('ghibli');
+        for (let i = 1; i < WORLD_STOPS.length; i++) {
+          const stop = WORLD_STOPS[i];
+          const rule = ATLAS_UNLOCK_RULES[stop.id];
+          if (!rule) continue;
+          const bossOk = rule.bossId ? ((bossClears[rule.bossId]?.count || 0) >= 1) : false;
+          const visitOk = rule.prevSceneKey
+            ? Boolean(seenOpenings[rule.prevSceneKey] || (StoryOpenings && StoryOpenings.hasSeen(rule.prevSceneKey)))
+            : false;
+          if (bossOk || visitOk) {
+            directUnlocked.add(stop.id);
+          }
+        }
+      }
+
+      // 传递连续性：只要第 k 站已解锁（包含直跳测试或存档进度），0..k 站全部视为解锁
+      let highestIdx = -1;
+      for (let i = WORLD_STOPS.length - 1; i >= 0; i--) {
+        if (directUnlocked.has(WORLD_STOPS[i].id)) {
+          highestIdx = i;
+          break;
+        }
+      }
+      const unlockedIds = new Set();
+      if (openingDone && highestIdx >= 0) {
+        for (let i = 0; i <= highestIdx; i++) {
+          unlockedIds.add(WORLD_STOPS[i].id);
+        }
+      }
+      return {
+        openingDone,
+        unlockedIds,
+        highestUnlockedIdx: highestIdx
+      };
+    }
+
+    function getLockedHint(stop, currentLang = 'zh', openingDone = true) {
+      const t = ATLAS_I18N[currentLang] || ATLAS_I18N.zh;
+      if (!openingDone) return t.lockedAwaitOpening;
+      const rule = ATLAS_UNLOCK_RULES[stop.id];
+      const prev = rule && rule.prevStopId ? WORLD_STOPS.find(w => w.id === rule.prevStopId) : null;
+      const prevTitle = prev ? (prev[currentLang].short || prev[currentLang].title) : (currentLang === 'en' ? 'Previous Realm' : '上一站');
+      if (rule && rule.bossId) {
+        return t.lockedRequireBossTpl(prevTitle, currentLang === 'en' ? rule.bossEn : rule.bossZh);
+      }
+      return t.lockedRequireVisitTpl(prevTitle);
+    }
+
+    function createRng(seed = 20261123) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function setProgress(pct, label) {
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+      document.getElementById('loader-status').textContent = `${label} ${pct}%`;
+    }
+    const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 16)));
+
+    /* ========================================================================
+       1. 高精程序化羊皮卷轴、深海潮流贴图与凹凸浮雕工厂 (AtlasTextures)
+       ======================================================================== */
+    const AtlasTextures = (() => {
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        return [c, c.getContext('2d')];
+      }
+
+      // 2048x1280 博物馆级古董羊皮纸纹理
+      function createParchmentTexture() {
+        const W = 2048, H = 1280;
+        const [c, ctx] = makeCanvas(W, H);
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.48, 120, W * 0.5, H * 0.5, 1180);
+        grad.addColorStop(0, '#f6e5be');
+        grad.addColorStop(0.58, '#e3c78e');
+        grad.addColorStop(0.86, '#c59d60');
+        grad.addColorStop(1, '#9d7139');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 老化茶渍斑驳 + 羊皮纸纤维质感
+        const rng = createRng(8088);
+        for (let i = 0; i < 1600; i++) {
+          ctx.fillStyle = rng() > 0.52 ? 'rgba(116, 72, 26, 0.045)' : 'rgba(255, 250, 232, 0.055)';
+          ctx.beginPath();
+          ctx.arc(rng() * W, rng() * H, 6 + rng() * 34, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 微细纤维短笔触
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 2400; i++) {
+          const fx = rng() * W, fy = rng() * H;
+          const fa = rng() * Math.PI * 2;
+          ctx.strokeStyle = rng() > 0.5 ? 'rgba(110, 74, 34, 0.06)' : 'rgba(255, 248, 224, 0.07)';
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.lineTo(fx + Math.cos(fa) * 16, fy + Math.sin(fa) * 16);
+          ctx.stroke();
+        }
+        // 古卷折痕阴影
+        for (let fx = W * 0.25; fx < W; fx += W * 0.25) {
+          const fg = ctx.createLinearGradient(fx - 14, 0, fx + 14, 0);
+          fg.addColorStop(0, 'rgba(84, 52, 22, 0)');
+          fg.addColorStop(0.5, 'rgba(84, 52, 22, 0.14)');
+          fg.addColorStop(1, 'rgba(84, 52, 22, 0)');
+          ctx.fillStyle = fg;
+          ctx.fillRect(fx - 14, 0, 28, H);
+        }
+
+        // 外双框 + 黑金交替经纬刻度条
+        ctx.strokeStyle = 'rgba(78, 48, 20, 0.72)';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(22, 22, W - 44, H - 44);
+        ctx.lineWidth = 3;
+        ctx.strokeRect(52, 52, W - 104, H - 104);
+
+        const seg = 64;
+        for (let x = 52, idx = 0; x < W - 52; x += seg, idx++) {
+          const w = Math.min(seg, W - 52 - x);
+          ctx.fillStyle = idx % 2 === 0 ? 'rgba(66, 42, 20, 0.72)' : 'rgba(232, 192, 114, 0.78)';
+          ctx.fillRect(x, 34, w, 12);
+          ctx.fillRect(x, H - 46, w, 12);
+        }
+        for (let y = 52, idx = 0; y < H - 52; y += seg, idx++) {
+          const h = Math.min(seg, H - 52 - y);
+          ctx.fillStyle = idx % 2 === 0 ? 'rgba(66, 42, 20, 0.72)' : 'rgba(232, 192, 114, 0.78)';
+          ctx.fillRect(34, y, 12, h);
+          ctx.fillRect(W - 46, y, 12, h);
+        }
+
+        // 四角卷轴华丽纹章
+        const corners = [[80, 80], [W - 80, 80], [80, H - 80], [W - 80, H - 80]];
+        ctx.strokeStyle = 'rgba(92, 56, 22, 0.55)';
+        ctx.lineWidth = 3;
+        for (const [cx, cy] of corners) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 古典拉丁地理注记
+        ctx.fillStyle = 'rgba(68, 42, 18, 0.58)';
+        ctx.font = 'italic bold 26px Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ATLAS TERRARUM FANTASIA · XIII REGNA', W * 0.5, 92);
+        ctx.font = 'italic 20px Georgia, serif';
+        ctx.fillText('ORBIS SEPTENTRIONALIS · AETHERIUM & SYRTIS MAJOR', W * 0.5, H - 64);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      // 羊皮纸凹凸纹理贴图
+      function createParchmentBump() {
+        const W = 1024, H = 640;
+        const [c, ctx] = makeCanvas(W, H);
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, W, H);
+        const rng = createRng(909);
+        for (let i = 0; i < 3200; i++) {
+          const v = 105 + Math.floor(rng() * 52);
+          ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+          ctx.fillRect(rng() * W, rng() * H, 2 + rng() * 14, 1 + rng() * 5);
+        }
+        for (let fx = W * 0.25; fx < W; fx += W * 0.25) {
+          ctx.fillStyle = 'rgba(40,40,40,0.45)';
+          ctx.fillRect(fx - 2, 0, 4, H);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        return tex;
+      }
+
+      // 2048x1280 深邃孔雀青碧海图（含海流纹理、岛屿浅滩光环、航海罗盘辐射线、古典注记）
+      function createOceanChartTexture() {
+        const W = 2048, H = 1280;
+        const [c, ctx] = makeCanvas(W, H);
+
+        // 深海绿青渐变（呼应参考图2）
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 80, W * 0.5, H * 0.5, 1180);
+        grad.addColorStop(0, '#2a7b8e');
+        grad.addColorStop(0.55, '#195768');
+        grad.addColorStop(1, '#0d313d');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 柔和丝绸海流漩涡带
+        const rng = createRng(5123);
+        for (let i = 0; i < 240; i++) {
+          const sx = rng() * W, sy = rng() * H;
+          const r = 40 + rng() * 110;
+          const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
+          const light = rng() > 0.45;
+          sg.addColorStop(0, light ? 'rgba(98, 206, 214, 0.10)' : 'rgba(8, 28, 38, 0.16)');
+          sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 海图坐标系映射工具 (world x ∈ [-65, 65], z ∈ [-41, 41])
+        const toUV = (wx, wz) => [
+          ((wx + SCROLL_SPEC.seaWidth * 0.5) / SCROLL_SPEC.seaWidth) * W,
+          ((wz + SCROLL_SPEC.seaDepth * 0.5) / SCROLL_SPEC.seaDepth) * H
+        ];
+
+        // 两个深海/地心垂域对应的透视海沟深色暗影圈
+        for (const fa of FUTURE_ANCHORS) {
+          const [ux, uy] = toUV(fa.x, fa.z);
+          const dg = ctx.createRadialGradient(ux, uy, 8, ux, uy, 115);
+          dg.addColorStop(0, fa.id === 'abyssal' ? 'rgba(42, 232, 224, 0.34)' : 'rgba(182, 92, 255, 0.26)');
+          dg.addColorStop(0.55, 'rgba(6, 20, 30, 0.42)');
+          dg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = dg;
+          ctx.beginPath();
+          ctx.arc(ux, uy, 115, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 在十三大世界坐标底部绘制浅海碧玉等深线光晕（高空世界绘制星盘投影阵）
+        for (const s of WORLD_STOPS) {
+          const [ux, uy] = toUV(s.x, s.z);
+          const baseR = s.altitude > 0 ? 78 : 112;
+          const halo = ctx.createRadialGradient(ux, uy, 12, ux, uy, baseR);
+          if (s.altitude > 0) {
+            halo.addColorStop(0, 'rgba(255, 220, 130, 0.25)');
+            halo.addColorStop(0.6, 'rgba(92, 206, 230, 0.14)');
+            halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          } else {
+            halo.addColorStop(0, 'rgba(116, 236, 214, 0.42)');
+            halo.addColorStop(0.55, 'rgba(64, 178, 186, 0.22)');
+            halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          }
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(ux, uy, baseR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 航海经纬网格 + 四大枢纽方位辐射线 (Rhumb lines)
+        ctx.strokeStyle = 'rgba(242, 216, 152, 0.12)';
+        ctx.lineWidth = 1.4;
+        for (let gx = 128; gx < W; gx += 128) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 128; gy < H; gy += 128) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        const hubs = [[360, 320], [1640, 920], [1024, 640], [1660, 260]];
+        ctx.strokeStyle = 'rgba(255, 224, 158, 0.16)';
+        ctx.lineWidth = 1.5;
+        for (const [hx, hy] of hubs) {
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.lineTo(hx + Math.cos(a) * 1800, hy + Math.sin(a) * 1800);
+            ctx.stroke();
+          }
+          // 在海图上绘制手绘金色小罗盘花
+          ctx.strokeStyle = 'rgba(255, 224, 148, 0.34)';
+          ctx.beginPath();
+          ctx.arc(hx, hy, 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 224, 158, 0.16)';
+        }
+
+        // 细腻白金海浪弧线
+        ctx.strokeStyle = 'rgba(218, 250, 255, 0.16)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 360; i++) {
+          const x = rng() * (W - 60) + 30;
+          const y = rng() * (H - 40) + 20;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + 18, y - 7, x + 36, y);
+          ctx.stroke();
+        }
+
+        // 海域古典暗金水域名称
+        ctx.fillStyle = 'rgba(248, 224, 168, 0.25)';
+        ctx.font = 'italic bold 24px Georgia, serif';
+        ctx.textAlign = 'center';
+        const seaLabels = [
+          ['MARE CYDONIUM', -30, -14],
+          ['SINUS DRACONIS', -34, 18],
+          ['MARE ORIENTALIS', 12, 16],
+          ['FRETUM CAELESTE', 35, -18],
+          ['VALLIS NILOTICA', 32, -33]
+        ];
+        for (const [lbl, wx, wz] of seaLabels) {
+          const [lx, ly] = toUV(wx, wz);
+          ctx.fillText(lbl, lx, ly);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      // 海图浮雕水波凹凸贴图
+      function createOceanBump() {
+        const W = 1024, H = 640;
+        const [c, ctx] = makeCanvas(W, H);
+        ctx.fillStyle = '#787878';
+        ctx.fillRect(0, 0, W, H);
+        const rng = createRng(7712);
+        for (let i = 0; i < 420; i++) {
+          const x = rng() * W, y = rng() * H;
+          const len = 24 + rng() * 54;
+          ctx.strokeStyle = rng() > 0.5 ? 'rgba(220,220,220,0.34)' : 'rgba(35,35,35,0.34)';
+          ctx.lineWidth = 3 + rng() * 4;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.bezierCurveTo(x + len * 0.35, y - 9, x + len * 0.7, y + 9, x + len, y);
+          ctx.stroke();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // 石雕鹅卵石材质（时空隧道石拱）
+      function createStoneCobbleTexture() {
+        const [c, ctx] = makeCanvas(256, 256);
+        ctx.fillStyle = '#b4a58d';
+        ctx.fillRect(0, 0, 256, 256);
+        const rng = createRng(202);
+        const rows = 10;
+        const rowH = 256 / rows;
+        for (let r = 0; r < rows; r++) {
+          let x = (r % 2) * -14;
+          while (x < 270) {
+            const w = 20 + rng() * 18;
+            const shade = 212 + Math.floor((rng() - 0.5) * 32);
+            ctx.fillStyle = `rgb(${shade}, ${shade - 10}, ${shade - 24})`;
+            ctx.strokeStyle = 'rgba(105, 92, 74, 0.48)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x + 1.5, r * rowH + 1.5, w - 3, rowH - 3, 5);
+            ctx.fill();
+            ctx.stroke();
+            x += w;
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 4);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      // 古典卷轴地标铭牌（含左侧烫金序号印章）
+      function createBannerSprite(text, bg = '#342214', border = '#ffd68c', badgeNum = '') {
+        const [c, ctx] = makeCanvas(540, 118);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+
+        function redraw(nextText, styleOpts = {}) {
+          const fillBg = styleOpts.bg || bg;
+          const strokeBorder = styleOpts.border || border;
+          const textColor = styleOpts.textColor || '#fff9ee';
+          const badgeFill = styleOpts.badgeFill || strokeBorder;
+          const badgeTextColor = styleOpts.badgeText || '#24140a';
+
+          ctx.clearRect(0, 0, 540, 118);
+          // 柔和阴影
+          ctx.fillStyle = 'rgba(10, 6, 3, 0.45)';
+          ctx.beginPath();
+          ctx.roundRect(22, 22, 502, 82, 41);
+          ctx.fill();
+
+          // 卷轴主体
+          ctx.fillStyle = fillBg;
+          ctx.beginPath();
+          ctx.roundRect(18, 16, 502, 82, 41);
+          ctx.fill();
+          ctx.strokeStyle = strokeBorder;
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+
+          // 内金线
+          ctx.strokeStyle = 'rgba(255, 240, 198, 0.28)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(25, 23, 488, 68, 34);
+          ctx.stroke();
+
+          if (badgeNum) {
+            // 左侧圆形烫金蜡封编号章
+            ctx.fillStyle = badgeFill;
+            ctx.beginPath();
+            ctx.arc(58, 57, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = badgeTextColor;
+            ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(badgeNum, 58, 58);
+
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 28px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif';
+            ctx.fillText(nextText, 294, 58);
+          } else {
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 28px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(nextText, 269, 58);
+          }
+          tex.needsUpdate = true;
+        }
+        redraw(text);
+
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true })
+        );
+        sprite.scale.set(9.4, 2.05, 1);
+        return { sprite, redraw };
+      }
+
+      return {
+        parchment: createParchmentTexture(),
+        parchmentBump: createParchmentBump(),
+        oceanChart: createOceanChartTexture(),
+        oceanBump: createOceanBump(),
+        stoneCobble: createStoneCobbleTexture(),
+        createBannerSprite
+      };
+    })();
+
+    /* ========================================================================
+       2. 通用时空隧道传送门工厂 (createTimeTunnel)
+       让入口及十三大世界都拥有独立、可悬停放大并直接点击穿越的时空隧道
+       ======================================================================== */
+    function createTimeTunnel({
+      stopId,
+      scale = 0.56,
+      yaw = 0,
+      colors,
+      bannerText = null,
+      bannerBg = '#2a1d3d',
+      bannerBorder = '#ffb4de'
+    }) {
+      const portalGroup = new THREE.Group();
+      portalGroup.rotation.y = yaw;
+      portalGroup.scale.setScalar(scale);
+
+      const stoneMat = new THREE.MeshStandardMaterial({
+        map: AtlasTextures.stoneCobble,
+        color: 0xdfd6c6,
+        roughness: 0.85
+      });
+      const runeMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colors.crystal),
+        emissive: new THREE.Color(colors.mid),
+        emissiveIntensity: 0.9,
+        roughness: 0.3
+      });
+
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 5.0, 0.85, 16), stoneMat);
+      plinth.position.y = -0.15;
+      plinth.receiveShadow = true;
+      plinth.castShadow = true;
+      portalGroup.add(plinth);
+
+      const stepRing = new THREE.Mesh(new THREE.CylinderGeometry(3.75, 4.0, 0.4, 16), stoneMat);
+      stepRing.position.y = 0.45;
+      portalGroup.add(stepRing);
+
+      const archCenterY = 4.05;
+      const archRadius = 3.25;
+      const stoneArch = new THREE.Mesh(new THREE.TorusGeometry(archRadius, 0.4, 12, 30), stoneMat);
+      stoneArch.position.y = archCenterY;
+      stoneArch.castShadow = true;
+      portalGroup.add(stoneArch);
+
+      // 10 颗环拱符文晶石
+      const gemGeo = new THREE.OctahedronGeometry(0.2, 0);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const gemF = new THREE.Mesh(gemGeo, runeMat);
+        gemF.position.set(Math.cos(a) * archRadius, archCenterY + Math.sin(a) * archRadius, 0.38);
+        const gemB = gemF.clone();
+        gemB.position.z = -0.38;
+        portalGroup.add(gemF, gemB);
+      }
+
+      const floatingCrystals = [];
+      for (const side of [-1, 1]) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.5, 3.2, 8), stoneMat);
+        pillar.position.set(side * 3.8, 2.15, 0);
+        pillar.castShadow = true;
+        portalGroup.add(pillar);
+
+        const crystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.34, 0),
+          new THREE.MeshStandardMaterial({
+            color: new THREE.Color(colors.crystal),
+            emissive: new THREE.Color(colors.mid),
+            emissiveIntensity: 1.25,
+            roughness: 0.2
+          })
+        );
+        crystal.position.set(side * 3.8, 4.6, 0);
+        portalGroup.add(crystal);
+        floatingCrystals.push({ mesh: crystal, baseY: 4.6, phase: side > 0 ? 0 : Math.PI });
+      }
+
+      const portalUniforms = {
+        uTime: { value: 0.0 },
+        uHover: { value: 0.0 },
+        uColInner: { value: new THREE.Color(colors.inner) },
+        uColMid: { value: new THREE.Color(colors.mid) },
+        uColOuter: { value: new THREE.Color(colors.outer) }
+      };
+
+      const vortexMat = new THREE.ShaderMaterial({
+        uniforms: portalUniforms,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv * 2.0 - 1.0;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uHover;
+          uniform vec3 uColInner;
+          uniform vec3 uColMid;
+          uniform vec3 uColOuter;
+          varying vec2 vUv;
+          void main() {
+            float r = length(vUv);
+            if (r > 1.0) discard;
+            float angle = atan(vUv.y, vUv.x);
+            float speed = 1.0 + uHover * 1.1;
+            float depthCoord = 1.35 / (r + 0.16);
+            float tunnelRings = sin(depthCoord * 5.2 - uTime * 3.6 * speed) * 0.5 + 0.5;
+            float spiralA = sin(angle * 4.0 + depthCoord * 3.2 - uTime * 2.8 * speed) * 0.5 + 0.5;
+            float spiralB = cos(angle * 7.0 - depthCoord * 2.4 - uTime * 2.1 * speed) * 0.5 + 0.5;
+
+            vec3 col = mix(uColInner, uColMid, smoothstep(0.08, 0.62, r));
+            col = mix(col, uColOuter, smoothstep(0.55, 0.98, r));
+
+            float energy = spiralA * 0.55 + spiralB * 0.25 + tunnelRings * 0.45;
+            col += uColMid * smoothstep(0.55, 1.05, energy) * (0.48 + uHover * 0.45);
+            col += uColInner * exp(-r * r * 14.0) * (0.85 + uHover * 0.4);
+            float rimGlow = smoothstep(0.82, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
+            col += uColMid * rimGlow * 1.1;
+            float alpha = (1.0 - smoothstep(0.93, 1.0, r)) * 0.95;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+
+      const vortexMesh = new THREE.Mesh(new THREE.CircleGeometry(archRadius - 0.14, 34), vortexMat);
+      vortexMesh.position.y = archCenterY;
+      portalGroup.add(vortexMesh);
+
+      const haloA = new THREE.Mesh(
+        new THREE.TorusGeometry(archRadius + 0.54, 0.06, 6, 36),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(colors.haloA), transparent: true, opacity: 0.85 })
+      );
+      haloA.position.y = archCenterY;
+      portalGroup.add(haloA);
+
+      const haloB = new THREE.Mesh(
+        new THREE.TorusGeometry(archRadius + 0.84, 0.042, 6, 36),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(colors.haloB), transparent: true, opacity: 0.68 })
+      );
+      haloB.position.y = archCenterY;
+      portalGroup.add(haloB);
+
+      // 旋绕星尘粒子
+      const rng = createRng(stopId.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7));
+      const moteGroup = new THREE.Group();
+      const moteGeo = new THREE.PlaneGeometry(0.26, 0.18);
+      const moteMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(colors.haloA), side: THREE.DoubleSide });
+      const motes = [];
+      for (let i = 0; i < 14; i++) {
+        const p = new THREE.Mesh(moteGeo, moteMat);
+        moteGroup.add(p);
+        motes.push({
+          mesh: p,
+          angle: rng() * Math.PI * 2,
+          radius: 1.6 + rng() * 2.8,
+          zSpread: (rng() - 0.5) * 2.6,
+          speed: 0.7 + rng() * 0.85,
+          phase: rng() * Math.PI * 2
+        });
+      }
+      moteGroup.position.y = archCenterY;
+      portalGroup.add(moteGroup);
+
+      let banner = null;
+      if (bannerText) {
+        banner = AtlasTextures.createBannerSprite(bannerText, bannerBg, bannerBorder);
+        banner.sprite.position.set(0, archCenterY + archRadius + 2.0, 0);
+        banner.sprite.scale.set(10.6, 2.3, 1);
+        portalGroup.add(banner.sprite);
+      }
+
+      // 宽容直达点击碰撞球（优先级最高）
+      const hitTarget = new THREE.Mesh(
+        new THREE.SphereGeometry(archRadius + 1.85, 12, 10),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitTarget.position.y = archCenterY;
+      hitTarget.userData = { stopId, hitType: 'portal' };
+      portalGroup.add(hitTarget);
+
+      let hovered = false;
+      return {
+        group: portalGroup,
+        hitTarget,
+        setBannerText(text) {
+          if (banner) banner.redraw(text);
+        },
+        setHovered(state) {
+          hovered = state;
+        },
+        update(elapsed, dt) {
+          portalUniforms.uTime.value = elapsed;
+          const targetHover = hovered ? 1.0 : 0.0;
+          portalUniforms.uHover.value += (targetHover - portalUniforms.uHover.value) * Math.min(1, dt * 8.5);
+          const h = portalUniforms.uHover.value;
+
+          portalGroup.scale.setScalar(scale * (1 + h * 0.13));
+          haloA.rotation.z = elapsed * (0.65 + h * 1.1);
+          haloA.rotation.y = Math.sin(elapsed * 0.7) * 0.25;
+          haloB.rotation.z = -elapsed * (0.48 + h * 0.85);
+          haloB.rotation.x = Math.cos(elapsed * 0.6) * 0.28;
+          if (banner) {
+            banner.sprite.position.y = archCenterY + archRadius + 2.0 + Math.sin(elapsed * 2.0) * 0.18;
+          }
+
+          for (const fc of floatingCrystals) {
+            fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 2.3 + fc.phase) * 0.22;
+            fc.mesh.rotation.y += dt * (1.2 + h * 1.6);
+          }
+          for (const m of motes) {
+            m.angle += m.speed * dt * (1.0 + h * 0.9);
+            m.mesh.position.set(
+              Math.cos(m.angle) * m.radius,
+              Math.sin(m.angle) * m.radius,
+              m.zSpread + Math.sin(elapsed * 1.5 + m.phase) * 0.55
+            );
+            m.mesh.rotation.set(elapsed + m.phase, elapsed * 1.3, m.angle);
+          }
+        }
+      };
+    }
+
+    /* ========================================================================
+       3. 组件 1：桌面悬浮古董羊皮卷轴、展开动画、海洋船队与立体浮雕山脉
+       ======================================================================== */
+    function createScrollMapTableComponent(clipPlanes) {
+      const group = new THREE.Group();
+      group.name = 'ScrollMapTableComponent';
+
+      const sharedClip = { clippingPlanes: clipPlanes, clipShadows: true };
+
+      // 1) 深胡桃木桌台基座（置于 y = -19.5，为卷轴下方预留通透的深海与地心垂域展示空间）
+      const table = new THREE.Mesh(
+        new THREE.BoxGeometry(260, 3.6, 200),
+        new THREE.MeshStandardMaterial({ color: 0x26170e, roughness: 0.86 })
+      );
+      table.position.y = -21.3;
+      table.receiveShadow = true;
+      group.add(table);
+
+      const deskInlay = new THREE.Mesh(
+        new THREE.RingGeometry(64, 65.2, 64),
+        new THREE.MeshStandardMaterial({ color: 0x9b6e35, metalness: 0.72, roughness: 0.35, side: THREE.DoubleSide })
+      );
+      deskInlay.rotation.x = -Math.PI / 2;
+      deskInlay.position.y = -19.48;
+      group.add(deskInlay);
+
+      // 四根雕花胡桃木与黄铜支撑立柱（悬空托起整个羊皮海图架）
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c361d, roughness: 0.55 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xf4c362, metalness: 0.85, roughness: 0.24 });
+      for (const [cx, cz] of [[-71.5, -46.5], [71.5, -46.5], [-71.5, 46.5], [71.5, 46.5]]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.6, 19.2, 12), woodMat);
+        col.position.set(cx, -9.8, cz);
+        col.castShadow = true;
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 1.2, 12), brassMat);
+        foot.position.set(cx, -18.9, cz);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.35, 1.0, 12), brassMat);
+        cap.position.set(cx, -0.7, cz);
+        group.add(col, foot, cap);
+      }
+
+      // 2) 中空悬架式羊皮纸边框四条（中间 130×82 留给半透明海洋，可向下透视深海地心层）
+      const parchMat = new THREE.MeshStandardMaterial({
+        map: AtlasTextures.parchment,
+        bumpMap: AtlasTextures.parchmentBump,
+        bumpScale: 0.16,
+        roughness: 0.86,
+        ...sharedClip
+      });
+      const W = SCROLL_SPEC.width, D = SCROLL_SPEC.depth;
+      const SW = SCROLL_SPEC.seaWidth, SD = SCROLL_SPEC.seaDepth;
+      const stripZ = (D - SD) * 0.5;
+      const stripX = (W - SW) * 0.5;
+
+      const northRim = new THREE.Mesh(new THREE.BoxGeometry(W, 0.36, stripZ), parchMat);
+      northRim.position.set(0, -0.06, -(SD + stripZ) * 0.5);
+      const southRim = new THREE.Mesh(new THREE.BoxGeometry(W, 0.36, stripZ), parchMat);
+      southRim.position.set(0, -0.06, (SD + stripZ) * 0.5);
+      const westRim = new THREE.Mesh(new THREE.BoxGeometry(stripX, 0.36, SD), parchMat);
+      westRim.position.set(-(SW + stripX) * 0.5, -0.06, 0);
+      const eastRim = new THREE.Mesh(new THREE.BoxGeometry(stripX, 0.36, SD), parchMat);
+      eastRim.position.set((SW + stripX) * 0.5, -0.06, 0);
+      [northRim, southRim, westRim, eastRim].forEach(m => {
+        m.receiveShadow = true;
+        m.castShadow = true;
+        group.add(m);
+      });
+
+      // 3) 碧蓝浮雕海图水面（带凹凸波纹与微透，能隐约看见下方深海/地心光芒）
+      const seaMat = new THREE.MeshStandardMaterial({
+        map: AtlasTextures.oceanChart,
+        bumpMap: AtlasTextures.oceanBump,
+        bumpScale: 0.24,
+        roughness: 0.3,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.89,
+        side: THREE.DoubleSide,
+        ...sharedClip
+      });
+      const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(SW, SD), seaMat);
+      seaMesh.rotation.x = -Math.PI / 2;
+      seaMesh.position.y = 0.08;
+      seaMesh.receiveShadow = true;
+      group.add(seaMesh);
+
+      // 海图四周金色雕花框线
+      const borderMat = new THREE.MeshStandardMaterial({
+        color: 0xb6823a,
+        roughness: 0.42,
+        metalness: 0.55,
+        ...sharedClip
+      });
+      const bN = new THREE.Mesh(new THREE.BoxGeometry(SW + 1.2, 0.24, 0.65), borderMat);
+      bN.position.set(0, 0.14, -SD * 0.5);
+      const bS = bN.clone(); bS.position.z = SD * 0.5;
+      const bW = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, SD + 1.2), borderMat);
+      bW.position.set(-SW * 0.5, 0.14, 0);
+      const bE = bW.clone(); bE.position.x = SW * 0.5;
+      group.add(bN, bS, bW, bE);
+
+      // 4) 左右动态卷动卷轴圆筒 + 螺旋纸卷端面 + 羊皮卷曲过渡唇边
+      const rollerPaperMat = new THREE.MeshStandardMaterial({ color: 0xe6cb94, roughness: 0.8 });
+      const spiralMat = new THREE.MeshStandardMaterial({ color: 0x8d6332, roughness: 0.72 });
+
+      function buildRoller(sideSign) {
+        const rollerRoot = new THREE.Group();
+        rollerRoot.position.set(sideSign * SCROLL_SPEC.startHalfW, 2.35, 0);
+
+        // 旋转轴心组：卷轴木杆、铜环、端头与卷纸筒绕 Z 轴同轴转动
+        const spinGroup = new THREE.Group();
+        rollerRoot.add(spinGroup);
+
+        const paperRoll = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, D + 2.5, 24), rollerPaperMat);
+        paperRoll.rotation.x = Math.PI / 2;
+        paperRoll.castShadow = true;
+        paperRoll.receiveShadow = true;
+        spinGroup.add(paperRoll);
+
+        // 纸卷端面环形卷层纹路（作为 paperRoll 子节点随厚度同步缩放）
+        for (const sz of [-1, 1]) {
+          for (const rr of [1.15, 1.65, 2.08]) {
+            const coil = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.055, 6, 22), spiralMat);
+            coil.rotation.x = -Math.PI / 2;
+            coil.position.y = sz * ((D + 2.58) * 0.5);
+            paperRoll.add(coil);
+          }
+        }
+
+        // 静止纸张卷曲唇边：仅绕 X 轴旋转 90° 使圆柱严格沿 Z 轴水平放置，贴合底部平面羊皮纸
+        const thetaStart = sideSign > 0 ? -Math.PI * 0.12 : -Math.PI * 0.53;
+        const curlGeo = new THREE.CylinderGeometry(2.42, 2.42, D + 0.4, 18, 1, true, thetaStart, Math.PI * 0.65);
+        const curlMesh = new THREE.Mesh(curlGeo, new THREE.MeshStandardMaterial({
+          color: 0xebd29e, roughness: 0.82, side: THREE.DoubleSide
+        }));
+        curlMesh.rotation.x = Math.PI / 2;
+        rollerRoot.add(curlMesh);
+
+        const woodShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, D + 11.5, 14), woodMat);
+        woodShaft.rotation.x = Math.PI / 2;
+        spinGroup.add(woodShaft);
+
+        for (const sz of [-1, 1]) {
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.0, 14), brassMat);
+          cap.rotation.x = Math.PI / 2;
+          cap.position.z = sz * (D * 0.5 + 2.8);
+          spinGroup.add(cap);
+
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(1.35, 12, 10), brassMat);
+          finial.position.z = sz * (D * 0.5 + 5.6);
+          spinGroup.add(finial);
+        }
+        group.add(rollerRoot);
+        return { roller: rollerRoot, spinGroup, paperRoll, curlMesh };
+      }
+
+      const leftR = buildRoller(-1);
+      const rightR = buildRoller(1);
+
+      // 5) 装饰性古图无人山峦岛屿与松林浮雕（对照参考图2边角群峰质感）
+      const ridgeRockMat = new THREE.MeshStandardMaterial({ color: 0x2a4549, roughness: 0.84, flatShading: true, ...sharedClip });
+      const ridgeSandMat = new THREE.MeshStandardMaterial({ color: 0xd9b87a, roughness: 0.85, ...sharedClip });
+      const pineMat = new THREE.MeshStandardMaterial({ color: 0x3f6b3e, roughness: 0.8, ...sharedClip });
+
+      const decorRanges = [
+        { x: 46, z: -31, r: 7.5, peaks: 5 },
+        { x: -57, z: -10, r: 5.5, peaks: 4 },
+        { x: -55, z: 14, r: 5.2, peaks: 3 },
+        { x: 43, z: 34, r: 5.8, peaks: 4 },
+        { x: -3, z: -36, r: 4.8, peaks: 3 }
+      ];
+      const rng = createRng(624);
+      for (const dr of decorRanges) {
+        const rg = new THREE.Group();
+        rg.position.set(dr.x, 0.1, dr.z);
+        const shelf = new THREE.Mesh(new THREE.CylinderGeometry(dr.r * 0.9, dr.r * 1.1, 0.45, 10), ridgeSandMat);
+        shelf.position.y = 0.22;
+        shelf.scale.set(1.25, 1, 0.8);
+        shelf.rotation.y = rng() * Math.PI;
+        shelf.receiveShadow = true;
+        rg.add(shelf);
+        for (let p = 0; p < dr.peaks; p++) {
+          const h = 1.8 + rng() * 2.6;
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1 + rng() * 0.9, h, 5), ridgeRockMat);
+          cone.position.set((rng() - 0.5) * dr.r * 0.95, 0.4 + h * 0.5, (rng() - 0.5) * dr.r * 0.55);
+          cone.rotation.y = rng() * Math.PI;
+          cone.castShadow = true;
+          rg.add(cone);
+        }
+        for (let t = 0; t < 7; t++) {
+          const tree = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.0, 5), pineMat);
+          tree.position.set((rng() - 0.5) * dr.r * 1.15, 0.85, (rng() - 0.5) * dr.r * 0.7);
+          rg.add(tree);
+        }
+        group.add(rg);
+      }
+
+      // 6) 右下角 3D 鎏金罗盘
+      const compass = new THREE.Group();
+      compass.position.set(57, 0.24, 31.5);
+      const compRing = new THREE.Mesh(
+        new THREE.TorusGeometry(4.8, 0.28, 10, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf4c362, metalness: 0.85, roughness: 0.24, ...sharedClip })
+      );
+      compRing.rotation.x = Math.PI / 2;
+      compass.add(compRing);
+
+      const compInner = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.5, 4.5, 0.14, 32),
+        new THREE.MeshStandardMaterial({ color: 0x3b2818, roughness: 0.65, ...sharedClip })
+      );
+      compass.add(compInner);
+
+      const starNeedle = new THREE.Group();
+      const needleRedMat = new THREE.MeshStandardMaterial({ color: 0xff6b4a, metalness: 0.5, roughness: 0.3, ...sharedClip });
+      const needleGoldMat = new THREE.MeshStandardMaterial({ color: 0xf4c362, metalness: 0.85, roughness: 0.24, ...sharedClip });
+      for (let i = 0; i < 8; i++) {
+        const len = i % 2 === 0 ? 4.3 : 2.8;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.42, len, 4), i === 0 ? needleRedMat : needleGoldMat);
+        tip.rotation.z = Math.PI / 2;
+        tip.position.x = len * 0.5;
+        const arm = new THREE.Group();
+        arm.rotation.y = (i / 8) * Math.PI * 2;
+        arm.add(tip);
+        starNeedle.add(arm);
+      }
+      starNeedle.position.y = 0.26;
+      compass.add(starNeedle);
+      group.add(compass);
+
+      // 7) 四艘微缩立体帆船在海上航行（呼应参考图1）
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x6b3c1c, roughness: 0.72, ...sharedClip });
+      const sailMat = new THREE.MeshStandardMaterial({ color: 0xfef4dc, roughness: 0.78, side: THREE.DoubleSide, ...sharedClip });
+      const ships = [];
+      const shipLoops = [
+        { cx: -32, cz: 17, rx: 10, rz: 4.5, speed: 0.22, phase: 0.2 },
+        { cx: 11, cz: 17, rx: 11, rz: 4.8, speed: -0.19, phase: 2.1 },
+        { cx: 34, cz: -14, rx: 10, rz: 5.5, speed: 0.17, phase: 4.0 },
+        { cx: -10, cz: -11, rx: 12, rz: 4.2, speed: -0.21, phase: 1.4 }
+      ];
+      for (const sl of shipLoops) {
+        const ship = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.48, 0.72), hullMat);
+        hull.position.y = 0.22;
+        const bow = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.75, 4), hullMat);
+        bow.rotation.z = -Math.PI / 2;
+        bow.rotation.x = Math.PI / 4;
+        bow.position.set(1.1, 0.28, 0);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.85, 6), hullMat);
+        mast.position.set(0.05, 1.15, 0);
+        const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.15), sailMat);
+        sail.rotation.y = Math.PI / 2;
+        sail.position.set(0.18, 1.25, 0);
+        const wake = new THREE.Mesh(
+          new THREE.RingGeometry(0.45, 0.85, 12),
+          new THREE.MeshBasicMaterial({ color: 0xdcfaff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, ...sharedClip })
+        );
+        wake.rotation.x = -Math.PI / 2;
+        wake.position.set(-0.9, 0.12, 0);
+        wake.scale.set(1.7, 0.85, 1);
+        ship.add(hull, bow, mast, sail, wake);
+        group.add(ship);
+        ships.push({ mesh: ship, ...sl });
+      }
+
+      // 8) 北方高空天穹星轨弧线与星尘（烘托火星、天宫、梵高与水晶浮空层）
+      const arcGroup = new THREE.Group();
+      const arcMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8, transparent: true, opacity: 0.26 });
+      for (const [rx, ry, rz, rotY] of [[44, 15, -18, 0.15], [38, 18, -14, -0.28]]) {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(rx, 0.08, 6, 72, Math.PI), arcMat);
+        arc.position.set(-6, 0, rz);
+        arc.rotation.y = rotY;
+        arc.scale.y = ry / rx;
+        arcGroup.add(arc);
+      }
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = [];
+      for (let i = 0; i < 220; i++) {
+        starPos.push((rng() - 0.5) * 145, 11 + rng() * 20, -45 + rng() * 75);
+      }
+      starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+      const stars = new THREE.Points(
+        starGeo,
+        new THREE.PointsMaterial({ color: 0xfff0c4, size: 0.42, transparent: true, opacity: 0.72 })
+      );
+      arcGroup.add(stars);
+      group.add(arcGroup);
+
+      // 9) 漂浮卷轴边缘祥云
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff8ef, roughness: 0.9 });
+      const cloudSpots = [
+        [-62, 7.5, -36, 1.3], [-48, 9.0, -42, 1.0], [56, 8.2, -37, 1.35], [64, 7.2, -20, 1.0],
+        [63, 8.5, 22, 1.15], [-63, 8.0, -4, 1.0]
+      ];
+      const clouds = [];
+      cloudSpots.forEach(([cx, cy, cz, sc], idx) => {
+        const cl = new THREE.Group();
+        cl.position.set(cx, cy, cz);
+        cl.scale.setScalar(sc);
+        [[-1.6, 0, 0, 1.5], [0, 0.65, 0.3, 2.0], [1.7, 0.1, -0.2, 1.45], [0.4, -0.2, -1.1, 1.3]].forEach(([px, py, pz, r]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudMat);
+          puff.position.set(px, py, pz);
+          puff.scale.y = 0.68;
+          cl.add(puff);
+        });
+        group.add(cl);
+        clouds.push({ mesh: cl, baseX: cx, baseY: cy, phase: idx * 1.3 });
+      });
+
+      return {
+        group,
+        applyUnfurl(revealedHalfW, progress) {
+          leftR.roller.position.x = -revealedHalfW;
+          rightR.roller.position.x = revealedHalfW;
+          const paperThicknessScale = 1.36 - 0.36 * progress;
+          const rollerCenterY = 0.12 + 2.35 * paperThicknessScale;
+          leftR.roller.position.y = rollerCenterY;
+          rightR.roller.position.y = rollerCenterY;
+
+          const rollAngle = (revealedHalfW - SCROLL_SPEC.startHalfW) / 2.2;
+          leftR.spinGroup.rotation.z = rollAngle;
+          rightR.spinGroup.rotation.z = -rollAngle;
+          leftR.paperRoll.scale.set(paperThicknessScale, 1, paperThicknessScale);
+          rightR.paperRoll.scale.set(paperThicknessScale, 1, paperThicknessScale);
+          leftR.curlMesh.scale.set(paperThicknessScale, 1, paperThicknessScale);
+          rightR.curlMesh.scale.set(paperThicknessScale, 1, paperThicknessScale);
+          arcGroup.visible = progress > 0.45;
+          arcGroup.scale.setScalar(Math.min(1, Math.max(0.01, (progress - 0.45) / 0.55)));
+        },
+        update(elapsed) {
+          starNeedle.rotation.y = Math.sin(elapsed * 0.6) * 0.08;
+          clouds.forEach(c => {
+            c.mesh.position.x = c.baseX + Math.sin(elapsed * 0.25 + c.phase) * 0.85;
+            c.mesh.position.y = c.baseY + Math.cos(elapsed * 0.4 + c.phase) * 0.25;
+          });
+          ships.forEach(s => {
+            const t = elapsed * s.speed + s.phase;
+            const x = s.cx + Math.cos(t) * s.rx;
+            const z = s.cz + Math.sin(t) * s.rz;
+            const dx = -Math.sin(t) * s.rx * s.speed;
+            const dz = Math.cos(t) * s.rz * s.speed;
+            s.mesh.position.set(x, 0.1 + Math.sin(elapsed * 2.2 + s.phase) * 0.04, z);
+            s.mesh.rotation.y = Math.atan2(-dz, dx);
+          });
+        }
+      };
+    }
+
+    /* ========================================================================
+       4. 组件 2：平面地图之外的垂直水下与地心秘境 (SubSurfaceStrataComponent)
+       悬吊在海图下方 y = -3 ~ -13，展示未来水下与地下世界的可扩展空间架构
+       ======================================================================== */
+    function createSubSurfaceStrataComponent() {
+      const group = new THREE.Group();
+      group.name = 'SubSurfaceStrataComponent';
+      const hitTargets = [];
+      const banners = [];
+
+      // A) 深海海沟 (15, -7.5, 16)
+      const abConfig = FUTURE_ANCHORS[0];
+      const abGroup = new THREE.Group();
+      abGroup.position.set(abConfig.x, 0, abConfig.z);
+
+      const abSurfaceRim = new THREE.Mesh(
+        new THREE.TorusGeometry(6.8, 0.14, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0x52f2ea, transparent: true, opacity: 0.55 })
+      );
+      abSurfaceRim.rotation.x = Math.PI / 2;
+      abSurfaceRim.position.y = 0.14;
+      abGroup.add(abSurfaceRim);
+
+      // 垂下透明蓝色水柱光束
+      const waterBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.6, 4.2, 8.2, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x2cd8e2, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false })
+      );
+      waterBeam.position.y = -4.2;
+      abGroup.add(waterBeam);
+
+      const abPlatform = new THREE.Group();
+      abPlatform.position.y = abConfig.y;
+      const sandFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.4, 5.2, 0.8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x164a5c, roughness: 0.85 })
+      );
+      abPlatform.add(sandFloor);
+
+      // 沉没大理石神庙列柱与拱门
+      const marbleMat = new THREE.MeshStandardMaterial({ color: 0xb6e8ec, roughness: 0.5, emissive: 0x104452, emissiveIntensity: 0.45 });
+      for (const [px, pz, h] of [[-2.6, -1.6, 3.0], [-1.0, -2.2, 3.6], [1.0, -2.2, 3.6], [2.6, -1.6, 2.4]]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, h, 8), marbleMat);
+        col.position.set(px, 0.4 + h * 0.5, pz);
+        abPlatform.add(col);
+      }
+      const archLint = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.38, 0.7), marbleMat);
+      archLint.position.set(0, 4.1, -2.2);
+      abPlatform.add(archLint);
+
+      // 荧光珊瑚与水母光球
+      const coralColors = [0xff7ec8, 0x4ef5e2, 0x76b8ff];
+      for (let i = 0; i < 6; i++) {
+        const cMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 1.3, 6),
+          new THREE.MeshStandardMaterial({
+            color: coralColors[i % 3],
+            emissive: coralColors[i % 3],
+            emissiveIntensity: 0.65
+          })
+        );
+        const a = (i / 6) * Math.PI * 2;
+        cMesh.position.set(Math.cos(a) * 3.8, 1.0, Math.sin(a) * 3.2);
+        abPlatform.add(cMesh);
+      }
+
+      const jellies = [];
+      for (let j = 0; j < 4; j++) {
+        const jMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0x7cf8ff, transparent: true, opacity: 0.85 })
+        );
+        jMesh.scale.y = 0.65;
+        abPlatform.add(jMesh);
+        jellies.push({ mesh: jMesh, a0: j * 1.6, r: 2.2 + j * 0.6, y0: 2.2 + j * 0.55 });
+      }
+
+      const abRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.1, 0.14, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0x52f2ea, transparent: true, opacity: 0.82 })
+      );
+      abRing.position.set(0, 2.3, 1.4);
+      abPlatform.add(abRing);
+
+      const abBanner = AtlasTextures.createBannerSprite(abConfig.zh.banner, abConfig.bannerBg, abConfig.bannerBorder);
+      abBanner.sprite.position.set(0, -1.9, 3.4);
+      abBanner.sprite.scale.set(9.2, 2.0, 1);
+      abPlatform.add(abBanner.sprite);
+      banners.push({ cfg: abConfig, banner: abBanner });
+
+      const abHit = new THREE.Mesh(new THREE.SphereGeometry(6.2, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      abHit.position.y = 2.0;
+      abHit.userData = { stopId: 'abyssal', hitType: 'future' };
+      abPlatform.add(abHit);
+      hitTargets.push(abHit);
+
+      abGroup.add(abPlatform);
+      group.add(abGroup);
+
+      // B) 地心晶脉熔岩洞窟 (-18, -8.5, -9)
+      const subConfig = FUTURE_ANCHORS[1];
+      const subGroup = new THREE.Group();
+      subGroup.position.set(subConfig.x, 0, subConfig.z);
+
+      const subSurfaceRim = new THREE.Mesh(
+        new THREE.TorusGeometry(6.5, 0.14, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xd888ff, transparent: true, opacity: 0.55 })
+      );
+      subSurfaceRim.rotation.x = Math.PI / 2;
+      subSurfaceRim.position.y = 0.14;
+      subGroup.add(subSurfaceRim);
+
+      const subPlatform = new THREE.Group();
+      subPlatform.position.y = subConfig.y;
+
+      const basaltFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.6, 4.2, 1.4, 10),
+        new THREE.MeshStandardMaterial({ color: 0x261d2e, roughness: 0.9, flatShading: true })
+      );
+      subPlatform.add(basaltFloor);
+
+      // 倒垂玄武岩钟乳石（直接衔接在大陆底部与地心平台之间）
+      const stalMat = new THREE.MeshStandardMaterial({ color: 0x3b2c44, roughness: 0.88, flatShading: true });
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        const r = k === 0 ? 0 : 3.2;
+        const stal = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.4, 6), stalMat);
+        stal.rotation.x = Math.PI;
+        stal.position.set(Math.cos(a) * r, 5.8, Math.sin(a) * r);
+        subPlatform.add(stal);
+      }
+
+      // 紫晶与琥珀晶簇 + 熔岩脉光圈
+      const geodeMat = new THREE.MeshStandardMaterial({ color: 0xd07aff, emissive: 0x8628d8, emissiveIntensity: 0.9, roughness: 0.25 });
+      const magmaMat = new THREE.MeshBasicMaterial({ color: 0xff7838 });
+      for (let g = 0; g < 8; g++) {
+        const a = (g / 8) * Math.PI * 2;
+        const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.65 + (g % 2) * 0.28, 0), geodeMat);
+        cr.scale.y = 2.1;
+        cr.position.set(Math.cos(a) * 3.4, 1.4, Math.sin(a) * 2.9);
+        cr.rotation.set((g % 3) * 0.25, a, 0.22);
+        subPlatform.add(cr);
+      }
+      const magmaPool = new THREE.Mesh(new THREE.CircleGeometry(2.3, 18), magmaMat);
+      magmaPool.rotation.x = -Math.PI / 2;
+      magmaPool.position.y = 0.74;
+      subPlatform.add(magmaPool);
+
+      const subRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.05, 0.14, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0xe096ff, transparent: true, opacity: 0.85 })
+      );
+      subRing.position.set(0, 2.3, 1.6);
+      subPlatform.add(subRing);
+
+      const subBanner = AtlasTextures.createBannerSprite(subConfig.zh.banner, subConfig.bannerBg, subConfig.bannerBorder);
+      subBanner.sprite.position.set(0, -2.1, 3.4);
+      subBanner.sprite.scale.set(9.2, 2.0, 1);
+      subPlatform.add(subBanner.sprite);
+      banners.push({ cfg: subConfig, banner: subBanner });
+
+      const subHit = new THREE.Mesh(new THREE.SphereGeometry(6.2, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      subHit.position.y = 2.0;
+      subHit.userData = { stopId: 'subterranean', hitType: 'future' };
+      subPlatform.add(subHit);
+      hitTargets.push(subHit);
+
+      subGroup.add(subPlatform);
+      group.add(subGroup);
+
+      return {
+        group,
+        hitTargets,
+        refreshLanguage(lang) {
+          banners.forEach(b => b.banner.redraw(b.cfg[lang].banner));
+        },
+        update(elapsed, progress) {
+          group.visible = progress > 0.35;
+          const sc = Math.min(1, Math.max(0.01, (progress - 0.35) / 0.45));
+          group.scale.setScalar(sc);
+          abRing.rotation.z = elapsed * 0.65;
+          subRing.rotation.z = -elapsed * 0.55;
+          jellies.forEach((j, idx) => {
+            const a = j.a0 + elapsed * 0.45;
+            j.mesh.position.set(Math.cos(a) * j.r, j.y0 + Math.sin(elapsed * 2 + idx) * 0.4, Math.sin(a) * j.r);
+          });
+        }
+      };
+    }
+
+    /* ========================================================================
+       5. 组件 3：十三大奇幻世界立体浮雕岛屿、高空物理基底与细节模型 (WorldIslandsComponent)
+       ======================================================================== */
+    function createWorldIslandsComponent() {
+      const group = new THREE.Group();
+      group.name = 'WorldIslandsComponent';
+
+      const islands = [];
+      const islandHitTargets = [];
+      const portalHitTargets = [];
+      const portals = [];
+      const animators = [];
+
+      // 使用种子谐波构造有机的不规则微缩陆地/岛屿轮廓
+      function makeOrganicIslandGeo(radius, height, seed, radialSteps = 28) {
+        const rng = createRng(seed);
+        const a2 = rng() * Math.PI * 2;
+        const a3 = rng() * Math.PI * 2;
+        const a5 = rng() * Math.PI * 2;
+        const shape = new THREE.Shape();
+        for (let i = 0; i <= radialSteps; i++) {
+          const t = (i / radialSteps) * Math.PI * 2;
+          const wobble = 1 + 0.11 * Math.sin(2 * t + a2) + 0.08 * Math.cos(3 * t + a3) + 0.05 * Math.sin(5 * t + a5);
+          const r = radius * wobble;
+          const x = Math.cos(t) * r;
+          const y = Math.sin(t) * r;
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: height,
+          bevelEnabled: true,
+          bevelSegments: 2,
+          steps: 1,
+          bevelSize: 0.25,
+          bevelThickness: 0.2
+        });
+        geo.rotateX(-Math.PI / 2);
+        return geo;
+      }
+
+      function buildSculptedIslandBase(stop, biomeTopColor, shoreColor = 0xe8d5a8, topH = 0.72) {
+        const root = new THREE.Group();
+        root.position.set(stop.x, 0, stop.z);
+
+        const realmGroup = new THREE.Group();
+        realmGroup.position.y = stop.altitude;
+        root.add(realmGroup);
+
+        const seed = stop.id.split('').reduce((a, c) => a * 33 + c.charCodeAt(0), 17);
+        let foam = null;
+        let topSurfaceY = 0;
+
+        if (stop.altitude === 0) {
+          // 海平面世界：白浪环 + 有机金沙滩 + 岩壁崖基 + 生态顶层
+          foam = new THREE.Mesh(
+            new THREE.RingGeometry(stop.radius * 0.94, stop.radius * 1.15, 36),
+            new THREE.MeshBasicMaterial({ color: 0xdffbff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+          );
+          foam.rotation.x = -Math.PI / 2;
+          foam.position.y = 0.14;
+          realmGroup.add(foam);
+
+          const shore = new THREE.Mesh(
+            makeOrganicIslandGeo(stop.radius * 0.9, 0.38, seed),
+            new THREE.MeshStandardMaterial({ color: shoreColor, roughness: 0.86 })
+          );
+          shore.position.y = 0.06;
+          shore.receiveShadow = true;
+          shore.castShadow = true;
+          realmGroup.add(shore);
+
+          const turf = new THREE.Mesh(
+            makeOrganicIslandGeo(stop.radius * 0.78, topH, seed + 5),
+            new THREE.MeshStandardMaterial({ color: biomeTopColor, roughness: 0.82 })
+          );
+          turf.position.y = 0.44;
+          turf.receiveShadow = true;
+          turf.castShadow = true;
+          realmGroup.add(turf);
+
+          topSurfaceY = 0.44 + topH + 0.18;
+        } else {
+          // 高空/悬浮世界：海图上的金色投影罗盘阵 + 垂直灵光柱 + 特制浮空地基
+          const sealGroup = new THREE.Group();
+          const sealRingA = new THREE.Mesh(
+            new THREE.RingGeometry(stop.radius * 0.68, stop.radius * 0.78, 36),
+            new THREE.MeshBasicMaterial({ color: stop.accent, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
+          );
+          sealRingA.rotation.x = -Math.PI / 2;
+          sealRingA.position.y = 0.16;
+          const sealRingB = new THREE.Mesh(
+            new THREE.RingGeometry(stop.radius * 0.35, stop.radius * 0.42, 24),
+            new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+          );
+          sealRingB.rotation.x = -Math.PI / 2;
+          sealRingB.position.y = 0.17;
+
+          const tetherBeam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 1.85, stop.altitude, 16, 1, true),
+            new THREE.MeshBasicMaterial({
+              color: stop.accent,
+              transparent: true,
+              opacity: 0.13,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          tetherBeam.position.y = stop.altitude * 0.5;
+          sealGroup.add(sealRingA, sealRingB, tetherBeam);
+          root.add(sealGroup);
+
+          // 不同高空物理属性底盘
+          if (stop.id === 'celestial') {
+            // 天宫：叠层金边祥云海 + 倒锥白玉浮山
+            const underCone = new THREE.Mesh(
+              new THREE.ConeGeometry(stop.radius * 0.72, 4.4, 10),
+              new THREE.MeshStandardMaterial({ color: 0xc8d8e8, roughness: 0.65, flatShading: true })
+            );
+            underCone.rotation.x = Math.PI;
+            underCone.position.y = -2.1;
+            realmGroup.add(underCone);
+
+            const cloudRingMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.85 });
+            for (let c = 0; c < 10; c++) {
+              const a = (c / 10) * Math.PI * 2;
+              const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (c % 2) * 0.45, 10, 8), cloudRingMat);
+              puff.scale.y = 0.55;
+              puff.position.set(Math.cos(a) * stop.radius * 0.72, 0.0, Math.sin(a) * stop.radius * 0.72);
+              realmGroup.add(puff);
+            }
+            const deck = new THREE.Mesh(
+              new THREE.CylinderGeometry(stop.radius * 0.8, stop.radius * 0.65, 0.75, 18),
+              new THREE.MeshStandardMaterial({ color: biomeTopColor, roughness: 0.5 })
+            );
+            deck.position.y = 0.38;
+            deck.receiveShadow = true;
+            deck.castShadow = true;
+            realmGroup.add(deck);
+            topSurfaceY = 0.76;
+          } else if (stop.id === 'mars') {
+            // 火星：赤铁行星浮空半球壳 + 旋转黄铜浑天轨道环
+            const planetUnder = new THREE.Mesh(
+              new THREE.SphereGeometry(stop.radius * 0.84, 18, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+              new THREE.MeshStandardMaterial({ color: 0x8e3a24, roughness: 0.9, flatShading: true })
+            );
+            planetUnder.position.y = 0.2;
+            planetUnder.castShadow = true;
+            realmGroup.add(planetUnder);
+
+            const marsDisc = new THREE.Mesh(
+              new THREE.CylinderGeometry(stop.radius * 0.85, stop.radius * 0.84, 0.45, 22),
+              new THREE.MeshStandardMaterial({ color: biomeTopColor, roughness: 0.88 })
+            );
+            marsDisc.position.y = 0.25;
+            marsDisc.receiveShadow = true;
+            realmGroup.add(marsDisc);
+
+            const brassOrbitA = new THREE.Mesh(
+              new THREE.TorusGeometry(stop.radius * 1.15, 0.18, 8, 44),
+              new THREE.MeshStandardMaterial({ color: 0xf0be5c, metalness: 0.85, roughness: 0.25 })
+            );
+            brassOrbitA.rotation.x = Math.PI * 0.42;
+            brassOrbitA.rotation.y = 0.25;
+            realmGroup.add(brassOrbitA);
+
+            const brassOrbitB = new THREE.Mesh(
+              new THREE.TorusGeometry(stop.radius * 1.05, 0.11, 8, 40),
+              new THREE.MeshStandardMaterial({ color: 0xff8a5c, emissive: 0x8a2814, emissiveIntensity: 0.45 })
+            );
+            brassOrbitB.rotation.x = Math.PI * 0.55;
+            brassOrbitB.rotation.z = 0.3;
+            realmGroup.add(brassOrbitB);
+
+            animators.push((t) => {
+              brassOrbitA.rotation.z = t * 0.28;
+              brassOrbitB.rotation.z = -t * 0.4;
+            });
+            topSurfaceY = 0.48;
+          } else if (stop.id === 'vangogh') {
+            // 梵高：深蓝金星云浮空摇篮 + 油画笔触底层
+            const cloudBowl = new THREE.Mesh(
+              new THREE.ConeGeometry(stop.radius * 0.78, 3.2, 14),
+              new THREE.MeshStandardMaterial({ color: 0x162b5c, roughness: 0.75, flatShading: true })
+            );
+            cloudBowl.rotation.x = Math.PI;
+            cloudBowl.position.y = -1.5;
+            realmGroup.add(cloudBowl);
+
+            const swirlUnder = new THREE.Mesh(
+              new THREE.TorusGeometry(stop.radius * 0.88, 0.22, 8, 36),
+              new THREE.MeshBasicMaterial({ color: 0xffd654, transparent: true, opacity: 0.62 })
+            );
+            swirlUnder.rotation.x = Math.PI / 2;
+            swirlUnder.position.y = -0.25;
+            realmGroup.add(swirlUnder);
+
+            const turf = new THREE.Mesh(
+              makeOrganicIslandGeo(stop.radius * 0.82, topH, seed),
+              new THREE.MeshStandardMaterial({ color: biomeTopColor, roughness: 0.8 })
+            );
+            turf.position.y = 0.1;
+            turf.receiveShadow = true;
+            turf.castShadow = true;
+            realmGroup.add(turf);
+            topSurfaceY = 0.1 + topH + 0.18;
+          } else {
+            // 七彩水晶：多面体晶簇悬浮底锥
+            const crystalBottom = new THREE.Mesh(
+              new THREE.ConeGeometry(stop.radius * 0.72, 3.6, 7),
+              new THREE.MeshStandardMaterial({
+                color: 0x7fd8ff,
+                emissive: 0x2c4c96,
+                emissiveIntensity: 0.45,
+                roughness: 0.22,
+                flatShading: true
+              })
+            );
+            crystalBottom.rotation.x = Math.PI;
+            crystalBottom.position.y = -1.75;
+            realmGroup.add(crystalBottom);
+
+            const turf = new THREE.Mesh(
+              makeOrganicIslandGeo(stop.radius * 0.82, topH, seed),
+              new THREE.MeshStandardMaterial({ color: biomeTopColor, roughness: 0.45 })
+            );
+            turf.position.y = 0.1;
+            turf.receiveShadow = true;
+            turf.castShadow = true;
+            realmGroup.add(turf);
+            topSurfaceY = 0.1 + topH + 0.18;
+          }
+        }
+
+        // 微光选中环
+        const selectRing = new THREE.Mesh(
+          new THREE.TorusGeometry(stop.radius * 1.04, 0.13, 8, 38),
+          new THREE.MeshBasicMaterial({ color: stop.accent, transparent: true, opacity: 0.56 })
+        );
+        selectRing.rotation.x = Math.PI / 2;
+        selectRing.position.y = 0.24;
+        realmGroup.add(selectRing);
+
+        // 在每座岛屿/浮空域前沿安装专属可点击「时空隧道」
+        const portal = createTimeTunnel({
+          stopId: stop.id,
+          scale: 0.48,
+          yaw: stop.portalYaw || 0,
+          colors: stop.portalColors
+        });
+        const [px, pyOff, pz] = stop.portalOffset;
+        portal.group.position.set(px, topSurfaceY + pyOff, pz);
+        realmGroup.add(portal.group);
+        portals.push({ stopId: stop.id, portal });
+        portalHitTargets.push(portal.hitTarget);
+
+        // 悬浮古图卷轴铭牌（含左侧烫金印章序号）
+        const banner = AtlasTextures.createBannerSprite(stop.zh.banner, stop.bannerBg, stop.bannerBorder, stop.order);
+        banner.sprite.position.set(0, 7.6, 0);
+        realmGroup.add(banner.sprite);
+
+        // 岛屿整体点击碰撞体（用于放大鉴赏；二次点击进入）
+        const hit = new THREE.Mesh(
+          new THREE.CylinderGeometry(stop.radius * 0.98, stop.radius * 0.98, 8.8, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hit.position.y = 4.2;
+        hit.userData = { stopId: stop.id, hitType: 'island' };
+        realmGroup.add(hit);
+        islandHitTargets.push(hit);
+
+        return { root, realmGroup, foam, selectRing, banner, portal, topSurfaceY };
+      }
+
+      // 构建十三大微缩景观模型
+      WORLD_STOPS.forEach((stop, idx) => {
+        let built;
+        if (stop.id === 'hongyadong') {
+          built = buildSculptedIslandBase(stop, 0x5c6858, 0xd8c39b, 0.72);
+          const y0 = built.topSurfaceY;
+          const cliff = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.3, 3.3), new THREE.MeshStandardMaterial({ color: 0x4d4542, roughness: 0.9 }));
+          cliff.position.set(0.3, y0 + 2.0, -1.6);
+          cliff.castShadow = true;
+          built.realmGroup.add(cliff);
+
+          const roofMat = new THREE.MeshStandardMaterial({ color: 0x2a222a, roughness: 0.65 });
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0x94291e, roughness: 0.55 });
+          const winMat = new THREE.MeshBasicMaterial({ color: 0xffca68 });
+          for (let tier = 0; tier < 5; tier++) {
+            const w = 5.4 - tier * 0.65;
+            const ty = y0 + 0.55 + tier * 0.92;
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, 0.75, 2.0), wallMat);
+            body.position.set(0.3, ty, 0.25 - tier * 0.24);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.7, 0.58, 4), roofMat);
+            roof.rotation.y = Math.PI / 4;
+            roof.position.set(0.3, ty + 0.6, 0.25 - tier * 0.24);
+            const glow = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.22, 2.06), winMat);
+            glow.position.copy(body.position);
+            built.realmGroup.add(body, roof, glow);
+          }
+
+          // 山崖银瀑
+          const fall = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.65, 3.6),
+            new THREE.MeshBasicMaterial({ color: 0xcbf8ff, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
+          );
+          fall.position.set(-2.5, y0 + 1.8, -0.1);
+          built.realmGroup.add(fall);
+
+          // 千厮门红色斜拉桥 + 游船
+          const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc83e2b, roughness: 0.55 });
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.22, 0.95), bridgeMat);
+          deck.position.set(0.8, y0 + 0.55, 2.5);
+          const pylon = new THREE.Mesh(new THREE.ConeGeometry(0.32, 3.2, 4), bridgeMat);
+          pylon.position.set(0.8, y0 + 2.0, 2.5);
+          built.realmGroup.add(deck, pylon);
+        } else if (stop.id === 'chocolate') {
+          built = buildSculptedIslandBase(stop, 0x5c331d, 0xe8be88, 0.72);
+          const y0 = built.topSurfaceY;
+          const darkChoc = new THREE.MeshStandardMaterial({ color: 0x3b1e10, roughness: 0.42 });
+          const caramelMat = new THREE.MeshStandardMaterial({ color: 0xd9873c, roughness: 0.22, metalness: 0.1 });
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, metalness: 0.8, roughness: 0.25 });
+
+          const mtn = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.4, 7), darkChoc);
+          mtn.position.set(-1.3, y0 + 2.1, -1.1);
+          const river = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.3, 0.18, 12), caramelMat);
+          river.scale.set(1.85, 1, 0.85);
+          river.position.set(0.8, y0 + 0.1, 1.6);
+          built.realmGroup.add(mtn, river);
+
+          for (const [tx, tz, h] of [[1.7, -0.9, 3.4], [0.4, -2.0, 2.5]]) {
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.76, h, 10), darkChoc);
+            tower.position.set(tx, y0 + h * 0.5, tz);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.86, 1.25, 10), goldMat);
+            cone.position.set(tx, y0 + h + 0.55, tz);
+            built.realmGroup.add(tower, cone);
+          }
+
+          for (const [cx, cz] of [[-2.5, 1.2], [2.7, 1.3]]) {
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.9, 6), darkChoc);
+            stem.position.set(cx, y0 + 0.45, cz);
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.66, 10, 8), caramelMat);
+            ball.position.set(cx, y0 + 1.18, cz);
+            built.realmGroup.add(stem, ball);
+          }
+        } else if (stop.id === 'candyclay') {
+          built = buildSculptedIslandBase(stop, 0xfadce8, 0xfff2d6, 0.72);
+          const y0 = built.topSurfaceY;
+          const colors = [0xffa6cd, 0xfff09e, 0xa8efd4, 0xaedfff, 0xd8c0ff];
+          for (let i = 0; i < 3; i++) {
+            const r = 1.75 - i * 0.4;
+            const tier = new THREE.Mesh(
+              new THREE.CylinderGeometry(r, r * 1.04, 0.9, 16),
+              new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.7 })
+            );
+            tier.position.set(-1.3, y0 + 0.45 + i * 0.9, -0.8);
+            built.realmGroup.add(tier);
+          }
+          const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff4668, roughness: 0.35 }));
+          cherry.position.set(-1.3, y0 + 3.3, -0.8);
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(0.82, 3.2, 12), new THREE.MeshStandardMaterial({ color: 0xb6e6ff, roughness: 0.6 }));
+          spire.position.set(2.0, y0 + 1.55, -1.6);
+          built.realmGroup.add(cherry, spire);
+
+          const wheel = new THREE.Group();
+          wheel.position.set(-0.2, y0 + 2.2, 1.7);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 8, 22), new THREE.MeshStandardMaterial({ color: 0xffb3d6, roughness: 0.45 }));
+          wheel.add(rim);
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            const cab = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6), new THREE.MeshStandardMaterial({ color: colors[k % colors.length] }));
+            cab.position.set(Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0);
+            wheel.add(cab);
+          }
+          built.realmGroup.add(wheel);
+          animators.push((t) => { wheel.rotation.z = t * 0.72; });
+        } else if (stop.id === 'ghibli') {
+          built = buildSculptedIslandBase(stop, 0x67b85c, 0xead49e, 0.74);
+          const y0 = built.topSurfaceY;
+          const redMat = new THREE.MeshStandardMaterial({ color: 0xd95645, roughness: 0.6 });
+          const blueMat = new THREE.MeshStandardMaterial({ color: 0x3b86c8, roughness: 0.6 });
+          const creamMat = new THREE.MeshStandardMaterial({ color: 0xf7eed8, roughness: 0.78 });
+
+          const rotors = [];
+          for (const [wx, wz, roofM] of [[-1.6, -1.1, blueMat], [1.9, -0.2, redMat]]) {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.85, 2.6, 10), creamMat);
+            body.position.set(wx, y0 + 1.3, wz);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(0.84, 1.05, 10), roofM);
+            cap.position.set(wx, y0 + 3.05, wz);
+            const rotor = new THREE.Group();
+            rotor.position.set(wx, y0 + 2.2, wz + 0.75);
+            for (let b = 0; b < 4; b++) {
+              const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.35, 0.06), creamMat);
+              blade.position.y = 0.68;
+              const arm = new THREE.Group();
+              arm.rotation.z = (b / 4) * Math.PI * 2;
+              arm.add(blade);
+              rotor.add(arm);
+            }
+            built.realmGroup.add(body, cap, rotor);
+            rotors.push(rotor);
+          }
+          const balloon = new THREE.Group();
+          balloon.position.set(0.3, y0 + 4.3, -1.8);
+          const bag = new THREE.Mesh(new THREE.SphereGeometry(0.82, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffa654, roughness: 0.5 }));
+          bag.scale.y = 1.25;
+          const basket = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.26, 0.35), creamMat);
+          basket.position.y = -1.3;
+          balloon.add(bag, basket);
+          built.realmGroup.add(balloon);
+
+          animators.push((t) => {
+            rotors.forEach((r, ri) => { r.rotation.z = t * (ri === 0 ? 1.45 : -1.25); });
+            balloon.position.y = y0 + 4.3 + Math.sin(t * 1.4) * 0.42;
+          });
+        } else if (stop.id === 'taohuagu') {
+          built = buildSculptedIslandBase(stop, 0x62a868, 0xe8d4a2, 0.74);
+          const y0 = built.topSurfaceY;
+          const jadeRock = new THREE.MeshStandardMaterial({ color: 0x4b876a, roughness: 0.85 });
+          const pinkMat = new THREE.MeshStandardMaterial({ color: 0xffa4c8, roughness: 0.65 });
+          const redEave = new THREE.MeshStandardMaterial({ color: 0xc23832, roughness: 0.55 });
+
+          const peak = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 2.1, 4.3, 10), jadeRock);
+          peak.position.set(-1.5, y0 + 2.05, -1.3);
+          const falls = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.65, 3.4),
+            new THREE.MeshBasicMaterial({ color: 0xcff8ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+          );
+          falls.position.set(-1.5, y0 + 1.7, 0.35);
+          built.realmGroup.add(peak, falls);
+
+          for (let t = 0; t < 4; t++) {
+            const w = 1.9 - t * 0.35;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(w, 0.65, 6), redEave);
+            roof.position.set(1.4, y0 + 0.95 + t * 0.82, -0.3);
+            built.realmGroup.add(roof);
+          }
+          for (const [px, pz] of [[-2.5, 1.5], [0.2, 2.2], [2.8, -1.5], [2.7, 1.8]]) {
+            const pTree = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), pinkMat);
+            pTree.position.set(px, y0 + 0.82, pz);
+            built.realmGroup.add(pTree);
+          }
+        } else if (stop.id === 'celestial') {
+          built = buildSculptedIslandBase(stop, 0xeaf2fc, 0xfff8e6, 0.76);
+          const y0 = built.topSurfaceY;
+          const jadeMat = new THREE.MeshStandardMaterial({ color: 0xf4f6ff, roughness: 0.32 });
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcf54, metalness: 0.85, roughness: 0.22, emissive: 0x5c3b08, emissiveIntensity: 0.4 });
+
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(3.1, 5.6, 10), jadeMat);
+          peak.position.set(0, y0 + 2.7, -1.4);
+          peak.castShadow = true;
+          built.realmGroup.add(peak);
+
+          const hallBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.5, 2.2), jadeMat);
+          hallBody.position.set(0, y0 + 0.75, 1.0);
+          const hallRoof = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.25, 4), goldMat);
+          hallRoof.rotation.y = Math.PI / 4;
+          hallRoof.position.set(0, y0 + 2.0, 1.0);
+          const buddha = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), goldMat);
+          buddha.position.set(-2.3, y0 + 1.4, 0.2);
+          built.realmGroup.add(hallBody, hallRoof, buddha);
+
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(2.2, 0.1, 8, 30),
+            new THREE.MeshBasicMaterial({ color: 0xffe48e, transparent: true, opacity: 0.88 })
+          );
+          halo.position.set(0, y0 + 3.8, -0.7);
+          built.realmGroup.add(halo);
+
+          // 御剑流光环绕
+          const swordA = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.1, 5), new THREE.MeshBasicMaterial({ color: 0x8ef2ff }));
+          swordA.rotation.x = Math.PI / 2;
+          built.realmGroup.add(swordA);
+          animators.push((t) => {
+            halo.rotation.z = t * 0.55;
+            swordA.position.set(Math.cos(t * 1.4) * 3.8, y0 + 3.4 + Math.sin(t * 2) * 0.4, Math.sin(t * 1.4) * 3.8);
+            swordA.rotation.y = -t * 1.4;
+          });
+        } else if (stop.id === 'qingming') {
+          built = buildSculptedIslandBase(stop, 0x9eb886, 0xe2d2a8, 0.72);
+          const y0 = built.topSurfaceY;
+          const inkRoof = new THREE.MeshStandardMaterial({ color: 0x4b4e54, roughness: 0.75 });
+          const timberMat = new THREE.MeshStandardMaterial({ color: 0x8e5630, roughness: 0.72 });
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0xebe0c6, roughness: 0.82 });
+
+          const canal = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.12, 1.5), new THREE.MeshStandardMaterial({ color: 0x5ca8b0, roughness: 0.25 }));
+          canal.rotation.y = 0.25;
+          canal.position.set(0.3, y0 + 0.06, 0.5);
+          const bridge = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 8, 16, Math.PI), timberMat);
+          bridge.position.set(0.3, y0 + 0.05, 0.5);
+          bridge.rotation.y = 0.25;
+          built.realmGroup.add(canal, bridge);
+
+          for (const [bx, bz, w, h] of [[-1.6, -1.6, 2.0, 1.5], [1.9, -1.7, 1.9, 1.8]]) {
+            const bBody = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.5), wallMat);
+            bBody.position.set(bx, y0 + h * 0.5, bz);
+            const bRoof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.76, 0.85, 4), inkRoof);
+            bRoof.rotation.y = Math.PI / 4;
+            bRoof.position.set(bx, y0 + h + 0.4, bz);
+            built.realmGroup.add(bBody, bRoof);
+          }
+          const boat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.24, 0.42), timberMat);
+          boat.position.set(-1.5, y0 + 0.2, 0.9);
+          built.realmGroup.add(boat);
+          animators.push((t) => {
+            boat.position.x = 0.3 + Math.sin(t * 0.9) * 1.9;
+            boat.position.z = 0.5 - (boat.position.x - 0.3) * 0.25;
+          });
+        } else if (stop.id === 'cyberpunk') {
+          // 08 东方赛博世界：五重霓虹宝塔 + 紫禁殿 + 磁悬浮环形轨道与动车 + 浮空梭艇
+          built = buildSculptedIslandBase(stop, 0x1b233d, 0x3b486b, 0.78);
+          const y0 = built.topSurfaceY;
+          const darkSteel = new THREE.MeshStandardMaterial({ color: 0x202945, metalness: 0.65, roughness: 0.35 });
+          const cyanNeon = new THREE.MeshBasicMaterial({ color: 0x42f2ff });
+          const pinkNeon = new THREE.MeshBasicMaterial({ color: 0xff4ec8 });
+          const goldTrim = new THREE.MeshStandardMaterial({ color: 0xffd268, metalness: 0.75, roughness: 0.3 });
+
+          // 五重霓虹赛博宝塔
+          for (let tier = 0; tier < 5; tier++) {
+            const r = 1.65 - tier * 0.22;
+            const ty = y0 + 0.55 + tier * 0.9;
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.88, 0.62, 8), darkSteel);
+            body.position.set(0.6, ty, -1.2);
+            const eave = new THREE.Mesh(new THREE.ConeGeometry(r * 1.15, 0.42, 8), tier % 2 === 0 ? darkSteel : goldTrim);
+            eave.position.set(0.6, ty + 0.45, -1.2);
+            const neonRing = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.045, 6, 20), tier % 2 === 0 ? cyanNeon : pinkNeon);
+            neonRing.rotation.x = Math.PI / 2;
+            neonRing.position.set(0.6, ty + 0.32, -1.2);
+            built.realmGroup.add(body, eave, neonRing);
+          }
+
+          // 天枢紫禁殿侧殿
+          const hall = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.25, 1.7), darkSteel);
+          hall.position.set(2.3, y0 + 0.65, 1.1);
+          const hallRoof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.85, 4), goldTrim);
+          hallRoof.rotation.y = Math.PI / 4;
+          hallRoof.position.set(2.3, y0 + 1.65, 1.1);
+          built.realmGroup.add(hall, hallRoof);
+
+          // 磁悬浮高架环轨 + 高速列车
+          const track = new THREE.Mesh(new THREE.TorusGeometry(3.65, 0.14, 6, 36), darkSteel);
+          track.rotation.x = Math.PI / 2;
+          track.position.y = y0 + 1.45;
+          built.realmGroup.add(track);
+
+          const train = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.28, 0.32), cyanNeon);
+          const shuttle = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.72, 5), pinkNeon);
+          shuttle.rotation.x = Math.PI / 2;
+          built.realmGroup.add(train, shuttle);
+
+          animators.push((t) => {
+            const ta = t * 1.45;
+            train.position.set(Math.cos(ta) * 3.65, y0 + 1.62, Math.sin(ta) * 3.65);
+            train.rotation.y = -ta + Math.PI / 2;
+            const sa = -t * 1.05;
+            shuttle.position.set(Math.cos(sa) * 2.7, y0 + 3.8 + Math.sin(t * 2.2) * 0.25, Math.sin(sa) * 2.7);
+            shuttle.rotation.y = -sa;
+          });
+        } else if (stop.id === 'dragon') {
+          // 09 驯龙大师世界：布雷肯城堡 + 翡翠龙洞 + 七龙金字塔 + 极北冰塔 + 双展翼飞龙
+          built = buildSculptedIslandBase(stop, 0x4b7846, 0x9b8b72, 0.76);
+          const y0 = built.topSurfaceY;
+          const stoneM = new THREE.MeshStandardMaterial({ color: 0x868a94, roughness: 0.82 });
+          const blueRoof = new THREE.MeshStandardMaterial({ color: 0x3866a8, roughness: 0.55 });
+          const iceMat = new THREE.MeshStandardMaterial({ color: 0x9ae4ff, roughness: 0.25 });
+          const pyrMat = new THREE.MeshStandardMaterial({ color: 0xc29e62, roughness: 0.75 });
+
+          // 布雷肯城堡主堡 + 双塔
+          const keep = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.2, 1.8), stoneM);
+          keep.position.set(-1.3, y0 + 1.1, -1.1);
+          const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.15, 4), blueRoof);
+          keepRoof.rotation.y = Math.PI / 4;
+          keepRoof.position.set(-1.3, y0 + 2.7, -1.1);
+          built.realmGroup.add(keep, keepRoof);
+
+          // 七龙阶梯金字塔
+          for (let s = 0; s < 3; s++) {
+            const step = new THREE.Mesh(new THREE.BoxGeometry(2.1 - s * 0.52, 0.45, 2.1 - s * 0.52), pyrMat);
+            step.position.set(1.8, y0 + 0.25 + s * 0.45, -1.4);
+            built.realmGroup.add(step);
+          }
+
+          // 极北冰堡尖塔 + 翡翠龙石洞光
+          const iceSpire = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.7, 6), iceMat);
+          iceSpire.position.set(-2.9, y0 + 1.35, 1.4);
+          const caveGlow = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4cff8c }));
+          caveGlow.position.set(0.2, y0 + 0.55, 1.4);
+          built.realmGroup.add(iceSpire, caveGlow);
+
+          // 盘旋飞龙模型（翡翠地龙 + 赤焰火龙）
+          function makeMiniDragon(col) {
+            const dg = new THREE.Group();
+            const dMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, emissive: col, emissiveIntensity: 0.22 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.1, 6), dMat);
+            body.rotation.x = Math.PI / 2;
+            const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.45), dMat);
+            wingL.position.set(-0.5, 0.1, 0);
+            const wingR = wingL.clone();
+            wingR.position.x = 0.5;
+            dg.add(body, wingL, wingR);
+            return { dg, wingL, wingR };
+          }
+          const d1 = makeMiniDragon(0x4ee878);
+          const d2 = makeMiniDragon(0xff6442);
+          built.realmGroup.add(d1.dg, d2.dg);
+
+          animators.push((t) => {
+            const a1 = t * 1.15;
+            d1.dg.position.set(Math.cos(a1) * 3.1, y0 + 4.1 + Math.sin(t * 2.4) * 0.35, Math.sin(a1) * 3.1);
+            d1.dg.rotation.y = -a1;
+            const flap1 = Math.sin(t * 8.5) * 0.45;
+            d1.wingL.rotation.z = flap1; d1.wingR.rotation.z = -flap1;
+
+            const a2 = -t * 0.95 + 2.2;
+            d2.dg.position.set(Math.cos(a2) * 2.4, y0 + 4.8 + Math.cos(t * 2.0) * 0.3, Math.sin(a2) * 2.4);
+            d2.dg.rotation.y = -a2 + Math.PI;
+            const flap2 = Math.cos(t * 7.8) * 0.45;
+            d2.wingL.rotation.z = flap2; d2.wingR.rotation.z = -flap2;
+          });
+        } else if (stop.id === 'crystal') {
+          // 10 七彩水晶世界（浮空 +5.5）：虹彩六棱晶尖圣殿 + 悬浮心晶 + 水晶飞龙
+          built = buildSculptedIslandBase(stop, 0xbfeaff, 0xd8f4ff, 0.72);
+          const y0 = built.topSurfaceY;
+          const prismColors = [0x7ce4ff, 0xc88eff, 0xff92d8, 0xffe47c, 0x82ffbe];
+          const spireLayout = [
+            [0, -0.8, 0.85, 4.8, 0], [-1.7, -1.3, 0.62, 3.4, 1], [1.7, -1.2, 0.64, 3.5, 2],
+            [-2.2, 1.0, 0.52, 2.7, 3], [0.8, 1.5, 0.5, 2.5, 4]
+          ];
+          for (const [cx, cz, r, h, ci] of spireLayout) {
+            const cMat = new THREE.MeshStandardMaterial({
+              color: prismColors[ci],
+              emissive: prismColors[ci],
+              emissiveIntensity: 0.32,
+              roughness: 0.15,
+              metalness: 0.18,
+              transparent: true,
+              opacity: 0.88,
+              flatShading: true
+            });
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r, h * 0.75, 6), cMat);
+            col.position.set(cx, y0 + h * 0.37, cz);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, h * 0.4, 6), cMat);
+            tip.position.set(cx, y0 + h * 0.75 + h * 0.2, cz);
+            built.realmGroup.add(col, tip);
+          }
+
+          const heartCrystal = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.68, 0),
+            new THREE.MeshBasicMaterial({ color: 0xfff8ff })
+          );
+          heartCrystal.position.set(0, y0 + 5.6, -0.8);
+          built.realmGroup.add(heartCrystal);
+
+          const cDragon = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.45, 0),
+            new THREE.MeshBasicMaterial({ color: 0x9cf4ff })
+          );
+          cDragon.scale.set(1.8, 0.6, 0.8);
+          built.realmGroup.add(cDragon);
+
+          animators.push((t) => {
+            heartCrystal.rotation.y = t * 1.4;
+            heartCrystal.position.y = y0 + 5.6 + Math.sin(t * 2.2) * 0.25;
+            const a = t * 0.9;
+            cDragon.position.set(Math.cos(a) * 3.4, y0 + 4.3 + Math.sin(t * 2) * 0.3, Math.sin(a) * 3.4);
+            cDragon.rotation.y = -a;
+          });
+        } else if (stop.id === 'mars') {
+          // 11 火星秘境（高空轨道 +19）：五面火星金字塔 + 人脸岩台 + 黑曜石碑 + 探测车 + 飞碟编队
+          built = buildSculptedIslandBase(stop, 0xb85234, 0x9e4026, 0.42);
+          const y0 = built.topSurfaceY;
+          const redSand = new THREE.MeshStandardMaterial({ color: 0xc85c38, roughness: 0.9, flatShading: true });
+          const faceRock = new THREE.MeshStandardMaterial({ color: 0xa64428, roughness: 0.88, flatShading: true });
+          const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x161822, metalness: 0.85, roughness: 0.15 });
+
+          // 五面 Cydonia 金字塔
+          const marsPyr = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.7, 5), redSand);
+          marsPyr.position.set(-1.6, y0 + 1.3, -1.2);
+          marsPyr.castShadow = true;
+          built.realmGroup.add(marsPyr);
+
+          // 火星人脸岩台
+          const mesa = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.8, 1.35, 7), faceRock);
+          mesa.scale.set(1.1, 1, 1.4);
+          mesa.position.set(1.8, y0 + 0.68, -1.4);
+          built.realmGroup.add(mesa);
+
+          // 黑曜石方尖碑
+          const monolith = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.35, 0.2), obsidianMat);
+          monolith.position.set(-2.8, y0 + 1.15, 1.3);
+          built.realmGroup.add(monolith);
+
+          // 微缩 6 轮火星探测车
+          const rover = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.68), new THREE.MeshStandardMaterial({ color: 0xececec, metalness: 0.4 }));
+          rover.position.set(2.4, y0 + 0.35, 1.5);
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 6), obsidianMat);
+          mast.position.set(2.6, y0 + 0.72, 1.5);
+          built.realmGroup.add(rover, mast);
+
+          // 3 架悬停飞碟编队
+          const ufos = [];
+          const saucerMat = new THREE.MeshStandardMaterial({ color: 0xc8d8e8, metalness: 0.8, roughness: 0.2 });
+          const ufoGlowMat = new THREE.MeshBasicMaterial({ color: 0x4cf4ff });
+          for (let u = 0; u < 3; u++) {
+            const ug = new THREE.Group();
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 0.2, 14), saucerMat);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), ufoGlowMat);
+            dome.position.y = 0.14;
+            ug.add(disc, dome);
+            built.realmGroup.add(ug);
+            ufos.push({ mesh: ug, a0: u * 2.1, r: 2.3 + u * 0.7, h: y0 + 3.4 + u * 0.5 });
+          }
+
+          animators.push((t) => {
+            ufos.forEach((u, ui) => {
+              const a = u.a0 + t * 0.85;
+              u.mesh.position.set(Math.cos(a) * u.r, u.h + Math.sin(t * 2.6 + ui) * 0.22, Math.sin(a) * u.r);
+            });
+          });
+        } else if (stop.id === 'vangogh') {
+          // 12 梵高星月夜小镇（浮空 +10）：立体弧形星月夜幕 + 教堂尖塔 + 露天咖啡馆 + 翠绿柏树
+          built = buildSculptedIslandBase(stop, 0x3b6852, 0x2a4576, 0.68);
+          const y0 = built.topSurfaceY;
+
+          // 3D 弧形星月夜天幕（内嵌涡旋金环与新月）
+          const nightBackdrop = new THREE.Mesh(
+            new THREE.CylinderGeometry(4.4, 4.4, 4.5, 22, 1, true, Math.PI * 0.65, Math.PI * 0.7),
+            new THREE.MeshStandardMaterial({ color: 0x16388c, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x0b1f5c, emissiveIntensity: 0.55 })
+          );
+          nightBackdrop.position.set(0, y0 + 2.4, 0.6);
+          built.realmGroup.add(nightBackdrop);
+
+          const moon = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe45e }));
+          moon.position.set(1.8, y0 + 3.8, -2.5);
+          const swirlRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: 0x7ec2ff }));
+          swirlRing.position.set(-0.8, y0 + 3.5, -2.9);
+          built.realmGroup.add(moon, swirlRing);
+
+          // 阿尔勒教堂尖塔 + 露天黄色咖啡馆 + 扭曲柏树
+          const churchBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 1.2), new THREE.MeshStandardMaterial({ color: 0xd8c89e }));
+          churchBody.position.set(0.4, y0 + 0.75, -1.1);
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.8, 6), new THREE.MeshStandardMaterial({ color: 0x2e4a7c }));
+          spire.position.set(0.4, y0 + 2.8, -1.1);
+          const cafe = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.3), new THREE.MeshStandardMaterial({ color: 0xffd042, emissive: 0x9c6808, emissiveIntensity: 0.45 }));
+          cafe.position.set(1.9, y0 + 0.55, 0.6);
+          const cypress = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.6, 8), new THREE.MeshStandardMaterial({ color: 0x183c24, roughness: 0.85 }));
+          cypress.position.set(-1.9, y0 + 1.8, 0.2);
+          built.realmGroup.add(churchBody, spire, cafe, cypress);
+
+          animators.push((t) => { swirlRing.rotation.z = t * 0.8; });
+        } else {
+          // 13 埃及吉萨：尼罗河绿洲 + 三大真比例金字塔金顶 + 狮身人面像 + 骆驼商队
+          built = buildSculptedIslandBase(stop, 0xe8c67a, 0xd8b062, 0.68);
+          const y0 = built.topSurfaceY;
+          const limeMat = new THREE.MeshStandardMaterial({ color: 0xdfba72, roughness: 0.82, flatShading: true });
+          const goldCapMat = new THREE.MeshStandardMaterial({ color: 0xffe06e, metalness: 0.85, roughness: 0.2 });
+
+          // 尼罗河东侧绿洲带
+          const nile = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, 7.6), new THREE.MeshStandardMaterial({ color: 0x3b8f9c, roughness: 0.25 }));
+          nile.position.set(3.4, y0 + 0.06, 0);
+          built.realmGroup.add(nile);
+
+          // 胡夫、哈夫拉、孟卡拉三大金字塔
+          for (const [px, pz, r, h, hasGold] of [
+            [0.6, -1.7, 2.2, 2.8, true],
+            [-1.5, 0.1, 1.85, 2.4, true],
+            [-2.5, 2.1, 1.15, 1.5, false]
+          ]) {
+            const pyr = new THREE.Mesh(new THREE.ConeGeometry(r, h, 4), limeMat);
+            pyr.rotation.y = Math.PI / 4;
+            pyr.position.set(px, y0 + h * 0.5, pz);
+            pyr.castShadow = true;
+            built.realmGroup.add(pyr);
+            if (hasGold) {
+              const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.26, h * 0.26, 4), goldCapMat);
+              cap.rotation.y = Math.PI / 4;
+              cap.position.set(px, y0 + h * 0.88, pz);
+              built.realmGroup.add(cap);
+            }
+          }
+
+          // 狮身人面像
+          const sphinxBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.72, 0.7), limeMat);
+          sphinxBody.position.set(1.7, y0 + 0.36, 1.4);
+          const sphinxHead = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), limeMat);
+          sphinxHead.position.set(2.3, y0 + 0.88, 1.4);
+          built.realmGroup.add(sphinxBody, sphinxHead);
+
+          // 移动骆驼商队
+          const caravan = new THREE.Group();
+          for (let c = 0; c < 3; c++) {
+            const camel = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.22), new THREE.MeshStandardMaterial({ color: 0x8f5d2e }));
+            camel.position.x = -c * 0.65;
+            caravan.add(camel);
+          }
+          built.realmGroup.add(caravan);
+          animators.push((t) => {
+            caravan.position.set(0.2 + Math.sin(t * 0.5) * 1.8, y0 + 0.25, 2.9);
+          });
+        }
+
+        // 高空天宫与高空世界铭牌提高，免挡主建筑
+        if (stop.id === 'celestial') {
+          built.banner.sprite.position.y = 9.4;
+        }
+
+        // 初始收拢用于配合羊皮卷展开弹出动画
+        built.root.scale.setScalar(0.001);
+        group.add(built.root);
+        islands.push({
+          stop,
+          idx,
+          root: built.root,
+          realmGroup: built.realmGroup,
+          foam: built.foam,
+          selectRing: built.selectRing,
+          banner: built.banner,
+          portal: built.portal,
+          popProgress: 0,
+          hovered: false,
+          selected: false,
+          locked: false
+        });
+      });
+
+      function applyUnlockState(unlockedSet, currentLang = 'zh') {
+        const t = ATLAS_I18N[currentLang] || ATLAS_I18N.zh;
+        islands.forEach((item) => {
+          const isUnlocked = unlockedSet instanceof Set ? unlockedSet.has(item.stop.id) : true;
+          const locked = !isUnlocked;
+          item.locked = locked;
+
+          // 保护铭牌、光环、浪花、传送门与隐形碰撞体不被材质降暗污染
+          item.banner.sprite.material.userData.__skipUnlockDim = true;
+          item.selectRing.material.userData.__skipUnlockDim = true;
+          if (item.foam && item.foam.material) {
+            item.foam.material.userData.__skipUnlockDim = true;
+            item.foam.visible = !locked;
+          }
+          if (item.portal) {
+            item.portal.group.visible = !locked;
+            item.portal.hitTarget.visible = !locked;
+            item.portal.group.traverse((c) => {
+              if (!c.material) return;
+              const ms = Array.isArray(c.material) ? c.material : [c.material];
+              ms.forEach((m) => { if (m) m.userData.__skipUnlockDim = true; });
+            });
+          }
+
+          // 独立化共享材质后再调整亮度，防止解锁岛屿受相邻未解锁岛屿联动变暗
+          const processed = new Set();
+          item.realmGroup.traverse((obj) => {
+            if (!obj.material) return;
+            if (obj.userData && obj.userData.hitType === 'island') {
+              obj.material.userData.__skipUnlockDim = true;
+              return;
+            }
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            const nextMats = mats.map((m) => {
+              if (!m || m.userData.__skipUnlockDim) return m;
+              let mat = m;
+              if (mat.userData.__ownerStopId && mat.userData.__ownerStopId !== item.stop.id) {
+                mat = mat.clone();
+                mat.userData = { ...m.userData };
+              }
+              mat.userData.__ownerStopId = item.stop.id;
+              if (!mat.userData.__atlasOrigSaved) {
+                mat.userData.__atlasOrigSaved = true;
+                mat.userData.__origColor = mat.color ? mat.color.clone() : null;
+                mat.userData.__origEmissive = mat.emissive ? mat.emissive.clone() : null;
+                mat.userData.__origEmissiveIntensity = typeof mat.emissiveIntensity === 'number' ? mat.emissiveIntensity : 0;
+              }
+              if (!processed.has(mat)) {
+                processed.add(mat);
+                if (locked) {
+                  if (mat.color && mat.userData.__origColor) {
+                    const hsl = {};
+                    mat.userData.__origColor.getHSL(hsl);
+                    mat.color.setHSL(hsl.h, hsl.s * 0.22, Math.max(0.05, hsl.l * 0.24));
+                  }
+                  if (mat.emissive && mat.userData.__origEmissive) {
+                    mat.emissive.setHex(0x000000);
+                    mat.emissiveIntensity = 0;
+                  }
+                } else {
+                  if (mat.color && mat.userData.__origColor) {
+                    mat.color.copy(mat.userData.__origColor);
+                  }
+                  if (mat.emissive && mat.userData.__origEmissive) {
+                    mat.emissive.copy(mat.userData.__origEmissive);
+                    mat.emissiveIntensity = mat.userData.__origEmissiveIntensity;
+                  }
+                }
+              }
+              return mat;
+            });
+            obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+          });
+
+          if (!item.selectRing.material.userData.__origRingColor) {
+            item.selectRing.material.userData.__origRingColor = item.selectRing.material.color.clone();
+          }
+          if (locked) {
+            item.selectRing.material.color.setHex(0x4b5563);
+            item.banner.redraw(t.lockedBanner, {
+              bg: '#1e2430',
+              border: '#64748b',
+              textColor: '#cbd5e1',
+              badgeFill: '#475569',
+              badgeText: '#e2e8f0'
+            });
+          } else {
+            item.selectRing.material.color.copy(item.selectRing.material.userData.__origRingColor);
+            item.banner.redraw(item.stop[currentLang].banner, {
+              bg: item.stop.bannerBg,
+              border: item.stop.bannerBorder
+            });
+          }
+        });
+      }
+
+      return {
+        group,
+        islands,
+        islandHitTargets,
+        portalHitTargets,
+        applyUnlockState,
+        setHover(hitObj) {
+          const hitId = hitObj ? hitObj.stopId : null;
+          const isPortal = hitObj && hitObj.hitType === 'portal';
+          portals.forEach(p => {
+            const owner = islands.find(it => it.stop.id === p.stopId);
+            p.portal.setHovered(!owner?.locked && isPortal && p.stopId === hitId);
+          });
+          islands.forEach(item => { item.hovered = (!isPortal && item.stop.id === hitId); });
+        },
+        setSelected(stopId) {
+          islands.forEach(item => { item.selected = (item.stop.id === stopId); });
+        },
+        resetPop() {
+          islands.forEach(item => {
+            item.popProgress = 0;
+            item.root.scale.setScalar(0.001);
+          });
+        },
+        refreshLanguage(lang) {
+          const t = ATLAS_I18N[lang] || ATLAS_I18N.zh;
+          islands.forEach(item => {
+            if (item.locked) {
+              item.banner.redraw(t.lockedBanner, {
+                bg: '#1e2430',
+                border: '#64748b',
+                textColor: '#cbd5e1',
+                badgeFill: '#475569',
+                badgeText: '#e2e8f0'
+              });
+            } else {
+              item.banner.redraw(item.stop[lang].banner, {
+                bg: item.stop.bannerBg,
+                border: item.stop.bannerBorder
+              });
+            }
+          });
+        },
+        update(elapsed, dt, revealedHalfW, camera) {
+          animators.forEach(fn => fn(elapsed));
+          portals.forEach(p => {
+            if (p.portal.group.visible) p.portal.update(elapsed, dt);
+          });
+
+          const tmpVec = new THREE.Vector3();
+          islands.forEach((item) => {
+            // 当卷轴扫过该世界 X 坐标时，触发平滑弹性显现
+            if (revealedHalfW >= Math.abs(item.stop.x) + 1.5) {
+              item.popProgress = Math.min(1, item.popProgress + dt * 2.1);
+            }
+            const p = item.popProgress;
+            const c1 = 1.70158, c3 = c1 + 1;
+            const easeBack = p === 0 ? 0 : Math.max(0.001, 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2));
+            item.root.scale.setScalar(easeBack);
+
+            // 高空世界轻柔上下浮游物理动态
+            if (item.stop.bobAmp > 0) {
+              item.realmGroup.position.y = item.stop.altitude + Math.sin(elapsed * 1.15 + item.idx * 0.9) * item.stop.bobAmp;
+            }
+
+            const targetScale = item.hovered ? (item.locked ? 1.03 : 1.07) : (item.selected ? 1.03 : 1.0);
+            const cur = item.realmGroup.scale.x;
+            const next = cur + (targetScale - cur) * Math.min(1, dt * 8.5);
+            item.realmGroup.scale.setScalar(next);
+
+            item.selectRing.material.opacity = item.locked
+              ? (item.hovered ? 0.34 : 0.14)
+              : (item.hovered ? 0.96 : (0.4 + Math.sin(elapsed * 2.5 + item.idx) * 0.16));
+            if (item.foam && item.foam.visible) {
+              item.foam.scale.setScalar(1 + Math.sin(elapsed * 1.8 + item.idx) * 0.025);
+            }
+
+            // 缩放拉近鉴赏时自动轻柔缩小/淡化悬浮铭牌，绝不遮挡微缩细节
+            if (camera) {
+              item.banner.sprite.getWorldPosition(tmpVec);
+              const dist = camera.position.distanceTo(tmpVec);
+              const fade = THREE.MathUtils.clamp((dist - 12) / 14, 0.22, 1.0);
+              item.banner.sprite.material.opacity = item.locked ? Math.min(fade, 0.78) : fade;
+            }
+          });
+        }
+      };
+    }
+
+    /* ========================================================================
+       6. 组件 4：跨越海平面与高空的 3D 立体连接航线 (RoutePathsComponent)
+       严格顺序：入口隧道 -> 01 洪崖洞 -> ... -> 07 清明 -> 08 赛博 -> 09 驯龙 -> 10 水晶 -> 11 火星 -> 12 梵高 -> 13 埃及
+       ======================================================================== */
+    function createRoutePathsComponent() {
+      const group = new THREE.Group();
+      group.name = 'RoutePathsComponent';
+
+      const waypoints = [
+        new THREE.Vector3(ENTRANCE_PORTAL.x, ENTRANCE_PORTAL.y + 0.6, ENTRANCE_PORTAL.z),
+        ...WORLD_STOPS.map(s => new THREE.Vector3(s.x, s.altitude + 1.1, s.z))
+      ];
+
+      const legCurves = [];
+      const legGroups = [];
+      const beadMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+      const skyBeadMat = new THREE.MeshBasicMaterial({ color: 0x8ef2ff });
+      const arrowMat = new THREE.MeshStandardMaterial({
+        color: 0xffbe54,
+        emissive: 0xff8c2e,
+        emissiveIntensity: 0.72,
+        roughness: 0.3
+      });
+
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        const legGroup = new THREE.Group();
+        const a = waypoints[i];
+        const b = waypoints[i + 1];
+        const mid = a.clone().lerp(b, 0.5);
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const horiz = new THREE.Vector3(dir.x, 0, dir.z);
+        const len = Math.max(1, horiz.length());
+        const perp = new THREE.Vector3(-horiz.z, 0, horiz.x).normalize();
+
+        mid.addScaledVector(perp, (i % 2 === 0 ? 1 : -1) * Math.min(4.0, len * 0.14));
+        const maxAlt = Math.max(a.y, b.y);
+        mid.y = maxAlt + (Math.abs(a.y - b.y) > 2 ? 2.6 : 1.4);
+
+        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        legCurves.push(curve);
+
+        const isSkyLeg = (a.y > 2 || b.y > 2);
+        const steps = Math.max(8, Math.floor(dir.length() / 2.4));
+        for (let k = 1; k < steps; k++) {
+          const t = k / steps;
+          const pt = curve.getPoint(t);
+          if (k === Math.floor(steps * 0.5)) {
+            const tan = curve.getTangent(t);
+            const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.12, 6), arrowMat);
+            arrow.position.copy(pt).add(new THREE.Vector3(0, 0.14, 0));
+            arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan.clone().normalize());
+            legGroup.add(arrow);
+          } else {
+            const bead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 5), isSkyLeg ? skyBeadMat : beadMat);
+            bead.position.copy(pt);
+            legGroup.add(bead);
+          }
+        }
+        group.add(legGroup);
+        legGroups.push(legGroup);
+      }
+
+      let activeCurve = new THREE.CurvePath();
+      legCurves.forEach(c => activeCurve.add(c));
+
+      const travelers = [];
+      for (let i = 0; i < 6; i++) {
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.4, 8, 6),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xff9cd4 : 0xfff0a8 })
+        );
+        group.add(orb);
+        travelers.push({ mesh: orb, offset: i / 6 });
+      }
+
+      function applyUnlockState(highestUnlockedIdx) {
+        activeCurve = new THREE.CurvePath();
+        legGroups.forEach((lg, idx) => {
+          const vis = highestUnlockedIdx >= 0 && idx <= highestUnlockedIdx;
+          lg.visible = vis;
+          if (vis && legCurves[idx]) {
+            activeCurve.add(legCurves[idx]);
+          }
+        });
+        const hasCurves = activeCurve.curves.length > 0;
+        travelers.forEach(tr => {
+          tr.mesh.visible = hasCurves;
+        });
+      }
+
+      return {
+        group,
+        applyUnlockState,
+        update(elapsed, progress) {
+          group.visible = progress > 0.72 && activeCurve.curves.length > 0;
+          if (!group.visible) return;
+          group.scale.setScalar(Math.min(1, (progress - 0.72) / 0.28));
+          travelers.forEach(tr => {
+            if (!tr.mesh.visible) return;
+            const u = (elapsed * 0.03 + tr.offset) % 1;
+            const p = activeCurve.getPointAt(u);
+            tr.mesh.position.set(p.x, p.y + 0.35, p.z);
+          });
+        }
+      };
+    }
+
+    /* ========================================================================
+       7. 主控制器与交互逻辑 (AtlasApp)
+       ======================================================================== */
+    async function initAtlasApp() {
+      let lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+      let isWarping = false;
+      let selectedStopId = null;
+      let currentViewMode = 'panorama';
+      let unlockState = computeAtlasUnlockState();
+      const isStopUnlocked = (stopId) => Boolean(unlockState.openingDone && unlockState.unlockedIds.has(stopId));
+      window.GHIBLI_RPG?.BgmManager?.init?.('atlas', { getLang: () => lang, position: 'atlas' });
+
+      setProgress(12, '展开古董航海羊皮卷轴...');
+      await nextFrame();
+
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1a110b);
+      scene.fog = new THREE.FogExp2(0x281a11, 0.0021);
+
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 480);
+      camera.position.set(...STRATA_VIEWS.panorama.pos);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.localClippingEnabled = true;
+      container.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(...STRATA_VIEWS.panorama.target);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.minDistance = 8.5;
+      controls.maxDistance = 165;
+      controls.maxPolarAngle = Math.PI * 0.64; // 允许向下低视角仰望高空界与深海地心层
+      controls.minPolarAngle = 0.16;
+      controls.autoRotateSpeed = 0.32;
+      controls.update();
+
+      // 暖金色主光 + 天穹背光 + 地心海沟微补光
+      const hemiLight = new THREE.HemisphereLight(0xffe9c9, 0x2c4a64, 1.08);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xffe1ae, 2.28);
+      sunLight.position.set(62, 88, 52);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 15;
+      sunLight.shadow.camera.far = 230;
+      const d = 82;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight(0x9be4ff, 0.58);
+      rimLight.position.set(-65, 45, -55);
+      scene.add(rimLight);
+
+      const subLight = new THREE.DirectionalLight(0x74e8f0, 0.52);
+      subLight.position.set(10, -45, 30);
+      scene.add(subLight);
+
+      // 卷轴展平裁剪面（让未展开部分的羊皮卷干净隐藏）
+      const clipLeft = new THREE.Plane(new THREE.Vector3(1, 0, 0), SCROLL_SPEC.startHalfW);
+      const clipRight = new THREE.Plane(new THREE.Vector3(-1, 0, 0), SCROLL_SPEC.startHalfW);
+      const clipPlanes = [clipLeft, clipRight];
+
+      setProgress(35, '铺设悬架式古董羊皮卷轴与碧海...');
+      await nextFrame();
+      const mapTable = createScrollMapTableComponent(clipPlanes);
+      scene.add(mapTable.group);
+
+      setProgress(52, '雕琢深海海沟与地心晶脉垂域...');
+      await nextFrame();
+      const subStrata = createSubSurfaceStrataComponent();
+      scene.add(subStrata.group);
+
+      setProgress(68, '点亮入口时空隧道与洪崖洞引桥...');
+      await nextFrame();
+      // 入口观景崖台 + 时空隧道 + 连通 ① 洪崖洞的弧形引桥
+      const entranceRoot = new THREE.Group();
+      const cliffGroup = new THREE.Group();
+      cliffGroup.position.set(ENTRANCE_PORTAL.x, 0, ENTRANCE_PORTAL.z);
+      const cliffFoam = new THREE.Mesh(
+        new THREE.CylinderGeometry(7.2, 7.8, 0.12, 20),
+        new THREE.MeshBasicMaterial({ color: 0xcdf6ff, transparent: true, opacity: 0.45 })
+      );
+      cliffFoam.position.y = 0.14;
+      const cliffBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.0, 6.9, 1.85, 14),
+        new THREE.MeshStandardMaterial({ color: 0x7c634d, roughness: 0.88 })
+      );
+      cliffBase.position.y = 0.92;
+      cliffBase.castShadow = true; cliffBase.receiveShadow = true;
+      const cliffTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.6, 6.0, 0.35, 14),
+        new THREE.MeshStandardMaterial({ color: 0x6ea655, roughness: 0.82 })
+      );
+      cliffTop.position.y = 1.98;
+      cliffGroup.add(cliffFoam, cliffBase, cliffTop);
+
+      const entrancePortal = createTimeTunnel({
+        stopId: 'entrance',
+        scale: ENTRANCE_PORTAL.scale,
+        yaw: ENTRANCE_PORTAL.yaw,
+        colors: ENTRANCE_PORTAL.portalColors,
+        bannerText: ATLAS_I18N.zh.entranceBanner,
+        bannerBg: '#2a1d3d',
+        bannerBorder: '#ffb4de'
+      });
+      entrancePortal.group.position.set(ENTRANCE_PORTAL.x, ENTRANCE_PORTAL.y, ENTRANCE_PORTAL.z);
+
+      // 引桥连接到 ① 洪崖洞
+      const sb = new THREE.Vector3(ENTRANCE_PORTAL.x + 4.4, 1.4, ENTRANCE_PORTAL.z - 0.9);
+      const eb = new THREE.Vector3(WORLD_STOPS[0].x - 4.8, 0.95, WORLD_STOPS[0].z + 0.8);
+      const mb = sb.clone().lerp(eb, 0.5); mb.y = 1.8;
+      const bridgeMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(sb, mb, eb), 14, 0.62, 6, false),
+        new THREE.MeshStandardMaterial({ color: 0xe6be82, roughness: 0.72 })
+      );
+      bridgeMesh.scale.y = 0.45;
+      bridgeMesh.castShadow = true;
+
+      entranceRoot.add(cliffGroup, entrancePortal.group, bridgeMesh);
+      entranceRoot.scale.setScalar(0.001);
+      scene.add(entranceRoot);
+
+      setProgress(82, '雕琢十三大奇幻世界立体微缩模型...');
+      await nextFrame();
+      const worldIslands = createWorldIslandsComponent();
+      scene.add(worldIslands.group);
+
+      setProgress(95, '连结跨越海陆天穹的 3D 时空航线...');
+      await nextFrame();
+      const routePaths = createRoutePathsComponent();
+      scene.add(routePaths.group);
+
+      // 展开动画控制状态（先读开篇故事，再展开羊皮卷）
+      let unfurlReady = false;
+      let unfurlStartAt = -1;
+      let unfurlProgress = 0;
+      let entrancePop = 0;
+
+      function triggerReplayUnfurl() {
+        unfurlReady = true;
+        unfurlProgress = 0;
+        unfurlStartAt = -1;
+        entrancePop = 0;
+        entranceRoot.scale.setScalar(0.001);
+        worldIslands.resetPop();
+        selectedStopId = null;
+        worldIslands.setSelected(null);
+        document.getElementById('world-card').classList.remove('visible');
+        updateRouteActive();
+        setActiveStrataBtn('panorama');
+        flyTo(STRATA_VIEWS.panorama.pos, STRATA_VIEWS.panorama.target, 0.75);
+      }
+
+      // 相机飞行动画
+      let camAnim = null;
+      function flyTo(posArr, targetArr, duration = 1.05) {
+        camAnim = {
+          startPos: camera.position.clone(),
+          endPos: new THREE.Vector3(...posArr),
+          startTarget: controls.target.clone(),
+          endTarget: new THREE.Vector3(...targetArr),
+          elapsed: 0,
+          duration
+        };
+      }
+      controls.addEventListener('start', () => { camAnim = null; });
+
+      function getTargetUrl(stopOrEntrance) {
+        return lang === 'en' ? (stopOrEntrance.urlEn || stopOrEntrance.url) : stopOrEntrance.url;
+      }
+
+      function enterWorld(stopId) {
+        if (isWarping) return;
+        if (!unlockState.openingDone) return;
+        const t = ATLAS_I18N[lang];
+        let destObj, destTitle;
+        if (stopId === 'entrance') {
+          destObj = ENTRANCE_PORTAL;
+          destTitle = WORLD_STOPS[0][lang].title;
+        } else {
+          const stop = WORLD_STOPS.find(s => s.id === stopId);
+          if (!stop) return;
+          if (!isStopUnlocked(stop.id)) {
+            selectAndFocusWorld(stop);
+            return;
+          }
+          destObj = stop;
+          destTitle = stop[lang].title;
+        }
+        isWarping = true;
+        document.getElementById('portal-tooltip').classList.remove('visible');
+        const transEl = document.getElementById('portal-transition');
+        transEl.style.background = destObj.warpGradient;
+        document.getElementById('warp-title').textContent = t.warpTitle;
+        document.getElementById('warp-sub').textContent = t.warpSubTpl(destTitle);
+        transEl.classList.add('active');
+        setTimeout(() => {
+          window.location.href = getTargetUrl(destObj);
+        }, 720);
+      }
+
+      // 底部十三界顺序探索路线栏
+      const routeBar = document.getElementById('route-bar');
+      function rebuildRouteBar() {
+        const t = ATLAS_I18N[lang];
+        routeBar.innerHTML = '';
+
+        const entBtn = document.createElement('button');
+        entBtn.className = 'route-step portal-step';
+        entBtn.dataset.id = 'entrance';
+        entBtn.textContent = t.entranceRouteShort;
+        entBtn.addEventListener('click', () => enterWorld('entrance'));
+        routeBar.appendChild(entBtn);
+
+        const maskedLabel = t.lockedBanner.replace(/^🔒\s*/, '');
+        WORLD_STOPS.forEach((stop) => {
+          const unlocked = isStopUnlocked(stop.id);
+          const arrow = document.createElement('span');
+          arrow.className = unlocked ? 'route-arrow' : 'route-arrow locked';
+          arrow.textContent = '→';
+          routeBar.appendChild(arrow);
+
+          const btn = document.createElement('button');
+          btn.className = unlocked ? 'route-step' : 'route-step locked';
+          btn.dataset.id = stop.id;
+          btn.dataset.unlocked = unlocked ? '1' : '0';
+          btn.textContent = unlocked ? stop[lang].short : `🔒 ${stop.order} ${maskedLabel}`;
+          btn.addEventListener('click', () => {
+            if (unlocked && selectedStopId === stop.id) {
+              enterWorld(stop.id);
+              return;
+            }
+            selectAndFocusWorld(stop);
+          });
+          routeBar.appendChild(btn);
+        });
+        updateRouteActive();
+      }
+
+      function updateRouteActive() {
+        routeBar.querySelectorAll('.route-step').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.id === selectedStopId);
+        });
+      }
+
+      function selectAndFocusWorld(stop) {
+        selectedStopId = stop.id;
+        worldIslands.setSelected(stop.id);
+        flyTo(stop.camPos, stop.camTarget);
+        showWorldCard(stop, false);
+        updateRouteActive();
+        const activeBtn = routeBar.querySelector(`.route-step[data-id="${stop.id}"]`);
+        if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+
+      function selectAndFocusFuture(anchor) {
+        selectedStopId = anchor.id;
+        worldIslands.setSelected(null);
+        flyTo(anchor.camPos, anchor.camTarget);
+        showWorldCard(anchor, true);
+        updateRouteActive();
+      }
+
+      function showWorldCard(item, isFuture) {
+        const t = ATLAS_I18N[lang];
+        const card = document.getElementById('world-card');
+        const enterBtn = document.getElementById('wc-enter-btn');
+        if (isFuture) {
+          document.getElementById('wc-kicker').textContent = item[lang].kicker;
+          document.getElementById('wc-stratum').textContent = item[lang].stratumLabel;
+          document.getElementById('wc-title').textContent = item[lang].title;
+          document.getElementById('wc-desc').textContent = item[lang].desc;
+          enterBtn.textContent = t.wcFuture;
+          enterBtn.disabled = true;
+        } else if (!isStopUnlocked(item.id)) {
+          document.getElementById('wc-kicker').textContent = `#${item.order} · ${t.lockedKicker}`;
+          document.getElementById('wc-stratum').textContent = `${t.lockedTag} · #${item.order}`;
+          document.getElementById('wc-title').textContent = t.lockedTitle;
+          document.getElementById('wc-desc').textContent = getLockedHint(item, lang, unlockState.openingDone);
+          enterBtn.textContent = t.lockedEnterBtn;
+          enterBtn.disabled = true;
+        } else {
+          document.getElementById('wc-kicker').textContent = `#${item.order} · ${item.url}`;
+          document.getElementById('wc-stratum').textContent = item[lang].stratumLabel;
+          document.getElementById('wc-title').textContent = item[lang].title;
+          document.getElementById('wc-desc').textContent = item[lang].desc;
+          enterBtn.textContent = t.wcEnter;
+          enterBtn.disabled = false;
+        }
+        document.getElementById('wc-close-btn').textContent = t.wcClose;
+        card.classList.add('visible');
+      }
+
+      document.getElementById('wc-enter-btn').addEventListener('click', () => {
+        if (selectedStopId && !FUTURE_ANCHORS.some(f => f.id === selectedStopId) && isStopUnlocked(selectedStopId)) {
+          enterWorld(selectedStopId);
+        }
+      });
+      document.getElementById('wc-close-btn').addEventListener('click', () => {
+        selectedStopId = null;
+        worldIslands.setSelected(null);
+        document.getElementById('world-card').classList.remove('visible');
+        updateRouteActive();
+        setActiveStrataBtn('panorama');
+        flyTo(STRATA_VIEWS.panorama.pos, STRATA_VIEWS.panorama.target, 1.05);
+      });
+
+      function setActiveStrataBtn(viewName) {
+        currentViewMode = viewName;
+        document.querySelectorAll('.strata-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === viewName);
+        });
+      }
+
+      document.querySelectorAll('.strata-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.view;
+          const preset = STRATA_VIEWS[v];
+          if (!preset) return;
+          setActiveStrataBtn(v);
+          flyTo(preset.pos, preset.target, 1.15);
+        });
+      });
+
+      function applyLanguage(nextLang) {
+        lang = nextLang;
+        const t = ATLAS_I18N[lang];
+        document.documentElement.lang = t.htmlLang;
+        document.title = t.pageTitle;
+        document.getElementById('loader-title').textContent = t.loaderTitle;
+        document.getElementById('loader-subtitle').textContent = t.loaderSubtitle;
+        document.getElementById('hud-title').textContent = t.hudTitle;
+        document.getElementById('hud-badge').textContent = t.hudBadge;
+        document.getElementById('hud-subtitle').textContent = t.hudSubtitle;
+        document.getElementById('btn-enter-hongyadong').textContent = t.entranceCta;
+        document.getElementById('btn-view-panorama').textContent = t.viewPanorama;
+        document.getElementById('btn-view-sky').textContent = t.viewSky;
+        document.getElementById('btn-view-surface').textContent = t.viewSurface;
+        document.getElementById('btn-view-subsurface').textContent = t.viewSubsurface;
+        document.getElementById('btn-opening-story').textContent = t.btnStory;
+        document.getElementById('btn-replay').textContent = t.btnReplay;
+        document.getElementById('btn-orbit').textContent = t.btnOrbit;
+        document.getElementById('btn-lang').textContent = t.btnLang;
+        document.getElementById('btn-hide-hud').textContent = t.btnHide;
+        document.getElementById('hud-restore-btn').textContent = t.btnShow;
+
+        entrancePortal.setBannerText(t.entranceBanner);
+        worldIslands.refreshLanguage(lang);
+        subStrata.refreshLanguage(lang);
+        rebuildRouteBar();
+        window.GHIBLI_RPG?.BgmManager?.setLang?.(lang);
+        if (selectedStopId) {
+          const future = FUTURE_ANCHORS.find(f => f.id === selectedStopId);
+          if (future) showWorldCard(future, true);
+          else {
+            const s = WORLD_STOPS.find(w => w.id === selectedStopId);
+            if (s) showWorldCard(s, false);
+          }
+        }
+      }
+
+      function refreshUnlockState(openingDoneOverride) {
+        unlockState = computeAtlasUnlockState(openingDoneOverride);
+        document.body.classList.toggle('atlas-awaiting-opening', !unlockState.openingDone);
+        worldIslands.applyUnlockState(unlockState.unlockedIds, lang);
+        routePaths.applyUnlockState(unlockState.highestUnlockedIdx);
+        rebuildRouteBar();
+        if (selectedStopId) {
+          const future = FUTURE_ANCHORS.find(f => f.id === selectedStopId);
+          if (future) showWorldCard(future, true);
+          else {
+            const s = WORLD_STOPS.find(w => w.id === selectedStopId);
+            if (s) showWorldCard(s, false);
+          }
+        }
+        window.__ATLAS_UNLOCK_STATE__ = {
+          openingDone: unlockState.openingDone,
+          highestUnlockedIdx: unlockState.highestUnlockedIdx,
+          unlockedIds: Array.from(unlockState.unlockedIds)
+        };
+      }
+
+      applyLanguage(lang);
+      refreshUnlockState();
+      if (window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore && typeof window.GHIBLI_RPG.PlayerStore.subscribe === 'function') {
+        window.GHIBLI_RPG.PlayerStore.subscribe(() => refreshUnlockState());
+      }
+      window.addEventListener('pageshow', () => refreshUnlockState());
+      window.addEventListener('focus', () => refreshUnlockState());
+      window.addEventListener('storage', () => refreshUnlockState());
+
+      // 按钮交互绑定
+      document.getElementById('btn-enter-hongyadong').addEventListener('click', () => enterWorld('entrance'));
+      document.getElementById('btn-opening-story').addEventListener('click', () => {
+        const StoryOpenings = window.GHIBLI_RPG && window.GHIBLI_RPG.StoryOpenings;
+        if (!StoryOpenings) return;
+        document.body.classList.add('atlas-awaiting-opening');
+        unfurlReady = false;
+        unfurlProgress = 0;
+        unfurlStartAt = -1;
+        entrancePop = 0;
+        entranceRoot.scale.setScalar(0.001);
+        worldIslands.resetPop();
+        StoryOpenings.showAtlasOpening({
+          force: true,
+          getLang: () => lang,
+          onSetLang: (nextL) => applyLanguage(nextL),
+          onComplete: () => {
+            refreshUnlockState(true);
+            unfurlReady = true;
+            triggerReplayUnfurl();
+          }
+        });
+      });
+      document.getElementById('btn-replay').addEventListener('click', triggerReplayUnfurl);
+      document.getElementById('btn-orbit').addEventListener('click', (e) => {
+        controls.autoRotate = !controls.autoRotate;
+        e.currentTarget.classList.toggle('active', controls.autoRotate);
+      });
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        applyLanguage(lang === 'zh' ? 'en' : 'zh');
+      });
+      const toggleHud = () => document.body.classList.toggle('hud-hidden');
+      document.getElementById('btn-hide-hud').addEventListener('click', toggleHud);
+      document.getElementById('hud-restore-btn').addEventListener('click', toggleHud);
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyH') toggleHud();
+      });
+
+      // 3D 射线检测（时空隧道最优先 -> 直接穿越；其次岛屿与未来垂域 -> 放大鉴赏/再次点击穿越）
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const portalHitList = [entrancePortal.hitTarget, ...worldIslands.portalHitTargets];
+      const secondaryHitList = [...worldIslands.islandHitTargets, ...subStrata.hitTargets];
+
+      const tooltipEl = document.getElementById('portal-tooltip');
+      const ttTitleEl = tooltipEl.querySelector('.tt-title');
+      const ttSubEl = tooltipEl.querySelector('.tt-sub');
+      const ttHintEl = tooltipEl.querySelector('.tt-hint');
+      let pointerDownPos = null;
+
+      function isObjVisibleInTree(obj) {
+        let cur = obj;
+        while (cur) {
+          if (cur.visible === false) return false;
+          cur = cur.parent;
+        }
+        return true;
+      }
+
+      function hitTest(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const portalHits = raycaster.intersectObjects(portalHitList, false).filter(h => isObjVisibleInTree(h.object));
+        if (portalHits.length > 0) return portalHits[0].object.userData;
+
+        const bodyHits = raycaster.intersectObjects(secondaryHitList, false).filter(h => isObjVisibleInTree(h.object));
+        if (bodyHits.length > 0) return bodyHits[0].object.userData;
+
+        return null;
+      }
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (isWarping) return;
+        const hit = hitTest(e.clientX, e.clientY);
+        const stopId = hit ? hit.stopId : null;
+        entrancePortal.setHovered(hit && hit.hitType === 'portal' && stopId === 'entrance');
+        worldIslands.setHover(hit);
+        renderer.domElement.style.cursor = hit ? 'pointer' : '';
+
+        if (hit) {
+          const t = ATLAS_I18N[lang];
+          if (stopId === 'entrance') {
+            ttTitleEl.textContent = t.entranceTitle;
+            ttSubEl.textContent = t.entranceDesc;
+            ttHintEl.textContent = t.hintPortal;
+          } else if (hit.hitType === 'future') {
+            const f = FUTURE_ANCHORS.find(a => a.id === stopId);
+            ttTitleEl.textContent = f[lang].title;
+            ttSubEl.textContent = `${f[lang].stratumLabel} · ${f[lang].desc}`;
+            ttHintEl.textContent = t.hintFuture;
+          } else {
+            const s = WORLD_STOPS.find(w => w.id === stopId);
+            if (s && !isStopUnlocked(s.id)) {
+              ttTitleEl.textContent = `${s.order} · ${t.lockedTitle}`;
+              ttSubEl.textContent = getLockedHint(s, lang, unlockState.openingDone);
+              ttHintEl.textContent = t.lockedHintTooltip;
+            } else if (s) {
+              ttTitleEl.textContent = s[lang].title;
+              ttSubEl.textContent = `${s[lang].stratumLabel} · ${s[lang].desc}`;
+              ttHintEl.textContent = hit.hitType === 'portal' ? t.hintPortal : t.hintIsland;
+            }
+          }
+          tooltipEl.style.left = `${e.clientX}px`;
+          tooltipEl.style.top = `${e.clientY}px`;
+          tooltipEl.classList.add('visible');
+        } else {
+          tooltipEl.classList.remove('visible');
+        }
+      });
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        if (e.button === 0) pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (e.button !== 0 || !pointerDownPos || isWarping) return;
+        const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        pointerDownPos = null;
+        if (moved < 6) {
+          const hit = hitTest(e.clientX, e.clientY);
+          if (!hit) return;
+          if (hit.hitType === 'portal') {
+            if (hit.stopId === 'entrance' || isStopUnlocked(hit.stopId)) {
+              enterWorld(hit.stopId);
+            }
+          } else if (hit.hitType === 'future') {
+            const f = FUTURE_ANCHORS.find(a => a.id === hit.stopId);
+            if (f) selectAndFocusFuture(f);
+          } else if (hit.hitType === 'island') {
+            const s = WORLD_STOPS.find(w => w.id === hit.stopId);
+            if (selectedStopId === hit.stopId && s && isStopUnlocked(s.id)) {
+              enterWorld(hit.stopId);
+            } else if (s) {
+              selectAndFocusWorld(s);
+            }
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      setProgress(100, '十三界卷轴准备完毕！');
+      await nextFrame();
+      setTimeout(() => {
+        document.getElementById('loading-screen').classList.add('hidden');
+        const StoryOpenings = window.GHIBLI_RPG && window.GHIBLI_RPG.StoryOpenings;
+        if (StoryOpenings && typeof StoryOpenings.showAtlasOpening === 'function') {
+          if (!StoryOpenings.hasSeen('atlas_intro')) {
+            document.body.classList.add('atlas-awaiting-opening');
+          }
+          StoryOpenings.showAtlasOpening({
+            getLang: () => lang,
+            onSetLang: (nextL) => applyLanguage(nextL),
+            onComplete: () => {
+              refreshUnlockState(true);
+              unfurlReady = true;
+              unfurlStartAt = -1;
+              unfurlProgress = 0;
+            }
+          });
+        } else {
+          refreshUnlockState(true);
+          unfurlReady = true;
+        }
+      }, 240);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        // 羊皮卷展开动画控制（等待开篇故事完成后展开）
+        if (unfurlReady) {
+          if (unfurlStartAt < 0) unfurlStartAt = elapsed;
+          if (unfurlProgress < 1) {
+            unfurlProgress = Math.min(1, (elapsed - unfurlStartAt) / SCROLL_SPEC.unfurlDuration);
+          }
+        }
+        const u = unfurlProgress;
+        const easeUnfurl = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        const revealedHalfW = THREE.MathUtils.lerp(SCROLL_SPEC.startHalfW, SCROLL_SPEC.endHalfW, easeUnfurl);
+
+        if (unfurlProgress >= 1) {
+          clipLeft.constant = 999;
+          clipRight.constant = 999;
+        } else {
+          clipLeft.constant = revealedHalfW;
+          clipRight.constant = revealedHalfW;
+        }
+
+        // 入口崖台与隧道随卷轴展开至西南角弹出
+        if (revealedHalfW >= Math.abs(ENTRANCE_PORTAL.x) + 1.0) {
+          entrancePop = Math.min(1, entrancePop + dt * 2.3);
+          const ep = entrancePop;
+          const easeEnt = ep === 0 ? 0 : Math.max(0.001, 1 + 2.7 * Math.pow(ep - 1, 3) + 1.7 * Math.pow(ep - 1, 2));
+          entranceRoot.scale.setScalar(easeEnt);
+        }
+
+        if (camAnim) {
+          camAnim.elapsed += dt;
+          const p = Math.min(1, camAnim.elapsed / camAnim.duration);
+          const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          if (p >= 1) camAnim = null;
+        }
+
+        mapTable.applyUnfurl(revealedHalfW, easeUnfurl);
+        mapTable.update(elapsed);
+        subStrata.update(elapsed, unfurlProgress);
+        entrancePortal.update(elapsed, dt);
+        worldIslands.update(elapsed, dt, revealedHalfW, camera);
+        routePaths.update(elapsed, unfurlProgress);
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    initAtlasApp().catch((err) => {
+      document.getElementById('loader-status').textContent = '加载失败: ' + err.message;
+      console.error(err);
+    });
+  </script>
+</body>
+</html>

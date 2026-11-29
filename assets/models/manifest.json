@@ -1,0 +1,177 @@
+{
+  "avatars": [
+    {
+      "id": "glb_link",
+      "name": "林克 · 动画 (GLB)",
+      "nameEn": "Link · Animated (GLB)",
+      "icon": "🗡️",
+      "url": "./assets/models/avatars/link_adult_animated.glb",
+      "targetHeight": 1.72,
+      "rotationY": 0,
+      "waistHeightRatio": 0.54,
+      "animMap": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "cast": "Attack",
+        "attack": "Attack"
+      }
+    },
+    {
+      "id": "glb_zelda",
+      "name": "塞尔达 · 动画 (GLB)",
+      "nameEn": "Zelda · Animated (GLB)",
+      "icon": "👑",
+      "url": "./assets/models/avatars/zelda_animated.glb",
+      "targetHeight": 1.66,
+      "rotationY": 0,
+      "waistHeightRatio": 0.54,
+      "animMap": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "run": "Run",
+        "cast": "Attack",
+        "attack": "Attack"
+      }
+    },
+    {
+      "id": "glb_chun_li",
+      "name": "春丽 · 格斗家 (GLB)",
+      "nameEn": "Chun-Li · Fighter (GLB)",
+      "icon": "🥋",
+      "url": "./GLBmodels/chun-li-trimmed.glb",
+      "targetHeight": 1.70,
+      "rotationY": 0,
+      "waistHeightRatio": 0.54,
+      "animMap": {
+        "idle": "static:Attack",
+        "walk": "Walk",
+        "run": "Run",
+        "fly": "Fly",
+        "cast": "Attack",
+        "attack": "Attack"
+      }
+    },
+    {
+      "id": "glb_adventure_boy",
+      "name": "冒险男孩 (GLB)",
+      "nameEn": "Adventure Boy (GLB)",
+      "icon": "🧭",
+      "url": "./GLBmodels/advantureBoy.glb",
+      "targetHeight": 1.70,
+      "rotationY": 0,
+      "waistHeightRatio": 0.50
+    },
+    {
+      "id": "glb_chibi_girl",
+      "name": "萌系女孩 (GLB)",
+      "nameEn": "Chibi Girl (GLB)",
+      "icon": "🎀",
+      "url": "./GLBmodels/ChibiCharacter-girl.glb",
+      "targetHeight": 1.58,
+      "rotationY": 0,
+      "waistHeightRatio": 0.46
+    },
+    {
+      "id": "glb_dino_boy",
+      "name": "恐龙男孩 (GLB)",
+      "nameEn": "Dino Boy (GLB)",
+      "icon": "🦖",
+      "url": "./GLBmodels/DinoBoy.glb",
+      "targetHeight": 1.65,
+      "rotationY": 0,
+      "waistHeightRatio": 0.48
+    },
+    {
+      "id": "glb_unicorn",
+      "name": "独角兽 (GLB)",
+      "nameEn": "Unicorn (GLB)",
+      "icon": "🦄",
+      "url": "./GLBmodels/unicorn.glb",
+      "targetHeight": 1.50,
+      "rotationY": 1.5708,
+      "waistHeightRatio": 0.52
+    }
+  ],
+  "beasts": {
+    "portal_warden": {
+      "url": "./GLBmodels/dragon.glb",
+      "targetHeight": 4.4,
+      "rotationY": 1.5708
+    },
+    "rift_wisp": {
+      "url": "./GLBmodels/rdr2_heron-trimmed.glb",
+      "targetHeight": 2.1,
+      "rotationY": -1.5708,
+      "animMap": {
+        "idle": "Idle",
+        "attack": "Attack",
+        "hit": "Hit",
+        "death": "Death"
+      }
+    },
+    "peach_mountain_ape": {
+      "url": "",
+      "targetHeight": 2.15,
+      "rotationY": 0
+    },
+    "petal_fox": {
+      "url": "",
+      "targetHeight": 1.65,
+      "rotationY": 0
+    },
+    "stream_water_spirit": {
+      "url": "",
+      "targetHeight": 2.25,
+      "rotationY": 0
+    },
+    "lotus_koi_fiend": {
+      "url": "",
+      "targetHeight": 1.85,
+      "rotationY": 0
+    },
+    "sylvan_guardian": {
+      "url": "./GLBmodels/limuny-trimmed.glb",
+      "targetHeight": 4.1,
+      "rotationY": 1.5708,
+      "animMap": {
+        "idle": "Motion",
+        "attack": "Motion",
+        "hit": "Motion",
+        "death": "Motion"
+      }
+    },
+    "dragon_master_boss": {
+      "url": "./GLBmodels/dragon_dragonMaster.glb",
+      "targetHeight": 4.5,
+      "rotationY": 1.5708
+    }
+  },
+  "npcs": {
+    "npc_thg_fairy": {
+      "url": "",
+      "targetHeight": 1.72,
+      "rotationY": 0
+    },
+    "npc_thg_angler": {
+      "url": "",
+      "targetHeight": 1.72,
+      "rotationY": 0
+    },
+    "npc_thg_bard": {
+      "url": "",
+      "targetHeight": 1.72,
+      "rotationY": 0
+    },
+    "npc_thg_herbalist": {
+      "url": "",
+      "targetHeight": 1.52,
+      "rotationY": 0
+    },
+    "npc_thg_fox_envoy": {
+      "url": "",
+      "targetHeight": 1.72,
+      "rotationY": 0
+    }
+  }
+}

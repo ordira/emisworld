@@ -1,0 +1,4768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>火星秘境 · 赛多尼亚 3D 漫游 | Mars Mystery · Cydonia 3D</title>
+  <script>if(/[?&]resume=1(?:&|$)/.test(location.search)&&!/[?&]from=(?:flee|defeat)(?:&|$)/.test(location.search))document.documentElement.classList.add('amys-skip-loader');</script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #120806;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #fff2e6;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* ================= 加载进度界面 ================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 42%, #3d1810 0%, #1c0b09 55%, #090405 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.85s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    html.amys-skip-loader #loading-screen {
+      display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: none !important;
+    }
+    .loader-card {
+      width: min(460px, 88vw);
+      padding: 34px 32px 30px;
+      border-radius: 22px;
+      background: linear-gradient(160deg, rgba(255, 168, 118, 0.10), rgba(24, 10, 10, 0.78));
+      border: 1px solid rgba(255, 174, 118, 0.36);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.68), inset 0 0 36px rgba(255, 130, 74, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      text-align: center;
+    }
+    .loader-emblem {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      color: #ffd5a8;
+      background: radial-gradient(circle, rgba(255, 146, 82, 0.34), rgba(84, 212, 255, 0.12) 65%, transparent 100%);
+      border: 1px solid rgba(255, 176, 118, 0.55);
+      box-shadow: 0 0 28px rgba(255, 130, 70, 0.42), inset 0 0 16px rgba(96, 224, 255, 0.28);
+      animation: marsOrbitPulse 3.2s ease-in-out infinite;
+    }
+    @keyframes marsOrbitPulse {
+      0%, 100% { transform: translateY(0px) scale(1); box-shadow: 0 0 24px rgba(255, 130, 70, 0.4); }
+      50% { transform: translateY(-4px) scale(1.05); box-shadow: 0 0 34px rgba(96, 224, 255, 0.48); }
+    }
+    .loader-title {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      background: linear-gradient(90deg, #ffe7d0, #ffaa6b, #8de7ff, #ffd7b3);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .loader-subtitle {
+      font-size: 12.5px;
+      color: rgba(255, 226, 206, 0.8);
+      letter-spacing: 0.9px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 174, 120, 0.24);
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff7a45, #ffbf69, #5ae2ff, #ff8f5c);
+      background-size: 220% 100%;
+      border-radius: 999px;
+      box-shadow: 0 0 16px rgba(255, 152, 92, 0.85);
+      transition: width 0.2s ease-out;
+      animation: shimmerBar 2.2s linear infinite;
+    }
+    @keyframes shimmerBar {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 220% 50%; }
+    }
+    .loader-status {
+      margin-top: 13px;
+      font-size: 12px;
+      color: #f6dbc8;
+      letter-spacing: 0.6px;
+    }
+
+    /* ================= HUD 玻璃拟态样式 ================= */
+    .hud-layer {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    body.hud-hidden .hud-layer:not(#hud-restore-btn) {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+
+    .glass-pill {
+      background: linear-gradient(145deg, rgba(28, 13, 12, 0.68), rgba(16, 12, 22, 0.56));
+      border: 1px solid rgba(255, 172, 118, 0.30);
+      box-shadow: 0 8px 30px rgba(8, 3, 4, 0.48), inset 0 1px 0 rgba(255, 228, 204, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 18px;
+      z-index: 20;
+      padding: 12px 18px;
+      border-radius: 16px;
+      max-width: 390px;
+      pointer-events: auto;
+    }
+    .hud-header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      background: linear-gradient(90deg, #fff0df, #ffae70 55%, #84e6ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hud-header p {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: rgba(255, 228, 210, 0.80);
+      letter-spacing: 0.6px;
+      line-height: 1.45;
+    }
+
+    .hud-top-right {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      max-width: 58vw;
+    }
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 7px;
+      border-radius: 999px;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 182, 134, 0.24);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fde9da;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .hud-btn:hover {
+      background: rgba(255, 152, 92, 0.22);
+      border-color: rgba(255, 198, 150, 0.66);
+      transform: translateY(-1px);
+    }
+    .hud-btn.active {
+      background: linear-gradient(135deg, rgba(255, 154, 90, 0.94), rgba(114, 224, 255, 0.86));
+      color: #160c0c;
+      font-weight: 700;
+      border-color: #fff2e6;
+      box-shadow: 0 0 14px rgba(255, 146, 86, 0.42);
+    }
+    .lang-btn {
+      font-weight: 700;
+      border-color: rgba(116, 226, 255, 0.55);
+      background: linear-gradient(135deg, rgba(84, 198, 255, 0.22), rgba(255, 146, 86, 0.22));
+    }
+
+    .fps-badge {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #9beeff;
+      letter-spacing: 0.4px;
+    }
+
+    #hud-restore-btn {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+    body.hud-hidden #hud-restore-btn {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: 96vw;
+    }
+    .hud-controls {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+    .hud-controls .hud-btn {
+      padding: 5px 9px;
+      font-size: 11.5px;
+    }
+    .hud-divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 194, 148, 0.26);
+      margin: 0 2px;
+    }
+    .hud-hints {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: rgba(255, 232, 214, 0.88);
+      letter-spacing: 0.35px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .hud-hints kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 0 1px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 198, 152, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      color: #9beeff;
+    }
+
+    /* ================= 时空隧道悬停提示与穿越过场 ================= */
+    #portal-tooltip {
+      position: fixed;
+      z-index: 40;
+      pointer-events: none;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(22, 14, 24, 0.82);
+      border: 1px solid rgba(132, 224, 255, 0.72);
+      color: #fff6ed;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 0 18px rgba(94, 212, 255, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      transform: translate(-50%, -130%) scale(0.95);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+    #portal-tooltip.visible {
+      opacity: 1;
+      transform: translate(-50%, -148%) scale(1);
+    }
+    #portal-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      pointer-events: none;
+      opacity: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 50%, #fff4ca 0%, #f5b942 28%, #2659b8 68%, #0a1029 100%);
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #portal-transition.theme-vanGogh {
+      background: radial-gradient(circle at 50% 50%, #fff4ca 0%, #f5b942 28%, #2659b8 68%, #0a1029 100%);
+    }
+    #portal-transition.theme-forest {
+      background: radial-gradient(circle at 50% 50%, #f7ffdc 0%, #7ceca4 32%, #1e6e4a 70%, #091d16 100%);
+    }
+    #portal-transition.theme-castle {
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, #bfe6ff 32%, #f0b6e8 68%, #26396e 100%);
+    }
+    #portal-transition.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .portal-warp-text {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: #fffdf9;
+      text-shadow: 0 2px 18px rgba(14, 24, 58, 0.72);
+      margin-bottom: 8px;
+    }
+    .portal-warp-sub {
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      color: rgba(255, 250, 245, 0.94);
+    }
+
+    @media (max-width: 920px) {
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        padding: 8px 12px;
+        max-width: 52vw;
+      }
+      .hud-header h1 {
+        font-size: 14px;
+        letter-spacing: 1.2px;
+      }
+      .hud-header p {
+        display: none;
+      }
+      .hud-top-right {
+        top: 10px;
+        right: 10px;
+        max-width: 56vw;
+      }
+      .hud-btn {
+        padding: 5px 9px;
+        font-size: 11px;
+      }
+      .hud-controls {
+        flex-wrap: wrap;
+        border-radius: 18px;
+        padding: 6px;
+      }
+      .hud-hints {
+        font-size: 10px;
+        white-space: normal;
+        border-radius: 14px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- ================= 加载进度界面 ================= -->
+  <div id="loading-screen">
+    <div class="loader-card">
+      <div class="loader-emblem">◈</div>
+      <div class="loader-title" id="loader-title">火星秘境 · 赛多尼亚 3D</div>
+      <div class="loader-subtitle" id="loader-subtitle">纯代码生成赤铁沙丘、火星金字塔、人脸岩台、黑曜石方尖碑、飞碟编队与人类探测车</div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="loader-status" id="loader-status">正在初始化火星轨道大气散射... (0%)</div>
+    </div>
+  </div>
+
+  <!-- ================= 3D 画布容器 ================= -->
+  <div id="canvas-container"></div>
+
+  <!-- ================= 时空隧道悬停提示与穿越过场 ================= -->
+  <div id="portal-tooltip">🌈 单击穿越时空隧道 · 进入七彩水晶世界</div>
+  <div id="portal-transition" class="theme-vanGogh">
+    <div class="portal-warp-text" id="portal-warp-title">🌈 正在穿越时空隧道 🌈</div>
+    <div class="portal-warp-sub" id="portal-warp-sub">即将抵达 · 七彩水晶世界 3D</div>
+  </div>
+
+  <!-- ================= 左上角标题 ================= -->
+  <div class="hud-header glass-pill hud-layer">
+    <h1 id="hud-title">火星秘境 · 赛多尼亚 3D</h1>
+    <p id="hud-subtitle">火星金字塔 · 火星人脸 · 黑曜石方尖碑 · 小飞碟 · 人类探测车</p>
+  </div>
+
+  <!-- ================= 右上角氛围、画质与双语控制 ================= -->
+  <div class="hud-top-right hud-layer">
+    <div class="toolbar-group glass-pill">
+      <button class="hud-btn active" data-mood="dusk" id="btn-mood-dusk">赤沙暮光</button>
+      <button class="hud-btn" data-mood="blueSunset" id="btn-mood-blueSunset">蓝日落霞</button>
+      <button class="hud-btn" data-mood="night" id="btn-mood-night">沙暴极夜</button>
+    </div>
+    <div class="toolbar-group glass-pill">
+      <button class="hud-btn active" id="btn-bloom">辉光渲染</button>
+      <button class="hud-btn active" id="btn-labels">地标铭牌</button>
+      <button class="hud-btn" id="btn-orbit">自动巡航</button>
+      <button class="hud-btn" id="btn-eco">流畅模式</button>
+      <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
+      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+    </div>
+    <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
+  </div>
+
+  <button class="hud-btn glass-pill hud-layer" id="hud-restore-btn">显示界面 (H)</button>
+
+  <!-- ================= 底部视角传送与键鼠提示 ================= -->
+  <div class="hud-bottom hud-layer">
+    <div class="hud-controls glass-pill">
+      <button class="hud-btn active" data-cam="overview" id="cam-overview">全景俯瞰</button>
+      <div class="hud-divider"></div>
+      <button class="hud-btn" data-cam="pyramid" id="cam-pyramid">火星金字塔</button>
+      <button class="hud-btn" data-cam="portal" id="cam-portal">时空隧道</button>
+      <button class="hud-btn" data-cam="ufo" id="cam-ufo">小飞碟编队</button>
+      <button class="hud-btn" data-cam="rover" id="cam-rover">人类探测车</button>
+      <button class="hud-btn" data-cam="face" id="cam-face">火星人脸</button>
+      <button class="hud-btn" data-cam="monolith" id="cam-monolith">黑曜石方尖碑</button>
+      <button class="hud-btn" data-cam="outpost" id="cam-outpost">人类前哨</button>
+    </div>
+    <div class="hud-hints glass-pill" id="hud-hints">
+      左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Q</kbd>/<kbd>E</kbd> 降/升 · <kbd>Z</kbd>/<kbd>C</kbd> 左/右转 · <kbd>Shift</kbd> 加速
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    function createPortalAutoEntry(opts) {
+      const {
+        getPortals,
+        getCheckPoints,
+        isBusy = null,
+        onTrigger,
+        graceMs = 1000
+      } = opts;
+
+      const archCenterY = 4.35;
+      const archRadius = 3.55;
+      const startTime = performance.now();
+      const prevMap = new Map();
+      const proxHoverSet = new Set();
+      const currLocal = new THREE.Vector3();
+      let triggered = false;
+
+      function isInsideArch(lx, ly) {
+        return Math.hypot(lx, ly - archCenterY) <= archRadius * 1.02 ||
+               (Math.abs(lx) <= archRadius * 0.86 && ly >= -0.35 && ly <= archCenterY);
+      }
+
+      function update() {
+        if (triggered) return;
+        const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
+        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
+
+        for (let pi = 0; pi < portals.length; pi++) {
+          const portal = portals[pi];
+          if (!portal || !portal.group || !portal.group.visible) continue;
+          portal.group.updateMatrixWorld();
+
+          let nearPortal = false;
+          for (let ki = 0; ki < points.length; ki++) {
+            const pt = points[ki];
+            if (!pt) continue;
+            currLocal.copy(pt);
+            portal.group.worldToLocal(currLocal);
+
+            const key = pi * 8 + ki;
+            const prevLocal = prevMap.get(key);
+
+            if (Math.abs(currLocal.z) <= 4.2 && Math.hypot(currLocal.x, currLocal.y - archCenterY) <= archRadius * 1.38) {
+              nearPortal = true;
+            }
+
+            if (canTrigger) {
+              const insideVolume = Math.abs(currLocal.z) <= 1.35 && isInsideArch(currLocal.x, currLocal.y);
+              let crossedPlane = false;
+              if (!insideVolume && prevLocal && prevLocal.distanceTo(currLocal) < 28) {
+                const pz = prevLocal.z;
+                const cz = currLocal.z;
+                if ((pz > 0 && cz <= 0) || (pz < 0 && cz >= 0)) {
+                  const denom = pz - cz;
+                  const t = Math.abs(denom) > 1e-6 ? pz / denom : 0.5;
+                  const ix = prevLocal.x + (currLocal.x - prevLocal.x) * t;
+                  const iy = prevLocal.y + (currLocal.y - prevLocal.y) * t;
+                  if (isInsideArch(ix, iy)) crossedPlane = true;
+                }
+              }
+              if (insideVolume || crossedPlane) {
+                triggered = true;
+                portal.setHovered?.(true);
+                if (typeof onTrigger === 'function') onTrigger(portal);
+                return;
+              }
+            }
+
+            if (prevLocal) prevLocal.copy(currLocal);
+            else prevMap.set(key, currLocal.clone());
+          }
+
+          if (nearPortal) {
+            if (!proxHoverSet.has(portal)) {
+              proxHoverSet.add(portal);
+              portal.setHovered?.(true);
+            }
+          } else if (proxHoverSet.has(portal)) {
+            proxHoverSet.delete(portal);
+            portal.setHovered?.(false);
+          }
+        }
+      }
+
+      function reset() {
+        triggered = false;
+        prevMap.clear();
+        proxHoverSet.clear();
+      }
+
+      return { update, reset };
+    }
+
+    function installFirstPersonExplorer(opts) {
+      const UP_AXIS = new THREE.Vector3(0, 1, 0);
+      const NAV_CODES = new Set([
+        'KeyW', 'KeyA', 'KeyS', 'KeyD',
+        'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+        'Comma', 'Period',
+        'KeyQ', 'KeyE',
+        'ShiftLeft', 'ShiftRight',
+        'Space'
+      ]);
+      
+      const HINT_HTML = {
+        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
+        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Jump · Drag Look'
+      };
+      
+      function toVec3(v) {
+        if (!v) return new THREE.Vector3();
+        return v instanceof THREE.Vector3 ? v.clone() : new THREE.Vector3(v[0] || 0, v[1] || 0, v[2] || 0);
+      }
+
+      const {
+        camera,
+        controls,
+        spawnPos,
+        spawnLookAt,
+        eyeHeight = 2.0,
+        fpTargetDist = 0.35,
+        moveSpeed = 16,
+        sprintMult = 2.5,
+        vertSpeed = 14,
+        turnSpeed = 1.65,
+        jumpSpeed = 12.5,
+        gravity = 30,
+        bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
+        getGroundY = null,
+        resolveCollision = null,
+        onUserMove = null,
+        lang = 'zh',
+        getLang = null
+      } = opts;
+
+      const keys = new Set();
+      const moveVel = new THREE.Vector3();
+      const targetVel = new THREE.Vector3();
+      const fwdVec = new THREE.Vector3();
+      const rightVec = new THREE.Vector3();
+      const offsetVec = new THREE.Vector3();
+      const prevPos = new THREE.Vector3();
+      const beforeAdjustPos = new THREE.Vector3();
+      const adjustVec = new THREE.Vector3();
+
+      let yawVel = 0;
+      let jumpVel = 0;
+      let isJumping = false;
+      let isFlying = false;
+
+      function sampleGroundY(x, z, footY) {
+        if (typeof getGroundY === 'function') {
+          const refFoot = Number.isFinite(footY) ? footY : (camera.position.y - eyeHeight);
+          const val = getGroundY(x, z, refFoot);
+          if (Number.isFinite(val)) return val;
+        }
+        return Number.isFinite(bounds.minY) ? bounds.minY - eyeHeight : 0;
+      }
+
+      function sampleSafeGroundY(x, z, footY) {
+        const r = 0.28;
+        return Math.max(
+          sampleGroundY(x, z, footY),
+          sampleGroundY(x + r, z, footY),
+          sampleGroundY(x - r, z, footY),
+          sampleGroundY(x, z + r, footY),
+          sampleGroundY(x, z - r, footY)
+        );
+      }
+
+      function sampleCenterGroundY(x, z, footY) {
+        const centerY = sampleGroundY(x, z, footY);
+        const safeY = sampleSafeGroundY(x, z, footY);
+        return Math.max(centerY, safeY - 0.22);
+      }
+
+      function clampPositionToBounds(pos) {
+        const minX = bounds.minX ?? -120;
+        const maxX = bounds.maxX ?? 120;
+        const minZ = bounds.minZ ?? -120;
+        const maxZ = bounds.maxZ ?? 120;
+
+        pos.x = THREE.MathUtils.clamp(pos.x, minX, maxX);
+        pos.z = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
+
+        if (Number.isFinite(bounds.maxRadius) && bounds.maxRadius > 0) {
+          const rSq = pos.x * pos.x + pos.z * pos.z;
+          if (rSq > bounds.maxRadius * bounds.maxRadius) {
+            const scale = bounds.maxRadius / Math.sqrt(rSq);
+            pos.x *= scale;
+            pos.z *= scale;
+          }
+        }
+
+        const groundFloor = sampleCenterGroundY(pos.x, pos.z, pos.y - eyeHeight) + eyeHeight;
+        const minCamY = Number.isFinite(bounds.minY) ? Math.max(bounds.minY, groundFloor) : groundFloor;
+        const maxCamY = bounds.maxY ?? 120;
+        pos.y = THREE.MathUtils.clamp(pos.y, minCamY, maxCamY);
+        return minCamY;
+      }
+
+      let isEnforcing = false;
+      function enforceGroundAndBounds() {
+        if (isEnforcing) return Number.isFinite(bounds.minY) ? bounds.minY : 0;
+        isEnforcing = true;
+        beforeAdjustPos.copy(camera.position);
+        const minCamY = clampPositionToBounds(camera.position);
+        adjustVec.copy(camera.position).sub(beforeAdjustPos);
+        if (adjustVec.lengthSq() > 1e-8) {
+          controls.target.add(adjustVec);
+        }
+        const minX = (bounds.minX ?? -120) - 4;
+        const maxX = (bounds.maxX ?? 120) + 4;
+        const minZ = (bounds.minZ ?? -120) - 4;
+        const maxZ = (bounds.maxZ ?? 120) + 4;
+        controls.target.x = THREE.MathUtils.clamp(controls.target.x, minX, maxX);
+        controls.target.z = THREE.MathUtils.clamp(controls.target.z, minZ, maxZ);
+        if (camera.position.y < minCamY + 12) {
+          const tFloor = sampleGroundY(controls.target.x, controls.target.z, camera.position.y - eyeHeight) + 0.25;
+          if (controls.target.y < tFloor) controls.target.y = tFloor;
+        }
+        isEnforcing = false;
+        return minCamY;
+      }
+
+      function applyFirstPersonSpawn() {
+        const start = toVec3(spawnPos);
+        const look = toVec3(spawnLookAt);
+        isFlying = false;
+        isJumping = false;
+        jumpVel = 0;
+
+        clampPositionToBounds(start);
+
+        const dir = look.clone().sub(start);
+        if (dir.lengthSq() < 1e-5) dir.set(0, 0, -1);
+        dir.normalize();
+
+        if (camera.fov < 60) {
+          camera.fov = 62;
+          camera.updateProjectionMatrix();
+        }
+
+        controls.minDistance = Math.min(controls.minDistance || 0.1, 0.1);
+        controls.maxPolarAngle = Math.max(controls.maxPolarAngle || Math.PI * 0.85, Math.PI * 0.92);
+        controls.minPolarAngle = Math.min(controls.minPolarAngle ?? 0.08, 0.08);
+        controls.autoRotate = false;
+
+        camera.position.copy(start);
+        controls.target.copy(start).addScaledVector(dir, fpTargetDist);
+        controls.update();
+      }
+
+      applyFirstPersonSpawn();
+
+      window.GHIBLI_RPG?.NAV?.mountFocusHeroButton?.({
+        onFocus: () => {
+          if (controls) controls.autoRotate = false;
+          document.getElementById('btn-orbit')?.classList.remove('active');
+          applyFirstPersonSpawn();
+        }
+      });
+
+      let observer = null;
+      let isApplyingHint = false;
+
+      function refreshHint(langOverride) {
+        const activeLang = langOverride || (typeof getLang === 'function' ? getLang() : lang) || 'zh';
+        const html = HINT_HTML[activeLang === 'en' ? 'en' : 'zh'];
+        const targets = document.querySelectorAll('.hud-hints, #hud-hints, .controls-hint, #controls-hint, .fps-hint');
+        if (targets.length > 0) {
+          isApplyingHint = true;
+          targets.forEach((el) => {
+            if (el.innerHTML !== html) el.innerHTML = html;
+            if (!observer && typeof MutationObserver !== 'undefined') {
+              observer = new MutationObserver(() => {
+                if (!isApplyingHint) refreshHint();
+              });
+              observer.observe(el, { childList: true, characterData: true, subtree: true });
+            }
+          });
+          isApplyingHint = false;
+          return;
+        }
+
+        if (!document.getElementById('wc-fps-hint-style')) {
+          const style = document.createElement('style');
+          style.id = 'wc-fps-hint-style';
+          style.textContent = `
+            #wc-fps-hint {
+              position: fixed;
+              top: 12px;
+              left: 50%;
+              transform: translateX(-50%);
+              z-index: 40;
+              padding: 6px 13px;
+              border-radius: 999px;
+              background: rgba(14, 18, 28, 0.76);
+              border: 1px solid rgba(255, 224, 168, 0.38);
+              backdrop-filter: blur(8px);
+              color: rgba(255, 245, 225, 0.92);
+              font-size: 11.5px;
+              white-space: nowrap;
+              pointer-events: none;
+              transition: opacity 0.3s ease;
+            }
+            #wc-fps-hint kbd {
+              display: inline-block;
+              padding: 0 4px;
+              margin: 0 1px;
+              border-radius: 3px;
+              background: rgba(255, 255, 255, 0.14);
+              border: 1px solid rgba(255, 255, 255, 0.25);
+              font-family: ui-monospace, monospace;
+              font-size: 10px;
+            }
+            body.hud-hidden #wc-fps-hint { opacity: 0; }
+            @media (max-width: 900px) { #wc-fps-hint { display: none; } }
+          `;
+          document.head.appendChild(style);
+        }
+
+        let badge = document.getElementById('wc-fps-hint');
+        if (!badge) {
+          badge = document.createElement('div');
+          badge.id = 'wc-fps-hint';
+          document.body.appendChild(badge);
+        }
+        badge.innerHTML = html;
+      }
+
+      refreshHint();
+      queueMicrotask(() => refreshHint());
+
+      function isEditableTarget(target) {
+        if (!target) return false;
+        const tag = target.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+      }
+
+      function mapNavKey(e) {
+        if (NAV_CODES.has(e.code)) return e.code;
+        if (e.key === '<' || e.key === ',') return 'Comma';
+        if (e.key === '>' || e.key === '.') return 'Period';
+        return null;
+      }
+
+      function onKeyDown(e) {
+        if (isEditableTarget(e.target)) return;
+        const mapped = mapNavKey(e);
+        if (!mapped) return;
+
+        if (mapped === 'Space' || mapped.startsWith('Arrow')) {
+          e.preventDefault();
+        }
+        e.stopImmediatePropagation();
+
+        keys.add(mapped);
+        if (typeof onUserMove === 'function') onUserMove();
+        controls.autoRotate = false;
+
+        if (mapped === 'Space' && !e.repeat) {
+          const curFootY = camera.position.y - eyeHeight;
+          const groundMinY = Math.max(
+            Number.isFinite(bounds.minY) ? bounds.minY : -Infinity,
+            sampleCenterGroundY(camera.position.x, camera.position.z, curFootY) + eyeHeight
+          );
+          if (camera.position.y <= groundMinY + 0.65) {
+            isFlying = false;
+            jumpVel = jumpSpeed;
+            isJumping = true;
+          }
+        }
+      }
+
+      function onKeyUp(e) {
+        const mapped = mapNavKey(e);
+        if (!mapped) return;
+        e.stopImmediatePropagation();
+        keys.delete(mapped);
+      }
+
+      function onBlur() {
+        keys.clear();
+      }
+
+      function onControlsChange() {
+        enforceGroundAndBounds();
+      }
+
+      controls.addEventListener('change', onControlsChange);
+      window.addEventListener('keydown', onKeyDown, { capture: true });
+      window.addEventListener('keyup', onKeyUp, { capture: true });
+      window.addEventListener('blur', onBlur);
+
+      function update(delta) {
+        const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
+        const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
+
+        const fwdIn = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+                      (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+        const rightIn = (keys.has('KeyD') ? 1 : 0) -
+                        (keys.has('KeyA') ? 1 : 0);
+        const turnIn = (keys.has('Comma') || keys.has('ArrowLeft') ? 1 : 0) -
+                       (keys.has('Period') || keys.has('ArrowRight') ? 1 : 0);
+        const elevIn = (keys.has('KeyQ') ? 1 : 0) -
+                       (keys.has('KeyE') ? 1 : 0);
+
+        // 1. Horizontal velocity along camera XZ heading
+        targetVel.set(0, 0, 0);
+        if (fwdIn !== 0 || rightIn !== 0) {
+          camera.getWorldDirection(fwdVec);
+          fwdVec.y = 0;
+          if (fwdVec.lengthSq() > 1e-5) fwdVec.normalize();
+          else fwdVec.set(0, 0, -1);
+
+          rightVec.crossVectors(fwdVec, UP_AXIS).normalize();
+          targetVel.addScaledVector(fwdVec, fwdIn);
+          targetVel.addScaledVector(rightVec, rightIn);
+          if (targetVel.lengthSq() > 1e-5) {
+            targetVel.normalize().multiplyScalar(moveSpeed * boost);
+          }
+        }
+
+        // Q / E vertical flight cancels jump gravity
+        if (elevIn > 0) {
+          isFlying = true;
+          isJumping = false;
+          jumpVel = 0;
+          targetVel.y = elevIn * vertSpeed * boost;
+        } else if (elevIn < 0) {
+          isJumping = false;
+          jumpVel = 0;
+          targetVel.y = elevIn * vertSpeed * boost;
+        }
+
+        const damp = 1.0 - Math.exp(-dt * 12.0);
+        moveVel.lerp(targetVel, damp);
+
+        prevPos.copy(camera.position);
+        const prevFootY = prevPos.y - eyeHeight;
+        const prevSurfY = sampleCenterGroundY(prevPos.x, prevPos.z, prevFootY);
+        const prevClearance = prevFootY - prevSurfY;
+        if (!isFlying && !isJumping && prevClearance > 2.4) {
+          isFlying = true;
+        }
+
+        const hasHoriz = (moveVel.x * moveVel.x + moveVel.z * moveVel.z) > 1e-4;
+        const hasElev = Math.abs(moveVel.y) > 1e-4;
+
+        if (hasHoriz) {
+          let stepX = moveVel.x * dt;
+          let stepZ = moveVel.z * dt;
+          if (!isFlying && !isJumping) {
+            const tentSurfY = sampleCenterGroundY(prevPos.x + stepX, prevPos.z + stepZ, prevFootY);
+            const horizStep = Math.hypot(stepX, stepZ);
+            if (horizStep > 1e-5) {
+              const dSurf = tentSurfY - prevSurfY;
+              const slope = Math.abs(dSurf) <= 2.8 ? (dSurf / horizStep) : 0;
+              const tangentScale = 1.0 / Math.sqrt(1.0 + Math.min(1.6, slope * slope * 0.55));
+              stepX *= tangentScale;
+              stepZ *= tangentScale;
+            }
+          }
+          camera.position.x += stepX;
+          camera.position.z += stepZ;
+          controls.target.x += stepX;
+          controls.target.z += stepZ;
+        }
+
+        if (hasElev) {
+          const dyElev = moveVel.y * dt;
+          camera.position.y += dyElev;
+          controls.target.y += dyElev;
+        }
+
+        // 2. Spacebar jump / cliff-fall physics
+        if (isJumping) {
+          jumpVel -= gravity * dt;
+          const dy = jumpVel * dt;
+          camera.position.y += dy;
+          controls.target.y += dy;
+        } else if (hasHoriz && !isFlying) {
+          // Physical surface-following along arch bridges, ramps, stairs, and hills (forward & backward)
+          const targetSurfY = sampleCenterGroundY(camera.position.x, camera.position.z, prevFootY);
+          const targetCamY = Math.max(Number.isFinite(bounds.minY) ? bounds.minY : -Infinity, targetSurfY + eyeHeight);
+          const dy = targetCamY - camera.position.y;
+          if (dy > 0) {
+            const followUp = dy * (1.0 - Math.exp(-dt * 26.0));
+            const nextY = Math.max(targetCamY - 0.06, camera.position.y + followUp);
+            const appY = nextY - camera.position.y;
+            camera.position.y = nextY;
+            controls.target.y += appY;
+          } else if (dy < 0) {
+            if (-dy <= 2.8) {
+              const appY = Math.abs(dy) < 0.005 ? dy : dy * (1.0 - Math.exp(-dt * 22.0));
+              camera.position.y += appY;
+              controls.target.y += appY;
+            } else {
+              isJumping = true;
+              jumpVel = 0;
+            }
+          }
+        }
+
+        // 3. < / > smooth yaw rotation around player position
+        const targetYawVel = turnIn * turnSpeed * (boost > 1 ? 1.35 : 1.0);
+        yawVel = THREE.MathUtils.lerp(yawVel, targetYawVel, damp);
+        if (Math.abs(yawVel) > 0.0005) {
+          offsetVec.copy(controls.target).sub(camera.position);
+          offsetVec.applyAxisAngle(UP_AXIS, yawVel * dt);
+          controls.target.copy(camera.position).add(offsetVec);
+        }
+
+        // 4. Optional interior / object collision hook + unconditional physical ground/bounds clamp
+        const movedOrActive = hasHoriz || hasElev || isJumping || Math.abs(yawVel) > 0.0005;
+        if (movedOrActive && typeof resolveCollision === 'function') {
+          beforeAdjustPos.copy(camera.position);
+          resolveCollision(camera.position, prevPos);
+          adjustVec.copy(camera.position).sub(beforeAdjustPos);
+          controls.target.add(adjustVec);
+        }
+
+        const minCamY = enforceGroundAndBounds();
+        if (isFlying && elevIn <= 0 && camera.position.y <= minCamY + 0.35) {
+          isFlying = false;
+        }
+        if (isJumping && camera.position.y <= minCamY + 1e-4 && jumpVel <= 0) {
+          isJumping = false;
+          jumpVel = 0;
+        }
+      }
+
+      function dispose() {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+        controls.removeEventListener('change', onControlsChange);
+        window.removeEventListener('keydown', onKeyDown, { capture: true });
+        window.removeEventListener('keyup', onKeyUp, { capture: true });
+        window.removeEventListener('blur', onBlur);
+      }
+
+      return {
+        update,
+        refreshHint,
+        applyFirstPersonSpawn,
+        dispose
+      };
+    }
+
+    function installAdaptivePerfGovernor(opts = {}) {
+      const { renderer, composer = null, bloomPass = null, bloomScale = 0.35 } = opts;
+      const state = {
+        level: 0,
+        allowComposer: Boolean(composer),
+        lowStreak: 0,
+        frames: 0,
+        lastCheck: performance.now(),
+        startTime: performance.now(),
+        shadowTick: 0
+      };
+      if (typeof window !== 'undefined') window.__PERF_GOVERNOR__ = state;
+
+      function tick(now = performance.now()) {
+        state.frames++;
+        if (now - state.startTime < 900) {
+          if (now - state.lastCheck >= 1000) {
+            state.frames = 0;
+            state.lastCheck = now;
+          }
+          return state;
+        }
+        const elapsedMs = now - state.lastCheck;
+        if (elapsedMs >= 700) {
+          const fps = (state.frames * 1000) / elapsedMs;
+          state.frames = 0;
+          state.lastCheck = now;
+          if (fps < 30) {
+            state.lowStreak++;
+            if (state.lowStreak >= 1 && state.level < 4) {
+              state.level++;
+              state.lowStreak = 0;
+              if (state.level === 1) {
+                state.allowComposer = false;
+                if (bloomPass) bloomPass.setSize(Math.floor(window.innerWidth * 0.25), Math.floor(window.innerHeight * 0.25));
+              } else if (state.level === 2 && renderer) {
+                renderer.setPixelRatio(0.85);
+                renderer.setSize(window.innerWidth, window.innerHeight, false);
+              } else if (state.level === 3 && renderer) {
+                renderer.setPixelRatio(0.72);
+                renderer.setSize(window.innerWidth, window.innerHeight, false);
+              } else if (state.level === 4 && renderer) {
+                renderer.setPixelRatio(0.60);
+                renderer.setSize(window.innerWidth, window.innerHeight, false);
+              }
+            }
+          } else if (fps >= 34) {
+            state.lowStreak = 0;
+          }
+        }
+        return state;
+      }
+
+      function shouldUseComposer(bloomEnabled) {
+        if (!bloomEnabled || !composer || !state.allowComposer) return false;
+        if (bloomPass && bloomPass.strength <= 0.01) return false;
+        return true;
+      }
+
+      function createComposer(ren) {
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
+        return new EffectComposer(ren, rt);
+      }
+
+      return { state, tick, shouldUseComposer, bloomScale, createComposer };
+    }
+
+
+    /* ============================================================================
+     * 0. GLOBAL CONFIG, LANDMARKS, CAMERA & MOOD PRESETS, BILINGUAL I18N
+     * ----------------------------------------------------------------------------
+     * 所有主要物体的位置、视角、氛围参数与中英文文案均集中于此，便于单独修改。
+     * ========================================================================== */
+    const I18N = {
+      zh: {
+        pageTitle: '火星秘境 · 赛多尼亚 3D 漫游',
+        loaderTitle: '火星秘境 · 赛多尼亚 3D',
+        loaderSubtitle: '纯代码生成赤铁沙丘、火星金字塔、人脸岩台、黑曜石方尖碑、飞碟编队与人类探测车',
+        hudTitle: '火星秘境 · 赛多尼亚 3D',
+        hudSubtitle: '火星金字塔 · 火星人脸 · 黑曜石方尖碑 · 小飞碟 · 人类探测车',
+        moodDusk: '赤沙暮光',
+        moodBlueSunset: '蓝日落霞',
+        moodNight: '沙暴极夜',
+        bloom: '辉光渲染',
+        labels: '地标铭牌',
+        orbit: '自动巡航',
+        eco: '流畅模式',
+        hideHud: '纯净画面',
+        restoreHud: '显示界面 (H)',
+        langSwitch: 'EN',
+        camOverview: '全景俯瞰',
+        camPyramid: '火星金字塔',
+        camPortal: '时空隧道',
+        camUfo: '小飞碟编队',
+        camRover: '人类探测车',
+        camFace: '火星人脸',
+        camMonolith: '黑曜石方尖碑',
+        camOutpost: '人类前哨',
+        hintsHtml: '左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Q</kbd>/<kbd>E</kbd> 降/升 · <kbd>Z</kbd>/<kbd>C</kbd> 左/右转 · <kbd>Shift</kbd> 加速',
+        steps: {
+          textures: '正在程序化合成火星风蚀沙纹、金字塔符文与黑曜石材质...',
+          atmosphere: '正在构建火星尘埃大气散射穹顶与火卫双星...',
+          terrain: '正在塑造赛多尼亚赤铁高原、陨石坑与探测车车辙...',
+          rocks: '正在分布火山玄武岩块、远处方山孤峰与荧光矿晶...',
+          pyramid: '正在筑造赛多尼亚五棱火星金字塔与悬浮能量冠顶...',
+          face: '正在雕刻传闻中的巨型「火星人脸」风化岩台...',
+          monolith: '正在矗立黑曜石方尖碑与悬浮失重岩环遗迹...',
+          ufo: '正在唤醒悬停扫描与峡谷巡逻的小飞碟编队...',
+          rover: '正在部署人类火星探测车、光谱激光与伴飞旋翼机...',
+          outpost: '正在搭建人类科研着陆舱前哨与太阳能阵列...',
+          fx: '正在布设风沙微尘雾气与中英双语全息铭牌...',
+          portals: '正在开启金字塔旁与边角秘境的时空隧道...',
+          done: '火星世界已就绪，欢迎自由探索！'
+        },
+        landmarks: {
+          pyramid: '赛多尼亚 · 火星金字塔',
+          face: '火星人脸岩台',
+          monolith: '黑曜石方尖碑遗迹',
+          ufo: '不明飞行物 · 扫描飞碟',
+          rover: '人类火星探测车 · 漫游者',
+          outpost: '人类科研着陆前哨'
+        },
+        portals: {
+          vanGogh: {
+            label: '🌈 时空隧道 · 七彩水晶世界',
+            tooltip: '🌈 单击穿越时空隧道 · 进入七彩水晶世界',
+            warpTitle: '🌈 正在穿越时空隧道 🌈',
+            warpSub: '即将抵达 · 七彩水晶世界 3D'
+          },
+          forest: {
+            label: '🌿 秘境隧道 · Amy 森林小屋',
+            tooltip: '🌿 单击穿越近透明时空隧道 · 前往 Amy 森林小屋',
+            warpTitle: '🌿 正在穿越秘境时空隧道 🌿',
+            warpSub: '即将抵达 · Amy 森林小屋 3D'
+          },
+          castle: {
+            label: '☁ 秘境隧道 · Alice 天空城堡',
+            tooltip: '☁ 单击穿越近透明时空隧道 · 前往 Alice 天空城堡',
+            warpTitle: '☁ 正在穿越秘境时空隧道 ☁',
+            warpSub: '即将抵达 · Alice 天空城堡 3D'
+          }
+        }
+      },
+      en: {
+        pageTitle: 'Mars Mystery · Cydonia 3D Explorer',
+        loaderTitle: 'MARS MYSTERY · CYDONIA 3D',
+        loaderSubtitle: 'Procedurally crafted Martian dunes, Five-Sided Pyramid, Face Mesa, Monolith, UFO fleet & Human Rover',
+        hudTitle: 'MARS MYSTERY · CYDONIA 3D',
+        hudSubtitle: 'Mars Pyramid · Face on Mars · Obsidian Monolith · UFO Saucers · Human Rover',
+        moodDusk: 'Crimson Dusk',
+        moodBlueSunset: 'Blue Sunset',
+        moodNight: 'Starlit Night',
+        bloom: 'Aura Bloom',
+        labels: '3D Labels',
+        orbit: 'Auto Tour',
+        eco: 'Eco Mode',
+        hideHud: 'Clean View',
+        restoreHud: 'Show UI (H)',
+        langSwitch: '中文',
+        camOverview: 'Overview',
+        camPyramid: 'Mars Pyramid',
+        camPortal: 'Time Portal',
+        camUfo: 'UFO Fleet',
+        camRover: 'Mars Rover',
+        camFace: 'Face on Mars',
+        camMonolith: 'Monolith',
+        camOutpost: 'Outpost',
+        hintsHtml: 'Drag: Rotate · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Q</kbd>/<kbd>E</kbd> Down/Up · <kbd>Z</kbd>/<kbd>C</kbd> Turn L/R · <kbd>Shift</kbd> Boost',
+        steps: {
+          textures: 'Synthesizing Martian regolith ripples, pyramid glyphs & obsidian textures...',
+          atmosphere: 'Igniting dusty Mie-scattering sky dome, stars & twin moons...',
+          terrain: 'Sculpting Cydonia iron-oxide basin, impact craters & rover tracks...',
+          rocks: 'Scattering basalt boulders, distant canyon mesas & glowing crystals...',
+          pyramid: 'Erecting the Cydonia five-sided Mars Pyramid & levitating capstone...',
+          face: 'Carving the colossal weathered Face on Mars sandstone mesa...',
+          monolith: 'Raising the obsidian Mars Monolith & orbiting gravity shards...',
+          ufo: 'Launching hovering scan saucer & patrolling UFO scout fleet...',
+          rover: 'Deploying six-wheel Mars Rover, laser spectrometer & scout copter...',
+          outpost: 'Assembling human research habitat lander & solar wing arrays...',
+          fx: 'Weaving wind-blown sand haze, dust motes & holographic labels...',
+          portals: 'Opening dimensional portals beside the Pyramid & Mars corners...',
+          done: 'Mars Cydonia ready — free exploration online!'
+        },
+        landmarks: {
+          pyramid: 'Cydonia · Mars Pyramid',
+          face: 'The Face on Mars Mesa',
+          monolith: 'Obsidian Monolith Ruins',
+          ufo: 'UFO Scanning Saucer',
+          rover: 'Human Mars Rover',
+          outpost: 'Human Research Outpost'
+        },
+        portals: {
+          vanGogh: {
+            label: '🌈 Time Portal · Rainbow Crystal World',
+            tooltip: '🌈 Click to Enter Time Portal · Rainbow Crystal World',
+            warpTitle: '🌈 Entering Time-Space Portal 🌈',
+            warpSub: 'Arriving at Rainbow Crystal World 3D...'
+          },
+          forest: {
+            label: '🌿 Ethereal Portal · Amy\'s Forest Cottage',
+            tooltip: '🌿 Click to Enter Ethereal Portal · Amy\'s Forest Cottage',
+            warpTitle: '🌿 Entering Ethereal Portal 🌿',
+            warpSub: 'Arriving at Amy\'s Forest Cottage 3D...'
+          },
+          castle: {
+            label: '☁ Ethereal Portal · Alice\'s Sky Castle',
+            tooltip: '☁ Click to Enter Ethereal Portal · Alice\'s Sky Castle',
+            warpTitle: '☁ Entering Ethereal Portal ☁',
+            warpSub: 'Arriving at Alice\'s Sky Castle 3D...'
+          }
+        }
+      }
+    };
+
+    const WORLD_CONFIG = {
+      bounds: 175,
+      terrainSize: 440,
+      terrainSegments: 148,
+      roverPathRadiusX: 11.5,
+      roverPathRadiusZ: 7.5
+    };
+
+    const LANDMARKS = {
+      pyramid:       { x: 0,    z: -28,  padY: 1.5,  innerR: 22,  outerR: 40 },
+      satPyramidL:   { x: -26,  z: -17,  padY: 1.2,  innerR: 9,   outerR: 18 },
+      satPyramidR:   { x: 27,   z: -21,  padY: 1.2,  innerR: 9,   outerR: 18 },
+      face:          { x: -56,  z: -40,  padY: 0.9,  innerR: 19,  outerR: 35 },
+      monolith:      { x: 48,   z: -12,  padY: 1.6,  innerR: 11,  outerR: 23 },
+      outpost:       { x: -26,  z: 26,   padY: 0.7,  innerR: 11,  outerR: 21 },
+      roverBase:     { x: 10,   z: 22,   padY: 0.65, innerR: 13,  outerR: 25 },
+      ufoHero:       { x: 5,    y: 29,   z: -11 },
+      portalVanGogh: { x: 19.5, z: -6.0, padY: 1.5,  innerR: 5.5, outerR: 12 },
+      portalForest:  { x: -68,  z: 56,   padY: 1.4,  innerR: 6.0, outerR: 14 },
+      portalCastle:  { x: 72,   z: -58,  padY: 1.4,  innerR: 6.0, outerR: 14 }
+    };
+
+    const PORTAL_CONFIGS = [
+      {
+        key: 'vanGogh',
+        x: LANDMARKS.portalVanGogh.x,
+        z: LANDMARKS.portalVanGogh.z,
+        yaw: 0.44,
+        scale: 0.88,
+        targetUrl: 'rainbow-crystal-world.html',
+        nearTransparent: false,
+        theme: {
+          stoneHex: 0xd8c8b0,
+          runeHex: 0xffd25a,
+          runeEmissive: 0x3b86ff,
+          crystalHex: 0xffe478,
+          crystalEmissive: 0xffa834,
+          colOuter: [0.09, 0.20, 0.58],
+          colMid: [0.24, 0.56, 0.96],
+          colInner: [1.0, 0.90, 0.48],
+          rimCol: [1.0, 0.84, 0.36],
+          haloA: 0xffd466,
+          haloB: 0x62b8ff,
+          moteHex: 0xffe078,
+          lightHex: 0x66b8ff,
+          borderRgba: 'rgba(255, 214, 108, 0.90)',
+          bgRgba: 'rgba(18, 28, 58, 0.84)'
+        }
+      },
+      {
+        key: 'forest',
+        x: LANDMARKS.portalForest.x,
+        z: LANDMARKS.portalForest.z,
+        yaw: 2.36,
+        scale: 0.92,
+        targetUrl: 'forest-magic-cottage.html',
+        nearTransparent: true,
+        theme: {
+          stoneHex: 0xbff7d8,
+          runeHex: 0x8effb8,
+          runeEmissive: 0x3ae088,
+          crystalHex: 0xd6ff9e,
+          crystalEmissive: 0x52eb94,
+          colOuter: [0.10, 0.44, 0.30],
+          colMid: [0.36, 0.88, 0.60],
+          colInner: [1.0, 0.97, 0.78],
+          rimCol: [0.58, 1.0, 0.76],
+          haloA: 0x7effb4,
+          haloB: 0xffe68a,
+          moteHex: 0xb0ffd0,
+          lightHex: 0x64f0a8,
+          borderRgba: 'rgba(126, 255, 186, 0.78)',
+          bgRgba: 'rgba(14, 42, 32, 0.72)'
+        }
+      },
+      {
+        key: 'castle',
+        x: LANDMARKS.portalCastle.x,
+        z: LANDMARKS.portalCastle.z,
+        yaw: -0.79,
+        scale: 0.92,
+        targetUrl: 'fairy-cloud-castle.html',
+        nearTransparent: true,
+        theme: {
+          stoneHex: 0xdcf0ff,
+          runeHex: 0xffe0f5,
+          runeEmissive: 0x86c8ff,
+          crystalHex: 0xffd2f0,
+          crystalEmissive: 0x84d2ff,
+          colOuter: [0.26, 0.48, 0.90],
+          colMid: [0.68, 0.86, 1.0],
+          colInner: [1.0, 0.95, 0.99],
+          rimCol: [0.96, 0.80, 1.0],
+          haloA: 0xa6dcff,
+          haloB: 0xffc8ec,
+          moteHex: 0xe6f4ff,
+          lightHex: 0x9ad6ff,
+          borderRgba: 'rgba(176, 224, 255, 0.78)',
+          bgRgba: 'rgba(24, 34, 62, 0.72)'
+        }
+      }
+    ];
+
+    const CAMERA_PRESETS = {
+      overview:     { pos: new THREE.Vector3(34, 28, 76),     target: new THREE.Vector3(-2, 8.5, -12) },
+      pyramid:      { pos: new THREE.Vector3(29, 25, 31),     target: new THREE.Vector3(0, 17.5, -28) },
+      portal:       { pos: new THREE.Vector3(28, 10.2, 12.0), target: new THREE.Vector3(19.5, 4.8, -6.0) },
+      ufo:          { pos: new THREE.Vector3(27, 34, 22),     target: new THREE.Vector3(5, 22, -11) },
+      rover:        { pos: new THREE.Vector3(23, 8.5, 36),    target: new THREE.Vector3(10, 3.2, 22) },
+      face:         { pos: new THREE.Vector3(-30, 26, -15),   target: new THREE.Vector3(-56, 6.8, -40) },
+      monolith:     { pos: new THREE.Vector3(23, 15.5, 20),   target: new THREE.Vector3(48, 8.5, -12) },
+      outpost:      { pos: new THREE.Vector3(-6, 11, 44),     target: new THREE.Vector3(-26, 4.5, 26) },
+      cornerForest: { pos: new THREE.Vector3(-54, 10.5, 42),  target: new THREE.Vector3(-68, 5.0, 56) },
+      cornerCastle: { pos: new THREE.Vector3(58, 10.5, -44),  target: new THREE.Vector3(72, 5.0, -58) }
+    };
+
+    const MOOD_PRESETS = {
+      dusk: {
+        skyTop: new THREE.Color(0x1b1323),
+        skyMid: new THREE.Color(0x702d1b),
+        skyHorizon: new THREE.Color(0xdb753d),
+        sunColor: new THREE.Color(0xffc384),
+        sunHaloColor: new THREE.Color(0xff9a5a),
+        sunPos: new THREE.Vector3(-125, 76, -105),
+        fogColor: new THREE.Color(0x944929),
+        fogDensity: 0.0038,
+        dirColor: new THREE.Color(0xffcfa0),
+        dirIntensity: 2.55,
+        hemiSky: new THREE.Color(0xd2916e),
+        hemiGround: new THREE.Color(0x5a2315),
+        hemiIntensity: 0.92,
+        rimColor: new THREE.Color(0x558ab0),
+        rimIntensity: 0.65,
+        dustColor: new THREE.Color(0xf4aa74),
+        bloomStrength: 0.34,
+        bloomThreshold: 0.80,
+        exposure: 1.04,
+        starAlpha: 0.25,
+        nightFactor: 0.0
+      },
+      blueSunset: {
+        skyTop: new THREE.Color(0x0f152b),
+        skyMid: new THREE.Color(0x41314d),
+        skyHorizon: new THREE.Color(0x946a64),
+        sunColor: new THREE.Color(0xcbeaff),
+        sunHaloColor: new THREE.Color(0x69c9ff),
+        sunPos: new THREE.Vector3(150, 28, -150),
+        fogColor: new THREE.Color(0x5e4d5a),
+        fogDensity: 0.0042,
+        dirColor: new THREE.Color(0xbce4ff),
+        dirIntensity: 2.25,
+        hemiSky: new THREE.Color(0x8bb6db),
+        hemiGround: new THREE.Color(0x542a1e),
+        hemiIntensity: 0.85,
+        rimColor: new THREE.Color(0xe67f4c),
+        rimIntensity: 0.72,
+        dustColor: new THREE.Color(0xc5a8af),
+        bloomStrength: 0.42,
+        bloomThreshold: 0.76,
+        exposure: 1.08,
+        starAlpha: 0.56,
+        nightFactor: 0.45
+      },
+      night: {
+        skyTop: new THREE.Color(0x040611),
+        skyMid: new THREE.Color(0x0d1226),
+        skyHorizon: new THREE.Color(0x21192d),
+        sunColor: new THREE.Color(0xa6c6ff),
+        sunHaloColor: new THREE.Color(0x4e79c7),
+        sunPos: new THREE.Vector3(-105, 92, -95),
+        fogColor: new THREE.Color(0x141322),
+        fogDensity: 0.0044,
+        dirColor: new THREE.Color(0x8eb4f4),
+        dirIntensity: 1.05,
+        hemiSky: new THREE.Color(0x3f578d),
+        hemiGround: new THREE.Color(0x1f1213),
+        hemiIntensity: 0.58,
+        rimColor: new THREE.Color(0x3ad6f5),
+        rimIntensity: 0.78,
+        dustColor: new THREE.Color(0x7c8bb2),
+        bloomStrength: 0.54,
+        bloomThreshold: 0.68,
+        exposure: 1.14,
+        starAlpha: 1.0,
+        nightFactor: 1.0
+      }
+    };
+
+    /* ============================================================================
+     * 1. DETERMINISTIC TERRAIN MATH (火星地形高度与法线计算)
+     * ========================================================================== */
+    const TerrainMath = (() => {
+      function hash2(ix, iz) {
+        const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+        return n - Math.floor(n);
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function valueNoise(x, z) {
+        const ix = Math.floor(x);
+        const iz = Math.floor(z);
+        const fx = x - ix;
+        const fz = z - iz;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uz = fz * fz * (3 - 2 * fz);
+        const a = hash2(ix, iz);
+        const b = hash2(ix + 1, iz);
+        const c = hash2(ix, iz + 1);
+        const d = hash2(ix + 1, iz + 1);
+        return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+      }
+
+      function fbm(x, z, octaves = 4) {
+        let sum = 0;
+        let amp = 0.5;
+        let freq = 1;
+        for (let i = 0; i < octaves; i++) {
+          sum += amp * (valueNoise(x * freq, z * freq) * 2 - 1);
+          freq *= 2.04;
+          amp *= 0.5;
+        }
+        return sum;
+      }
+
+      function craterProfile(x, z, cx, cz, radius, depth, rimHeight) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const r = Math.hypot(dx, dz) / radius;
+        if (r > 1.8) return 0;
+        const bowl = -depth * Math.max(0, 1 - r * r * 1.15);
+        const rim = rimHeight * Math.exp(-Math.pow((r - 0.98) / 0.20, 2));
+        return bowl + rim;
+      }
+
+      const FLATTEN_PADS = [
+        LANDMARKS.pyramid,
+        LANDMARKS.satPyramidL,
+        LANDMARKS.satPyramidR,
+        LANDMARKS.face,
+        LANDMARKS.monolith,
+        LANDMARKS.outpost,
+        LANDMARKS.roverBase,
+        LANDMARKS.portalVanGogh,
+        LANDMARKS.portalForest,
+        LANDMARKS.portalCastle
+      ];
+
+      function getTerrainHeight(x, z) {
+        // 起伏的火星风蚀沙丘与高原岩脊
+        const dunes = Math.sin(x * 0.055 + z * 0.032 + fbm(x * 0.02, z * 0.02, 2) * 1.6) * 0.85;
+        const baseUndulation = fbm(x * 0.015 + 3.1, z * 0.015 - 1.7, 4) * 5.6;
+        const fineGrit = fbm(x * 0.075 - 4.2, z * 0.075 + 2.4, 2) * 0.55;
+        let h = 1.0 + dunes + baseUndulation + fineGrit;
+
+        // 四个典型火星撞击坑
+        h += craterProfile(x, z, -12, 4, 10.5, 2.3, 1.05);
+        h += craterProfile(x, z, 36, 28, 12.5, 2.7, 1.25);
+        h += craterProfile(x, z, 22, -48, 13.0, 2.9, 1.35);
+        h += craterProfile(x, z, -52, 8, 9.5, 2.0, 0.95);
+
+        // 远景大峡谷环形山脊
+        const dist = Math.hypot(x, z);
+        if (dist > 95) {
+          const rimT = smoothstep(95, 195, dist);
+          const ridge = 1.0 - Math.abs(fbm(x * 0.018 + 7.4, z * 0.018 - 5.2, 3));
+          h += rimT * (14.5 + ridge * 17.5);
+        }
+
+        // 关键地标建筑底部平滑压平，保证贴合火星地表无悬空或穿模
+        for (let i = 0; i < FLATTEN_PADS.length; i++) {
+          const pad = FLATTEN_PADS[i];
+          const d = Math.hypot(x - pad.x, z - pad.z);
+          if (d < pad.outerR) {
+            const w = 1.0 - smoothstep(pad.innerR, pad.outerR, d);
+            h = h * (1.0 - w) + pad.padY * w;
+          }
+        }
+
+        return h;
+      }
+
+      const _nTmp = new THREE.Vector3();
+      function getTerrainNormal(x, z, out = _nTmp) {
+        const eps = 0.65;
+        const hL = getTerrainHeight(x - eps, z);
+        const hR = getTerrainHeight(x + eps, z);
+        const hD = getTerrainHeight(x, z - eps);
+        const hU = getTerrainHeight(x, z + eps);
+        return out.set(hL - hR, 2.0 * eps, hD - hU).normalize();
+      }
+
+      return { hash2, smoothstep, valueNoise, fbm, getTerrainHeight, getTerrainNormal };
+    })();
+
+    /* ============================================================================
+     * 2. PROCEDURAL TEXTURES & SHARED MATERIAL LIBRARY (纯代码贴图与材质库)
+     * ========================================================================== */
+    class MaterialLibrary {
+      constructor(renderer) {
+        this.textures = {};
+        this.materials = {};
+        this.envMap = this._createProceduralEnvMap(renderer);
+        this._buildAllTextures();
+        this._buildSharedMaterials();
+      }
+
+      _makeCanvas(w, h, drawFn) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        drawFn(ctx, w, h);
+        return canvas;
+      }
+
+      _createCanvasTex(canvas, { srgb = true, repeat = [1, 1] } = {}) {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeat[0], repeat[1]);
+        if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      _createProceduralEnvMap(renderer) {
+        const canvas = this._makeCanvas(256, 128, (ctx, w, h) => {
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0.0, '#1e1528');
+          grad.addColorStop(0.38, '#7a3522');
+          grad.addColorStop(0.52, '#e3834a');
+          grad.addColorStop(0.62, '#9a4626');
+          grad.addColorStop(1.0, '#36160f');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // 柔和太阳反射高光斑
+          const sunGrad = ctx.createRadialGradient(w * 0.25, h * 0.36, 2, w * 0.25, h * 0.36, 34);
+          sunGrad.addColorStop(0, 'rgba(255, 232, 198, 0.95)');
+          sunGrad.addColorStop(0.4, 'rgba(255, 165, 102, 0.42)');
+          sunGrad.addColorStop(1, 'rgba(255, 130, 70, 0)');
+          ctx.fillStyle = sunGrad;
+          ctx.fillRect(0, 0, w, h);
+        });
+        const eqTex = new THREE.CanvasTexture(canvas);
+        eqTex.mapping = THREE.EquirectangularReflectionMapping;
+        eqTex.colorSpace = THREE.SRGBColorSpace;
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envRT = pmrem.fromEquirectangular(eqTex);
+        eqTex.dispose();
+        pmrem.dispose();
+        return envRT.texture;
+      }
+
+      _buildAllTextures() {
+        // 1. 火星风蚀沙砾漫反射 & 凹凸贴图
+        const regoDiffCanvas = this._makeCanvas(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#c46a3e';
+          ctx.fillRect(0, 0, w, h);
+          // 风蚀沙波纹
+          for (let y = 0; y < h; y += 3) {
+            const wave = Math.sin(y * 0.14) * 14 + Math.cos(y * 0.055) * 8;
+            const alpha = 0.055 + 0.045 * Math.sin(y * 0.22);
+            ctx.fillStyle = wave > 0 ? `rgba(244, 168, 114, ${alpha})` : `rgba(82, 28, 16, ${alpha})`;
+            ctx.fillRect(0, y, w, 2);
+          }
+          // 细碎铁锈斑与玄武岩砂砾
+          for (let i = 0; i < 4200; i++) {
+            const x = (Math.sin(i * 91.7) * 0.5 + 0.5) * w;
+            const y = (Math.cos(i * 47.3) * 0.5 + 0.5) * h;
+            const r = 0.6 + (i % 5) * 0.55;
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(66, 26, 18, 0.24)' : 'rgba(255, 192, 144, 0.17)';
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        this.textures.regolithDiffuse = this._createCanvasTex(regoDiffCanvas, { srgb: true, repeat: [26, 26] });
+
+        const regoBumpCanvas = this._makeCanvas(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#808080';
+          ctx.fillRect(0, 0, w, h);
+          for (let y = 0; y < h; y += 2) {
+            const v = Math.floor(128 + 38 * Math.sin(y * 0.18 + Math.sin(y * 0.04) * 1.5));
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(0, y, w, 2);
+          }
+          for (let i = 0; i < 3200; i++) {
+            const x = (Math.sin(i * 67.3) * 0.5 + 0.5) * w;
+            const y = (Math.cos(i * 113.1) * 0.5 + 0.5) * h;
+            const g = i % 2 === 0 ? 185 : 72;
+            ctx.fillStyle = `rgba(${g},${g},${g},0.35)`;
+            ctx.fillRect(x, y, 2.2, 2.2);
+          }
+        });
+        this.textures.regolithBump = this._createCanvasTex(regoBumpCanvas, { srgb: false, repeat: [26, 26] });
+
+        // 2. 金字塔巨石块纹理 & 神秘火星符文发光图
+        const pyrCanvas = this._makeCanvas(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#733827';
+          ctx.fillRect(0, 0, w, h);
+          const rows = 12;
+          const rowH = h / rows;
+          for (let r = 0; r < rows; r++) {
+            const cols = 6;
+            const colW = w / cols;
+            const offset = (r % 2) * (colW * 0.5);
+            for (let c = -1; c <= cols; c++) {
+              const bx = c * colW + offset;
+              const by = r * rowH;
+              const shade = Math.floor(((r * 13 + c * 29) % 28) - 14);
+              ctx.fillStyle = `rgb(${122 + shade}, ${61 + Math.floor(shade * 0.6)}, ${42 + Math.floor(shade * 0.4)})`;
+              ctx.fillRect(bx + 2, by + 2, colW - 4, rowH - 4);
+              // 顶部风沙积尘高光
+              ctx.fillStyle = 'rgba(242, 152, 98, 0.16)';
+              ctx.fillRect(bx + 2, by + 2, colW - 4, 3);
+            }
+          }
+        });
+        this.textures.pyramidDiffuse = this._createCanvasTex(pyrCanvas, { srgb: true, repeat: [3, 3] });
+
+        const pyrBumpCanvas = this._makeCanvas(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#9a9a9a';
+          ctx.fillRect(0, 0, w, h);
+          const rows = 12;
+          const rowH = h / rows;
+          ctx.strokeStyle = '#383838';
+          ctx.lineWidth = 4;
+          for (let r = 0; r <= rows; r++) {
+            const y = r * rowH;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+            const cols = 6;
+            const colW = w / cols;
+            const off = (r % 2) * (colW * 0.5);
+            for (let c = 0; c <= cols; c++) {
+              ctx.beginPath();
+              ctx.moveTo(c * colW + off, y);
+              ctx.lineTo(c * colW + off, y + rowH);
+              ctx.stroke();
+            }
+          }
+        });
+        this.textures.pyramidBump = this._createCanvasTex(pyrBumpCanvas, { srgb: false, repeat: [3, 3] });
+
+        const glyphCanvas = this._makeCanvas(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#3de8ff';
+          ctx.lineWidth = 4;
+          ctx.shadowColor = '#3de8ff';
+          ctx.shadowBlur = 10;
+          // 几何电路与楔形星象铭文线条
+          for (let i = 0; i < 6; i++) {
+            const y = 64 + i * 76;
+            ctx.beginPath();
+            ctx.moveTo(40, y);
+            ctx.lineTo(180, y);
+            ctx.lineTo(220, y - 24);
+            ctx.lineTo(292, y - 24);
+            ctx.lineTo(332, y);
+            ctx.lineTo(472, y);
+            ctx.stroke();
+
+            ctx.strokeStyle = i % 2 === 0 ? '#ff9d47' : '#3de8ff';
+            ctx.beginPath();
+            ctx.arc(256, y - 12, 12, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        });
+        this.textures.pyramidGlyphs = this._createCanvasTex(glyphCanvas, { srgb: true, repeat: [1, 1] });
+
+        // 3. 黑曜石细纹材质
+        const obsCanvas = this._makeCanvas(256, 256, (ctx, w, h) => {
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, '#090b10');
+          grad.addColorStop(0.5, '#171c28');
+          grad.addColorStop(1, '#080a0f');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 90; i++) {
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(90, 210, 255, 0.035)' : 'rgba(255, 255, 255, 0.025)';
+            ctx.fillRect(i * 3, 0, 1.5, h);
+          }
+        });
+        this.textures.obsidian = this._createCanvasTex(obsCanvas, { srgb: true, repeat: [1, 2] });
+
+        // 4. UFO 金属拉丝装甲纹理
+        const ufoCanvas = this._makeCanvas(512, 512, (ctx, w, h) => {
+          const grad = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
+          grad.addColorStop(0, '#cad8e6');
+          grad.addColorStop(0.55, '#8998a8');
+          grad.addColorStop(0.85, '#5b6878');
+          grad.addColorStop(1, '#98a7b8');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(24, 34, 48, 0.55)';
+          ctx.lineWidth = 2;
+          for (let r = 60; r <= 230; r += 44) {
+            ctx.beginPath();
+            ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          for (let a = 0; a < 12; a++) {
+            const ang = (a / 12) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(w / 2 + Math.cos(ang) * 60, h / 2 + Math.sin(ang) * 60);
+            ctx.lineTo(w / 2 + Math.cos(ang) * 240, h / 2 + Math.sin(ang) * 240);
+            ctx.stroke();
+          }
+        });
+        this.textures.ufoHull = this._createCanvasTex(ufoCanvas, { srgb: true, repeat: [1, 1] });
+
+        // 5. 人类探测器金色多层隔热膜 (Kapton Foil)
+        const kaptonCanvas = this._makeCanvas(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#d49428';
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 420; i++) {
+            const x = (Math.sin(i * 41.3) * 0.5 + 0.5) * w;
+            const y = (Math.cos(i * 79.1) * 0.5 + 0.5) * h;
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 130, 0.28)' : 'rgba(130, 72, 12, 0.28)';
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 14, y + 6);
+            ctx.lineTo(x + 4, y + 18);
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+        this.textures.kaptonFoil = this._createCanvasTex(kaptonCanvas, { srgb: true, repeat: [2, 2] });
+
+        // 6. 蓝硅太阳能电池板纹理
+        const solarCanvas = this._makeCanvas(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#0e2852';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(135, 198, 255, 0.5)';
+          ctx.lineWidth = 2;
+          for (let x = 0; x <= w; x += 32) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+          }
+          for (let y = 0; y <= h; y += 32) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(220, 240, 255, 0.16)';
+          ctx.lineWidth = 1;
+          for (let y = 8; y < h; y += 16) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+          }
+        });
+        this.textures.solarPanel = this._createCanvasTex(solarCanvas, { srgb: true, repeat: [2, 2] });
+
+        // 7. 探测车钛合金人字纹防滑轮面
+        const wheelCanvas = this._makeCanvas(256, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#30343c';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#707886';
+          ctx.lineWidth = 6;
+          for (let x = -32; x < w + 32; x += 22) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x + 16, h * 0.5);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+          }
+        });
+        this.textures.roverWheel = this._createCanvasTex(wheelCanvas, { srgb: true, repeat: [3, 1] });
+
+        // 8. 柔和径向发光微尘纹理
+        const softCanvas = this._makeCanvas(128, 128, (ctx, w, h) => {
+          const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+          g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+          g.addColorStop(0.28, 'rgba(255, 244, 232, 0.72)');
+          g.addColorStop(0.65, 'rgba(255, 210, 175, 0.22)');
+          g.addColorStop(1.0, 'rgba(255, 200, 160, 0.0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        });
+        this.textures.softParticle = this._createCanvasTex(softCanvas, { srgb: true, repeat: [1, 1] });
+        this.textures.softParticle.wrapS = THREE.ClampToEdgeWrapping;
+        this.textures.softParticle.wrapT = THREE.ClampToEdgeWrapping;
+      }
+
+      _buildSharedMaterials() {
+        this.materials.basaltDark = new THREE.MeshStandardMaterial({
+          color: 0x4b2922,
+          roughness: 0.90,
+          metalness: 0.08
+        });
+        this.materials.sandstoneRed = new THREE.MeshStandardMaterial({
+          color: 0xa44d31,
+          roughness: 0.88,
+          metalness: 0.05
+        });
+        this.materials.pyramidStone = new THREE.MeshStandardMaterial({
+          map: this.textures.pyramidDiffuse,
+          bumpMap: this.textures.pyramidBump,
+          bumpScale: 0.22,
+          roughness: 0.82,
+          metalness: 0.10
+        });
+        this.materials.obsidian = new THREE.MeshStandardMaterial({
+          map: this.textures.obsidian,
+          color: 0x161a24,
+          roughness: 0.16,
+          metalness: 0.86,
+          envMapIntensity: 1.45
+        });
+        this.materials.ufoAlloy = new THREE.MeshStandardMaterial({
+          map: this.textures.ufoHull,
+          color: 0xbac7d6,
+          roughness: 0.24,
+          metalness: 0.88,
+          envMapIntensity: 1.35
+        });
+        this.materials.roverWhite = new THREE.MeshStandardMaterial({
+          color: 0xf0e9df,
+          roughness: 0.42,
+          metalness: 0.20
+        });
+        this.materials.kaptonGold = new THREE.MeshStandardMaterial({
+          map: this.textures.kaptonFoil,
+          color: 0xffc65c,
+          roughness: 0.28,
+          metalness: 0.86,
+          envMapIntensity: 1.25
+        });
+        this.materials.solarBlue = new THREE.MeshStandardMaterial({
+          map: this.textures.solarPanel,
+          color: 0x224c8a,
+          roughness: 0.22,
+          metalness: 0.65,
+          envMapIntensity: 1.2
+        });
+        this.materials.darkTitanium = new THREE.MeshStandardMaterial({
+          color: 0x2c3038,
+          roughness: 0.46,
+          metalness: 0.78
+        });
+        this.materials.cyanGlow = new THREE.MeshStandardMaterial({
+          color: 0x72f0ff,
+          emissive: 0x2ce3ff,
+          emissiveIntensity: 2.2,
+          roughness: 0.2
+        });
+        this.materials.amberGlow = new THREE.MeshStandardMaterial({
+          color: 0xffd28c,
+          emissive: 0xff9438,
+          emissiveIntensity: 2.0,
+          roughness: 0.25
+        });
+      }
+
+      createLabelTexture(text, accentHex = '#6ee7ff') {
+        const canvas = this._makeCanvas(512, 112, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          const pad = 12;
+          const rw = w - pad * 2;
+          const rh = h - pad * 2;
+          const r = rh / 2;
+
+          ctx.beginPath();
+          ctx.moveTo(pad + r, pad);
+          ctx.lineTo(pad + rw - r, pad);
+          ctx.arcTo(pad + rw, pad, pad + rw, pad + r, r);
+          ctx.lineTo(pad + rw, pad + rh - r);
+          ctx.arcTo(pad + rw, pad + rh, pad + rw - r, pad + rh, r);
+          ctx.lineTo(pad + r, pad + rh);
+          ctx.arcTo(pad, pad + rh, pad, pad + rh - r, r);
+          ctx.lineTo(pad, pad + r);
+          ctx.arcTo(pad, pad, pad + r, pad, r);
+          ctx.closePath();
+
+          const bg = ctx.createLinearGradient(0, pad, 0, pad + rh);
+          bg.addColorStop(0, 'rgba(32, 16, 16, 0.86)');
+          bg.addColorStop(1, 'rgba(14, 12, 22, 0.90)');
+          ctx.fillStyle = bg;
+          ctx.fill();
+
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = accentHex;
+          ctx.stroke();
+
+          ctx.fillStyle = accentHex;
+          ctx.beginPath();
+          ctx.arc(pad + 34, h / 2, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = 'bold 28px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fff3e6';
+          ctx.fillText(text, w / 2 + 12, h / 2 + 1);
+        });
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+    }
+
+    /* ============================================================================
+     * 3. MARS ATMOSPHERE, SKY SHADER, MOONS & LIGHTING (大气穹顶、双卫与光照)
+     * ========================================================================== */
+    class MarsAtmosphereComponent {
+      constructor(scene, mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsAtmosphereComponent';
+        this.scene = scene;
+        this.mats = mats;
+
+        this.skyUniforms = {
+          uTopColor: { value: MOOD_PRESETS.dusk.skyTop.clone() },
+          uMidColor: { value: MOOD_PRESETS.dusk.skyMid.clone() },
+          uHorizonColor: { value: MOOD_PRESETS.dusk.skyHorizon.clone() },
+          uSunColor: { value: MOOD_PRESETS.dusk.sunColor.clone() },
+          uSunHaloColor: { value: MOOD_PRESETS.dusk.sunHaloColor.clone() },
+          uSunDir: { value: MOOD_PRESETS.dusk.sunPos.clone().normalize() },
+          uNightFactor: { value: 0.0 }
+        };
+
+        const skyGeo = new THREE.SphereGeometry(340, 36, 24);
+        const skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          fog: false,
+          uniforms: this.skyUniforms,
+          vertexShader: /* glsl */`
+            varying vec3 vWorldDir;
+            void main() {
+              vec4 worldPos = modelMatrix * vec4(position, 1.0);
+              vWorldDir = normalize(worldPos.xyz);
+              gl_Position = projectionMatrix * viewMatrix * worldPos;
+            }
+          `,
+          fragmentShader: /* glsl */`
+            uniform vec3 uTopColor;
+            uniform vec3 uMidColor;
+            uniform vec3 uHorizonColor;
+            uniform vec3 uSunColor;
+            uniform vec3 uSunHaloColor;
+            uniform vec3 uSunDir;
+            uniform float uNightFactor;
+            varying vec3 vWorldDir;
+
+            void main() {
+              vec3 dir = normalize(vWorldDir);
+              float h = clamp(dir.y, -0.2, 1.0);
+              float horizonMix = smoothstep(-0.08, 0.24, h);
+              float zenithMix = smoothstep(0.18, 0.88, h);
+
+              vec3 sky = mix(uHorizonColor, uMidColor, horizonMix);
+              sky = mix(sky, uTopColor, zenithMix);
+
+              // 低空尘埃暮霭散射带
+              float dustBand = exp(-abs(dir.y - 0.02) * 10.5);
+              sky += uHorizonColor * dustBand * 0.22;
+
+              // 火星大气前向 Mie 散射（日落时呈冰蓝晕光，暮光时呈暖金晕）
+              float sunCos = max(dot(dir, normalize(uSunDir)), 0.0);
+              float broadHalo = pow(sunCos, 6.0) * 0.36;
+              float innerHalo = pow(sunCos, 46.0) * 0.65;
+              float sunDisc = smoothstep(0.9986, 0.9995, sunCos);
+
+              sky += uSunHaloColor * (broadHalo + innerHalo);
+              sky = mix(sky, uSunColor * 1.45, sunDisc);
+
+              // 极夜微弱银河带
+              float band = exp(-pow((dir.y * 0.72 + dir.x * 0.48 - 0.22) * 3.8, 2.0));
+              sky += vec3(0.08, 0.11, 0.22) * band * uNightFactor * smoothstep(0.05, 0.4, h);
+
+              gl_FragColor = vec4(sky, 1.0);
+            }
+          `
+        });
+        this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
+        this.group.add(this.skyMesh);
+
+        // 火星星空粒子
+        const starCount = 1600;
+        const starPos = new Float32Array(starCount * 3);
+        const starCol = new Float32Array(starCount * 3);
+        const cWarm = new THREE.Color(0xffdcb8);
+        const cCool = new THREE.Color(0xa6d8ff);
+        const cTmp = new THREE.Color();
+        for (let i = 0; i < starCount; i++) {
+          const theta = TerrainMath.hash2(i, 3.1) * Math.PI * 2;
+          const phi = Math.acos(0.08 + TerrainMath.hash2(i, 9.7) * 0.92);
+          const r = 315;
+          starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          starPos[i * 3 + 1] = r * Math.cos(phi);
+          starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+          cTmp.lerpColors(cWarm, cCool, TerrainMath.hash2(i, 19.3));
+          const bright = 0.55 + TerrainMath.hash2(i, 29.1) * 0.45;
+          starCol[i * 3] = cTmp.r * bright;
+          starCol[i * 3 + 1] = cTmp.g * bright;
+          starCol[i * 3 + 2] = cTmp.b * bright;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+        this.starMat = new THREE.PointsMaterial({
+          size: 2.3,
+          map: mats.textures.softParticle,
+          vertexColors: true,
+          transparent: true,
+          opacity: MOOD_PRESETS.dusk.starAlpha,
+          depthWrite: false,
+          fog: false,
+          blending: THREE.AdditiveBlending
+        });
+        this.stars = new THREE.Points(starGeo, this.starMat);
+        this.group.add(this.stars);
+
+        // 火卫一 (Phobos) 与 火卫二 (Deimos) — 纯代码不规则陨坑岩石卫星
+        this.phobos = this._createMoon(9.5, 0x8b6c61, 1.0);
+        this.phobos.position.set(85, 118, -165);
+        this.group.add(this.phobos);
+
+        this.deimos = this._createMoon(4.2, 0xa88f84, 2.5);
+        this.deimos.position.set(-145, 138, -120);
+        this.group.add(this.deimos);
+
+        // 火星氛围雾效
+        this.fog = new THREE.FogExp2(MOOD_PRESETS.dusk.fogColor.getHex(), MOOD_PRESETS.dusk.fogDensity);
+        scene.fog = this.fog;
+
+        // 光照系统：主太阳平行光（带软阴影）、半球漫反射、冷暖对向轮廓补光
+        this.sunLight = new THREE.DirectionalLight(MOOD_PRESETS.dusk.dirColor, MOOD_PRESETS.dusk.dirIntensity);
+        this.sunLight.position.copy(MOOD_PRESETS.dusk.sunPos);
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(1024, 1024);
+        this.sunLight.shadow.camera.near = 10;
+        this.sunLight.shadow.camera.far = 360;
+        const d = 88;
+        this.sunLight.shadow.camera.left = -d;
+        this.sunLight.shadow.camera.right = d;
+        this.sunLight.shadow.camera.top = d;
+        this.sunLight.shadow.camera.bottom = -d;
+        this.sunLight.shadow.bias = -0.0005;
+        this.sunLight.shadow.normalBias = 0.04;
+        this.group.add(this.sunLight);
+
+        this.hemiLight = new THREE.HemisphereLight(
+          MOOD_PRESETS.dusk.hemiSky,
+          MOOD_PRESETS.dusk.hemiGround,
+          MOOD_PRESETS.dusk.hemiIntensity
+        );
+        this.group.add(this.hemiLight);
+
+        this.rimLight = new THREE.DirectionalLight(MOOD_PRESETS.dusk.rimColor, MOOD_PRESETS.dusk.rimIntensity);
+        this.rimLight.position.set(110, 42, 115);
+        this.group.add(this.rimLight);
+      }
+
+      _createMoon(radius, colorHex, seed) {
+        const geo = new THREE.IcosahedronGeometry(radius, 2);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          const n = TerrainMath.fbm(v.x * 0.25 + seed, v.y * 0.25 + v.z * 0.2, 2);
+          const scale = 1.0 + n * 0.18;
+          v.multiplyScalar(scale);
+          // 非规则土豆形状比例
+          v.x *= 1.18;
+          v.y *= 0.86;
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: 0x261a18,
+          emissiveIntensity: 0.35,
+          roughness: 0.92,
+          metalness: 0.04,
+          fog: false
+        });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      applyMood(moodKey, renderer, bloomPass) {
+        const m = MOOD_PRESETS[moodKey];
+        if (!m) return;
+        this.skyUniforms.uTopColor.value.copy(m.skyTop);
+        this.skyUniforms.uMidColor.value.copy(m.skyMid);
+        this.skyUniforms.uHorizonColor.value.copy(m.skyHorizon);
+        this.skyUniforms.uSunColor.value.copy(m.sunColor);
+        this.skyUniforms.uSunHaloColor.value.copy(m.sunHaloColor);
+        this.skyUniforms.uSunDir.value.copy(m.sunPos).normalize();
+        this.skyUniforms.uNightFactor.value = m.nightFactor;
+
+        this.starMat.opacity = m.starAlpha;
+        this.fog.color.copy(m.fogColor);
+        this.fog.density = m.fogDensity;
+
+        this.sunLight.color.copy(m.dirColor);
+        this.sunLight.intensity = m.dirIntensity;
+        this.sunLight.position.copy(m.sunPos);
+
+        this.hemiLight.color.copy(m.hemiSky);
+        this.hemiLight.groundColor.copy(m.hemiGround);
+        this.hemiLight.intensity = m.hemiIntensity;
+
+        this.rimLight.color.copy(m.rimColor);
+        this.rimLight.intensity = m.rimIntensity;
+
+        if (renderer) renderer.toneMappingExposure = m.exposure;
+        if (bloomPass) {
+          bloomPass.strength = m.bloomStrength;
+          bloomPass.threshold = m.bloomThreshold;
+        }
+      }
+
+      setShadowResolution(size) {
+        this.sunLight.shadow.mapSize.set(size, size);
+        if (this.sunLight.shadow.map) {
+          this.sunLight.shadow.map.dispose();
+          this.sunLight.shadow.map = null;
+        }
+      }
+
+      update(elapsed) {
+        // 火卫一与火卫二在天幕上缓慢公转与自转
+        const pAng = elapsed * 0.012;
+        this.phobos.position.set(Math.cos(pAng + 1.0) * 165, 112 + Math.sin(pAng * 2) * 10, Math.sin(pAng + 1.0) * 165);
+        this.phobos.rotation.y = elapsed * 0.06;
+
+        const dAng = elapsed * 0.006;
+        this.deimos.position.set(Math.cos(dAng + 3.8) * 195, 134, Math.sin(dAng + 3.8) * 195);
+        this.deimos.rotation.y = elapsed * 0.03;
+
+        this.stars.rotation.y = elapsed * 0.0025;
+      }
+    }
+
+    /* ============================================================================
+     * 4. MARS TERRAIN & ROVER TIRE TRACKS (火星赤沙地貌与探测车轨迹车辙)
+     * ========================================================================== */
+    class MarsTerrainComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsTerrainComponent';
+
+        const size = WORLD_CONFIG.terrainSize;
+        const segs = WORLD_CONFIG.terrainSegments;
+        const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+        geo.rotateX(-Math.PI / 2);
+
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          pos.setY(i, TerrainMath.getTerrainHeight(x, z));
+        }
+        geo.computeVertexNormals();
+
+        // 根据高度、坡度与风蚀噪声计算顶点颜色层次（赤赭、暗玄武岩、浅沙尘）
+        const norm = geo.attributes.normal;
+        const colors = new Float32Array(pos.count * 3);
+        const cDuneLight = new THREE.Color(0xe69864);
+        const cRustMid = new THREE.Color(0xb85832);
+        const cBasaltLow = new THREE.Color(0x52281e);
+        const cCliffDark = new THREE.Color(0x743322);
+        const cTmp = new THREE.Color();
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const ny = norm.getY(i);
+          const slope = 1.0 - ny;
+          const patch = TerrainMath.fbm(x * 0.045, z * 0.045, 2) * 0.5 + 0.5;
+
+          cTmp.copy(cRustMid);
+          if (y < 0.4) {
+            cTmp.lerp(cBasaltLow, TerrainMath.smoothstep(0.4, -1.6, y));
+          } else {
+            cTmp.lerp(cDuneLight, TerrainMath.smoothstep(0.6, 5.5, y) * 0.65 * patch);
+          }
+          cTmp.lerp(cCliffDark, TerrainMath.smoothstep(0.08, 0.35, slope) * 0.78);
+
+          colors[i * 3] = cTmp.r;
+          colors[i * 3 + 1] = cTmp.g;
+          colors[i * 3 + 2] = cTmp.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const mat = new THREE.MeshStandardMaterial({
+          map: mats.textures.regolithDiffuse,
+          bumpMap: mats.textures.regolithBump,
+          bumpScale: 0.16,
+          vertexColors: true,
+          roughness: 0.92,
+          metalness: 0.04
+        });
+
+        this.terrainMesh = new THREE.Mesh(geo, mat);
+        this.terrainMesh.receiveShadow = true;
+        this.group.add(this.terrainMesh);
+
+        // 生成探测车巡航椭圆路线双道车辙印记
+        this._buildRoverTracks();
+      }
+
+      _buildRoverTracks() {
+        const trackMat = new THREE.MeshStandardMaterial({
+          color: 0x3b1a14,
+          roughness: 0.95,
+          metalness: 0.05,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        });
+
+        const steps = 110;
+        const cx = LANDMARKS.roverBase.x;
+        const cz = LANDMARKS.roverBase.z;
+        const rx = WORLD_CONFIG.roverPathRadiusX;
+        const rz = WORLD_CONFIG.roverPathRadiusZ;
+
+        const buildWheelStrip = (lateralOffset) => {
+          const positions = [];
+          const indices = [];
+          const halfW = 0.24;
+
+          for (let i = 0; i <= steps; i++) {
+            const t = (i / steps) * Math.PI * 2;
+            const px = cx + Math.cos(t) * rx;
+            const pz = cz + Math.sin(t) * rz;
+            const tx = -Math.sin(t) * rx;
+            const tz = Math.cos(t) * rz;
+            const len = Math.hypot(tx, tz) || 1;
+            const nx = -tz / len;
+            const nz = tx / len;
+
+            const midX = px + nx * lateralOffset;
+            const midZ = pz + nz * lateralOffset;
+            const lx = midX - nx * halfW;
+            const lz = midZ - nz * halfW;
+            const rpx = midX + nx * halfW;
+            const rpz = midZ + nz * halfW;
+
+            positions.push(lx, TerrainMath.getTerrainHeight(lx, lz) + 0.06, lz);
+            positions.push(rpx, TerrainMath.getTerrainHeight(rpx, rpz) + 0.06, rpz);
+
+            if (i < steps) {
+              const base = i * 2;
+              indices.push(base, base + 2, base + 1);
+              indices.push(base + 1, base + 2, base + 3);
+            }
+          }
+
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          g.setIndex(indices);
+          g.computeVertexNormals();
+          const mesh = new THREE.Mesh(g, trackMat);
+          mesh.receiveShadow = true;
+          this.group.add(mesh);
+        };
+
+        buildWheelStrip(-1.25);
+        buildWheelStrip(1.25);
+      }
+    }
+
+    /* ============================================================================
+     * 5. INSTANCED MARS ROCKS, BUTTES & CRYSTALS (实例化岩块、远处方山与矿晶)
+     * ========================================================================== */
+    class MarsRocksComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsRocksComponent';
+        this.crystalTargets = [];
+
+        this._buildBoulders(mats);
+        this._buildFlatStones(mats);
+        this._buildDistantMesas(mats);
+        this._buildGlowingCrystals(mats);
+      }
+
+      _isClearOfStructures(x, z, extraMargin = 4) {
+        const pads = [
+          { x: LANDMARKS.pyramid.x, z: LANDMARKS.pyramid.z, r: 24 },
+          { x: LANDMARKS.satPyramidL.x, z: LANDMARKS.satPyramidL.z, r: 11 },
+          { x: LANDMARKS.satPyramidR.x, z: LANDMARKS.satPyramidR.z, r: 11 },
+          { x: LANDMARKS.face.x, z: LANDMARKS.face.z, r: 22 },
+          { x: LANDMARKS.monolith.x, z: LANDMARKS.monolith.z, r: 12 },
+          { x: LANDMARKS.outpost.x, z: LANDMARKS.outpost.z, r: 13 },
+          { x: LANDMARKS.roverBase.x, z: LANDMARKS.roverBase.z, r: 16 },
+          { x: LANDMARKS.portalVanGogh.x, z: LANDMARKS.portalVanGogh.z, r: 8 },
+          { x: LANDMARKS.portalForest.x, z: LANDMARKS.portalForest.z, r: 9 },
+          { x: LANDMARKS.portalCastle.x, z: LANDMARKS.portalCastle.z, r: 9 }
+        ];
+        for (const p of pads) {
+          if (Math.hypot(x - p.x, z - p.z) < p.r + extraMargin) return false;
+        }
+        return true;
+      }
+
+      _buildBoulders(mats) {
+        const geo = new THREE.DodecahedronGeometry(1.0, 0);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const s = 0.8 + TerrainMath.hash2(x * 11 + i, z * 17) * 0.42;
+          pos.setXYZ(i, x * s, y * 0.72 * s, z * s);
+        }
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x994930,
+          roughness: 0.90,
+          metalness: 0.08
+        });
+
+        const count = 210;
+        const inst = new THREE.InstancedMesh(geo, mat, count);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        let placed = 0;
+        let idx = 0;
+        while (placed < count && idx < 2000) {
+          idx++;
+          const ang = TerrainMath.hash2(idx, 1.3) * Math.PI * 2;
+          const rad = 14 + TerrainMath.hash2(idx, 5.7) * 115;
+          const x = Math.cos(ang) * rad;
+          const z = Math.sin(ang) * rad;
+          if (!this._isClearOfStructures(x, z, 2)) continue;
+
+          const y = TerrainMath.getTerrainHeight(x, z);
+          const s = 0.45 + Math.pow(TerrainMath.hash2(idx, 11.9), 2) * 2.2;
+          dummy.position.set(x, y - s * 0.18, z);
+          dummy.rotation.set(
+            TerrainMath.hash2(idx, 2.1) * 0.5,
+            TerrainMath.hash2(idx, 7.3) * Math.PI * 2,
+            TerrainMath.hash2(idx, 13.7) * 0.5
+          );
+          dummy.scale.set(s * (0.9 + TerrainMath.hash2(idx, 4.4) * 0.45), s, s * (0.85 + TerrainMath.hash2(idx, 8.8) * 0.5));
+          dummy.updateMatrix();
+          inst.setMatrixAt(placed, dummy.matrix);
+
+          col.setHSL(0.04 + TerrainMath.hash2(idx, 3.3) * 0.03, 0.48, 0.24 + TerrainMath.hash2(idx, 9.1) * 0.18);
+          inst.setColorAt(placed, col);
+          placed++;
+        }
+        inst.count = placed;
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        this.group.add(inst);
+      }
+
+      _buildFlatStones(mats) {
+        const geo = new THREE.CylinderGeometry(0.85, 1.25, 0.55, 7);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x6f3526,
+          roughness: 0.92,
+          metalness: 0.05
+        });
+        const count = 240;
+        const inst = new THREE.InstancedMesh(geo, mat, count);
+        inst.receiveShadow = true;
+
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        let placed = 0;
+        let idx = 0;
+        while (placed < count && idx < 2200) {
+          idx++;
+          const ang = TerrainMath.hash2(idx, 21.1) * Math.PI * 2;
+          const rad = 8 + TerrainMath.hash2(idx, 31.7) * 105;
+          const x = Math.cos(ang) * rad;
+          const z = Math.sin(ang) * rad;
+          if (!this._isClearOfStructures(x, z, -2)) continue;
+
+          const y = TerrainMath.getTerrainHeight(x, z);
+          const s = 0.28 + TerrainMath.hash2(idx, 41.3) * 0.72;
+          dummy.position.set(x, y - 0.05, z);
+          dummy.rotation.set(
+            (TerrainMath.hash2(idx, 6.2) - 0.5) * 0.25,
+            TerrainMath.hash2(idx, 12.4) * Math.PI * 2,
+            (TerrainMath.hash2(idx, 18.6) - 0.5) * 0.25
+          );
+          dummy.scale.set(s * 1.3, s * 0.65, s);
+          dummy.updateMatrix();
+          inst.setMatrixAt(placed, dummy.matrix);
+
+          col.setHSL(0.035, 0.42, 0.20 + TerrainMath.hash2(idx, 15.2) * 0.14);
+          inst.setColorAt(placed, col);
+          placed++;
+        }
+        inst.count = placed;
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        this.group.add(inst);
+      }
+
+      _buildDistantMesas(mats) {
+        // 远景分层风蚀平顶方山（Buttes & Mesas）构筑壮阔的火星峡谷地平线剪影
+        const geo = new THREE.CylinderGeometry(0.60, 1.18, 1.0, 18, 5);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vy = pos.getY(i);
+          const vz = pos.getZ(i);
+          const ang = Math.atan2(vz, vx);
+          const crag = 1.0 + 0.16 * Math.sin(ang * 3.0 + 0.7) + 0.10 * Math.cos(ang * 5.0 - vy * 4.5);
+          const strataLedge = 1.0 + 0.06 * Math.sin(vy * 14.0);
+          pos.setXYZ(i, vx * crag * strataLedge, vy, vz * crag * strataLedge);
+        }
+        geo.computeVertexNormals();
+        const mat = mats.materials.sandstoneRed;
+        const count = 26;
+        const inst = new THREE.InstancedMesh(geo, mat, count);
+        inst.castShadow = false;
+        inst.receiveShadow = true;
+
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + TerrainMath.hash2(i, 71.1) * 0.22;
+          const rad = 112 + TerrainMath.hash2(i, 83.7) * 52;
+          const x = Math.cos(ang) * rad;
+          const z = Math.sin(ang) * rad;
+          const y = TerrainMath.getTerrainHeight(x, z);
+          const w = 9 + TerrainMath.hash2(i, 91.3) * 18;
+          const h = 9 + TerrainMath.hash2(i, 97.9) * 20;
+          dummy.position.set(x, y + h * 0.34, z);
+          dummy.rotation.set(0, TerrainMath.hash2(i, 53.2) * Math.PI * 2, 0);
+          dummy.scale.set(w, h, w * (0.62 + TerrainMath.hash2(i, 61.5) * 0.65));
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        this.group.add(inst);
+      }
+
+      _buildGlowingCrystals(mats) {
+        // 稀有的荧光火星矿物晶簇（包含探测车扫描靶标点）
+        const geo = new THREE.OctahedronGeometry(0.45, 0);
+        geo.scale(0.65, 2.2, 0.65);
+        this.crystalMat = new THREE.MeshStandardMaterial({
+          color: 0x62f2ff,
+          emissive: 0x1fc4e8,
+          emissiveIntensity: 1.35,
+          roughness: 0.18,
+          metalness: 0.35
+        });
+
+        const spots = [
+          { x: LANDMARKS.roverBase.x - 1.5, z: LANDMARKS.roverBase.z - 2.0 },
+          { x: LANDMARKS.roverBase.x + 11.2, z: LANDMARKS.roverBase.z + 2.4 },
+          { x: LANDMARKS.roverBase.x - 9.5, z: LANDMARKS.roverBase.z + 5.8 },
+          { x: LANDMARKS.monolith.x - 6.2, z: LANDMARKS.monolith.z + 5.2 },
+          { x: LANDMARKS.monolith.x + 5.6, z: LANDMARKS.monolith.z - 5.4 },
+          { x: LANDMARKS.pyramid.x + 14.5, z: LANDMARKS.pyramid.z + 18.0 },
+          { x: LANDMARKS.pyramid.x - 15.2, z: LANDMARKS.pyramid.z + 16.5 },
+          { x: -12, z: 4 }
+        ];
+
+        const total = spots.length * 4;
+        const inst = new THREE.InstancedMesh(geo, this.crystalMat, total);
+        const dummy = new THREE.Object3D();
+        let idx = 0;
+
+        for (let s = 0; s < spots.length; s++) {
+          const sp = spots[s];
+          const baseY = TerrainMath.getTerrainHeight(sp.x, sp.z);
+          this.crystalTargets.push(new THREE.Vector3(sp.x, baseY + 0.75, sp.z));
+
+          for (let k = 0; k < 4; k++) {
+            const ox = sp.x + (TerrainMath.hash2(s * 10 + k, 1.1) - 0.5) * 1.4;
+            const oz = sp.z + (TerrainMath.hash2(s * 10 + k, 2.2) - 0.5) * 1.4;
+            const oy = TerrainMath.getTerrainHeight(ox, oz);
+            const sc = 0.55 + TerrainMath.hash2(s * 10 + k, 3.3) * 0.9;
+            dummy.position.set(ox, oy + sc * 0.42, oz);
+            dummy.rotation.set(
+              (TerrainMath.hash2(s * 10 + k, 4.4) - 0.5) * 0.55,
+              TerrainMath.hash2(s * 10 + k, 5.5) * Math.PI * 2,
+              (TerrainMath.hash2(s * 10 + k, 6.6) - 0.5) * 0.55
+            );
+            dummy.scale.setScalar(sc);
+            dummy.updateMatrix();
+            inst.setMatrixAt(idx++, dummy.matrix);
+          }
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        this.group.add(inst);
+      }
+
+      update(elapsed, _delta, mood) {
+        const boost = mood ? (1.1 + mood.nightFactor * 0.95) : 1.2;
+        this.crystalMat.emissiveIntensity = boost + Math.sin(elapsed * 2.4) * 0.28;
+      }
+    }
+
+    /* ============================================================================
+     * 6. CYDONIA FIVE-SIDED MARS PYRAMID (赛多尼亚五棱火星金字塔建筑群)
+     * ========================================================================== */
+    class MarsPyramidComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsPyramidComponent';
+        this.mats = mats;
+
+        const base = LANDMARKS.pyramid;
+        const hero = this._buildFiveSidedPyramid();
+        hero.position.set(base.x, base.padY, base.z);
+        this.group.add(hero);
+
+        // 两侧伴随卫星风化小金字塔（还原赛多尼亚金字塔建筑群传说布局）
+        const satL = this._buildSatellitePyramid(8.8, 12.5);
+        satL.position.set(LANDMARKS.satPyramidL.x, LANDMARKS.satPyramidL.padY, LANDMARKS.satPyramidL.z);
+        satL.rotation.y = 0.42;
+        this.group.add(satL);
+
+        const satR = this._buildSatellitePyramid(8.2, 11.4);
+        satR.position.set(LANDMARKS.satPyramidR.x, LANDMARKS.satPyramidR.padY, LANDMARKS.satPyramidR.z);
+        satR.rotation.y = -0.35;
+        this.group.add(satR);
+      }
+
+      _buildFiveSidedPyramid() {
+        const root = new THREE.Group();
+        const thetaStart = -Math.PI / 5; // 使主正面朝向 +Z
+
+        // 下沉式多层阶梯基座（深入地表避免边缘悬浮）
+        const plinth1 = new THREE.Mesh(
+          new THREE.CylinderGeometry(20.8, 22.8, 5.4, 5, 1, false, thetaStart),
+          this.mats.materials.basaltDark
+        );
+        plinth1.position.y = -0.7;
+        plinth1.castShadow = true;
+        plinth1.receiveShadow = true;
+        root.add(plinth1);
+
+        const plinth2 = new THREE.Mesh(
+          new THREE.CylinderGeometry(18.5, 20.2, 2.2, 5, 1, false, thetaStart),
+          this.mats.materials.pyramidStone
+        );
+        plinth2.position.y = 2.6;
+        plinth2.castShadow = true;
+        plinth2.receiveShadow = true;
+        root.add(plinth2);
+
+        // 五棱锥主体（平顶留出能量冠座）
+        const pyrH = 24.5;
+        const pyrGeo = new THREE.CylinderGeometry(2.8, 17.6, pyrH, 5, 1, false, thetaStart);
+        const pyrMat = new THREE.MeshStandardMaterial({
+          map: this.mats.textures.pyramidDiffuse,
+          bumpMap: this.mats.textures.pyramidBump,
+          bumpScale: 0.25,
+          emissiveMap: this.mats.textures.pyramidGlyphs,
+          emissive: new THREE.Color(0x30d4ff),
+          emissiveIntensity: 0.45,
+          roughness: 0.78,
+          metalness: 0.14
+        });
+        this.mainPyrMat = pyrMat;
+        const pyrBody = new THREE.Mesh(pyrGeo, pyrMat);
+        pyrBody.position.y = 3.7 + pyrH * 0.5;
+        pyrBody.castShadow = true;
+        pyrBody.receiveShadow = true;
+        root.add(pyrBody);
+
+        // 5条黑曜石棱边加强筋
+        const botR = 17.6;
+        const topR = 2.8;
+        const yBot = 3.7;
+        const yTop = 3.7 + pyrH;
+        for (let i = 0; i < 5; i++) {
+          const ang = thetaStart + (i / 5) * Math.PI * 2;
+          const p0 = new THREE.Vector3(Math.sin(ang) * botR, yBot, Math.cos(ang) * botR);
+          const p1 = new THREE.Vector3(Math.sin(ang) * topR, yTop, Math.cos(ang) * topR);
+          const dir = new THREE.Vector3().subVectors(p1, p0);
+          const len = dir.length();
+          const rib = new THREE.Mesh(
+            new THREE.BoxGeometry(0.9, len, 0.9),
+            this.mats.materials.obsidian
+          );
+          rib.position.copy(p0).addScaledVector(dir, 0.5);
+          rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          rib.castShadow = true;
+          root.add(rib);
+        }
+
+        // 正面雄伟神庙坡道与发光传送石门（朝向 +Z）
+        const ramp = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 3.2, 11.5),
+          this.mats.materials.basaltDark
+        );
+        ramp.position.set(0, 0.7, 17.5);
+        ramp.rotation.x = 0.22;
+        ramp.castShadow = true;
+        ramp.receiveShadow = true;
+        root.add(ramp);
+
+        const gateFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(6.4, 7.6, 2.2),
+          this.mats.materials.obsidian
+        );
+        gateFrame.position.set(0, 5.2, 13.8);
+        gateFrame.castShadow = true;
+        root.add(gateFrame);
+
+        this.portalDoorMat = new THREE.MeshStandardMaterial({
+          color: 0x62eeff,
+          emissive: 0x1fc8ff,
+          emissiveIntensity: 1.9,
+          roughness: 0.15
+        });
+        const portalDoor = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.4), this.portalDoorMat);
+        portalDoor.position.set(0, 4.9, 14.95);
+        root.add(portalDoor);
+
+        // 入口两侧方尖石柱护卫
+        for (const side of [-1, 1]) {
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.78, 5.5, 4),
+            this.mats.materials.obsidian
+          );
+          pillar.position.set(side * 4.4, 2.8, 19.8);
+          pillar.castShadow = true;
+          root.add(pillar);
+
+          const tip = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.42, 0),
+            this.mats.materials.amberGlow
+          );
+          tip.position.set(side * 4.4, 6.0, 19.8);
+          root.add(tip);
+        }
+
+        // 顶端悬浮黄金黑曜石能量冠顶 + 双反向旋转全息能量环
+        this.capstoneGroup = new THREE.Group();
+        this.capstoneGroup.position.y = yTop + 3.2;
+
+        const capBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 2.35, 3.8, 5, 1, false, thetaStart),
+          this.mats.materials.kaptonGold
+        );
+        capBody.castShadow = true;
+        this.capstoneGroup.add(capBody);
+
+        const capCore = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.95, 0),
+          this.mats.materials.cyanGlow
+        );
+        capCore.position.y = -2.2;
+        this.capstoneGroup.add(capCore);
+
+        this.ringA = new THREE.Mesh(
+          new THREE.TorusGeometry(3.6, 0.11, 12, 48),
+          this.mats.materials.cyanGlow
+        );
+        this.ringA.rotation.x = Math.PI * 0.42;
+        this.capstoneGroup.add(this.ringA);
+
+        this.ringB = new THREE.Mesh(
+          new THREE.TorusGeometry(4.5, 0.08, 12, 48),
+          this.mats.materials.amberGlow
+        );
+        this.ringB.rotation.x = -Math.PI * 0.36;
+        this.capstoneGroup.add(this.ringB);
+
+        this.apexLight = new THREE.PointLight(0x52e3ff, 12, 45, 1.8);
+        this.apexLight.position.set(0, 0.5, 0);
+        this.capstoneGroup.add(this.apexLight);
+
+        root.add(this.capstoneGroup);
+        this.baseCapstoneY = yTop + 3.2;
+        return root;
+      }
+
+      _buildSatellitePyramid(radius, height) {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.95, radius * 1.12, 3.0, 4),
+          this.mats.materials.basaltDark
+        );
+        base.position.y = -0.6;
+        base.receiveShadow = true;
+        g.add(base);
+
+        const pyr = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.1, radius * 0.92, height, 4),
+          this.mats.materials.pyramidStone
+        );
+        pyr.position.y = 0.8 + height * 0.5;
+        pyr.castShadow = true;
+        pyr.receiveShadow = true;
+        g.add(pyr);
+
+        const cap = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.85, 0),
+          this.mats.materials.amberGlow
+        );
+        cap.position.y = 0.8 + height + 1.0;
+        g.add(cap);
+        return g;
+      }
+
+      update(elapsed, delta, mood) {
+        const nf = mood ? mood.nightFactor : 0;
+        this.capstoneGroup.position.y = this.baseCapstoneY + Math.sin(elapsed * 1.6) * 0.55;
+        this.capstoneGroup.rotation.y += delta * 0.48;
+        this.ringA.rotation.z += delta * 0.95;
+        this.ringB.rotation.y -= delta * 0.72;
+
+        this.mainPyrMat.emissiveIntensity = (0.36 + nf * 0.95) + Math.sin(elapsed * 1.9) * 0.14;
+        this.portalDoorMat.emissiveIntensity = 1.65 + nf * 1.25 + Math.sin(elapsed * 3.0) * 0.25;
+        this.apexLight.intensity = 10 + nf * 16 + Math.sin(elapsed * 2.2) * 3.0;
+      }
+    }
+
+    /* ============================================================================
+     * 7. THE FACE ON MARS MESA (传闻中的「火星人脸」巨型风化砂岩台地)
+     * ========================================================================== */
+    class MarsFaceMesaComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsFaceMesaComponent';
+
+        const lm = LANDMARKS.face;
+        const yawGroup = new THREE.Group();
+        yawGroup.position.set(lm.x, lm.padY - 1.5, lm.z);
+        yawGroup.rotation.y = 0.78; // 面向中央盆地与主摄像机视角
+
+        // 雕刻巨型人脸浮雕台地（平卧缓坡约 15°，一体无缝扎根于火星地表）
+        const w = 36;
+        const h = 42;
+        const geo = new THREE.PlaneGeometry(w, h, 84, 96);
+        geo.rotateX(-Math.PI / 2);
+
+        const pos = geo.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const cTop = new THREE.Color(0xde8352);
+        const cShadow = new THREE.Color(0x5b2517);
+        const cStrata = new THREE.Color(0xa64a2d);
+        const cTmp = new THREE.Color();
+
+        const gauss = (x, z, cx, cz, sx, sz) => {
+          const dx = (x - cx) / sx;
+          const dz = (z - cz) / sz;
+          return Math.exp(-(dx * dx + dz * dz));
+        };
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const nx = x / (w * 0.5);
+          const nz = z / (h * 0.5); // -1 = 头冠顶, +1 = 下巴
+
+          // 梯形风化平顶方山轮廓，外围裙脚平滑落入地下
+          const headWidthMask = 0.68 + (nz + 1.0) * 0.08;
+          const distEdge = Math.max(Math.abs(nx) / headWidthMask, Math.abs(nz) / 0.88);
+          const mesaBase = 9.2 * (1.0 - TerrainMath.smoothstep(0.55, 0.98, distEdge));
+
+          // 高对比度对称古火星雕塑面部凹凸浮雕（头冠、眉弓、深邃眼窝、鼻梁、颧骨、唇部、下颌）
+          const headdress = 2.6 * (1.0 - TerrainMath.smoothstep(0.50, 0.82, Math.abs(nx))) * TerrainMath.smoothstep(-0.90, -0.35, nz) * (1.0 - TerrainMath.smoothstep(-0.35, 0.05, nz));
+          const brow = 3.2 * gauss(nx, nz, 0.0, -0.26, 0.42, 0.11);
+          const eyeL = -3.8 * gauss(nx, nz, -0.21, -0.10, 0.115, 0.088);
+          const eyeR = -3.8 * gauss(nx, nz, 0.21, -0.10, 0.115, 0.088);
+          const nose = 4.6 * gauss(nx, nz, 0.0, 0.06, 0.082, 0.23) + 1.4 * gauss(nx, nz, 0.0, 0.22, 0.12, 0.08);
+          const cheekL = 2.4 * gauss(nx, nz, -0.27, 0.14, 0.15, 0.17);
+          const cheekR = 2.4 * gauss(nx, nz, 0.27, 0.14, 0.15, 0.17);
+          const upperLip = 1.8 * gauss(nx, nz, 0.0, 0.38, 0.18, 0.055);
+          const mouthGroove = -2.1 * gauss(nx, nz, 0.0, 0.43, 0.16, 0.034);
+          const lowerLip = 1.6 * gauss(nx, nz, 0.0, 0.48, 0.15, 0.045);
+          const chin = 2.6 * gauss(nx, nz, 0.0, 0.62, 0.22, 0.14);
+
+          const faceRelief = headdress + brow + eyeL + eyeR + nose + cheekL + cheekR + upperLip + mouthGroove + lowerLip + chin;
+          const erosion = TerrainMath.fbm(x * 0.16, z * 0.16, 3) * 0.55;
+          const strata = Math.sin((mesaBase + faceRelief) * 2.1) * 0.18;
+
+          const skirtMask = 1.0 - TerrainMath.smoothstep(0.75, 0.98, distEdge);
+          const outerSink = TerrainMath.smoothstep(0.72, 1.0, distEdge) * 8.5;
+          const y = -4.2 + mesaBase + (mesaBase > 0.5 ? faceRelief * 0.92 * skirtMask : 0) + erosion + strata - outerSink;
+          pos.setY(i, y);
+
+          const heightT = TerrainMath.smoothstep(-3.0, 10.5, y);
+          cTmp.copy(cShadow).lerp(cStrata, heightT);
+          cTmp.lerp(cTop, TerrainMath.smoothstep(5.2, 12.2, y) * 0.88);
+          cTmp.lerp(new THREE.Color(0xb85832), TerrainMath.smoothstep(0.75, 1.0, distEdge));
+          colors[i * 3] = cTmp.r;
+          colors[i * 3 + 1] = cTmp.g;
+          colors[i * 3 + 2] = cTmp.b;
+        }
+        geo.computeVertexNormals();
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const faceMat = new THREE.MeshStandardMaterial({
+          map: mats.textures.regolithDiffuse,
+          bumpMap: mats.textures.regolithBump,
+          bumpScale: 0.22,
+          vertexColors: true,
+          roughness: 0.88,
+          metalness: 0.06
+        });
+
+        const faceMesh = new THREE.Mesh(geo, faceMat);
+        faceMesh.position.set(0, 4.0, 0);
+        faceMesh.rotation.x = 0.24; // 舒缓倾斜角度，既保持巨石台地体量又迎向阳光照射
+        faceMesh.castShadow = true;
+        faceMesh.receiveShadow = true;
+        yawGroup.add(faceMesh);
+
+        // 盆地沙面斜向漫反射补光（勾勒出眼窝、鼻梁与嘴唇的明暗雕塑立体感）
+        const rakingBounce = new THREE.PointLight(0xffb884, 38, 52, 1.3);
+        rakingBounce.position.set(16, 15, 16);
+        yawGroup.add(rakingBounce);
+
+        this.group.add(yawGroup);
+      }
+    }
+
+    /* ============================================================================
+     * 8. ALIEN OBSIDIAN MONOLITH & RING RUINS (黑曜石方尖碑与反重力环遗迹)
+     * ========================================================================== */
+    class AlienMonolithComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'AlienMonolithComponent';
+
+        const lm = LANDMARKS.monolith;
+        const root = new THREE.Group();
+        root.position.set(lm.x, lm.padY, lm.z);
+
+        // 同心石台基座
+        const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 9.5, 1.8, 12), mats.materials.basaltDark);
+        dais1.position.y = -0.2;
+        dais1.receiveShadow = true;
+        root.add(dais1);
+
+        const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.8, 0.9, 12), mats.materials.pyramidStone);
+        dais2.position.y = 0.9;
+        dais2.receiveShadow = true;
+        root.add(dais2);
+
+        // 主黑曜石方尖碑（黄金分割比例 1 : 4 : 9 风格，微倾 3°）
+        const monoMesh = new THREE.Mesh(new THREE.BoxGeometry(3.5, 15.6, 1.3), mats.materials.obsidian);
+        monoMesh.position.y = 8.4;
+        monoMesh.rotation.y = -0.45;
+        monoMesh.rotation.z = 0.045;
+        monoMesh.castShadow = true;
+        monoMesh.receiveShadow = true;
+        root.add(monoMesh);
+
+        // 窄面微弱青色谐振能量细线
+        this.lineMat = new THREE.MeshStandardMaterial({
+          color: 0x62f2ff,
+          emissive: 0x26d4ff,
+          emissiveIntensity: 1.8,
+          roughness: 0.2
+        });
+        for (const side of [-1, 1]) {
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 13.6, 0.14), this.lineMat);
+          strip.position.set(side * 1.77, 0, 0);
+          monoMesh.add(strip);
+        }
+
+        // 断裂的古老巨石环形拱门遗迹
+        for (let i = 0; i < 2; i++) {
+          const arch = new THREE.Mesh(
+            new THREE.TorusGeometry(6.8, 0.62, 7, 22, Math.PI * 0.72),
+            mats.materials.pyramidStone
+          );
+          arch.position.set(i === 0 ? -1.2 : 1.5, 2.2, i === 0 ? -2.0 : 2.2);
+          arch.rotation.set(0.22 * (i === 0 ? 1 : -1), i === 0 ? 0.45 : -1.9, 0.38);
+          arch.castShadow = true;
+          arch.receiveShadow = true;
+          root.add(arch);
+        }
+
+        // 10 块受反重力磁场牵引缓慢悬浮绕行的玄武岩碎石
+        this.shards = [];
+        for (let i = 0; i < 10; i++) {
+          const shard = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.45 + (i % 3) * 0.18, 0),
+            mats.materials.basaltDark
+          );
+          shard.castShadow = true;
+          root.add(shard);
+          this.shards.push({
+            mesh: shard,
+            angle: (i / 10) * Math.PI * 2,
+            radius: 4.0 + (i % 3) * 1.45,
+            baseY: 4.5 + (i % 4) * 2.2,
+            speed: 0.35 + (i % 3) * 0.14
+          });
+        }
+
+        this.monoLight = new THREE.PointLight(0x42e0ff, 9, 28, 1.8);
+        this.monoLight.position.set(0, 10, 0);
+        root.add(this.monoLight);
+
+        this.group.add(root);
+      }
+
+      update(elapsed, delta, mood) {
+        const nf = mood ? mood.nightFactor : 0;
+        for (const s of this.shards) {
+          s.angle += delta * s.speed;
+          s.mesh.position.set(
+            Math.cos(s.angle) * s.radius,
+            s.baseY + Math.sin(elapsed * 1.8 + s.angle) * 0.55,
+            Math.sin(s.angle) * s.radius
+          );
+          s.mesh.rotation.x += delta * 0.7;
+          s.mesh.rotation.y += delta * 0.9;
+        }
+        this.lineMat.emissiveIntensity = 1.5 + nf * 1.1 + Math.sin(elapsed * 2.8) * 0.35;
+        this.monoLight.intensity = 7 + nf * 14 + Math.sin(elapsed * 2.3) * 2.2;
+      }
+    }
+
+    /* ============================================================================
+     * 9. UFO FLYING SAUCER FLEET & SCANNING BEAM (小飞碟编队与体积扫描光束)
+     * ========================================================================== */
+    class UFOSaucerComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'UFOSaucerComponent';
+        this.mats = mats;
+        this.saucers = [];
+
+        // 1. 主悬停扫描小飞碟（带体积光锥牵引光束）
+        this.heroSaucer = this._createSaucer({ scale: 1.0, hasBeam: true });
+        this.heroSaucer.root.position.set(LANDMARKS.ufoHero.x, LANDMARKS.ufoHero.y, LANDMARKS.ufoHero.z);
+        this.group.add(this.heroSaucer.root);
+        this.saucers.push(this.heroSaucer);
+
+        // 2. 两艘巡逻侦察小飞碟
+        const scoutA = this._createSaucer({ scale: 0.72, hasBeam: false });
+        this.group.add(scoutA.root);
+        this.saucers.push(scoutA);
+        this.scoutA = scoutA;
+
+        const scoutB = this._createSaucer({ scale: 0.64, hasBeam: false });
+        this.group.add(scoutB.root);
+        this.saucers.push(scoutB);
+        this.scoutB = scoutB;
+      }
+
+      _createSaucer({ scale = 1.0, hasBeam = false }) {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        body.scale.setScalar(scale);
+        root.add(body);
+
+        // LatheGeometry 经典流线型碟体剖面
+        const profile = [
+          new THREE.Vector2(0.01, -1.25),
+          new THREE.Vector2(1.45, -1.12),
+          new THREE.Vector2(3.10, -0.58),
+          new THREE.Vector2(4.45, -0.14),
+          new THREE.Vector2(4.65, 0.05),
+          new THREE.Vector2(4.35, 0.25),
+          new THREE.Vector2(2.65, 0.72),
+          new THREE.Vector2(1.65, 0.92),
+          new THREE.Vector2(0.01, 0.94)
+        ];
+        const hullGeo = new THREE.LatheGeometry(profile, 36);
+        const hull = new THREE.Mesh(hullGeo, this.mats.materials.ufoAlloy);
+        hull.castShadow = true;
+        body.add(hull);
+
+        // 顶部虹彩半透明玻璃穹顶与内部发光驾驶核心
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(1.75, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          new THREE.MeshStandardMaterial({
+            color: 0x8ef2ff,
+            emissive: 0x1ea8d8,
+            emissiveIntensity: 0.75,
+            roughness: 0.08,
+            metalness: 0.35,
+            transparent: true,
+            opacity: 0.82
+          })
+        );
+        dome.position.y = 0.76;
+        body.add(dome);
+
+        const cockpitCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 1.05, 0.5, 16),
+          this.mats.materials.cyanGlow
+        );
+        cockpitCore.position.y = 0.95;
+        body.add(cockpitCore);
+
+        // 12 颗飞碟外缘跑马指示灯球
+        const rimLights = [];
+        const orbGeo = new THREE.SphereGeometry(0.18, 10, 10);
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const orbMat = new THREE.MeshStandardMaterial({
+            color: 0xa6f7ff,
+            emissive: i % 2 === 0 ? 0x2ce8ff : 0xff9d47,
+            emissiveIntensity: 2.0,
+            roughness: 0.2
+          });
+          const orb = new THREE.Mesh(orbGeo, orbMat);
+          orb.position.set(Math.cos(ang) * 4.48, 0.06, Math.sin(ang) * 4.48);
+          body.add(orb);
+          rimLights.push(orbMat);
+        }
+
+        // 底部反重力发光环
+        const engineRing = new THREE.Mesh(
+          new THREE.TorusGeometry(1.48, 0.14, 10, 32),
+          this.mats.materials.cyanGlow
+        );
+        engineRing.rotation.x = Math.PI / 2;
+        engineRing.position.y = -1.16;
+        body.add(engineRing);
+
+        const engineLight = new THREE.PointLight(0x3ce8ff, hasBeam ? 16 : 9, hasBeam ? 44 : 24, 1.6);
+        engineLight.position.y = -1.6;
+        body.add(engineLight);
+
+        let beamUniforms = null;
+        let beamMesh = null;
+        let groundSpot = null;
+
+        if (hasBeam) {
+          beamUniforms = {
+            uTime: { value: 0 },
+            uColor: { value: new THREE.Color(0x4bf0ff) },
+            uAlpha: { value: 0.55 }
+          };
+          const beamGeo = new THREE.CylinderGeometry(1.15, 7.6, 26, 32, 1, true);
+          const beamMat = new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            uniforms: beamUniforms,
+            vertexShader: /* glsl */`
+              varying vec2 vUv;
+              varying vec3 vNormalView;
+              varying vec3 vViewPos;
+              void main() {
+                vUv = uv;
+                vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+                vViewPos = -mvPos.xyz;
+                vNormalView = normalize(normalMatrix * normal);
+                gl_Position = projectionMatrix * mvPos;
+              }
+            `,
+            fragmentShader: /* glsl */`
+              uniform float uTime;
+              uniform vec3 uColor;
+              uniform float uAlpha;
+              varying vec2 vUv;
+              varying vec3 vNormalView;
+              varying vec3 vViewPos;
+              void main() {
+                // CylinderGeometry: uv.y = 1 为顶部发射口, uv.y = 0 为地面光斑
+                float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.35);
+                float vertFade = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
+                float rings = 0.65 + 0.35 * sin(vUv.y * 42.0 + uTime * 4.5);
+                float streaks = 0.8 + 0.2 * sin(vUv.x * 38.0 - uTime * 2.2);
+                float alpha = fresnel * vertFade * rings * streaks * uAlpha;
+                gl_FragColor = vec4(uColor * (1.1 + 0.4 * vUv.y), alpha);
+              }
+            `
+          });
+          beamMesh = new THREE.Mesh(beamGeo, beamMat);
+          beamMesh.position.y = -14.1;
+          root.add(beamMesh);
+
+          groundSpot = new THREE.Mesh(
+            new THREE.PlaneGeometry(16, 16),
+            new THREE.MeshBasicMaterial({
+              map: this.mats.textures.softParticle,
+              color: 0x52f2ff,
+              transparent: true,
+              opacity: 0.45,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+          groundSpot.rotation.x = -Math.PI / 2;
+          this.group.add(groundSpot);
+        }
+
+        return { root, body, rimLights, engineRing, engineLight, beamUniforms, beamMesh, groundSpot };
+      }
+
+      update(elapsed, delta, mood) {
+        const nf = mood ? mood.nightFactor : 0;
+
+        // 1. 主飞碟围绕广场缓慢盘旋与扫描
+        const hAngle = elapsed * 0.28;
+        const hx = LANDMARKS.ufoHero.x + Math.cos(hAngle) * 10.5;
+        const hz = LANDMARKS.ufoHero.z + Math.sin(hAngle) * 8.0;
+        const groundY = TerrainMath.getTerrainHeight(hx, hz);
+        const hy = groundY + 25.5 + Math.sin(elapsed * 1.45) * 1.25;
+
+        this.heroSaucer.root.position.set(hx, hy, hz);
+        this.heroSaucer.body.rotation.y += delta * 1.2;
+        this.heroSaucer.body.rotation.z = Math.sin(hAngle) * 0.10;
+        this.heroSaucer.body.rotation.x = Math.cos(hAngle) * 0.08;
+
+        if (this.heroSaucer.beamUniforms) {
+          this.heroSaucer.beamUniforms.uTime.value = elapsed;
+          this.heroSaucer.beamUniforms.uAlpha.value = 0.45 + nf * 0.30;
+          const beamLen = hy - groundY - 0.8;
+          this.heroSaucer.beamMesh.scale.y = beamLen / 26.0;
+          this.heroSaucer.beamMesh.position.y = -1.1 - beamLen * 0.5;
+          this.heroSaucer.groundSpot.position.set(hx, groundY + 0.14, hz);
+          const pulse = 1.0 + Math.sin(elapsed * 3.2) * 0.12;
+          this.heroSaucer.groundSpot.scale.setScalar(pulse);
+        }
+
+        // 2. 侦察飞碟 A：穿越人脸岩台与金字塔上空的敏捷 8 字巡航
+        const aT = elapsed * 0.42;
+        const ax = -22 + Math.sin(aT) * 34;
+        const az = -26 + Math.sin(aT * 2.0) * 16;
+        const ay = Math.max(24, TerrainMath.getTerrainHeight(ax, az) + 19) + Math.cos(aT * 1.5) * 2.2;
+        const vxA = Math.cos(aT) * 34 * 0.42;
+        const vzA = Math.cos(aT * 2.0) * 32 * 0.42;
+        this.scoutA.root.position.set(ax, ay, az);
+        this.scoutA.root.rotation.y = Math.atan2(vxA, vzA);
+        this.scoutA.body.rotation.y += delta * 2.2;
+        this.scoutA.body.rotation.z = -0.22 * Math.cos(aT);
+
+        // 3. 侦察飞碟 B：环绕黑曜石方尖碑与盆地上空的快速巡航
+        const bT = elapsed * 0.34 + 1.8;
+        const bx = 18 + Math.cos(bT) * 36;
+        const bz = -6 + Math.sin(bT) * 28;
+        const by = 28 + Math.sin(bT * 2.2) * 3.0;
+        const vxB = -Math.sin(bT) * 36 * 0.34;
+        const vzB = Math.cos(bT) * 28 * 0.34;
+        this.scoutB.root.position.set(bx, by, bz);
+        this.scoutB.root.rotation.y = Math.atan2(vxB, vzB);
+        this.scoutB.body.rotation.y -= delta * 2.4;
+        this.scoutB.body.rotation.z = 0.18;
+
+        // 追逐波浪外环灯
+        for (const s of this.saucers) {
+          for (let i = 0; i < s.rimLights.length; i++) {
+            const wave = 0.5 + 0.5 * Math.sin(elapsed * 6.5 - i * 0.65);
+            s.rimLights[i].emissiveIntensity = (1.1 + wave * 2.2) * (1.0 + nf * 0.6);
+          }
+          s.engineLight.intensity = (s === this.heroSaucer ? 14 : 8) * (1.0 + nf * 0.7);
+        }
+      }
+    }
+
+    /* ============================================================================
+     * 10. HUMAN MARS ROVER & SCOUT HELICOPTER (人类火星探测车与伴飞小旋翼机)
+     * ========================================================================== */
+    class MarsRoverComponent {
+      constructor(mats, crystalTargets = []) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsRoverComponent';
+        this.mats = mats;
+        this.crystalTargets = crystalTargets;
+        this.wheels = [];
+        this.pathAngle = 0.25;
+        this.scanTimer = 0;
+
+        this.roverRoot = new THREE.Group();
+        this._buildRoverBody();
+        this.group.add(this.roverRoot);
+
+        this.copterRoot = new THREE.Group();
+        this._buildScoutHelicopter();
+        this.group.add(this.copterRoot);
+
+        // 光谱激光光束（在世界坐标中动态连接镜头与矿晶）
+        this.laserGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.0, 8);
+        this.laserMat = new THREE.MeshBasicMaterial({
+          color: 0x4dff9e,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        });
+        this.laserBeam = new THREE.Mesh(this.laserGeo, this.laserMat);
+        this.laserBeam.visible = false;
+        this.group.add(this.laserBeam);
+
+        this._placeRoverAtAngle(this.pathAngle);
+      }
+
+      _buildRoverBody() {
+        const chassisGroup = new THREE.Group();
+        chassisGroup.scale.setScalar(1.45); // 适度放大比例以突出机械细节与视觉可读性
+        this.roverRoot.add(chassisGroup);
+
+        // 主体隔热车身与金色 Kapton 侧板
+        const mainBox = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.65, 2.35), this.mats.materials.roverWhite);
+        mainBox.position.set(0, 1.05, 0);
+        mainBox.castShadow = true;
+        mainBox.receiveShadow = true;
+        chassisGroup.add(mainBox);
+
+        const foilBelly = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.38, 1.95), this.mats.materials.kaptonGold);
+        foilBelly.position.set(0, 0.92, 0.05);
+        foilBelly.castShadow = true;
+        chassisGroup.add(foilBelly);
+
+        // 后部斜置黑色散热鳍片核电池 (MMRTG)
+        const rtg = new THREE.Group();
+        rtg.position.set(0, 1.25, -1.35);
+        rtg.rotation.x = -0.38;
+        const rtgCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.95, 10), this.mats.materials.darkTitanium);
+        rtgCore.rotation.x = Math.PI / 2;
+        rtgCore.castShadow = true;
+        rtg.add(rtgCore);
+        for (let f = 0; f < 6; f++) {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.78), this.mats.materials.darkTitanium);
+          fin.rotation.z = (f / 6) * Math.PI;
+          rtg.add(fin);
+        }
+        chassisGroup.add(rtg);
+
+        // 摇臂-转向架六轮独立悬挂与钛合金防滑车轮
+        const wheelMat = new THREE.MeshStandardMaterial({
+          map: this.mats.textures.roverWheel,
+          color: 0x626a75,
+          roughness: 0.45,
+          metalness: 0.75
+        });
+        const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.34, 18);
+        wheelGeo.rotateZ(Math.PI / 2);
+
+        const zPositions = [1.05, 0.05, -1.05];
+        for (const side of [-1, 1]) {
+          // 摇臂主连杆
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.15), this.mats.materials.darkTitanium);
+          bar.position.set(side * 0.92, 0.68, 0);
+          bar.castShadow = true;
+          chassisGroup.add(bar);
+
+          for (let k = 0; k < zPositions.length; k++) {
+            const zPos = zPositions[k];
+            const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.09), this.mats.materials.darkTitanium);
+            strut.position.set(side * 1.02, 0.52, zPos);
+            chassisGroup.add(strut);
+
+            const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+            wheel.position.set(side * 1.12, 0.38, zPos);
+            wheel.castShadow = true;
+            chassisGroup.add(wheel);
+
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 12), this.mats.materials.kaptonGold);
+            hub.rotation.z = Math.PI / 2;
+            wheel.add(hub);
+
+            this.wheels.push(wheel);
+          }
+        }
+
+        // 顶部遥感相机桅杆（支持动态左右摇头扫描）
+        this.mastGroup = new THREE.Group();
+        this.mastGroup.position.set(0.38, 1.38, 0.85);
+        const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.05, 10), this.mats.materials.roverWhite);
+        mastPole.position.y = 0.52;
+        mastPole.castShadow = true;
+        this.mastGroup.add(mastPole);
+
+        this.mastHead = new THREE.Group();
+        this.mastHead.position.y = 1.08;
+        const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.34), this.mats.materials.roverWhite);
+        headBox.castShadow = true;
+        this.mastHead.add(headBox);
+
+        this.chemCamLens = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 14), this.mats.materials.cyanGlow);
+        this.chemCamLens.rotation.x = Math.PI / 2;
+        this.chemCamLens.position.set(0, 0, 0.16);
+        this.mastHead.add(this.chemCamLens);
+
+        for (const eyeSide of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.10, 12), this.mats.materials.obsidian);
+          eye.rotation.x = Math.PI / 2;
+          eye.position.set(eyeSide * 0.18, 0.04, 0.15);
+          this.mastHead.add(eye);
+        }
+        this.mastGroup.add(this.mastHead);
+        chassisGroup.add(this.mastGroup);
+
+        // 抛物面高增益雷达天线与鞭状天线
+        this.dishGroup = new THREE.Group();
+        this.dishGroup.position.set(-0.42, 1.44, -0.52);
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.06, 0.18, 16), this.mats.materials.roverWhite);
+        dish.rotation.x = 0.55;
+        this.dishGroup.add(dish);
+        chassisGroup.add(this.dishGroup);
+
+        // 前置多段关节采样机械臂
+        this.armGroup = new THREE.Group();
+        this.armGroup.position.set(-0.32, 0.98, 1.18);
+        const armSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.72), this.mats.materials.darkTitanium);
+        armSeg1.position.set(0, -0.1, 0.34);
+        armSeg1.rotation.x = 0.32;
+        this.armGroup.add(armSeg1);
+        const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10), this.mats.materials.kaptonGold);
+        turret.position.set(0, -0.26, 0.74);
+        this.armGroup.add(turret);
+        chassisGroup.add(this.armGroup);
+
+        // 前置双束 LED 探照大灯 + 柔和体积灯锥
+        this.headLightGlows = [];
+        for (const side of [-1, 1]) {
+          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 12), this.mats.materials.amberGlow);
+          lamp.rotation.x = Math.PI / 2;
+          lamp.position.set(side * 0.52, 1.08, 1.20);
+          chassisGroup.add(lamp);
+
+          const coneMat = new THREE.MeshBasicMaterial({
+            map: this.mats.textures.softParticle,
+            color: 0xffe4b8,
+            transparent: true,
+            opacity: 0.11,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide
+          });
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(1.35, 5.0, 28, 1, true), coneMat);
+          cone.rotation.x = -Math.PI / 2 - 0.22;
+          cone.position.set(side * 0.52, 0.65, 3.6);
+          chassisGroup.add(cone);
+          this.headLightGlows.push(coneMat);
+        }
+
+        this.roverSpotLight = new THREE.PointLight(0xffe0a8, 4, 18, 1.6);
+        this.roverSpotLight.position.set(0, 1.6, 2.2);
+        chassisGroup.add(this.roverSpotLight);
+      }
+
+      _buildScoutHelicopter() {
+        // 机智号 (Ingenuity) 风格同轴双旋翼火星无人机
+        const g = this.copterRoot;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.56), this.mats.materials.kaptonGold);
+        body.castShadow = true;
+        g.add(body);
+
+        const solarTop = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.34), this.mats.materials.solarBlue);
+        solarTop.position.y = 0.56;
+        g.add(solarTop);
+
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.62, 8), this.mats.materials.darkTitanium);
+        shaft.position.y = 0.28;
+        g.add(shaft);
+
+        this.rotorTop = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.025, 0.16), this.mats.materials.darkTitanium);
+        this.rotorTop.position.y = 0.48;
+        g.add(this.rotorTop);
+
+        this.rotorBot = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.025, 0.16), this.mats.materials.darkTitanium);
+        this.rotorBot.position.y = 0.36;
+        g.add(this.rotorBot);
+
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.85, 6), this.mats.materials.darkTitanium);
+          leg.position.set(Math.cos(ang) * 0.38, -0.32, Math.sin(ang) * 0.38);
+          leg.rotation.z = -Math.cos(ang) * 0.45;
+          leg.rotation.x = Math.sin(ang) * 0.45;
+          g.add(leg);
+        }
+
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), this.mats.materials.cyanGlow);
+        beacon.position.y = -0.25;
+        g.add(beacon);
+      }
+
+      _placeRoverAtAngle(ang) {
+        const cx = LANDMARKS.roverBase.x;
+        const cz = LANDMARKS.roverBase.z;
+        const rx = WORLD_CONFIG.roverPathRadiusX;
+        const rz = WORLD_CONFIG.roverPathRadiusZ;
+
+        const px = cx + Math.cos(ang) * rx;
+        const pz = cz + Math.sin(ang) * rz;
+        const py = TerrainMath.getTerrainHeight(px, pz);
+
+        const tx = -Math.sin(ang) * rx;
+        const tz = Math.cos(ang) * rz;
+        const forward = new THREE.Vector3(tx, 0, tz).normalize();
+        const up = TerrainMath.getTerrainNormal(px, pz, new THREE.Vector3());
+        const right = new THREE.Vector3().crossVectors(up, forward).normalize();
+        const orthoForward = new THREE.Vector3().crossVectors(right, up).normalize();
+
+        const rotMat = new THREE.Matrix4().makeBasis(right, up, orthoForward);
+        this.roverRoot.position.set(px, py, pz);
+        this.roverRoot.quaternion.setFromRotationMatrix(rotMat);
+      }
+
+      update(elapsed, delta, mood) {
+        const nf = mood ? mood.nightFactor : 0;
+
+        // 周期性驾驶与采样停驻状态（行驶 9s，驻车激光扫描 3.5s）
+        const cycle = elapsed % 12.5;
+        const isScanning = cycle > 9.0;
+
+        if (!isScanning) {
+          this.pathAngle += delta * 0.22;
+          this._placeRoverAtAngle(this.pathAngle);
+          for (const w of this.wheels) {
+            w.rotation.x += delta * 2.6;
+          }
+          this.mastHead.rotation.y = Math.sin(elapsed * 0.9) * 0.45;
+          this.armGroup.rotation.x = Math.sin(elapsed * 1.4) * 0.05;
+          this.laserBeam.visible = false;
+        } else {
+          // 停驻扫描附近矿晶
+          this.mastHead.rotation.y = Math.sin((cycle - 9.0) * 2.4) * 0.6;
+          this.armGroup.rotation.x = 0.22 * Math.sin((cycle - 9.0) * 1.8);
+
+          if (this.crystalTargets.length > 0) {
+            const lensPos = new THREE.Vector3();
+            this.chemCamLens.getWorldPosition(lensPos);
+            // 寻找距离镜头最近的矿晶目标
+            let bestTarget = this.crystalTargets[0];
+            let bestDist = Infinity;
+            for (const ct of this.crystalTargets) {
+              const d = lensPos.distanceToSquared(ct);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTarget = ct;
+              }
+            }
+            if (bestDist < 190) {
+              const dir = new THREE.Vector3().subVectors(bestTarget, lensPos);
+              const len = dir.length();
+              this.laserBeam.position.copy(lensPos).addScaledVector(dir, 0.5);
+              this.laserBeam.scale.set(1, len, 1);
+              this.laserBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+              this.laserBeam.visible = (Math.sin(elapsed * 18.0) > -0.4);
+            } else {
+              this.laserBeam.visible = false;
+            }
+          }
+        }
+
+        this.dishGroup.rotation.y = Math.sin(elapsed * 0.35) * 0.35;
+
+        // 大灯光束在夜间或蓝日落时明显增强
+        const beamAlpha = 0.09 + nf * 0.32;
+        for (const cm of this.headLightGlows) cm.opacity = beamAlpha;
+        this.roverSpotLight.intensity = 3.0 + nf * 10.0;
+
+        // 火星无人机伴飞悬停与高转速双旋翼
+        const cAng = elapsed * 0.55;
+        const cx = this.roverRoot.position.x + Math.cos(cAng) * 5.2;
+        const cz = this.roverRoot.position.z + Math.sin(cAng) * 4.4;
+        const cy = TerrainMath.getTerrainHeight(cx, cz) + 4.2 + Math.sin(elapsed * 2.6) * 0.45;
+        this.copterRoot.position.set(cx, cy, cz);
+        this.copterRoot.rotation.y = -cAng;
+        this.copterRoot.rotation.z = 0.12;
+        this.rotorTop.rotation.y += delta * 34.0;
+        this.rotorBot.rotation.y -= delta * 34.0;
+      }
+    }
+
+    /* ============================================================================
+     * 11. HUMAN MARS RESEARCH OUTPOST (人类火星科研着陆舱与太阳能前哨)
+     * ========================================================================== */
+    class MarsOutpostComponent {
+      constructor(mats) {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsOutpostComponent';
+
+        const lm = LANDMARKS.outpost;
+        const root = new THREE.Group();
+        root.position.set(lm.x, lm.padY, lm.z);
+        root.rotation.y = 0.55;
+
+        // 主科研加压半球舱体与金属底座
+        const hullBase = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 1.8, 16), mats.materials.darkTitanium);
+        hullBase.position.y = 1.6;
+        hullBase.castShadow = true;
+        hullBase.receiveShadow = true;
+        root.add(hullBase);
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(5.05, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          mats.materials.roverWhite
+        );
+        dome.position.y = 2.45;
+        dome.castShadow = true;
+        dome.receiveShadow = true;
+        root.add(dome);
+
+        // 金色隔热腰带环
+        const waistBelt = new THREE.Mesh(new THREE.CylinderGeometry(5.25, 5.25, 0.52, 20), mats.materials.kaptonGold);
+        waistBelt.position.y = 2.5;
+        root.add(waistBelt);
+
+        // 4 条液压着陆支腿与缓冲脚垫（稳固扎入沙土）
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const sx = Math.cos(ang);
+          const sz = Math.sin(ang);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.9, 8), mats.materials.darkTitanium);
+          leg.position.set(sx * 5.6, 1.05, sz * 5.6);
+          leg.rotation.z = -sx * 0.42;
+          leg.rotation.x = sz * 0.42;
+          leg.castShadow = true;
+          root.add(leg);
+
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 0.35, 10), mats.materials.darkTitanium);
+          pad.position.set(sx * 6.3, 0.1, sz * 6.3);
+          pad.receiveShadow = true;
+          root.add(pad);
+        }
+
+        // 气闸出入口通道与温暖琥珀色照明观察窗
+        const airlock = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 3.4), mats.materials.roverWhite);
+        airlock.position.set(0, 2.0, 5.4);
+        airlock.castShadow = true;
+        root.add(airlock);
+
+        this.windowMat = new THREE.MeshStandardMaterial({
+          color: 0xffdf9e,
+          emissive: 0xff9b3a,
+          emissiveIntensity: 1.5,
+          roughness: 0.18
+        });
+        for (let w = -1; w <= 1; w++) {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.25), this.windowMat);
+          const ang = w * 0.48;
+          win.position.set(Math.sin(ang) * 4.95, 3.6, Math.cos(ang) * 4.95);
+          win.rotation.y = ang;
+          root.add(win);
+        }
+
+        // 两侧倾斜双翼蓝色太阳能电池板阵列
+        for (const side of [-1, 1]) {
+          const wingGroup = new THREE.Group();
+          wingGroup.position.set(side * 8.2, 2.1, -0.8);
+          wingGroup.rotation.z = side * -0.15;
+          wingGroup.rotation.x = 0.32;
+
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 3.2), mats.materials.darkTitanium);
+          frame.castShadow = true;
+          wingGroup.add(frame);
+
+          const cells = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.16, 3.0), mats.materials.solarBlue);
+          cells.position.y = 0.02;
+          wingGroup.add(cells);
+
+          const support = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.4, 8), mats.materials.darkTitanium);
+          support.position.set(side * 8.2, 1.0, -0.8);
+          root.add(support);
+          root.add(wingGroup);
+        }
+
+        // 旋转通信雷达碟 + 气象塔红色防撞闪烁灯
+        this.radarGroup = new THREE.Group();
+        this.radarGroup.position.set(-2.4, 7.2, -1.2);
+        const radarStand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.4, 8), mats.materials.darkTitanium);
+        this.radarGroup.add(radarStand);
+        const radarDish = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.16, 0.48, 16), mats.materials.roverWhite);
+        radarDish.position.y = 0.75;
+        radarDish.rotation.x = 0.85;
+        this.radarGroup.add(radarDish);
+        root.add(this.radarGroup);
+
+        const commTower = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 6.2, 8), mats.materials.darkTitanium);
+        commTower.position.set(2.8, 7.2, -1.6);
+        root.add(commTower);
+
+        this.strobeMat = new THREE.MeshStandardMaterial({
+          color: 0xff5a3c,
+          emissive: 0xff2e1a,
+          emissiveIntensity: 2.5,
+          roughness: 0.2
+        });
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), this.strobeMat);
+        strobe.position.set(2.8, 10.4, -1.6);
+        root.add(strobe);
+
+        // 科研补给箱与迎风飘动任务旗帜
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.1), mats.materials.kaptonGold);
+        crate.position.set(3.4, 0.45, 5.2);
+        crate.rotation.y = 0.35;
+        crate.castShadow = true;
+        root.add(crate);
+
+        const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.6, 8), mats.materials.roverWhite);
+        flagPole.position.set(-3.8, 1.8, 5.6);
+        root.add(flagPole);
+
+        this.flagMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.6, 0.95, 10, 4),
+          new THREE.MeshStandardMaterial({ color: 0x2b74d8, emissive: 0x0b2a58, emissiveIntensity: 0.4, side: THREE.DoubleSide })
+        );
+        this.flagMesh.position.set(-3.0, 3.1, 5.6);
+        root.add(this.flagMesh);
+
+        this.habLight = new THREE.PointLight(0xffa454, 7, 22, 1.6);
+        this.habLight.position.set(0, 3.2, 6.6);
+        root.add(this.habLight);
+
+        this.group.add(root);
+      }
+
+      update(elapsed, delta, mood) {
+        const nf = mood ? mood.nightFactor : 0;
+        this.radarGroup.rotation.y += delta * 0.55;
+        const blink = (Math.sin(elapsed * 4.2) > 0.35) ? 3.2 : 0.25;
+        this.strobeMat.emissiveIntensity = blink;
+        this.windowMat.emissiveIntensity = 1.1 + nf * 1.4;
+        this.habLight.intensity = 5.0 + nf * 10.0;
+
+        // 旗帜随火星微风起伏波浪
+        const fPos = this.flagMesh.geometry.attributes.position;
+        for (let i = 0; i < fPos.count; i++) {
+          const x = fPos.getX(i);
+          const distFromPole = x + 0.8;
+          fPos.setZ(i, Math.sin(elapsed * 4.8 - distFromPole * 3.2) * 0.14 * distFromPole);
+        }
+        fPos.needsUpdate = true;
+      }
+    }
+
+    /* ============================================================================
+     * 12. WIND-BLOWN DUST HAZE & BILINGUAL 3D LABELS (风沙雾气微尘与双语地标铭牌)
+     * ========================================================================== */
+    class MarsDustFXComponent {
+      constructor(mats, lang = 'zh') {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsDustFXComponent';
+        this.mats = mats;
+        this.lang = lang;
+        this.labelsGroup = new THREE.Group();
+        this.group.add(this.labelsGroup);
+
+        // 1. 火星风沙漂浮微尘粒子（750 颗，兼顾质感与笔记本流畅度）
+        const count = 750;
+        const pos = new Float32Array(count * 3);
+        this.dustSpeeds = new Float32Array(count);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (TerrainMath.hash2(i, 1.7) - 0.5) * 230;
+          pos[i * 3 + 1] = 1.0 + TerrainMath.hash2(i, 2.9) * 38;
+          pos[i * 3 + 2] = (TerrainMath.hash2(i, 4.3) - 0.5) * 230;
+          this.dustSpeeds[i] = 2.8 + TerrainMath.hash2(i, 7.1) * 4.2;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        this.dustMat = new THREE.PointsMaterial({
+          size: 0.72,
+          map: mats.textures.softParticle,
+          color: MOOD_PRESETS.dusk.dustColor,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false
+        });
+        this.dustPoints = new THREE.Points(geo, this.dustMat);
+        this.group.add(this.dustPoints);
+
+        // 2. 低空贴地漂移沙雾云片（增加纵深雾化氛围感，轻量高帧率）
+        this.hazeSprites = [];
+        for (let i = 0; i < 10; i++) {
+          const spMat = new THREE.SpriteMaterial({
+            map: mats.textures.softParticle,
+            color: MOOD_PRESETS.dusk.dustColor,
+            transparent: true,
+            opacity: 0.11,
+            depthWrite: false
+          });
+          const sp = new THREE.Sprite(spMat);
+          const x = (TerrainMath.hash2(i, 19.1) - 0.5) * 180;
+          const z = (TerrainMath.hash2(i, 23.7) - 0.5) * 180;
+          const y = TerrainMath.getTerrainHeight(x, z) + 4.5 + TerrainMath.hash2(i, 31.3) * 5;
+          const sc = 22 + TerrainMath.hash2(i, 37.9) * 18;
+          sp.position.set(x, y, z);
+          sp.scale.set(sc * 1.9, sc * 0.55, 1);
+          this.group.add(sp);
+          this.hazeSprites.push({ sprite: sp, mat: spMat, speed: 1.5 + TerrainMath.hash2(i, 41.2) * 2.2 });
+        }
+
+        // 3. 3D 地标全息铭牌
+        this.labelSpecs = [
+          { key: 'pyramid',  pos: new THREE.Vector3(LANDMARKS.pyramid.x, 33.8, LANDMARKS.pyramid.z), accent: '#62efff' },
+          { key: 'face',     pos: new THREE.Vector3(LANDMARKS.face.x, 18.0, LANDMARKS.face.z), accent: '#ff9d5c' },
+          { key: 'monolith', pos: new THREE.Vector3(LANDMARKS.monolith.x, 18.8, LANDMARKS.monolith.z), accent: '#62efff' },
+          { key: 'ufo',      pos: new THREE.Vector3(LANDMARKS.ufoHero.x, 36.5, LANDMARKS.ufoHero.z), accent: '#62efff', followUfo: true },
+          { key: 'rover',    pos: new THREE.Vector3(LANDMARKS.roverBase.x, 7.2, LANDMARKS.roverBase.z), accent: '#ffba66', followRover: true },
+          { key: 'outpost',  pos: new THREE.Vector3(LANDMARKS.outpost.x, 13.5, LANDMARKS.outpost.z), accent: '#ffba66' }
+        ];
+        this.labelSprites = [];
+        this.refreshLabels(lang);
+      }
+
+      refreshLabels(lang) {
+        this.lang = lang;
+        for (const item of this.labelSprites) {
+          this.labelsGroup.remove(item.sprite);
+          if (item.sprite.material.map) item.sprite.material.map.dispose();
+          item.sprite.material.dispose();
+        }
+        this.labelSprites = [];
+
+        const dict = I18N[lang].landmarks;
+        for (const spec of this.labelSpecs) {
+          const tex = this.mats.createLabelTexture(dict[spec.key], spec.accent);
+          const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+          const sprite = new THREE.Sprite(mat);
+          sprite.position.copy(spec.pos);
+          sprite.scale.set(13.5, 2.95, 1);
+          sprite.renderOrder = 10;
+          this.labelsGroup.add(sprite);
+          this.labelSprites.push({ sprite, spec });
+        }
+      }
+
+      setLabelsVisible(visible) {
+        this.labelsGroup.visible = visible;
+      }
+
+      applyMood(moodKey) {
+        const m = MOOD_PRESETS[moodKey];
+        if (!m) return;
+        this.dustMat.color.copy(m.dustColor);
+        for (const h of this.hazeSprites) {
+          h.mat.color.copy(m.dustColor);
+          h.mat.opacity = moodKey === 'night' ? 0.07 : 0.11;
+        }
+      }
+
+      update(elapsed, delta, _mood, refs) {
+        // 沙粒粒子随火星风向飘动并循环绕回
+        const pos = this.dustPoints.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i) + this.dustSpeeds[i] * delta;
+          let y = pos.getY(i) + Math.sin(elapsed * 0.9 + i) * 0.015;
+          let z = pos.getZ(i) + this.dustSpeeds[i] * 0.25 * delta;
+          if (x > 115) x = -115;
+          if (z > 115) z = -115;
+          pos.setXYZ(i, x, y, z);
+        }
+        pos.needsUpdate = true;
+
+        for (const h of this.hazeSprites) {
+          h.sprite.position.x += h.speed * delta;
+          if (h.sprite.position.x > 105) h.sprite.position.x = -105;
+        }
+
+        // 动态跟踪移动中的 UFO 和探测车铭牌
+        if (refs) {
+          for (const item of this.labelSprites) {
+            if (item.spec.followUfo && refs.ufo && refs.ufo.heroSaucer) {
+              const p = refs.ufo.heroSaucer.root.position;
+              item.sprite.position.set(p.x, p.y + 5.2, p.z);
+            } else if (item.spec.followRover && refs.rover && refs.rover.roverRoot) {
+              const p = refs.rover.roverRoot.position;
+              item.sprite.position.set(p.x, p.y + 5.8, p.z);
+            }
+          }
+        }
+      }
+    }
+
+    /* ============================================================================
+     * 12B. TIME-SPACE PORTALS (金字塔旁梵高时空隧道 & 火星边角近透明秘境隧道)
+     * ----------------------------------------------------------------------------
+     * 统一在顶部 PORTAL_CONFIGS 中配置位置、朝向、近透明标志、主题色与跳转目标页面。
+     * ========================================================================== */
+    class TimePortalComponent {
+      constructor(cfg, lang = 'zh') {
+        this.cfg = cfg;
+        this.key = cfg.key;
+        this.targetUrl = cfg.targetUrl;
+        this.nearTransparent = Boolean(cfg.nearTransparent);
+        const theme = cfg.theme;
+
+        this.group = new THREE.Group();
+        this.group.name = `TimePortal_${cfg.key}`;
+        const gy = TerrainMath.getTerrainHeight(cfg.x, cfg.z);
+        this.group.position.set(cfg.x, gy + 0.05, cfg.z);
+        this.group.rotation.y = cfg.yaw;
+        this.group.scale.setScalar(cfg.scale);
+
+        this.baseArchOpacity = this.nearTransparent ? 0.016 : 1.0;
+        this.baseRuneOpacity = this.nearTransparent ? 0.025 : 1.0;
+        this.baseHaloAOpacity = this.nearTransparent ? 0.015 : 0.78;
+        this.baseHaloBOpacity = this.nearTransparent ? 0.012 : 0.62;
+        this.baseMoteOpacity = this.nearTransparent ? 0.025 : 0.90;
+        this.baseLabelOpacity = this.nearTransparent ? 0.0 : 1.0;
+        this.baseVortexAlpha = this.nearTransparent ? 0.020 : 0.94;
+
+        this.archMat = new THREE.MeshStandardMaterial({
+          color: theme.stoneHex,
+          roughness: this.nearTransparent ? 0.88 : 0.52,
+          metalness: this.nearTransparent ? 0.0 : 0.14,
+          envMapIntensity: this.nearTransparent ? 0.0 : 1.0,
+          emissive: new THREE.Color(theme.lightHex),
+          emissiveIntensity: this.nearTransparent ? 0.015 : 0.06,
+          transparent: this.nearTransparent,
+          opacity: this.baseArchOpacity,
+          depthWrite: !this.nearTransparent
+        });
+
+        this.runeMat = new THREE.MeshStandardMaterial({
+          color: theme.runeHex,
+          emissive: new THREE.Color(theme.runeEmissive),
+          emissiveIntensity: this.nearTransparent ? 0.04 : 1.05,
+          roughness: this.nearTransparent ? 0.85 : 0.28,
+          envMapIntensity: this.nearTransparent ? 0.0 : 1.0,
+          transparent: this.nearTransparent,
+          opacity: this.baseRuneOpacity,
+          depthWrite: !this.nearTransparent
+        });
+
+        // 双层圆形基座（微沉入火星地表，避免悬浮缝隙）
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.5, 1.0, 20), this.archMat);
+        plinth.position.y = -0.25;
+        plinth.receiveShadow = !this.nearTransparent;
+        plinth.castShadow = !this.nearTransparent;
+        this.group.add(plinth);
+
+        const stepRing = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.45, 20), this.archMat);
+        stepRing.position.y = 0.48;
+        stepRing.receiveShadow = !this.nearTransparent;
+        this.group.add(stepRing);
+
+        // 主石拱圆环与 12 枚双面符文晶石
+        this.archCenterY = 4.35;
+        this.archRadius = 3.55;
+        const stoneArch = new THREE.Mesh(new THREE.TorusGeometry(this.archRadius, 0.44, 14, 36), this.archMat);
+        stoneArch.position.y = this.archCenterY;
+        stoneArch.castShadow = !this.nearTransparent;
+        this.group.add(stoneArch);
+
+        const gemGeo = new THREE.OctahedronGeometry(0.22, 0);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const gemF = new THREE.Mesh(gemGeo, this.runeMat);
+          gemF.position.set(Math.cos(a) * this.archRadius, this.archCenterY + Math.sin(a) * this.archRadius, 0.42);
+          this.group.add(gemF);
+          const gemB = new THREE.Mesh(gemGeo, this.runeMat);
+          gemB.position.set(Math.cos(a) * this.archRadius, this.archCenterY + Math.sin(a) * this.archRadius, -0.42);
+          this.group.add(gemB);
+        }
+
+        // 左右立柱与悬浮能量晶簇
+        this.crystalMat = new THREE.MeshStandardMaterial({
+          color: theme.crystalHex,
+          emissive: new THREE.Color(theme.crystalEmissive),
+          emissiveIntensity: this.nearTransparent ? 0.05 : 1.25,
+          roughness: this.nearTransparent ? 0.8 : 0.2,
+          envMapIntensity: this.nearTransparent ? 0.0 : 1.0,
+          transparent: this.nearTransparent,
+          opacity: this.baseRuneOpacity,
+          depthWrite: !this.nearTransparent
+        });
+        this.floatingCrystals = [];
+        for (const side of [-1, 1]) {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 3.6, 8), this.archMat);
+          pillar.position.set(side * 4.15, 2.35, 0);
+          pillar.castShadow = !this.nearTransparent;
+          this.group.add(pillar);
+
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.46, 0.32, 8), this.archMat);
+          cap.position.set(side * 4.15, 4.25, 0);
+          this.group.add(cap);
+
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), this.crystalMat);
+          crystal.position.set(side * 4.15, 5.15, 0);
+          this.group.add(crystal);
+          this.floatingCrystals.push({ mesh: crystal, baseY: 5.15, phase: side > 0 ? 0 : Math.PI });
+        }
+
+        // 时空隧道旋涡着色器核心
+        this.portalUniforms = {
+          uTime: { value: 0.0 },
+          uHover: { value: 0.0 },
+          uBaseAlpha: { value: this.baseVortexAlpha },
+          uColOuter: { value: new THREE.Color(...theme.colOuter) },
+          uColMid: { value: new THREE.Color(...theme.colMid) },
+          uColInner: { value: new THREE.Color(...theme.colInner) },
+          uRimCol: { value: new THREE.Color(...theme.rimCol) }
+        };
+        const vortexMat = new THREE.ShaderMaterial({
+          uniforms: this.portalUniforms,
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          vertexShader: /* glsl */`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv * 2.0 - 1.0;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */`
+            uniform float uTime;
+            uniform float uHover;
+            uniform float uBaseAlpha;
+            uniform vec3 uColOuter;
+            uniform vec3 uColMid;
+            uniform vec3 uColInner;
+            uniform vec3 uRimCol;
+            varying vec2 vUv;
+            void main() {
+              float r = length(vUv);
+              if (r > 1.0) discard;
+              float angle = atan(vUv.y, vUv.x);
+              float speed = 1.0 + uHover * 0.9;
+              float depthCoord = 1.35 / (r + 0.16);
+              float tunnelRings = sin(depthCoord * 5.2 - uTime * 3.6 * speed) * 0.5 + 0.5;
+              float spiralA = sin(angle * 4.0 + depthCoord * 3.2 - uTime * 2.8 * speed) * 0.5 + 0.5;
+              float spiralB = cos(angle * 7.0 - depthCoord * 2.4 - uTime * 2.1 * speed) * 0.5 + 0.5;
+
+              vec3 col = mix(uColInner, uColMid, smoothstep(0.08, 0.62, r));
+              col = mix(col, uColOuter, smoothstep(0.55, 0.98, r));
+
+              float energy = spiralA * 0.55 + spiralB * 0.25 + tunnelRings * 0.45;
+              col += uColMid * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
+
+              float core = exp(-r * r * 14.0) * (0.85 + uHover * 0.35);
+              col += uColInner * core;
+
+              float rimGlow = smoothstep(0.80, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
+              col += uRimCol * rimGlow * 0.95;
+
+              if (uBaseAlpha < 0.2) {
+                col *= mix(0.18, 1.0, uHover);
+              }
+              float hoverBoost = uBaseAlpha < 0.2 ? 0.56 : 0.05;
+              float alpha = (1.0 - smoothstep(0.93, 1.0, r)) * clamp(uBaseAlpha + uHover * hoverBoost, 0.0, 0.98);
+              gl_FragColor = vec4(col, alpha);
+            }
+          `
+        });
+        const vortexMesh = new THREE.Mesh(new THREE.CircleGeometry(this.archRadius - 0.15, 40), vortexMat);
+        vortexMesh.position.y = this.archCenterY;
+        this.group.add(vortexMesh);
+
+        // 双重旋转能量光环
+        this.haloAMat = new THREE.MeshBasicMaterial({
+          color: theme.haloA,
+          transparent: true,
+          opacity: this.baseHaloAOpacity,
+          depthWrite: false,
+          fog: false
+        });
+        this.haloA = new THREE.Mesh(new THREE.TorusGeometry(this.archRadius + 0.62, 0.055, 8, 48), this.haloAMat);
+        this.haloA.position.y = this.archCenterY;
+        this.group.add(this.haloA);
+
+        this.haloBMat = new THREE.MeshBasicMaterial({
+          color: theme.haloB,
+          transparent: true,
+          opacity: this.baseHaloBOpacity,
+          depthWrite: false,
+          fog: false
+        });
+        this.haloB = new THREE.Mesh(new THREE.TorusGeometry(this.archRadius + 0.96, 0.04, 8, 48), this.haloBMat);
+        this.haloB.position.y = this.archCenterY;
+        this.group.add(this.haloB);
+
+        // 环绕门扉的星尘微粒
+        const moteGroup = new THREE.Group();
+        const moteGeo = new THREE.PlaneGeometry(0.22, 0.18);
+        this.moteMat = new THREE.MeshBasicMaterial({
+          color: theme.moteHex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: this.baseMoteOpacity,
+          depthWrite: false
+        });
+        this.swirlMotes = [];
+        for (let i = 0; i < 30; i++) {
+          const p = new THREE.Mesh(moteGeo, this.moteMat);
+          moteGroup.add(p);
+          const r1 = TerrainMath.hash2(i, 12.7);
+          const r2 = TerrainMath.hash2(i, 78.3);
+          const r3 = TerrainMath.hash2(i, 39.1);
+          this.swirlMotes.push({
+            mesh: p,
+            angle: r1 * Math.PI * 2,
+            radius: 1.8 + r2 * 3.1,
+            zSpread: (r3 - 0.5) * 3.2,
+            speed: 0.65 + r2 * 0.85,
+            phase: r3 * Math.PI * 2
+          });
+        }
+        moteGroup.position.y = this.archCenterY;
+        this.group.add(moteGroup);
+
+        // 传送门悬浮双语铭牌
+        this.labelCanvas = document.createElement('canvas');
+        this.labelCanvas.width = 680;
+        this.labelCanvas.height = 112;
+        this.labelCtx = this.labelCanvas.getContext('2d');
+        this.labelTex = new THREE.CanvasTexture(this.labelCanvas);
+        this.labelTex.colorSpace = THREE.SRGBColorSpace;
+        this.setLabel(I18N[lang].portals[this.key].label);
+
+        this.labelMat = new THREE.SpriteMaterial({
+          map: this.labelTex,
+          transparent: true,
+          opacity: this.baseLabelOpacity,
+          depthTest: true,
+          depthWrite: false,
+          fog: false
+        });
+        this.labelSprite = new THREE.Sprite(this.labelMat);
+        this.labelSprite.position.set(0, this.archCenterY + this.archRadius + 1.85, 0);
+        this.labelSprite.scale.set(11.2, 1.85, 1);
+        this.group.add(this.labelSprite);
+
+        // 射线拾取碰撞体（关联回当前传送门实例）
+        this.hitTarget = new THREE.Mesh(
+          new THREE.SphereGeometry(this.archRadius + 0.85, 14, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        this.hitTarget.position.y = this.archCenterY;
+        this.hitTarget.userData.portal = this;
+        this.group.add(this.hitTarget);
+
+        // 门扉微光点光源
+        this.baseLightIntensity = this.nearTransparent ? 0.0 : 2.6;
+        this.portalLight = new THREE.PointLight(theme.lightHex, this.baseLightIntensity, 16, 1.8);
+        this.portalLight.position.set(0, this.archCenterY, 0.8);
+        this.group.add(this.portalLight);
+
+        this.hovered = false;
+      }
+
+      setLabel(text) {
+        const c = this.labelCtx;
+        const theme = this.cfg.theme;
+        c.clearRect(0, 0, 680, 112);
+        c.fillStyle = theme.bgRgba;
+        c.beginPath();
+        if (c.roundRect) {
+          c.roundRect(12, 12, 656, 88, 44);
+        } else {
+          c.rect(12, 12, 656, 88);
+        }
+        c.fill();
+        c.strokeStyle = theme.borderRgba;
+        c.lineWidth = 4;
+        c.stroke();
+        c.fillStyle = '#fff9f2';
+        c.font = 'bold 28px "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(text, 340, 57);
+        this.labelTex.needsUpdate = true;
+      }
+
+      setLabelVisible(visible) {
+        this.labelSprite.visible = visible;
+      }
+
+      setHovered(state) {
+        this.hovered = state;
+      }
+
+      update(elapsed, delta, mood) {
+        const nf = mood ? mood.nightFactor : 0;
+        this.portalUniforms.uTime.value = elapsed;
+        const targetHover = this.hovered ? 1.0 : 0.0;
+        this.portalUniforms.uHover.value += (targetHover - this.portalUniforms.uHover.value) * Math.min(1, delta * 8.0);
+        const h = this.portalUniforms.uHover.value;
+
+        this.haloA.rotation.z = elapsed * (0.55 + h * 0.8);
+        this.haloA.rotation.y = Math.sin(elapsed * 0.7) * 0.25;
+        this.haloB.rotation.z = -elapsed * (0.42 + h * 0.65);
+        this.haloB.rotation.x = Math.cos(elapsed * 0.6) * 0.28;
+        this.labelSprite.position.y = this.archCenterY + this.archRadius + 1.85 + Math.sin(elapsed * 2.0) * 0.2;
+
+        // 近透明时空隧道平时近乎隐匿透明，悬停时柔和显影亮起
+        if (this.nearTransparent) {
+          this.archMat.opacity = this.baseArchOpacity + h * 0.36;
+          this.archMat.emissiveIntensity = 0.015 + h * 0.48;
+          this.archMat.envMapIntensity = h * 0.9;
+          this.runeMat.opacity = this.baseRuneOpacity + h * 0.60;
+          this.runeMat.emissiveIntensity = 0.04 + h * 0.95;
+          this.crystalMat.opacity = this.baseRuneOpacity + h * 0.60;
+          this.crystalMat.emissiveIntensity = 0.05 + h * 1.05;
+          this.haloAMat.opacity = this.baseHaloAOpacity + h * 0.46;
+          this.haloBMat.opacity = this.baseHaloBOpacity + h * 0.40;
+          this.moteMat.opacity = this.baseMoteOpacity + h * 0.62;
+          this.labelMat.opacity = h * 0.94;
+          this.portalLight.intensity = h * 2.4;
+        } else {
+          this.portalLight.intensity = (this.baseLightIntensity + nf * 1.2) + h * 2.0 + Math.sin(elapsed * 3.1) * 0.3;
+        }
+
+        for (const fc of this.floatingCrystals) {
+          fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 2.2 + fc.phase) * 0.22;
+          fc.mesh.rotation.y += delta * (1.2 + h * 1.5);
+        }
+        for (const sp of this.swirlMotes) {
+          sp.angle += sp.speed * delta * (1.0 + h * 0.8);
+          sp.mesh.position.set(
+            Math.cos(sp.angle) * sp.radius,
+            Math.sin(sp.angle) * sp.radius,
+            sp.zSpread + Math.sin(elapsed * 1.5 + sp.phase) * 0.65
+          );
+          sp.mesh.rotation.set(elapsed + sp.phase, elapsed * 1.3, sp.angle);
+        }
+      }
+    }
+
+    /* ============================================================================
+     * 13. MAIN APPLICATION & CAMERA/KEYBOARD CONTROLLER (主控与键鼠漫游)
+     * ========================================================================== */
+    class MarsWorldApp {
+      constructor() {
+        this.container = document.getElementById('canvas-container');
+        const params = new URLSearchParams(window.location.search);
+        this.lang = params.get('lang') === 'en' ? 'en' : 'zh';
+        this.initialCamKey = params.get('cam');
+        this.currentMood = 'dusk';
+        this.bloomEnabled = true;
+        this.labelsVisible = true;
+        this.autoOrbit = false;
+        this.ecoMode = false;
+
+        this.clock = new THREE.Clock();
+        this.keys = new Set();
+        this.moveVel = new THREE.Vector3();
+        this.yawVel = 0;
+        this.camLerp = null;
+        this.components = {};
+        this.portals = [];
+        this.hoveredPortal = null;
+
+        this._fwd = new THREE.Vector3();
+        this._right = new THREE.Vector3();
+        this._targetVel = new THREE.Vector3();
+        this._offset = new THREE.Vector3();
+
+        this.fpsFrames = 0;
+        this.fpsLast = performance.now();
+
+        this._initRendererAndCamera();
+        this.bindUI();
+        if (this.lang !== 'zh') this.applyLanguage('en');
+        this.buildWorld();
+      }
+
+      _initRendererAndCamera() {
+        this.scene = new THREE.Scene();
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        this.camera = new THREE.PerspectiveCamera(52, w / h, 0.4, 650);
+        const startPreset = (this.initialCamKey && CAMERA_PRESETS[this.initialCamKey])
+          ? CAMERA_PRESETS[this.initialCamKey]
+          : CAMERA_PRESETS.overview;
+        this.camera.position.copy(startPreset.pos);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(w, h);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = MOOD_PRESETS.dusk.exposure;
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFShadowMap;
+        this.renderer.shadowMap.autoUpdate = false;
+        this.renderer.shadowMap.needsUpdate = true;
+        this.container.appendChild(this.renderer.domElement);
+
+        this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.target.copy(startPreset.target);
+        if (this.initialCamKey && CAMERA_PRESETS[this.initialCamKey]) {
+          document.querySelectorAll('[data-cam]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.cam === this.initialCamKey);
+          });
+        }
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxDistance = 175;
+        this.controls.minDistance = 6;
+        this.controls.maxPolarAngle = Math.PI * 0.492;
+        this.controls.autoRotateSpeed = 0.42;
+
+        this.fpExplorer = installFirstPersonExplorer({
+          camera: this.camera,
+          controls: this.controls,
+          spawnPos: [16, TerrainMath.getTerrainHeight(16, 32) + 2.0, 32],
+          spawnLookAt: [0, 14, -24],
+          eyeHeight: 2.0,
+          bounds: { minX: -170, maxX: 170, minZ: -170, maxZ: 170, minY: 2.0, maxY: 135 },
+          getGroundY: (x, z) => {
+            let y = TerrainMath.getTerrainHeight(x, z);
+            if (Math.abs(x) <= 3.6 && z >= -16.4 && z <= -4.5) {
+              const t = Math.max(0, Math.min(1, (-4.5 - z) / 11.9));
+              y = Math.max(y, 2.4 + t * 2.65);
+            }
+            return y;
+          },
+          onUserMove: () => { this.camLerp = null; },
+          getLang: () => this.lang
+        });
+        if (this.initialCamKey && CAMERA_PRESETS[this.initialCamKey]) {
+          this.camera.position.copy(startPreset.pos);
+          this.controls.target.copy(startPreset.target);
+          this.controls.update();
+        }
+
+        // 后处理：半分辨率选择性辉光（普通笔记本依然流畅）
+        this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), { type: THREE.HalfFloatType, samples: 0 }));
+        this.renderPass = new RenderPass(this.scene, this.camera);
+        this.composer.addPass(this.renderPass);
+
+        this.bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(Math.floor(w * 0.35), Math.floor(h * 0.35)),
+          MOOD_PRESETS.dusk.bloomStrength,
+          0.55,
+          MOOD_PRESETS.dusk.bloomThreshold
+        );
+        this.composer.addPass(this.bloomPass);
+        this.composer.addPass(new OutputPass());
+      }
+
+      nextFrame() {
+        return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 16)));
+      }
+
+      setProgress(pct, stepKey) {
+        const bar = document.getElementById('progress-bar');
+        const status = document.getElementById('loader-status');
+        const text = I18N[this.lang].steps[stepKey] || '';
+        bar.style.width = `${pct}%`;
+        status.textContent = `${text} (${pct}%)`;
+      }
+
+      async buildWorld() {
+        this.setProgress(8, 'textures');
+        await this.nextFrame();
+        this.mats = new MaterialLibrary(this.renderer);
+        this.scene.environment = this.mats.envMap;
+        this.scene.environmentIntensity = 0.55;
+
+        this.setProgress(18, 'atmosphere');
+        await this.nextFrame();
+        this.components.atmosphere = new MarsAtmosphereComponent(this.scene, this.mats);
+        this.scene.add(this.components.atmosphere.group);
+
+        this.setProgress(30, 'terrain');
+        await this.nextFrame();
+        this.components.terrain = new MarsTerrainComponent(this.mats);
+        this.scene.add(this.components.terrain.group);
+
+        this.setProgress(42, 'rocks');
+        await this.nextFrame();
+        this.components.rocks = new MarsRocksComponent(this.mats);
+        this.scene.add(this.components.rocks.group);
+
+        this.setProgress(54, 'pyramid');
+        await this.nextFrame();
+        this.components.pyramid = new MarsPyramidComponent(this.mats);
+        this.scene.add(this.components.pyramid.group);
+
+        this.setProgress(64, 'face');
+        await this.nextFrame();
+        this.components.face = new MarsFaceMesaComponent(this.mats);
+        this.scene.add(this.components.face.group);
+
+        this.setProgress(74, 'monolith');
+        await this.nextFrame();
+        this.components.monolith = new AlienMonolithComponent(this.mats);
+        this.scene.add(this.components.monolith.group);
+
+        this.setProgress(82, 'ufo');
+        await this.nextFrame();
+        this.components.ufo = new UFOSaucerComponent(this.mats);
+        this.scene.add(this.components.ufo.group);
+
+        this.setProgress(90, 'rover');
+        await this.nextFrame();
+        this.components.rover = new MarsRoverComponent(this.mats, this.components.rocks.crystalTargets);
+        this.scene.add(this.components.rover.group);
+
+        this.setProgress(95, 'outpost');
+        await this.nextFrame();
+        this.components.outpost = new MarsOutpostComponent(this.mats);
+        this.scene.add(this.components.outpost.group);
+
+        this.setProgress(96, 'fx');
+        await this.nextFrame();
+        this.components.fx = new MarsDustFXComponent(this.mats, this.lang);
+        this.scene.add(this.components.fx.group);
+
+        this.setProgress(98, 'portals');
+        await this.nextFrame();
+        this.portals = PORTAL_CONFIGS.map((cfg) => {
+          const portal = new TimePortalComponent(cfg, this.lang);
+          portal.setLabelVisible(this.labelsVisible);
+          this.scene.add(portal.group);
+          const compKey = 'portal' + cfg.key.charAt(0).toUpperCase() + cfg.key.slice(1);
+          this.components[compKey] = portal;
+          return portal;
+        });
+        this.components.portals = this.portals;
+        this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
+          THREE,
+          mapId: 'mars-world',
+          scene: this.scene,
+          camera: this.camera,
+          renderer: this.renderer,
+          getGroundY: (x, z) => TerrainMath.getTerrainHeight(x, z),
+          getLang: () => this.lang
+        });
+
+        this.renderer.shadowMap.needsUpdate = true;
+        this.perfGov = installAdaptivePerfGovernor({ renderer: this.renderer, composer: this.composer, bloomPass: this.bloomPass });
+        this.setMood(this.currentMood);
+        this.setProgress(100, 'done');
+        await this.nextFrame();
+
+        setTimeout(() => {
+          document.getElementById('loading-screen').classList.add('hidden');
+        }, 260);
+
+        this.animate();
+      }
+
+      flyToPreset(key) {
+        const preset = CAMERA_PRESETS[key];
+        if (!preset) return;
+        this.camLerp = {
+          startPos: this.camera.position.clone(),
+          endPos: preset.pos.clone(),
+          startTarget: this.controls.target.clone(),
+          endTarget: preset.target.clone(),
+          progress: 0
+        };
+        document.querySelectorAll('[data-cam]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.cam === key);
+        });
+      }
+
+      setMood(moodKey) {
+        if (this.renderer?.shadowMap) this.renderer.shadowMap.needsUpdate = true;
+        this.currentMood = moodKey;
+        if (this.components.atmosphere) {
+          this.components.atmosphere.applyMood(moodKey, this.renderer, this.bloomPass);
+        }
+        if (this.components.fx) {
+          this.components.fx.applyMood(moodKey);
+        }
+        document.querySelectorAll('[data-mood]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mood === moodKey);
+        });
+      }
+
+      setEcoMode(enabled) {
+        this.ecoMode = enabled;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        this.renderer.setPixelRatio(enabled ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25));
+        this.renderer.setSize(w, h);
+        this.composer.setSize(w, h);
+        if (this.components.atmosphere) {
+          this.components.atmosphere.setShadowResolution(1024);
+        }
+        if (enabled) {
+          this.bloomEnabled = false;
+          document.getElementById('btn-bloom').classList.remove('active');
+        }
+      }
+
+      applyLanguage(lang) {
+        this.lang = lang;
+        this.fpExplorer?.refreshHint(lang);
+        this.worldRpg?.setLang(lang);
+        const t = I18N[lang];
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.title = t.pageTitle;
+        document.getElementById('loader-title').textContent = t.loaderTitle;
+        document.getElementById('loader-subtitle').textContent = t.loaderSubtitle;
+        document.getElementById('hud-title').textContent = t.hudTitle;
+        document.getElementById('hud-subtitle').textContent = t.hudSubtitle;
+        document.getElementById('btn-mood-dusk').textContent = t.moodDusk;
+        document.getElementById('btn-mood-blueSunset').textContent = t.moodBlueSunset;
+        document.getElementById('btn-mood-night').textContent = t.moodNight;
+        document.getElementById('btn-bloom').textContent = t.bloom;
+        document.getElementById('btn-labels').textContent = t.labels;
+        document.getElementById('btn-orbit').textContent = t.orbit;
+        document.getElementById('btn-eco').textContent = t.eco;
+        document.getElementById('btn-hide-hud').textContent = t.hideHud;
+        document.getElementById('hud-restore-btn').textContent = t.restoreHud;
+        document.getElementById('btn-lang').textContent = t.langSwitch;
+        document.getElementById('cam-overview').textContent = t.camOverview;
+        document.getElementById('cam-pyramid').textContent = t.camPyramid;
+        document.getElementById('cam-portal').textContent = t.camPortal;
+        document.getElementById('cam-ufo').textContent = t.camUfo;
+        document.getElementById('cam-rover').textContent = t.camRover;
+        document.getElementById('cam-face').textContent = t.camFace;
+        document.getElementById('cam-monolith').textContent = t.camMonolith;
+        document.getElementById('cam-outpost').textContent = t.camOutpost;
+        document.getElementById('hud-hints').innerHTML = t.hintsHtml;
+
+        if (this.components.fx) {
+          this.components.fx.refreshLabels(lang);
+        }
+        for (const portal of this.portals) {
+          portal.setLabel(t.portals[portal.key].label);
+        }
+        if (this.hoveredPortal) {
+          document.getElementById('portal-tooltip').textContent = t.portals[this.hoveredPortal.key].tooltip;
+        }
+      }
+
+      bindUI() {
+        document.querySelectorAll('[data-mood]').forEach((btn) => {
+          btn.addEventListener('click', () => this.setMood(btn.dataset.mood));
+        });
+
+        document.querySelectorAll('[data-cam]').forEach((btn) => {
+          btn.addEventListener('click', () => this.flyToPreset(btn.dataset.cam));
+        });
+
+        document.getElementById('btn-bloom').addEventListener('click', (e) => {
+          this.bloomEnabled = !this.bloomEnabled;
+          e.currentTarget.classList.toggle('active', this.bloomEnabled);
+        });
+
+        document.getElementById('btn-labels').addEventListener('click', (e) => {
+          this.labelsVisible = !this.labelsVisible;
+          e.currentTarget.classList.toggle('active', this.labelsVisible);
+          if (this.components.fx) this.components.fx.setLabelsVisible(this.labelsVisible);
+          for (const portal of this.portals) portal.setLabelVisible(this.labelsVisible);
+        });
+
+        document.getElementById('btn-orbit').addEventListener('click', (e) => {
+          this.autoOrbit = !this.autoOrbit;
+          this.controls.autoRotate = this.autoOrbit;
+          e.currentTarget.classList.toggle('active', this.autoOrbit);
+        });
+
+        document.getElementById('btn-eco').addEventListener('click', (e) => {
+          const next = !this.ecoMode;
+          this.setEcoMode(next);
+          e.currentTarget.classList.toggle('active', next);
+        });
+
+        document.getElementById('btn-lang').addEventListener('click', () => {
+          this.applyLanguage(this.lang === 'zh' ? 'en' : 'zh');
+        });
+
+        const toggleHud = () => document.body.classList.toggle('hud-hidden');
+        document.getElementById('btn-hide-hud').addEventListener('click', toggleHud);
+        document.getElementById('hud-restore-btn').addEventListener('click', toggleHud);
+
+        const navCodes = new Set([
+          'KeyW', 'KeyA', 'KeyS', 'KeyD',
+          'KeyQ', 'KeyE', 'KeyZ', 'KeyC',
+          'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+          'ShiftLeft', 'ShiftRight', 'Space'
+        ]);
+
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'KeyH') {
+            toggleHud();
+            return;
+          }
+          if (navCodes.has(e.code)) {
+            this.keys.add(e.code);
+            this.camLerp = null;
+          }
+        });
+        window.addEventListener('keyup', (e) => {
+          this.keys.delete(e.code);
+        });
+        window.addEventListener('blur', () => {
+          this.keys.clear();
+        });
+
+        window.addEventListener('resize', () => {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h);
+          this.composer.setSize(w, h);
+          this.bloomPass.setSize(Math.floor(w * 0.35), Math.floor(h * 0.35));
+        });
+
+        // 三个时空隧道的悬停高亮与单击穿越跳转（自动区分鼠标拖拽视角与单击）
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+        const portalTooltip = document.getElementById('portal-tooltip');
+        const portalTransition = document.getElementById('portal-transition');
+        const warpTitle = document.getElementById('portal-warp-title');
+        const warpSub = document.getElementById('portal-warp-sub');
+        let pointerDownPos = null;
+        let isWarping = false;
+        this._triggerPortalWarp = (hit) => {
+          if (!hit || isWarping) return;
+          const doWarp = () => {
+            isWarping = true;
+            portalTooltip.classList.remove('visible');
+            const info = I18N[this.lang].portals[hit.key];
+            warpTitle.textContent = info.warpTitle;
+            warpSub.textContent = info.warpSub;
+            portalTransition.className = `theme-${hit.key} active`;
+            setTimeout(() => {
+              const target = hit.targetUrl;
+              window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
+            }, 760);
+          };
+          if (hit.key === 'vangogh' && this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+            this.worldRpg.tryWarpPortal(doWarp);
+            return;
+          }
+          doWarp();
+        };
+        this.portalAutoEntry = createPortalAutoEntry({
+          getPortals: () => (this.portals || []).filter((p) => p.key !== 'vangogh' || !this.worldRpg || this.worldRpg.isPortalUnlocked()),
+          getCheckPoints: () => [this.camera.position],
+          isBusy: () => Boolean(this.camLerp),
+          onTrigger: (portal) => this._triggerPortalWarp(portal)
+        });
+
+        const hitTestPortals = (clientX, clientY) => {
+          if (!this.portals.length) return null;
+          const rect = this.renderer.domElement.getBoundingClientRect();
+          pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerNDC, this.camera);
+          const targets = this.portals.map((p) => p.hitTarget);
+          const hits = raycaster.intersectObjects(targets, false);
+          return hits.length > 0 ? hits[0].object.userData.portal : null;
+        };
+
+        this.renderer.domElement.addEventListener('pointermove', (e) => {
+          if (isWarping) return;
+          const hit = hitTestPortals(e.clientX, e.clientY);
+          this.hoveredPortal = hit;
+          for (const p of this.portals) p.setHovered(p === hit);
+          this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
+          if (hit) {
+            portalTooltip.textContent = (hit.key === 'vangogh' && this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function')
+              ? this.worldRpg.getPortalTooltipText(I18N.zh.portals.vangogh.tooltip, I18N.en.portals.vangogh.tooltip)
+              : I18N[this.lang].portals[hit.key].tooltip;
+            portalTooltip.style.left = `${e.clientX}px`;
+            portalTooltip.style.top = `${e.clientY}px`;
+            portalTooltip.classList.add('visible');
+          } else {
+            portalTooltip.classList.remove('visible');
+          }
+        });
+
+        this.renderer.domElement.addEventListener('pointerdown', (e) => {
+          if (e.button === 0) {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+          }
+        });
+
+        this.renderer.domElement.addEventListener('pointerup', (e) => {
+          if (e.button !== 0 || !pointerDownPos || isWarping) return;
+          const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+          pointerDownPos = null;
+          if (moved < 6) {
+            const hit = hitTestPortals(e.clientX, e.clientY);
+            if (hit) {
+              this._triggerPortalWarp(hit);
+            }
+          }
+        });
+      }
+
+      updateKeyboardNavigation(delta) {
+        const boost = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) ? 2.2 : 1.0;
+
+        // WSAD 前后左右漫游 + QE 升降
+        const fwdIn = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
+                      (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+        const rightIn = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
+                        (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+        const upIn = (this.keys.has('KeyE') || this.keys.has('Space') ? 1 : 0) -
+                     (this.keys.has('KeyQ') ? 1 : 0);
+
+        this._targetVel.set(0, 0, 0);
+        if (fwdIn !== 0 || rightIn !== 0 || upIn !== 0) {
+          this.camera.getWorldDirection(this._fwd);
+          this._fwd.y = 0;
+          if (this._fwd.lengthSq() > 1e-5) this._fwd.normalize();
+          else this._fwd.set(0, 0, -1);
+
+          this._right.crossVectors(this._fwd, THREE.Object3D.DEFAULT_UP).normalize();
+          this._targetVel.addScaledVector(this._fwd, fwdIn);
+          this._targetVel.addScaledVector(this._right, rightIn);
+          this._targetVel.y += upIn * 0.85;
+          if (this._targetVel.lengthSq() > 1e-5) {
+            this._targetVel.normalize().multiplyScalar(28.0 * boost);
+          }
+        }
+
+        const damp = 1.0 - Math.exp(-delta * 9.0);
+        this.moveVel.lerp(this._targetVel, damp);
+
+        if (this.moveVel.lengthSq() > 0.0015) {
+          const step = this.moveVel.clone().multiplyScalar(delta);
+          this.camera.position.add(step);
+          this.controls.target.add(step);
+        }
+
+        // ZC 左右转向（绕摄像机位置旋转观察目标水平方位角）
+        const yawDir = (this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyC') ? 1 : 0);
+        const targetYawVel = yawDir * 1.45 * boost;
+        this.yawVel = THREE.MathUtils.lerp(this.yawVel, targetYawVel, damp);
+        if (Math.abs(this.yawVel) > 0.001) {
+          this._offset.copy(this.controls.target).sub(this.camera.position);
+          this._offset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.yawVel * delta);
+          this.controls.target.copy(this.camera.position).add(this._offset);
+        }
+
+        // 边界与地表防穿模保护
+        const b = WORLD_CONFIG.bounds;
+        this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -b, b);
+        this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -b, b);
+        const minCamY = TerrainMath.getTerrainHeight(this.camera.position.x, this.camera.position.z) + 2.0;
+        if (this.camera.position.y < minCamY) {
+          const dy = minCamY - this.camera.position.y;
+          this.camera.position.y = minCamY;
+          this.controls.target.y += dy * 0.6;
+        }
+        this.camera.position.y = Math.min(this.camera.position.y, 140);
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        const delta = Math.min(this.clock.getDelta(), 0.05);
+        const elapsed = this.clock.getElapsedTime();
+
+        if (this.camLerp) {
+          this.camLerp.progress = Math.min(1, this.camLerp.progress + delta * 0.9);
+          const t = 1.0 - Math.pow(1.0 - this.camLerp.progress, 3);
+          this.camera.position.lerpVectors(this.camLerp.startPos, this.camLerp.endPos, t);
+          this.controls.target.lerpVectors(this.camLerp.startTarget, this.camLerp.endTarget, t);
+          if (this.camLerp.progress >= 1) this.camLerp = null;
+        }
+
+        this.fpExplorer.update(delta);
+        this.portalAutoEntry?.update();
+        this.worldRpg?.update(delta, elapsed);
+        this.controls.update();
+
+        const mood = MOOD_PRESETS[this.currentMood];
+        for (const key in this.components) {
+          const comp = this.components[key];
+          if (comp && comp.update) {
+            comp.update(elapsed, delta, mood, this.components);
+          }
+        }
+
+        const nowMs = performance.now();
+        if (this.perfGov) {
+          this.perfGov.tick(nowMs);
+          if (this.perfGov.state.level === 0 && (++this.perfGov.state.shadowTick & 15) === 0 && this.renderer?.shadowMap) this.renderer.shadowMap.needsUpdate = true;
+        }
+        if (this.perfGov ? this.perfGov.shouldUseComposer(this.bloomEnabled && !this.ecoMode) : (this.bloomEnabled && !this.ecoMode && (!this.bloomPass || this.bloomPass.strength > 0.01))) {
+          this.composer.render();
+        } else {
+          this.renderer.render(this.scene, this.camera);
+        }
+
+        this.fpsFrames++;
+        const now = performance.now();
+        if (now - this.fpsLast >= 500) {
+          const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLast));
+          document.getElementById('fps-badge').textContent = `${fps} FPS`;
+          this.fpsFrames = 0;
+          this.fpsLast = now;
+        }
+      }
+    }
+
+    // 启动火星世界并暴露组件引用，便于后期独立调整各主要物体
+    const app = new MarsWorldApp();
+    window.MARS_WORLD = {
+      app,
+      components: app.components,
+      config: { WORLD_CONFIG, LANDMARKS, PORTAL_CONFIGS, CAMERA_PRESETS, MOOD_PRESETS },
+      getTerrainHeight: TerrainMath.getTerrainHeight
+    };
+  </script>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/age-quiz-bank.js"></script>
+  <script src="game/market-merchant.js"></script>
+  <script src="game/backpack-ui.js"></script>
+  <script src="game/story-openings.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="game/world-rpg-engine.js"></script>
+</body>
+</html>

@@ -1,0 +1,3268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 山城夜景 · 重庆洪崖洞与千厮门大桥</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050914;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #f5e6c8;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 加载界面 */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #0d172a 0%, #04070f 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-title {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 6px;
+      color: #ffbe66;
+      text-shadow: 0 0 20px rgba(255, 150, 40, 0.6);
+      margin-bottom: 10px;
+    }
+    .loader-subtitle {
+      font-size: 13px;
+      color: #8ba0c2;
+      letter-spacing: 2px;
+      margin-bottom: 32px;
+    }
+    .progress-track {
+      width: 300px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff6a2b, #ffcc55);
+      border-radius: 999px;
+      box-shadow: 0 0 12px rgba(255, 180, 60, 0.8);
+      transition: width 0.25s ease-out;
+    }
+    .loader-status {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #b5c4de;
+      letter-spacing: 1px;
+    }
+
+    /* 左上角标题与提示 */
+    .hud-header {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .hud-header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      color: #ffd089;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+    }
+    .hud-header p {
+      margin-top: 4px;
+      font-size: 12px;
+      color: rgba(210, 225, 245, 0.75);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    /* 左下角场景信息小标签 */
+    .hud-badge {
+      position: fixed;
+      bottom: 22px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+      background: rgba(10, 18, 36, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 190, 100, 0.16);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11px;
+      line-height: 1.6;
+      color: rgba(220, 230, 246, 0.82);
+    }
+    .hud-badge strong {
+      color: #ffcc78;
+      font-weight: 600;
+    }
+
+    /* 右下角视角与控制面板 */
+    .hud-controls {
+      position: fixed;
+      bottom: 22px;
+      right: 24px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 48px);
+      background: rgba(10, 18, 36, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 190, 100, 0.22);
+      padding: 10px 12px;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    .hud-btn {
+      background: rgba(255, 180, 80, 0.1);
+      color: #ffe2b3;
+      border: 1px solid rgba(255, 185, 90, 0.3);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .hud-btn:hover {
+      background: rgba(255, 175, 65, 0.28);
+      border-color: rgba(255, 200, 110, 0.7);
+      transform: translateY(-1px);
+    }
+    .hud-btn.active {
+      background: linear-gradient(135deg, rgba(255, 136, 45, 0.78), rgba(255, 196, 80, 0.78));
+      color: #160c04;
+      font-weight: 600;
+      border-color: #ffd388;
+      box-shadow: 0 0 14px rgba(255, 175, 65, 0.45);
+    }
+    .hud-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 200, 130, 0.22);
+      margin: 0 2px;
+    }
+
+    @media (max-width: 768px) {
+      .hud-badge {
+        display: none;
+      }
+      .hud-controls {
+        left: 14px;
+        right: 14px;
+        bottom: 14px;
+        justify-content: center;
+      }
+      .hud-header {
+        top: 14px;
+        left: 16px;
+      }
+      .hud-header h1 {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 加载界面 -->
+  <div id="loading-screen">
+    <div class="loader-title">山城夜色 · 洪崖洞</div>
+    <div class="loader-subtitle">程序化三维几何与实时光影正在构建中</div>
+    <div class="progress-track">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="loader-status" id="loader-status">正在初始化渲染器... (0%)</div>
+  </div>
+
+  <!-- 3D 渲染画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 左上角标题与操作说明 -->
+  <div class="hud-header">
+    <h1>重庆洪崖洞 · 千厮门大桥夜景</h1>
+    <p>左键拖动旋转视角 · 右键拖动平移 · 滚轮缩放 · 点击下方切换机位</p>
+  </div>
+
+  <!-- 左下角场景状态提示 -->
+  <div class="hud-badge">
+    <div><strong>8D 魔幻山城</strong> · 全程序化建模与贴图</div>
+    <div id="hud-perf">渲染准备中...</div>
+  </div>
+
+  <!-- 右下角控制栏 -->
+  <div class="hud-controls" id="hud-controls">
+    <button class="hud-btn active" data-preset="photo">经典机位</button>
+    <button class="hud-btn" data-preset="panorama">全景远眺</button>
+    <button class="hud-btn" data-preset="hongya">洪崖洞仰视</button>
+    <button class="hud-btn" data-preset="bridge">千厮门大桥</button>
+    <button class="hud-btn" data-preset="river">江面游船</button>
+    <button class="hud-btn" data-preset="aerial">高空俯瞰</button>
+    <span class="hud-divider"></span>
+    <button class="hud-btn" id="btn-orbit">自动环绕</button>
+    <button class="hud-btn active" id="btn-bloom">夜景辉光</button>
+    <button class="hud-btn" id="btn-fog">雾气: 适中</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    /* ========================================================================
+       0. 全局场景配置（方便后续单独调节光照、雾气、组件位置和数量）
+       ======================================================================== */
+    const SCENE_CONFIG = {
+      toneMappingExposure: 1.15,
+      fogColor: 0x080c18,
+      fogLevels: [
+        { label: '雾气: 轻薄', density: 0.0020 },
+        { label: '雾气: 适中', density: 0.0034 },
+        { label: '雾气: 山城浓雾', density: 0.0052 }
+      ],
+      bloom: {
+        strength: 0.65,
+        radius: 0.52,
+        threshold: 0.68
+      },
+      hongyadong: {
+        position: new THREE.Vector3(-4, 0, -29.5),
+        lanternCountPerRow: 18,
+        warmColor: 0xffaa38,
+        eaveGoldColor: 0xffd166
+      },
+      bridge: {
+        x: -64,
+        pylonZ: 24,
+        upperDeckY: 39.2,
+        lowerDeckY: 33.2,
+        towerTopY: 100
+      },
+      river: {
+        y: 0,
+        width: 640,
+        depth: 162,
+        centerZ: 56
+      },
+      cruises: {
+        count: 4
+      }
+    };
+
+    /* ========================================================================
+       工具函数：确定性伪随机数（确保每次刷新建筑布局稳定美观）
+       ======================================================================== */
+    function createSeededRandom(seed = 2026) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function nextFrame() {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+
+    /* ========================================================================
+       1. 程序化贴图生成器（零外部图片依赖，全部 Canvas 动态绘制）
+       ======================================================================== */
+    class ProceduralTextures {
+      constructor() {
+        this.cache = {};
+      }
+
+      buildAll() {
+        this.cache.latticeWindow = this._createLatticeWindowTexture();
+        this.cache.hongyaFacade = this._createHongyaFacadeTexture();
+        this.cache.gableFacade = this._createGableWallTexture();
+        this.cache.roofTile = this._createRoofTileTexture();
+
+        this.cache.facadeWarm = this._createSkyscraperTexture('warm');
+        this.cache.facadeCool = this._createSkyscraperTexture('cool');
+        this.cache.facadeMixed = this._createSkyscraperTexture('mixed');
+        this.cache.facadeDenseWarm = this._createSkyscraperTexture('denseWarm');
+        this.cache.facadeDarkGlass = this._createSkyscraperTexture('darkGlass');
+        this.cache.facadeCreamArch = this._createCreamArchTexture();
+        this.cache.facadeDiagBrace = this._createDiagBraceTexture();
+
+        this.cache.glowWarm = this._createGlowSpriteTexture('rgba(255,240,195,1)', 'rgba(255,155,40,0.45)', 'rgba(255,95,10,0)');
+        this.cache.glowCool = this._createGlowSpriteTexture('rgba(220,245,255,1)', 'rgba(90,185,255,0.4)', 'rgba(40,110,255,0)');
+        this.cache.glowMoon = this._createGlowSpriteTexture('rgba(255,248,228,0.9)', 'rgba(180,205,255,0.28)', 'rgba(80,120,210,0)');
+        this.cache.waterfall = this._createWaterfallTexture();
+        this.cache.road = this._createRoadTexture();
+        this.cache.signs = {
+          main: this._createSignTexture('洪崖洞', '#6d1208', '#f6c358', '#ffe49e'),
+          bayu: this._createSignTexture('巴渝民俗', '#4b1109', '#e5ab48', '#ffd984'),
+          hotpot: this._createSignTexture('山城老火锅', '#7b140a', '#ffbb42', '#fff0b8'),
+          teahouse: this._createSignTexture('江景茶楼', '#2b190d', '#e8b658', '#ffdfa0'),
+          food: this._createSignTexture('纸盐河', '#5d130b', '#f2bd52', '#ffe7a6'),
+          viaduct: this._createWideNeonTexture('洪崖洞民俗风貌区', '#05152c', '#74e8ff', '#bdf5ff'),
+          verticalHongya: this._createVerticalSignTexture(['洪', '崖', '洞']),
+          blueHongya: this._createSignTexture('洪崖洞', '#0c2d6e', '#68b8ff', '#ffffff'),
+          skyLogo: this._createWideNeonTexture('重 庆 渝 中', '#0a1833', '#52d6ff', '#d6f7ff')
+        };
+        return this.cache;
+      }
+
+      _createLatticeWindowTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const rng = createSeededRandom(101);
+
+        ctx.fillStyle = '#201008';
+        ctx.fillRect(0, 0, 256, 256);
+
+        const cols = 4;
+        const rows = 4;
+        const pad = 8;
+        const cellW = 256 / cols;
+        const cellH = 256 / rows;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = c * cellW + pad;
+            const y = r * cellH + pad;
+            const w = cellW - pad * 2;
+            const h = cellH - pad * 2;
+            if (rng() > 0.14) {
+              const grad = ctx.createLinearGradient(x, y, x, y + h);
+              const bright = rng() > 0.4;
+              grad.addColorStop(0, bright ? '#ffefb5' : '#ffc55e');
+              grad.addColorStop(0.6, bright ? '#ffb03b' : '#e07a1d');
+              grad.addColorStop(1, '#b84b10');
+              ctx.fillStyle = grad;
+              ctx.fillRect(x, y, w, h);
+
+              ctx.strokeStyle = '#261209';
+              ctx.lineWidth = 2.5;
+              ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+              ctx.beginPath();
+              ctx.moveTo(x + w * 0.5, y);
+              ctx.lineTo(x + w * 0.5, y + h);
+              ctx.moveTo(x, y + h * 0.5);
+              ctx.lineTo(x + w, y + h * 0.5);
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = '#120d10';
+              ctx.fillRect(x, y, w, h);
+            }
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      _createHongyaFacadeTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        const rng = createSeededRandom(222);
+
+        // 深沉黑褐木构底墙
+        ctx.fillStyle = '#190f0a';
+        ctx.fillRect(0, 0, 512, 512);
+
+        const cols = 6;
+        const rows = 2;
+        const bayW = 512 / cols;
+        const bayH = 512 / rows;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const bx = c * bayW;
+            const by = r * bayH;
+
+            // 柱底向上照射的暖金射灯洗墙光锥（还原实景照片标志性的下亮上暖光柱）
+            const wash = ctx.createRadialGradient(
+              bx + bayW * 0.5, by + bayH * 0.94, 4,
+              bx + bayW * 0.5, by + bayH * 0.55, bayH * 0.85
+            );
+            wash.addColorStop(0, 'rgba(255, 240, 178, 0.95)');
+            wash.addColorStop(0.28, 'rgba(255, 170, 58, 0.72)');
+            wash.addColorStop(0.75, 'rgba(195, 88, 18, 0.25)');
+            wash.addColorStop(1, 'rgba(25, 14, 10, 0)');
+            ctx.fillStyle = wash;
+            ctx.fillRect(bx + 4, by + 6, bayW - 8, bayH - 12);
+
+            // 中式雕花方格木窗
+            const wx = bx + 13;
+            const wy = by + 26;
+            const ww = bayW - 26;
+            const wh = bayH * 0.58;
+            const lit = rng() > 0.1;
+            if (lit) {
+              const winGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+              winGrad.addColorStop(0, rng() > 0.4 ? '#ffeaa6' : '#ffbf56');
+              winGrad.addColorStop(1, '#d96f18');
+              ctx.fillStyle = winGrad;
+              ctx.fillRect(wx, wy, ww, wh);
+            } else {
+              ctx.fillStyle = '#2a1a12';
+              ctx.fillRect(wx, wy, ww, wh);
+            }
+
+            // 窗格细密棂条
+            ctx.strokeStyle = '#241209';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(wx, wy, ww, wh);
+            ctx.lineWidth = 2;
+            for (let m = 1; m < 3; m++) {
+              ctx.beginPath();
+              ctx.moveTo(wx + (ww * m) / 3, wy);
+              ctx.lineTo(wx + (ww * m) / 3, wy + wh);
+              ctx.stroke();
+            }
+            for (let m = 1; m < 4; m++) {
+              ctx.beginPath();
+              ctx.moveTo(wx, wy + (wh * m) / 4);
+              ctx.lineTo(wx + ww, wy + (wh * m) / 4);
+              ctx.stroke();
+            }
+
+            // 竖向深色承重木柱与横向腰梁
+            ctx.fillStyle = '#1b0f09';
+            ctx.fillRect(bx, by, 7, bayH);
+            ctx.fillRect(bx + bayW - 7, by, 7, bayH);
+            ctx.fillRect(bx, by + bayH - 12, bayW, 12);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      _createGableWallTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#21120b';
+        ctx.fillRect(0, 0, 256, 256);
+
+        const wash = ctx.createRadialGradient(128, 220, 8, 128, 130, 175);
+        wash.addColorStop(0, 'rgba(255, 232, 165, 0.92)');
+        wash.addColorStop(0.45, 'rgba(255, 148, 38, 0.55)');
+        wash.addColorStop(1, 'rgba(30, 16, 10, 0)');
+        ctx.fillStyle = wash;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // 山墙中式木构与高窗
+        ctx.fillStyle = '#ffd272';
+        ctx.fillRect(58, 108, 44, 105);
+        ctx.fillRect(154, 108, 44, 105);
+        ctx.fillRect(108, 46, 40, 52);
+
+        ctx.strokeStyle = '#221108';
+        ctx.lineWidth = 4;
+        for (let x = 24; x < 240; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, 256);
+          ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createRoofTileTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#151a26';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let x = 0; x < 128; x += 8) {
+          ctx.fillStyle = 'rgba(255, 195, 110, 0.08)';
+          ctx.fillRect(x, 0, 2, 128);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.fillRect(x + 4, 0, 2, 128);
+        }
+        for (let y = 0; y < 128; y += 16) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+          ctx.fillRect(0, y, 128, 2);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      _createSkyscraperTexture(mode) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        const seedMap = { warm: 303, cool: 404, mixed: 505, denseWarm: 606, darkGlass: 707 };
+        const rng = createSeededRandom(seedMap[mode] || 505);
+
+        ctx.fillStyle = mode === 'darkGlass' ? '#040814' : mode === 'denseWarm' ? '#161114' : '#070d1a';
+        ctx.fillRect(0, 0, 256, 512);
+
+        const cols = mode === 'denseWarm' ? 14 : mode === 'darkGlass' ? 12 : 10;
+        const rows = mode === 'denseWarm' ? 38 : mode === 'darkGlass' ? 32 : 28;
+        const cellW = 256 / cols;
+        const cellH = 512 / rows;
+
+        for (let r = 0; r < rows; r++) {
+          const floorLitBoost = rng() > 0.86 ? 0.3 : 0;
+          const darkBand = mode === 'darkGlass' && rng() > 0.72;
+          for (let c = 0; c < cols; c++) {
+            const chance = rng();
+            if (mode === 'denseWarm') {
+              if (chance > 0.28) {
+                ctx.globalAlpha = 0.45 + rng() * 0.52;
+                ctx.fillStyle = rng() > 0.25 ? '#ffc476' : '#ffe8c2';
+                ctx.fillRect(c * cellW + 2, r * cellH + 3, cellW - 4, cellH - 5);
+              } else {
+                ctx.globalAlpha = 0.4;
+                ctx.fillStyle = '#251a1d';
+                ctx.fillRect(c * cellW + 2, r * cellH + 3, cellW - 4, cellH - 5);
+              }
+            } else if (mode === 'darkGlass') {
+              if (!darkBand && chance + floorLitBoost > 0.83) {
+                ctx.globalAlpha = 0.65 + rng() * 0.35;
+                ctx.fillStyle = rng() > 0.55 ? '#b4e4ff' : '#ffe2a6';
+                ctx.fillRect(c * cellW + 3, r * cellH + 4, cellW - 6, cellH - 7);
+              } else {
+                ctx.globalAlpha = 0.5;
+                ctx.fillStyle = rng() > 0.5 ? '#09152b' : '#0c1c38';
+                ctx.fillRect(c * cellW + 3, r * cellH + 4, cellW - 6, cellH - 7);
+              }
+            } else if (chance + floorLitBoost > 0.62) {
+              let color;
+              if (mode === 'warm') {
+                color = rng() > 0.3 ? '#ffcb6b' : '#ffe9b8';
+              } else if (mode === 'cool') {
+                color = rng() > 0.35 ? '#7ed4ff' : '#d2f1ff';
+              } else {
+                const pick = rng();
+                color = pick > 0.6 ? '#ffd074' : pick > 0.28 ? '#87d8ff' : '#ff8c42';
+              }
+              ctx.globalAlpha = 0.55 + rng() * 0.45;
+              ctx.fillStyle = color;
+              ctx.fillRect(c * cellW + 4, r * cellH + 4, cellW - 8, cellH - 7);
+            } else {
+              ctx.globalAlpha = 0.35;
+              ctx.fillStyle = '#0d192e';
+              ctx.fillRect(c * cellW + 4, r * cellH + 4, cellW - 8, cellH - 7);
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        // 楼层结构横带
+        ctx.fillStyle = mode === 'darkGlass' ? 'rgba(6, 14, 28, 0.85)' : 'rgba(4, 8, 16, 0.72)';
+        for (let r = 0; r < rows; r++) {
+          ctx.fillRect(0, r * cellH, 256, 2);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      _createCreamArchTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // 浅暖米白外墙（还原参考图最右侧特征建筑）
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+        bgGrad.addColorStop(0, '#cfc2b2');
+        bgGrad.addColorStop(0.7, '#9c8c7b');
+        bgGrad.addColorStop(1, '#3b2e26');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 256, 512);
+
+        const cols = 6;
+        const rows = 10;
+        const cw = 256 / cols;
+        const ch = 512 / rows;
+        for (let r = 1; r < rows - 1; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = c * cw + 9;
+            const y = r * ch + 11;
+            const w = cw - 18;
+            const h = ch - 18;
+            ctx.fillStyle = '#1b1412';
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y + w * 0.45, w * 0.48, Math.PI, 0);
+            ctx.lineTo(x + w, y + h);
+            ctx.lineTo(x, y + h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createDiagBraceTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#090e1c';
+        ctx.fillRect(0, 0, 128, 512);
+
+        // 垂直交叉菱形灯光骨架（还原右侧高楼立面斜交光带）
+        ctx.strokeStyle = '#ffdfae';
+        ctx.lineWidth = 4;
+        const step = 48;
+        for (let y = 0; y < 512; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(14, y);
+          ctx.lineTo(114, y + step);
+          ctx.moveTo(114, y);
+          ctx.lineTo(14, y + step);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#fff3d4';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(12, 0, 104, 512);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createGlowSpriteTexture(inner, mid, outer) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+        grad.addColorStop(0, inner);
+        grad.addColorStop(0.32, mid);
+        grad.addColorStop(1, outer);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createSignTexture(text, bgColor, borderColor, textColor) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 96;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, 256, 96);
+
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(5, 5, 246, 86);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(12, 12, 232, 72);
+
+        ctx.fillStyle = textColor;
+        ctx.shadowColor = borderColor;
+        ctx.shadowBlur = 12;
+        ctx.font = 'bold 42px "Microsoft YaHei", "PingFang SC", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 128, 50);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createWideNeonTexture(text, bgColor, glowColor, textColor) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 80;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, 512, 80);
+        ctx.strokeStyle = glowColor;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, 504, 72);
+
+        ctx.fillStyle = textColor;
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = 18;
+        ctx.font = 'bold 40px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 42);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createVerticalSignTexture(chars) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 96;
+        canvas.height = 320;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#991508';
+        ctx.fillRect(0, 0, 96, 320);
+
+        ctx.strokeStyle = '#ffcf58';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(5, 5, 86, 310);
+
+        ctx.fillStyle = '#ffefad';
+        ctx.shadowColor = '#ffaa22';
+        ctx.shadowBlur = 16;
+        ctx.font = 'bold 54px "Microsoft YaHei", "PingFang SC", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        chars.forEach((ch, idx) => {
+          ctx.fillText(ch, 48, 68 + idx * 92);
+        });
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createWaterfallTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const rng = createSeededRandom(808);
+
+        ctx.fillStyle = 'rgba(20, 48, 82, 0.35)';
+        ctx.fillRect(0, 0, 128, 256);
+
+        for (let i = 0; i < 95; i++) {
+          const x = rng() * 124;
+          const y = rng() * 256;
+          const h = 24 + rng() * 75;
+          const w = 1.5 + rng() * 3.5;
+          const grad = ctx.createLinearGradient(x, y, x, y + h);
+          grad.addColorStop(0, 'rgba(140, 225, 255, 0)');
+          grad.addColorStop(0.5, rng() > 0.35 ? 'rgba(170, 235, 255, 0.85)' : 'rgba(255, 215, 140, 0.75)');
+          grad.addColorStop(1, 'rgba(140, 225, 255, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, y, w, h);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      _createRoadTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const rng = createSeededRandom(909);
+
+        ctx.fillStyle = '#101522';
+        ctx.fillRect(0, 0, 256, 256);
+
+        for (let i = 0; i < 1600; i++) {
+          const v = Math.floor(14 + rng() * 18);
+          ctx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 12})`;
+          ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
+        }
+
+        ctx.fillStyle = 'rgba(255, 195, 90, 0.65)';
+        ctx.fillRect(0, 125, 256, 5);
+        ctx.fillStyle = 'rgba(210, 225, 245, 0.45)';
+        ctx.fillRect(0, 14, 256, 3);
+        ctx.fillRect(0, 239, 256, 3);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+    }
+
+    /* ========================================================================
+       2. 独立组件一：夜空、弯月、星辰、孔明灯与全局光雾氛围
+       ======================================================================== */
+    class SkyAndAtmosphereComponent {
+      constructor(scene, textures) {
+        this.group = new THREE.Group();
+        this.group.name = 'SkyAndAtmosphere';
+        this.textures = textures;
+        this.skyLanterns = null;
+        this.lanternBasePositions = [];
+        this.stars = null;
+        this._buildSkyDome();
+        this._buildMoonAndStars();
+        this._buildSkyLanterns();
+        this._buildGlobalLights();
+        scene.add(this.group);
+      }
+
+      _buildSkyDome() {
+        const geo = new THREE.SphereGeometry(460, 32, 20);
+        const mat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          fog: false,
+          uniforms: {
+            uTopColor: { value: new THREE.Color(0x020510) },
+            uMidColor: { value: new THREE.Color(0x0a152b) },
+            uHorizonColor: { value: new THREE.Color(0x1b1628) },
+            uCityGlowColor: { value: new THREE.Color(0x3a2016) }
+          },
+          vertexShader: `
+            varying vec3 vDir;
+            void main() {
+              vDir = normalize(position);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uTopColor;
+            uniform vec3 uMidColor;
+            uniform vec3 uHorizonColor;
+            uniform vec3 uCityGlowColor;
+            varying vec3 vDir;
+            void main() {
+              float h = clamp(vDir.y, 0.0, 1.0);
+              vec3 sky = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.26, h));
+              sky = mix(sky, uTopColor, smoothstep(0.22, 0.85, h));
+              // 洪崖洞南岸方向的夜空城市暖色余晖
+              float southGlow = pow(max(0.0, -vDir.z), 2.0) * exp(-h * 5.2);
+              sky += uCityGlowColor * southGlow * 0.75;
+              gl_FragColor = vec4(sky, 1.0);
+            }
+          `
+        });
+        this.group.add(new THREE.Mesh(geo, mat));
+      }
+
+      _buildMoonAndStars() {
+        const rng = createSeededRandom(42);
+        // 弯月（通过两个错位圆叠加或着色器渲染出精致月牙）
+        const moonCanvas = document.createElement('canvas');
+        moonCanvas.width = 128;
+        moonCanvas.height = 128;
+        const mctx = moonCanvas.getContext('2d');
+        mctx.fillStyle = '#fff5d6';
+        mctx.beginPath();
+        mctx.arc(64, 64, 34, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.globalCompositeOperation = 'destination-out';
+        mctx.beginPath();
+        mctx.arc(78, 54, 31, 0, Math.PI * 2);
+        mctx.fill();
+        const moonTex = new THREE.CanvasTexture(moonCanvas);
+        moonTex.colorSpace = THREE.SRGBColorSpace;
+
+        const moonSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: moonTex, transparent: true, fog: false, depthWrite: false })
+        );
+        moonSprite.position.set(-125, 138, -230);
+        moonSprite.scale.set(22, 22, 1);
+        this.group.add(moonSprite);
+
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.textures.glowMoon,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            fog: false,
+            depthWrite: false,
+            opacity: 0.7
+          })
+        );
+        halo.position.copy(moonSprite.position);
+        halo.scale.set(78, 78, 1);
+        this.group.add(halo);
+
+        // 星空粒子
+        const starCount = 650;
+        const pos = new Float32Array(starCount * 3);
+        const col = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          const theta = rng() * Math.PI * 2;
+          const phi = Math.acos(0.14 + rng() * 0.86);
+          const r = 390 + rng() * 45;
+          pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          pos[i * 3 + 1] = r * Math.cos(phi);
+          pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+          const tint = rng();
+          col[i * 3] = tint > 0.7 ? 1.0 : 0.78;
+          col[i * 3 + 1] = tint > 0.7 ? 0.9 : 0.86;
+          col[i * 3 + 2] = tint > 0.7 ? 0.72 : 1.0;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const starMat = new THREE.PointsMaterial({
+          size: 1.9,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          fog: false,
+          depthWrite: false
+        });
+        this.stars = new THREE.Points(starGeo, starMat);
+        this.group.add(this.stars);
+      }
+
+      _buildSkyLanterns() {
+        const rng = createSeededRandom(777);
+        const count = 34;
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const x = -110 + rng() * 220;
+          const y = 26 + rng() * 68;
+          const z = -15 + rng() * 105;
+          pos[i * 3] = x;
+          pos[i * 3 + 1] = y;
+          pos[i * 3 + 2] = z;
+          this.lanternBasePositions.push({
+            x,
+            y,
+            z,
+            speed: 0.7 + rng() * 0.9,
+            phase: rng() * Math.PI * 2
+          });
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({
+          size: 3.6,
+          map: this.textures.glowWarm,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          opacity: 0.9
+        });
+        this.skyLanterns = new THREE.Points(geo, mat);
+        this.group.add(this.skyLanterns);
+      }
+
+      _buildGlobalLights() {
+        const hemi = new THREE.HemisphereLight(0x45639c, 0x26150b, 0.72);
+        this.group.add(hemi);
+
+        const moonLight = new THREE.DirectionalLight(0x7ca2df, 0.62);
+        moonLight.position.set(-90, 120, 80);
+        this.group.add(moonLight);
+
+        const warmBounce = new THREE.DirectionalLight(0xffa44c, 0.35);
+        warmBounce.position.set(-15, 22, 45);
+        this.group.add(warmBounce);
+      }
+
+      update(time) {
+        if (this.stars) {
+          this.stars.material.opacity = 0.72 + Math.sin(time * 0.8) * 0.14;
+        }
+        if (this.skyLanterns) {
+          const attr = this.skyLanterns.geometry.getAttribute('position');
+          for (let i = 0; i < this.lanternBasePositions.length; i++) {
+            const b = this.lanternBasePositions[i];
+            const yCycle = ((b.y + time * b.speed - 24) % 72) + 24;
+            attr.setXYZ(
+              i,
+              b.x + Math.sin(time * 0.45 + b.phase) * 3.5,
+              yCycle,
+              b.z + Math.cos(time * 0.38 + b.phase) * 2.5
+            );
+          }
+          attr.needsUpdate = true;
+        }
+      }
+    }
+
+    /* ========================================================================
+       3. 独立组件二：渝中崖壁地形、架空高架滨江路、石砌城墙基座与车流
+       ======================================================================== */
+    class CliffAndRoadwayComponent {
+      constructor(scene, textures) {
+        this.group = new THREE.Group();
+        this.group.name = 'CliffAndRoadway';
+        this.textures = textures;
+        this.cars = [];
+        this.headlightsInst = null;
+        this.taillightsInst = null;
+        this.carBodyInst = null;
+        this._dummy = new THREE.Object3D();
+
+        this._buildCliffTerrain();
+        this._buildRoadwaysAndWalls();
+        this._buildStreetLamps();
+        this._buildTraffic();
+        scene.add(this.group);
+      }
+
+      _buildCliffTerrain() {
+        const rng = createSeededRandom(314);
+        const cliffMat = new THREE.MeshStandardMaterial({
+          color: 0x131722,
+          roughness: 0.94,
+          metalness: 0.05,
+          flatShading: true
+        });
+
+        // 崖壁主体阶梯岩层（洪崖洞后方及左右山崖，右翼保留参考图标志性的深色岩壁）
+        const rockGeo = new THREE.BoxGeometry(1, 1, 1);
+        const rockCount = 104;
+        const rockInst = new THREE.InstancedMesh(rockGeo, cliffMat, rockCount);
+        const dummy = new THREE.Object3D();
+
+        let idx = 0;
+        for (let i = 0; i < rockCount; i++) {
+          const x = -210 + (i / (rockCount - 1)) * 420 + (rng() - 0.5) * 7;
+          const inCaveZone = x > -50 && x < 36;
+          const inBridgeSlot = Math.abs(x - SCENE_CONFIG.bridge.x) < 13;
+          const z = inCaveZone ? -39 - rng() * 14 : -26 - rng() * 18;
+          const h = inBridgeSlot ? 20 + rng() * 9 : (inCaveZone ? 35 + rng() * 6 : 26 + rng() * 16);
+          const w = 11 + rng() * 14;
+          const d = 14 + rng() * 16;
+
+          dummy.position.set(x, h * 0.5 - 1, z);
+          dummy.rotation.set((rng() - 0.5) * 0.08, (rng() - 0.5) * 0.35, (rng() - 0.5) * 0.08);
+          dummy.scale.set(w, h, d);
+          dummy.updateMatrix();
+          rockInst.setMatrixAt(idx++, dummy.matrix);
+        }
+        rockInst.instanceMatrix.needsUpdate = true;
+        this.group.add(rockInst);
+
+        // 山壁夜色植被灌木点缀
+        const bushGeo = new THREE.DodecahedronGeometry(1, 0);
+        const bushMat = new THREE.MeshStandardMaterial({
+          color: 0x102219,
+          roughness: 0.9,
+          flatShading: true
+        });
+        const bushCount = 96;
+        const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
+        for (let i = 0; i < bushCount; i++) {
+          let x = -195 + rng() * 390;
+          if (x > -48 && x < 34 && rng() > 0.25) {
+            x += x < -4 ? -48 : 46;
+          }
+          if (Math.abs(x - SCENE_CONFIG.bridge.x) < 12) {
+            x += 20;
+          }
+          const y = 8 + rng() * 28;
+          const z = -22 - rng() * 12;
+          const s = 1.6 + rng() * 2.8;
+          dummy.position.set(x, y, z);
+          dummy.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+          dummy.scale.set(s * 1.2, s * 0.75, s);
+          dummy.updateMatrix();
+          bushInst.setMatrixAt(i, dummy.matrix);
+        }
+        bushInst.instanceMatrix.needsUpdate = true;
+        this.group.add(bushInst);
+
+        // 渝中半岛高地平台底板（沧白路及后方城市地面）
+        const plateau = new THREE.Mesh(
+          new THREE.BoxGeometry(480, 4, 155),
+          new THREE.MeshStandardMaterial({ color: 0x0c111b, roughness: 0.95 })
+        );
+        plateau.position.set(0, 36.2, -116);
+        this.group.add(plateau);
+      }
+
+      _buildRoadwaysAndWalls() {
+        // 1. 滨江多层架空柱廊与停车楼基底（还原参考图底部的架空立柱与暖红内透光）
+        const concreteMat = new THREE.MeshStandardMaterial({ color: 0x1a1e2a, roughness: 0.85 });
+        const underFloorMat = new THREE.MeshStandardMaterial({
+          color: 0x3b1812,
+          emissive: 0x8a2c14,
+          emissiveIntensity: 0.55,
+          roughness: 0.75
+        });
+
+        // 底层基础堤岸台板
+        const embankment = new THREE.Mesh(new THREE.BoxGeometry(480, 3.2, 24), concreteMat);
+        embankment.position.set(0, -0.4, -22);
+        this.group.add(embankment);
+
+        // 架空两层混凝土楼板
+        [2.6, 5.2].forEach((py) => {
+          const deckSlab = new THREE.Mesh(new THREE.BoxGeometry(360, 0.45, 11.5), concreteMat);
+          deckSlab.position.set(0, py, -13.2);
+          this.group.add(deckSlab);
+        });
+
+        // 架空内部暖红微光墙体（体现停车库/底层架空透光深度）
+        const underCore = new THREE.Mesh(new THREE.BoxGeometry(350, 6.2, 5.2), underFloorMat);
+        underCore.position.set(0, 3.8, -16.8);
+        this.group.add(underCore);
+
+        // 沿江密集架空混凝土排柱（InstancedMesh）
+        const pierPositions = [];
+        for (let x = -170; x <= 170; x += 8.5) {
+          pierPositions.push([x, -8.5], [x, -12.6]);
+        }
+        const pierGeo = new THREE.BoxGeometry(0.85, 8.2, 0.85);
+        const pierInst = new THREE.InstancedMesh(pierGeo, concreteMat, pierPositions.length);
+        const d = this._dummy;
+        pierPositions.forEach(([px, pz], idx) => {
+          d.position.set(px, 3.8, pz);
+          d.rotation.set(0, 0, 0);
+          d.scale.set(1, 1, 1);
+          d.updateMatrix();
+          pierInst.setMatrixAt(idx, d.matrix);
+        });
+        pierInst.instanceMatrix.needsUpdate = true;
+        this.group.add(pierInst);
+
+        // 2. 高架滨江道路（y = 7.8）与标志性冷白蓝 LED 外沿光带
+        const lowerRoadTex = this.textures.road.clone();
+        lowerRoadTex.repeat.set(36, 1);
+        lowerRoadTex.needsUpdate = true;
+        const viaductDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(480, 0.65, 8.8),
+          new THREE.MeshStandardMaterial({ map: lowerRoadTex, roughness: 0.42, metalness: 0.18 })
+        );
+        viaductDeck.position.set(0, 7.6, -11.5);
+        this.group.add(viaductDeck);
+
+        // 连续高架亮白偏蓝 LED 轮廓灯带
+        const viaductLedMat = new THREE.MeshBasicMaterial({ color: 0xa6ecff });
+        const viaductLed = new THREE.Mesh(new THREE.BoxGeometry(480, 0.34, 0.32), viaductLedMat);
+        viaductLed.position.set(0, 8.08, -7.15);
+        this.group.add(viaductLed);
+
+        const viaductRail = new THREE.Mesh(new THREE.BoxGeometry(480, 0.65, 0.35), concreteMat);
+        viaductRail.position.set(0, 7.85, -7.4);
+        this.group.add(viaductRail);
+
+        // 高架桥侧面青蓝发光霓虹字牌：“洪崖洞民俗风貌区”
+        const viaductSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(24, 2.4),
+          new THREE.MeshBasicMaterial({ map: this.textures.signs.viaduct })
+        );
+        viaductSign.position.set(-22, 6.2, -7.05);
+        this.group.add(viaductSign);
+
+        // 3. 洪崖洞底部石砌堡垒城墙与发光石拱门（y = 7.8 .. 11.4）
+        const fortressWall = new THREE.Mesh(
+          new THREE.BoxGeometry(92, 4.4, 6.5),
+          new THREE.MeshStandardMaterial({ color: 0x201a18, roughness: 0.9 })
+        );
+        fortressWall.position.set(-4, 9.2, -21.2);
+        this.group.add(fortressWall);
+
+        const archGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+        [-34, -20, -6, 8, 22].forEach((ax) => {
+          const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.4, 12, 1, false, 0, Math.PI), archGlowMat);
+          arch.rotation.z = Math.PI / 2;
+          arch.rotation.y = Math.PI / 2;
+          arch.position.set(ax, 9.5, -17.9);
+          this.group.add(arch);
+
+          const door = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 0.35), archGlowMat);
+          door.position.set(ax, 8.4, -17.9);
+          this.group.add(door);
+        });
+
+        // 4. 上层沧白路（洪崖洞 11 楼城市阳台道路，接通千厮门大桥上层）
+        const upperRoadTex = this.textures.road.clone();
+        upperRoadTex.repeat.set(34, 1);
+        upperRoadTex.needsUpdate = true;
+        const upperRoad = new THREE.Mesh(
+          new THREE.PlaneGeometry(460, 8.2),
+          new THREE.MeshStandardMaterial({ map: upperRoadTex, roughness: 0.45, metalness: 0.2 })
+        );
+        upperRoad.rotation.x = -Math.PI / 2;
+        upperRoad.position.set(0, 38.35, -49.5);
+        this.group.add(upperRoad);
+
+        // 5. 北岸江北嘴滨江堤岸
+        const northBank = new THREE.Mesh(
+          new THREE.BoxGeometry(480, 8, 95),
+          new THREE.MeshStandardMaterial({ color: 0x0d1320, roughness: 0.9 })
+        );
+        northBank.position.set(0, 1.8, 174);
+        this.group.add(northBank);
+
+        const northPromenade = new THREE.Mesh(
+          new THREE.BoxGeometry(480, 0.4, 7),
+          new THREE.MeshStandardMaterial({ color: 0x1a2438, roughness: 0.6 })
+        );
+        northPromenade.position.set(0, 5.9, 130);
+        this.group.add(northPromenade);
+      }
+
+      _buildStreetLamps() {
+        const positions = [];
+        // 高架滨江路路灯
+        for (let x = -200; x <= 200; x += 16) {
+          positions.push(new THREE.Vector3(x, 7.9, -7.6));
+        }
+        // 上层沧白路路灯
+        for (let x = -180; x <= 180; x += 18) {
+          positions.push(new THREE.Vector3(x, 38.4, -45.2));
+        }
+        // 北岸江北嘴沿江路灯
+        for (let x = -180; x <= 180; x += 22) {
+          positions.push(new THREE.Vector3(x, 6.0, 128));
+        }
+
+        const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 4.4, 6);
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e2533, metalness: 0.6, roughness: 0.4 });
+        const bulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+
+        const poles = new THREE.InstancedMesh(poleGeo, poleMat, positions.length);
+        const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, positions.length);
+        const dummy = new THREE.Object3D();
+
+        positions.forEach((p, idx) => {
+          dummy.position.set(p.x, p.y + 2.2, p.z);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          poles.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(p.x, p.y + 4.4, p.z);
+          dummy.updateMatrix();
+          bulbs.setMatrixAt(idx, dummy.matrix);
+        });
+        poles.instanceMatrix.needsUpdate = true;
+        bulbs.instanceMatrix.needsUpdate = true;
+        this.group.add(poles, bulbs);
+      }
+
+      _buildTraffic() {
+        const rng = createSeededRandom(612);
+        // 高架滨江路与上层沧白路双向密集车流
+        for (let i = 0; i < 32; i++) {
+          const isUpper = i >= 22;
+          const dir = i % 2 === 0 ? 1 : -1;
+          const laneZ = isUpper
+            ? (-49.5 + (dir > 0 ? 1.8 : -1.8))
+            : (-11.5 + (dir > 0 ? 1.8 : -1.8));
+          this.cars.push({
+            x: -200 + rng() * 400,
+            y: isUpper ? 38.85 : 8.35,
+            z: laneZ,
+            dir,
+            speed: (9 + rng() * 8) * dir
+          });
+        }
+
+        const count = this.cars.length;
+        this.carBodyInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(2.8, 0.9, 1.35),
+          new THREE.MeshStandardMaterial({ color: 0x1b2436, roughness: 0.35, metalness: 0.55 }),
+          count
+        );
+        this.headlightsInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(0.25, 0.32, 1.15),
+          new THREE.MeshBasicMaterial({ color: 0xfff5d4 }),
+          count
+        );
+        this.taillightsInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(0.25, 0.28, 1.15),
+          new THREE.MeshBasicMaterial({ color: 0xff2f1a }),
+          count
+        );
+        this.group.add(this.carBodyInst, this.headlightsInst, this.taillightsInst);
+        this.update(0, 0);
+      }
+
+      update(time, delta) {
+        const d = this._dummy;
+        for (let i = 0; i < this.cars.length; i++) {
+          const car = this.cars[i];
+          car.x += car.speed * delta;
+          if (car.x > 215) car.x = -215;
+          if (car.x < -215) car.x = 215;
+
+          d.position.set(car.x, car.y, car.z);
+          d.rotation.set(0, 0, 0);
+          d.updateMatrix();
+          this.carBodyInst.setMatrixAt(i, d.matrix);
+
+          d.position.set(car.x + car.dir * 1.45, car.y - 0.05, car.z);
+          d.updateMatrix();
+          this.headlightsInst.setMatrixAt(i, d.matrix);
+
+          d.position.set(car.x - car.dir * 1.45, car.y - 0.05, car.z);
+          d.updateMatrix();
+          this.taillightsInst.setMatrixAt(i, d.matrix);
+        }
+        this.carBodyInst.instanceMatrix.needsUpdate = true;
+        this.headlightsInst.instanceMatrix.needsUpdate = true;
+        this.taillightsInst.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    /* ========================================================================
+       4. 独立组件三：洪崖洞十层吊脚楼群（错落人字形山墙、柱底洗墙灯、高层霓虹灯牌）
+       ======================================================================== */
+    class HongyaCaveComponent {
+      constructor(scene, textures) {
+        this.group = new THREE.Group();
+        this.group.name = 'HongyaCave';
+        this.group.position.copy(SCENE_CONFIG.hongyadong.position);
+        this.textures = textures;
+        this.lanternTransforms = [];
+        this.uplightPositions = [];
+        this.lanternBodyInst = null;
+        this.lanternCapInst = null;
+        this.elevatorCabin = null;
+        this.waterfallMesh = null;
+        this.lights = [];
+        this._dummy = new THREE.Object3D();
+
+        this._sharedMaterials = this._createMaterials();
+        this._buildStiltComplex();
+        this._buildTopPagodaAndTerrace();
+        this._buildSightseeingElevator();
+        this._buildWaterfall();
+        this._buildSignboards();
+        this._buildUplightInstances();
+        this._buildLanternInstances();
+        this._buildLocalLights();
+
+        scene.add(this.group);
+      }
+
+      _createMaterials() {
+        return {
+          timber: new THREE.MeshStandardMaterial({ color: 0x22120a, roughness: 0.78 }),
+          tileRoof: new THREE.MeshStandardMaterial({
+            map: this.textures.roofTile,
+            color: 0x1e2534,
+            roughness: 0.62,
+            metalness: 0.25
+          }),
+          goldTrim: new THREE.MeshStandardMaterial({
+            color: 0xffc852,
+            emissive: 0xff9b24,
+            emissiveIntensity: 2.05,
+            roughness: 0.25
+          }),
+          hongyaWall: new THREE.MeshStandardMaterial({
+            map: this.textures.hongyaFacade,
+            emissiveMap: this.textures.hongyaFacade,
+            emissive: new THREE.Color(0xffb554),
+            emissiveIntensity: 1.32,
+            roughness: 0.6
+          }),
+          gableWall: new THREE.MeshStandardMaterial({
+            map: this.textures.gableFacade,
+            emissiveMap: this.textures.gableFacade,
+            emissive: new THREE.Color(0xffac42),
+            emissiveIntensity: 1.25,
+            roughness: 0.62
+          }),
+          balconyGlow: new THREE.MeshStandardMaterial({
+            color: 0xffca6b,
+            emissive: 0xff8e24,
+            emissiveIntensity: 1.45,
+            roughness: 0.4
+          }),
+          modernPodium: new THREE.MeshStandardMaterial({
+            color: 0x9ec8e8,
+            emissive: 0xb6e8ff,
+            emissiveIntensity: 1.1,
+            roughness: 0.35
+          }),
+          glassShaft: new THREE.MeshPhysicalMaterial({
+            color: 0x77b4ff,
+            transparent: true,
+            opacity: 0.28,
+            roughness: 0.15,
+            metalness: 0.1
+          })
+        };
+      }
+
+      _createScaledWallBox(width, height, depth) {
+        const geo = new THREE.BoxGeometry(width, height, depth);
+        const uv = geo.attributes.uv;
+        const repX = Math.max(1, Math.round(width / 6.5));
+        const repY = Math.max(1, Math.round(height / 5.2));
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * repX, uv.getY(i) * repY);
+        }
+        uv.needsUpdate = true;
+        return new THREE.Mesh(geo, this._sharedMaterials.hongyaWall);
+      }
+
+      _addPitchedGableRoof(parent, width, depth, gableH, x, y, z) {
+        const roofGroup = new THREE.Group();
+        roofGroup.position.set(x, y, z);
+
+        // 前后三角山墙（巴渝悬山/歇山标志性人字形山墙）
+        const halfW = width * 0.5;
+        const shape = new THREE.Shape();
+        shape.moveTo(-halfW, 0);
+        shape.lineTo(halfW, 0);
+        shape.lineTo(0, gableH);
+        shape.closePath();
+
+        const gableGeo = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false });
+        gableGeo.translate(0, 0, -depth * 0.5);
+        const gableMesh = new THREE.Mesh(gableGeo, this._sharedMaterials.gableWall);
+        roofGroup.add(gableMesh);
+
+        // 左右两片挑檐青瓦斜坡屋面
+        const overhangW = halfW + 0.95;
+        const slopeLen = Math.hypot(overhangW, gableH);
+        const slopeAngle = Math.atan2(gableH, overhangW);
+        const roofDepth = depth + 1.4;
+
+        const leftSlope = new THREE.Mesh(
+          new THREE.BoxGeometry(slopeLen, 0.22, roofDepth),
+          this._sharedMaterials.tileRoof
+        );
+        leftSlope.position.set(-overhangW * 0.5, gableH * 0.5 + 0.08, 0.12);
+        leftSlope.rotation.z = slopeAngle;
+        roofGroup.add(leftSlope);
+
+        const rightSlope = new THREE.Mesh(
+          new THREE.BoxGeometry(slopeLen, 0.22, roofDepth),
+          this._sharedMaterials.tileRoof
+        );
+        rightSlope.position.set(overhangW * 0.5, gableH * 0.5 + 0.08, 0.12);
+        rightSlope.rotation.z = -slopeAngle;
+        roofGroup.add(rightSlope);
+
+        // 人字形斜边暖金色轮廓灯带（博风板发光金线）
+        const frontZ = roofDepth * 0.5 + 0.12;
+        const leftLed = new THREE.Mesh(
+          new THREE.BoxGeometry(slopeLen + 0.2, 0.22, 0.22),
+          this._sharedMaterials.goldTrim
+        );
+        leftLed.position.set(-overhangW * 0.5, gableH * 0.5 + 0.06, frontZ);
+        leftLed.rotation.z = slopeAngle;
+
+        const rightLed = new THREE.Mesh(
+          new THREE.BoxGeometry(slopeLen + 0.2, 0.22, 0.22),
+          this._sharedMaterials.goldTrim
+        );
+        rightLed.position.set(overhangW * 0.5, gableH * 0.5 + 0.06, frontZ);
+        rightLed.rotation.z = -slopeAngle;
+        roofGroup.add(leftLed, rightLed);
+
+        // 横向檐口灯带与屋脊灯带
+        const eaveBar = new THREE.Mesh(
+          new THREE.BoxGeometry(width + 1.85, 0.22, 0.22),
+          this._sharedMaterials.goldTrim
+        );
+        eaveBar.position.set(0, 0.04, frontZ);
+        roofGroup.add(eaveBar);
+
+        const ridgeBar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.26, 0.26, roofDepth + 0.3),
+          this._sharedMaterials.goldTrim
+        );
+        ridgeBar.position.set(0, gableH + 0.15, 0.12);
+        roofGroup.add(ridgeBar);
+
+        // 左右飞檐翘角装饰
+        [-overhangW, overhangW].forEach((cx) => {
+          const horn = new THREE.Mesh(
+            new THREE.ConeGeometry(0.24, 0.85, 4),
+            this._sharedMaterials.goldTrim
+          );
+          horn.position.set(cx, 0.25, frontZ);
+          horn.rotation.z = cx < 0 ? 0.52 : -0.52;
+          roofGroup.add(horn);
+        });
+
+        parent.add(roofGroup);
+      }
+
+      _addEaveRoof(parent, width, depth, height, x, y, z) {
+        const roofGroup = new THREE.Group();
+        roofGroup.position.set(x, y, z);
+
+        const roofGeo = new THREE.ConeGeometry(Math.max(width, depth) * 0.72, height, 4);
+        roofGeo.rotateY(Math.PI / 4);
+        const roofMesh = new THREE.Mesh(roofGeo, this._sharedMaterials.tileRoof);
+        roofMesh.scale.set(width / Math.max(width, depth), 1, depth / Math.max(width, depth));
+        roofMesh.position.y = height * 0.5;
+        roofGroup.add(roofMesh);
+
+        const rimFront = new THREE.Mesh(
+          new THREE.BoxGeometry(width + 0.5, 0.24, 0.24),
+          this._sharedMaterials.goldTrim
+        );
+        rimFront.position.set(0, 0.12, depth * 0.5);
+        roofGroup.add(rimFront);
+
+        const rimLeft = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.22, depth + 0.2),
+          this._sharedMaterials.goldTrim
+        );
+        rimLeft.position.set(-width * 0.5, 0.12, 0);
+        const rimRight = rimLeft.clone();
+        rimRight.position.x = width * 0.5;
+        roofGroup.add(rimLeft, rimRight);
+
+        const ridge = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.35, 0.22, 0.22),
+          this._sharedMaterials.goldTrim
+        );
+        ridge.position.set(0, height + 0.05, 0);
+        roofGroup.add(ridge);
+
+        const cornerPositions = [
+          [-width * 0.52, 0.32, depth * 0.52],
+          [width * 0.52, 0.32, depth * 0.52],
+          [-width * 0.52, 0.32, -depth * 0.52],
+          [width * 0.52, 0.32, -depth * 0.52]
+        ];
+        for (const [cx, cy, cz] of cornerPositions) {
+          const horn = new THREE.Mesh(
+            new THREE.ConeGeometry(0.26, 0.85, 4),
+            this._sharedMaterials.goldTrim
+          );
+          horn.position.set(cx, cy, cz);
+          horn.rotation.z = cx < 0 ? 0.45 : -0.45;
+          horn.rotation.x = cz > 0 ? 0.35 : -0.35;
+          roofGroup.add(horn);
+        }
+
+        parent.add(roofGroup);
+      }
+
+      _addGablePavilion({
+        x,
+        y,
+        z,
+        width,
+        height,
+        depth,
+        gableH = 2.6,
+        hasStilts = false,
+        hasLanterns = true,
+        hasUplights = true,
+        doubleEave = false
+      }) {
+        const pav = new THREE.Group();
+        pav.position.set(x, y, z);
+
+        // 主体雕花木窗洗墙楼身
+        const body = this._createScaledWallBox(width, height, depth);
+        body.position.y = height * 0.5;
+        pav.add(body);
+
+        // 悬挑木质回廊台板与发光栏杆
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(width + 1.2, 0.38, depth + 1.4),
+          this._sharedMaterials.timber
+        );
+        deck.position.set(0, 0.14, 0.35);
+        pav.add(deck);
+
+        const balconyLight = new THREE.Mesh(
+          new THREE.BoxGeometry(width + 0.4, 0.18, 0.22),
+          this._sharedMaterials.balconyGlow
+        );
+        balconyLight.position.set(0, 0.65, depth * 0.5 + 0.92);
+        pav.add(balconyLight);
+
+        // 川东穿斗木柱、柱底射灯点与吊脚支撑
+        const pillarCount = Math.max(3, Math.round(width / 2.8) + 1);
+        for (let i = 0; i < pillarCount; i++) {
+          const px = -width * 0.47 + (i / (pillarCount - 1)) * (width * 0.94);
+          const pillar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, height + 0.25, 0.28),
+            this._sharedMaterials.timber
+          );
+          pillar.position.set(px, height * 0.5, depth * 0.5 + 0.14);
+          pav.add(pillar);
+
+          if (hasUplights) {
+            this.uplightPositions.push({
+              x: x + px,
+              y: y + 0.42,
+              z: z + depth * 0.5 + 0.38
+            });
+          }
+
+          if (hasStilts && (i % 2 === 0 || i === pillarCount - 1)) {
+            const stilt = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.16, 0.2, 4.2, 6),
+              this._sharedMaterials.timber
+            );
+            stilt.position.set(px, -1.9, depth * 0.5 + 0.55);
+            pav.add(stilt);
+          }
+        }
+
+        // 若设为重檐阁楼，在半高处增加一条挑檐腰线
+        if (doubleEave && height > 6.2) {
+          this._addEaveRoof(pav, width + 1.5, depth + 1.6, 1.3, 0, height * 0.52, 0.2);
+        }
+
+        // 顶部朝江人字形山墙坡顶
+        this._addPitchedGableRoof(pav, width, depth, gableH, 0, height, 0.1);
+
+        // 记录灯笼位置
+        if (hasLanterns) {
+          const count = Math.max(3, Math.floor(width / 2.2));
+          for (let i = 0; i < count; i++) {
+            const lx = x - width * 0.45 + (i / (count - 1)) * (width * 0.9);
+            this.lanternTransforms.push({
+              x: lx,
+              y: y + height - 0.5,
+              z: z + depth * 0.5 + 0.95,
+              phase: lx * 0.35 + y * 0.2
+            });
+          }
+        }
+
+        this.group.add(pav);
+      }
+
+      _buildStiltComplex() {
+        // 高度还原参考图：4 层错落退台、二十余座前后穿插的尖顶吊脚阁楼
+        const pavilions = [
+          // 第一层：紧贴石砌拱门城墙之上（y = 9.0 .. 15.5，前排最突出）
+          { x: -37.5, y: 9.2, z: 5.5, width: 10.5, height: 5.0, depth: 7.2, gableH: 2.5, hasStilts: true },
+          { x: -27.0, y: 9.4, z: 6.2, width: 11.2, height: 5.4, depth: 7.4, gableH: 2.8, hasStilts: true },
+          { x: -16.0, y: 9.2, z: 6.8, width: 10.6, height: 5.2, depth: 7.5, gableH: 2.6, hasStilts: true },
+          { x: -4.5, y: 9.6, z: 6.5, width: 13.0, height: 5.8, depth: 7.8, gableH: 3.0, hasStilts: true },
+          { x: 8.0, y: 9.3, z: 6.2, width: 11.0, height: 5.4, depth: 7.4, gableH: 2.7, hasStilts: true },
+          { x: 19.5, y: 9.2, z: 5.8, width: 11.5, height: 5.2, depth: 7.2, gableH: 2.7, hasStilts: true },
+          { x: 30.0, y: 9.0, z: 5.0, width: 9.5, height: 4.8, depth: 6.8, gableH: 2.4, hasStilts: true },
+          // 右下角悬崖边小吊脚楼群（参考图右下角亮点）
+          { x: 43.0, y: 8.6, z: 5.6, width: 7.8, height: 4.2, depth: 6.2, gableH: 2.1, hasStilts: true },
+          { x: 51.0, y: 9.8, z: 4.0, width: 7.0, height: 4.4, depth: 6.0, gableH: 2.1, hasStilts: true },
+
+          // 第二层：中下层穿插主阁楼（y = 14.8 .. 22.8）
+          { x: -34.0, y: 14.8, z: 2.4, width: 11.0, height: 5.6, depth: 7.6, gableH: 2.8, hasStilts: true },
+          { x: -21.5, y: 15.2, z: 2.8, width: 12.2, height: 6.0, depth: 7.8, gableH: 3.1, hasStilts: true },
+          { x: -9.5, y: 15.6, z: 3.0, width: 11.5, height: 6.2, depth: 8.0, gableH: 3.0, doubleEave: true },
+          { x: 2.5, y: 15.2, z: 2.5, width: 11.8, height: 6.0, depth: 7.8, gableH: 3.0, hasStilts: true },
+          { x: 14.5, y: 14.8, z: 2.2, width: 10.5, height: 6.4, depth: 7.8, gableH: 3.1, doubleEave: true },
+          { x: 25.5, y: 14.6, z: 1.8, width: 10.5, height: 6.2, depth: 7.6, gableH: 2.9, doubleEave: true },
+
+          // 第三层：中高层错落楼群与右侧标志性三连尖顶高楼（y = 21.6 .. 30.8）
+          { x: -31.5, y: 21.4, z: -1.8, width: 11.2, height: 5.8, depth: 8.2, gableH: 2.9, hasStilts: true },
+          { x: -18.5, y: 21.8, z: -1.4, width: 12.4, height: 6.4, depth: 8.4, gableH: 3.2, doubleEave: true },
+          { x: -4.0, y: 22.2, z: -1.0, width: 14.2, height: 7.2, depth: 8.8, gableH: 3.6, doubleEave: true },
+          { x: 9.0, y: 21.6, z: -1.6, width: 9.2, height: 7.4, depth: 8.2, gableH: 3.1, doubleEave: true },
+          { x: 18.5, y: 21.2, z: -1.8, width: 9.0, height: 7.6, depth: 8.0, gableH: 3.2, doubleEave: true },
+          { x: 27.5, y: 21.0, z: -2.2, width: 8.6, height: 7.0, depth: 7.8, gableH: 2.9, doubleEave: true },
+
+          // 第四层：临近沧白路的顶层天台群楼（y = 28.5 .. 37.8）
+          { x: -27.5, y: 28.0, z: -6.2, width: 11.5, height: 6.0, depth: 8.6, gableH: 2.8 },
+          { x: -14.5, y: 28.8, z: -5.8, width: 12.0, height: 6.2, depth: 8.6, gableH: 3.0 },
+          { x: 9.5, y: 29.2, z: -6.2, width: 11.0, height: 5.8, depth: 8.2, gableH: 2.8 },
+          { x: 22.0, y: 28.6, z: -6.5, width: 11.0, height: 5.6, depth: 8.0, gableH: 2.7 }
+        ];
+
+        pavilions.forEach((cfg) => this._addGablePavilion(cfg));
+
+        // 穿插连廊增加立体层叠感
+        const bridges = [
+          { x: -24.5, y: 18.0, z: 0.4, w: 5.8 },
+          { x: 12.5, y: 25.0, z: -3.2, w: 6.2 }
+        ];
+        for (const b of bridges) {
+          const corridor = this._createScaledWallBox(b.w, 2.5, 3.0);
+          corridor.position.set(b.x, b.y, b.z);
+          this.group.add(corridor);
+          this._addEaveRoof(this.group, b.w + 0.9, 3.8, 1.2, b.x, b.y + 1.25, b.z);
+        }
+      }
+
+      _buildTopPagodaAndTerrace() {
+        // 1. 中轴顶层重檐城市阳台主阁楼（11 楼）
+        const pagoda = new THREE.Group();
+        pagoda.position.set(-4.0, 29.8, -6.0);
+
+        const lowerBody = this._createScaledWallBox(14.5, 5.2, 8.6);
+        lowerBody.position.y = 2.6;
+        pagoda.add(lowerBody);
+        this._addEaveRoof(pagoda, 16.8, 10.6, 2.6, 0, 5.2, 0);
+
+        const upperBody = this._createScaledWallBox(9.0, 3.6, 6.4);
+        upperBody.position.y = 8.4;
+        pagoda.add(upperBody);
+        this._addEaveRoof(pagoda, 11.4, 8.2, 2.5, 0, 10.2, 0);
+
+        const finial = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 2.0, 8),
+          this._sharedMaterials.goldTrim
+        );
+        finial.position.y = 13.3;
+        pagoda.add(finial);
+        this.group.add(pagoda);
+
+        // 2. 参考图顶层中部的横向青白亮灯现代商业平台楼（紧贴 11 楼天台后方）
+        const modernHall = new THREE.Mesh(
+          new THREE.BoxGeometry(36, 7.6, 10.5),
+          this._sharedMaterials.modernPodium
+        );
+        modernHall.position.set(-4.0, 41.5, -16.5);
+        this.group.add(modernHall);
+
+        const hallRoof = new THREE.Mesh(
+          new THREE.BoxGeometry(37.2, 0.7, 11.2),
+          new THREE.MeshBasicMaterial({ color: 0xe6f6ff })
+        );
+        hallRoof.position.set(-4.0, 45.6, -16.5);
+        this.group.add(hallRoof);
+      }
+
+      _buildSightseeingElevator() {
+        // 悬崖全景玻璃观光电梯井
+        const shaftGroup = new THREE.Group();
+        shaftGroup.position.set(-10.8, 8.5, 2.2);
+
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 31.0, 2.5),
+          this._sharedMaterials.glassShaft
+        );
+        frame.position.y = 15.5;
+        shaftGroup.add(frame);
+
+        const railGeo = new THREE.BoxGeometry(0.16, 31.0, 0.16);
+        [[-1.2, 1.2], [1.2, 1.2], [-1.2, -1.2], [1.2, -1.2]].forEach(([rx, rz]) => {
+          const rail = new THREE.Mesh(railGeo, this._sharedMaterials.goldTrim);
+          rail.position.set(rx, 15.5, rz);
+          shaftGroup.add(rail);
+        });
+
+        this.elevatorCabin = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 2.4, 2.0),
+          new THREE.MeshBasicMaterial({ color: 0xffe49c })
+        );
+        this.elevatorCabin.position.y = 10;
+        shaftGroup.add(this.elevatorCabin);
+
+        this.group.add(shaftGroup);
+      }
+
+      _buildWaterfall() {
+        // 洪崖洞西侧岩壁“滴翠瀑布”
+        const wfMat = new THREE.MeshBasicMaterial({
+          map: this.textures.waterfall,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        this.waterfallMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 24), wfMat);
+        this.waterfallMesh.position.set(-22.2, 18.5, 4.2);
+        this.waterfallMesh.rotation.x = -0.14;
+        this.group.add(this.waterfallMesh);
+
+        const poolGlow = new THREE.Mesh(
+          new THREE.CircleGeometry(3.2, 16),
+          new THREE.MeshBasicMaterial({
+            color: 0x6dd7ff,
+            transparent: true,
+            opacity: 0.35,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        poolGlow.rotation.x = -Math.PI / 2;
+        poolGlow.position.set(-22.2, 8.2, 5.4);
+        this.group.add(poolGlow);
+      }
+
+      _buildSignboards() {
+        const placements = [
+          { tex: this.textures.signs.main, x: -4.0, y: 26.2, z: 3.8, w: 6.4, h: 2.4 },
+          { tex: this.textures.signs.bayu, x: -21.5, y: 18.8, z: 6.9, w: 5.2, h: 2.0 },
+          { tex: this.textures.signs.hotpot, x: 18.5, y: 25.0, z: 2.5, w: 5.0, h: 1.9 },
+          { tex: this.textures.signs.teahouse, x: -4.5, y: 12.8, z: 10.6, w: 5.4, h: 2.0 },
+          { tex: this.textures.signs.food, x: -27.0, y: 12.4, z: 10.1, w: 4.8, h: 1.8 }
+        ];
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x24130a, roughness: 0.7 });
+        for (const p of placements) {
+          const holder = new THREE.Group();
+          holder.position.set(p.x, p.y, p.z);
+
+          const back = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.25, p.h + 0.22, 0.2), frameMat);
+          back.position.z = -0.11;
+          const front = new THREE.Mesh(
+            new THREE.PlaneGeometry(p.w, p.h),
+            new THREE.MeshBasicMaterial({ map: p.tex })
+          );
+          holder.add(back, front);
+          this.group.add(holder);
+        }
+
+        // 参考图右上方标志性巨型竖排“洪崖洞”红金霓虹灯牌塔
+        const vertSign = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 11.2, 0.8),
+          new THREE.MeshBasicMaterial({ map: this.textures.signs.verticalHongya })
+        );
+        vertSign.position.set(22.5, 44.5, -11.5);
+        this.group.add(vertSign);
+
+        // 紧邻其左侧的蓝底白字“洪崖洞”顶部招牌
+        const blueSign = new THREE.Mesh(
+          new THREE.BoxGeometry(7.2, 2.8, 0.6),
+          new THREE.MeshBasicMaterial({ map: this.textures.signs.blueHongya })
+        );
+        blueSign.position.set(14.5, 43.2, -13.0);
+        this.group.add(blueSign);
+      }
+
+      _buildUplightInstances() {
+        // 柱底亮金射灯发光体（单次 InstancedMesh 渲染出照片中成排璀璨星点）
+        const count = this.uplightPositions.length;
+        if (count === 0) return;
+        const geo = new THREE.SphereGeometry(0.32, 6, 6);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xfff0b0 });
+        const inst = new THREE.InstancedMesh(geo, mat, count);
+        const d = this._dummy;
+        for (let i = 0; i < count; i++) {
+          const u = this.uplightPositions[i];
+          d.position.set(u.x, u.y, u.z);
+          d.rotation.set(0, 0, 0);
+          d.scale.set(1.2, 0.8, 0.9);
+          d.updateMatrix();
+          inst.setMatrixAt(i, d.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        this.group.add(inst);
+      }
+
+      _buildLanternInstances() {
+        const count = this.lanternTransforms.length;
+        const bodyGeo = new THREE.SphereGeometry(0.42, 10, 8);
+        bodyGeo.scale(1, 1.18, 1);
+        const bodyMat = new THREE.MeshBasicMaterial({ color: 0xff4118 });
+
+        const capGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.12, 8);
+        const capMat = new THREE.MeshBasicMaterial({ color: 0xffcc55 });
+
+        this.lanternBodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+        this.lanternCapInst = new THREE.InstancedMesh(capGeo, capMat, count);
+
+        const d = this._dummy;
+        for (let i = 0; i < count; i++) {
+          const l = this.lanternTransforms[i];
+          d.position.set(l.x, l.y, l.z);
+          d.rotation.set(0, 0, 0);
+          d.scale.set(1, 1, 1);
+          d.updateMatrix();
+          this.lanternBodyInst.setMatrixAt(i, d.matrix);
+          d.position.set(l.x, l.y + 0.48, l.z);
+          d.updateMatrix();
+          this.lanternCapInst.setMatrixAt(i, d.matrix);
+        }
+        this.lanternBodyInst.instanceMatrix.needsUpdate = true;
+        this.lanternCapInst.instanceMatrix.needsUpdate = true;
+        this.group.add(this.lanternBodyInst, this.lanternCapInst);
+      }
+
+      _buildLocalLights() {
+        const lightSpots = [
+          [-28, 18, 14, 0xff9836, 95, 58],
+          [-3, 24, 15, 0xffab44, 130, 72],
+          [20, 18, 13, 0xff8c2e, 95, 58],
+          [0, 8, 16, 0xff7722, 80, 46]
+        ];
+        for (const [lx, ly, lz, col, intensity, dist] of lightSpots) {
+          const pl = new THREE.PointLight(col, intensity, dist, 1.5);
+          pl.position.set(lx, ly, lz);
+          this.group.add(pl);
+          this.lights.push({ light: pl, base: intensity, offset: lx * 0.3 });
+        }
+      }
+
+      update(time) {
+        if (this.elevatorCabin) {
+          const t = (Math.sin(time * 0.42) + 1) * 0.5;
+          this.elevatorCabin.position.y = 3.2 + t * 25.5;
+        }
+        if (this.waterfallMesh) {
+          this.textures.waterfall.offset.y = -(time * 0.45) % 1;
+        }
+        if (this.lanternBodyInst) {
+          const d = this._dummy;
+          for (let i = 0; i < this.lanternTransforms.length; i++) {
+            const l = this.lanternTransforms[i];
+            const sway = Math.sin(time * 2.1 + l.phase) * 0.1;
+            d.position.set(l.x + sway * 0.65, l.y, l.z);
+            d.rotation.set(0, 0, sway);
+            d.scale.set(1, 1, 1);
+            d.updateMatrix();
+            this.lanternBodyInst.setMatrixAt(i, d.matrix);
+          }
+          this.lanternBodyInst.instanceMatrix.needsUpdate = true;
+        }
+        for (const item of this.lights) {
+          item.light.intensity = item.base * (0.94 + Math.sin(time * 1.6 + item.offset) * 0.06);
+        }
+      }
+    }
+
+    /* ========================================================================
+       5. 独立组件四：千厮门嘉陵江大桥（梭形主塔、斜拉索、双层钢桁架与轻轨列车）
+       ======================================================================== */
+    class QiansimenBridgeComponent {
+      constructor(scene) {
+        this.group = new THREE.Group();
+        this.group.name = 'QiansimenBridge';
+        this.group.position.set(SCENE_CONFIG.bridge.x, 0, 0);
+
+        this.trainGroup = new THREE.Group();
+        this.bridgeCars = [];
+        this.carHeadInst = null;
+        this.carTailInst = null;
+        this.beaconMesh = null;
+        this._dummy = new THREE.Object3D();
+
+        this._buildPiersAndPylon();
+        this._buildDoubleDeckTruss();
+        this._buildStayCables();
+        this._buildMetroTrain();
+        this._buildBridgeTraffic();
+        scene.add(this.group);
+      }
+
+      _pylonHalfOffsetAt(t) {
+        // 曲线方程：桥面处留足净空（>8.8）让双层钢桁架穿过，上部优美合拢成尖塔
+        if (t < 0.25) {
+          const k = t / 0.25;
+          return 8.6 + Math.sin(k * Math.PI * 0.5) * 1.9;
+        }
+        if (t < 0.82) {
+          const k = (t - 0.25) / 0.57;
+          return 10.5 * Math.cos(k * Math.PI * 0.45);
+        }
+        const k = (t - 0.82) / 0.18;
+        return 1.64 * (1 - k);
+      }
+
+      _buildPiersAndPylon() {
+        const pylonZ = SCENE_CONFIG.bridge.pylonZ;
+        const concreteMat = new THREE.MeshStandardMaterial({
+          color: 0x262e3e,
+          roughness: 0.72,
+          metalness: 0.18
+        });
+        const pylonGlowMat = new THREE.MeshBasicMaterial({ color: 0xffae45 });
+
+        // 水中主桥墩与防撞承台
+        const basePier = new THREE.Mesh(new THREE.BoxGeometry(22, 12, 13), concreteMat);
+        basePier.position.set(0, 1.5, pylonZ);
+        this.group.add(basePier);
+
+        // 桥墩水位警示灯
+        const warnMat = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
+        [-10.6, 10.6].forEach((wx) => {
+          const warn = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), warnMat);
+          warn.position.set(wx, 3.8, pylonZ + 6.5);
+          this.group.add(warn);
+        });
+
+        // 桥墩底座（顶部止于 y=32，恰位于下层钢桁架下方）
+        const lowerPedestal = new THREE.Mesh(new THREE.BoxGeometry(19.5, 25, 8.2), concreteMat);
+        lowerPedestal.position.set(0, 19.5, pylonZ);
+        this.group.add(lowerPedestal);
+
+        // 标志性“天梭”曲线双腿主塔（沿着 Y 从 32 升至 100）
+        const steps = 18;
+        const yStart = 32;
+        const yEnd = SCENE_CONFIG.bridge.towerTopY;
+
+        for (let i = 0; i < steps; i++) {
+          const t0 = i / steps;
+          const t1 = (i + 1) / steps;
+          const y0 = yStart + (yEnd - yStart) * t0;
+          const y1 = yStart + (yEnd - yStart) * t1;
+          const ox0 = this._pylonHalfOffsetAt(t0);
+          const ox1 = this._pylonHalfOffsetAt(t1);
+          const midY = (y0 + y1) * 0.5;
+          const dy = y1 - y0;
+          const thickness = 2.5 - t0 * 1.1;
+          const depth = 4.6 - t0 * 2.2;
+
+          for (const side of [-1, 1]) {
+            const x0 = side * ox0;
+            const x1 = side * ox1;
+            const midX = (x0 + x1) * 0.5;
+            const dx = x1 - x0;
+            const segLen = Math.hypot(dx, dy) * 1.08;
+            const angle = Math.atan2(dx, dy);
+
+            const legSeg = new THREE.Mesh(
+              new THREE.BoxGeometry(thickness, segLen, depth),
+              concreteMat
+            );
+            legSeg.position.set(midX, midY, pylonZ);
+            legSeg.rotation.z = -angle;
+            this.group.add(legSeg);
+
+            // 主塔内侧暖金色洗墙灯带
+            const lightStrip = new THREE.Mesh(
+              new THREE.BoxGeometry(0.24, segLen * 0.96, 0.3),
+              pylonGlowMat
+            );
+            lightStrip.position.set(midX - side * (thickness * 0.46), midY, pylonZ + depth * 0.42);
+            lightStrip.rotation.z = -angle;
+            this.group.add(lightStrip);
+          }
+        }
+
+        // 主塔横梁与塔尖航标灯
+        [48, 72, 89].forEach((hy, idx) => {
+          const w = idx === 0 ? 18.2 : idx === 1 ? 8.8 : 3.4;
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 1.8, 3.2), concreteMat);
+          beam.position.set(0, hy, pylonZ);
+          this.group.add(beam);
+        });
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.65, 6.5, 8), concreteMat);
+        spire.position.set(0, yEnd + 2.8, pylonZ);
+        this.group.add(spire);
+
+        this.beaconMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.55, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff2a14 })
+        );
+        this.beaconMesh.position.set(0, yEnd + 6.3, pylonZ);
+        this.group.add(this.beaconMesh);
+
+        // 南北辅助桥墩及两端岸台桥墩
+        [-48, 86, -93, 137].forEach((pz) => {
+          const auxPier = new THREE.Mesh(new THREE.BoxGeometry(10.5, 34, 4.8), concreteMat);
+          auxPier.position.set(0, 16, pz);
+          this.group.add(auxPier);
+        });
+
+        // 主塔暖光照明
+        const pylonLight = new THREE.PointLight(0xff9e3c, 95, 75, 1.5);
+        pylonLight.position.set(0, 62, pylonZ + 8);
+        this.group.add(pylonLight);
+      }
+
+      _buildDoubleDeckTruss() {
+        const spanLength = 235;
+        const centerZ = 22;
+        const deckW = 13.4;
+        const upY = SCENE_CONFIG.bridge.upperDeckY;
+        const lowY = SCENE_CONFIG.bridge.lowerDeckY;
+
+        // 上层公路桥面
+        const upperDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(deckW, 0.9, spanLength),
+          new THREE.MeshStandardMaterial({ color: 0x1a2232, roughness: 0.6, metalness: 0.3 })
+        );
+        upperDeck.position.set(0, upY, centerZ);
+        this.group.add(upperDeck);
+
+        // 下层轨道交通桥面
+        const lowerDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(deckW - 1.0, 0.8, spanLength),
+          new THREE.MeshStandardMaterial({ color: 0x141b28, roughness: 0.7, metalness: 0.35 })
+        );
+        lowerDeck.position.set(0, lowY, centerZ);
+        this.group.add(lowerDeck);
+
+        // 桥梁侧边暖白金夜景灯带（上下两层，还原参考图左侧亮白上沿与橙红桁架）
+        const upTrimMat = new THREE.MeshBasicMaterial({ color: 0xffefd0 });
+        const lowTrimMat = new THREE.MeshBasicMaterial({ color: 0xff8c2a });
+        [-deckW * 0.5 - 0.05, deckW * 0.5 + 0.05].forEach((sx) => {
+          const upStrip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, spanLength), upTrimMat);
+          upStrip.position.set(sx, upY + 0.1, centerZ);
+          const lowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, spanLength), lowTrimMat);
+          lowStrip.position.set(sx * 0.94, lowY, centerZ);
+          this.group.add(upStrip, lowStrip);
+        });
+
+        // 标志性橙红色发光 W 型钢桁架斜腹杆（InstancedMesh）
+        const bayCount = 30;
+        const bayLen = spanLength / bayCount;
+        const diagLen = Math.hypot(bayLen * 0.5, upY - lowY);
+        const diagAngle = Math.atan2(bayLen * 0.5, upY - lowY);
+        const strutGeo = new THREE.BoxGeometry(0.58, diagLen, 0.58);
+        const strutMat = new THREE.MeshStandardMaterial({
+          color: 0xff822e,
+          emissive: 0xff5a12,
+          emissiveIntensity: 1.45,
+          metalness: 0.35,
+          roughness: 0.4
+        });
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x20293d, metalness: 0.6, roughness: 0.4 });
+        const strutInst = new THREE.InstancedMesh(strutGeo, strutMat, bayCount * 4);
+        const d = this._dummy;
+
+        let idx = 0;
+        for (let i = 0; i < bayCount; i++) {
+          const z0 = centerZ - spanLength * 0.5 + i * bayLen;
+          const midY = (upY + lowY) * 0.5;
+          [-deckW * 0.47, deckW * 0.47].forEach((sx) => {
+            d.position.set(sx, midY, z0 + bayLen * 0.25);
+            d.rotation.set(diagAngle, 0, 0);
+            d.updateMatrix();
+            strutInst.setMatrixAt(idx++, d.matrix);
+
+            d.position.set(sx, midY, z0 + bayLen * 0.75);
+            d.rotation.set(-diagAngle, 0, 0);
+            d.updateMatrix();
+            strutInst.setMatrixAt(idx++, d.matrix);
+          });
+        }
+        strutInst.instanceMatrix.needsUpdate = true;
+        this.group.add(strutInst);
+
+        // 桥面照明路灯杆与发光灯头
+        const lampCount = 18;
+        const lampPoleGeo = new THREE.CylinderGeometry(0.08, 0.11, 3.6, 5);
+        const lampHeadGeo = new THREE.SphereGeometry(0.32, 6, 6);
+        const lampPoles = new THREE.InstancedMesh(lampPoleGeo, poleMat, lampCount * 2);
+        const lampHeads = new THREE.InstancedMesh(
+          lampHeadGeo,
+          new THREE.MeshBasicMaterial({ color: 0xffe09c }),
+          lampCount * 2
+        );
+        let lIdx = 0;
+        for (let i = 0; i < lampCount; i++) {
+          const lz = centerZ - spanLength * 0.46 + (i / (lampCount - 1)) * (spanLength * 0.92);
+          [-deckW * 0.46, deckW * 0.46].forEach((lx) => {
+            d.position.set(lx, upY + 2.0, lz);
+            d.rotation.set(0, 0, 0);
+            d.updateMatrix();
+            lampPoles.setMatrixAt(lIdx, d.matrix);
+
+            d.position.set(lx, upY + 3.8, lz);
+            d.updateMatrix();
+            lampHeads.setMatrixAt(lIdx, d.matrix);
+            lIdx++;
+          });
+        }
+        lampPoles.instanceMatrix.needsUpdate = true;
+        lampHeads.instanceMatrix.needsUpdate = true;
+        this.group.add(lampPoles, lampHeads);
+      }
+
+      _buildStayCables() {
+        const pylonZ = SCENE_CONFIG.bridge.pylonZ;
+        const upY = SCENE_CONFIG.bridge.upperDeckY + 0.4;
+        const cablePairs = 14;
+        const totalCables = cablePairs * 4;
+
+        const cableGeo = new THREE.CylinderGeometry(0.08, 0.08, 1, 5);
+        const cableMat = new THREE.MeshBasicMaterial({ color: 0xff9b38 });
+        const cableInst = new THREE.InstancedMesh(cableGeo, cableMat, totalCables);
+
+        const upVec = new THREE.Vector3(0, 1, 0);
+        const start = new THREE.Vector3();
+        const end = new THREE.Vector3();
+        const dir = new THREE.Vector3();
+        const mid = new THREE.Vector3();
+        const quat = new THREE.Quaternion();
+        const scale = new THREE.Vector3(1, 1, 1);
+        const mat4 = new THREE.Matrix4();
+
+        let idx = 0;
+        const ySpan = SCENE_CONFIG.bridge.towerTopY - 32;
+        for (let i = 0; i < cablePairs; i++) {
+          const frac = i / (cablePairs - 1);
+          const anchorY = 66 + frac * 28;
+          const anchorHalfX = this._pylonHalfOffsetAt((anchorY - 32) / ySpan);
+          const deckReach = 12 + frac * 70;
+
+          for (const dirZ of [-1, 1]) {
+            for (const sideX of [-1, 1]) {
+              start.set(sideX * anchorHalfX, anchorY, pylonZ);
+              end.set(sideX * 6.5, upY, pylonZ + dirZ * deckReach);
+              dir.subVectors(end, start);
+              const len = dir.length();
+              mid.addVectors(start, end).multiplyScalar(0.5);
+              quat.setFromUnitVectors(upVec, dir.clone().normalize());
+              scale.set(1, len, 1);
+              mat4.compose(mid, quat, scale);
+              cableInst.setMatrixAt(idx++, mat4);
+            }
+          }
+        }
+        cableInst.instanceMatrix.needsUpdate = true;
+        this.group.add(cableInst);
+      }
+
+      _buildMetroTrain() {
+        // 重庆轨道交通 6 号线穿桥列车（5 节编组，暖色透亮车窗 + 标志性粉/绿装饰线）
+        const carCount = 5;
+        const carLen = 6.2;
+        const carGap = 0.45;
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1d2536, roughness: 0.4, metalness: 0.5 });
+        const winMat = new THREE.MeshBasicMaterial({ color: 0xffe7a8 });
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xff5a8a });
+
+        for (let i = 0; i < carCount; i++) {
+          const cz = (i - (carCount - 1) * 0.5) * (carLen + carGap);
+          const car = new THREE.Group();
+          car.position.set(0, SCENE_CONFIG.bridge.lowerDeckY + 1.5, cz);
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.2, carLen), bodyMat);
+          car.add(body);
+
+          const winStrip = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.82, carLen * 0.85), winMat);
+          winStrip.position.y = 0.22;
+          car.add(winStrip);
+
+          const accent = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.18, carLen * 0.96), stripeMat);
+          accent.position.y = -0.42;
+          car.add(accent);
+
+          this.trainGroup.add(car);
+        }
+
+        // 列车头灯与尾灯
+        const headLight = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.35, 0.2),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        headLight.position.set(0, SCENE_CONFIG.bridge.lowerDeckY + 1.1, 16.8);
+        const tailLight = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.3, 0.2),
+          new THREE.MeshBasicMaterial({ color: 0xff2211 })
+        );
+        tailLight.position.set(0, SCENE_CONFIG.bridge.lowerDeckY + 1.1, -16.8);
+        this.trainGroup.add(headLight, tailLight);
+
+        this.group.add(this.trainGroup);
+      }
+
+      _buildBridgeTraffic() {
+        const rng = createSeededRandom(551);
+        for (let i = 0; i < 14; i++) {
+          const dir = i % 2 === 0 ? 1 : -1;
+          this.bridgeCars.push({
+            x: dir > 0 ? 2.4 : -2.4,
+            z: -90 + rng() * 220,
+            dir,
+            speed: (12 + rng() * 6) * dir
+          });
+        }
+        this.carHeadInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1.1, 0.34, 0.4),
+          new THREE.MeshBasicMaterial({ color: 0xfff2cc }),
+          this.bridgeCars.length
+        );
+        this.carTailInst = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1.1, 0.3, 0.4),
+          new THREE.MeshBasicMaterial({ color: 0xff2e1a }),
+          this.bridgeCars.length
+        );
+        this.group.add(this.carHeadInst, this.carTailInst);
+      }
+
+      update(time, delta) {
+        // 轻轨 6 号线往返穿梭跨江（正弦平滑加减速）
+        this.trainGroup.position.z = 22 + Math.sin(time * 0.22) * 92;
+
+        // 塔尖航标灯频闪
+        if (this.beaconMesh) {
+          const pulse = Math.sin(time * 3.8) > 0.25 ? 1 : 0.15;
+          this.beaconMesh.scale.setScalar(0.8 + pulse * 0.5);
+        }
+
+        // 上层桥面来往车灯
+        const d = this._dummy;
+        const y = SCENE_CONFIG.bridge.upperDeckY + 0.72;
+        for (let i = 0; i < this.bridgeCars.length; i++) {
+          const c = this.bridgeCars[i];
+          c.z += c.speed * delta;
+          if (c.z > 136) c.z = -92;
+          if (c.z < -92) c.z = 136;
+
+          d.position.set(c.x, y, c.z + c.dir * 1.1);
+          d.updateMatrix();
+          this.carHeadInst.setMatrixAt(i, d.matrix);
+
+          d.position.set(c.x, y, c.z - c.dir * 1.1);
+          d.updateMatrix();
+          this.carTailInst.setMatrixAt(i, d.matrix);
+        }
+        this.carHeadInst.instanceMatrix.needsUpdate = true;
+        this.carTailInst.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    /* ========================================================================
+       6. 独立组件五：嘉陵江夜色水波与实时城市倒影着色器
+       ======================================================================== */
+    class JialingRiverComponent {
+      constructor(scene) {
+        this.group = new THREE.Group();
+        this.group.name = 'JialingRiver';
+        this.material = this._createWaterShaderMaterial();
+
+        const geo = new THREE.PlaneGeometry(
+          SCENE_CONFIG.river.width,
+          SCENE_CONFIG.river.depth,
+          96,
+          44
+        );
+        geo.rotateX(-Math.PI / 2);
+
+        const waterMesh = new THREE.Mesh(geo, this.material);
+        waterMesh.position.set(0, SCENE_CONFIG.river.y, SCENE_CONFIG.river.centerZ);
+        this.group.add(waterMesh);
+        scene.add(this.group);
+      }
+
+      _createWaterShaderMaterial() {
+        return new THREE.ShaderMaterial({
+          fog: false,
+          uniforms: {
+            uTime: { value: 0 },
+            uFogColor: { value: new THREE.Color(SCENE_CONFIG.fogColor) },
+            uFogDensity: { value: SCENE_CONFIG.fogLevels[1].density },
+            uBridgeX: { value: SCENE_CONFIG.bridge.x },
+            uBridgePylonZ: { value: SCENE_CONFIG.bridge.pylonZ },
+            uHongyaX: { value: SCENE_CONFIG.hongyadong.position.x },
+            uHongyaZ: { value: SCENE_CONFIG.hongyadong.position.z },
+            uBoatPositions: {
+              value: [
+                new THREE.Vector3(0, 0, 20),
+                new THREE.Vector3(0, 0, 40),
+                new THREE.Vector3(0, 0, 60),
+                new THREE.Vector3(0, 0, 80)
+              ]
+            }
+          },
+          vertexShader: `
+            uniform float uTime;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 pos = position;
+              vec4 world = modelMatrix * vec4(pos, 1.0);
+              float wave = sin(world.x * 0.16 + uTime * 1.4) * 0.11
+                         + cos(world.z * 0.25 - uTime * 1.1) * 0.08;
+              world.y += wave;
+              vWorldPos = world.xyz;
+              gl_Position = projectionMatrix * viewMatrix * world;
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform vec3 uFogColor;
+            uniform float uFogDensity;
+            uniform float uBridgeX;
+            uniform float uBridgePylonZ;
+            uniform float uHongyaX;
+            uniform float uHongyaZ;
+            uniform vec3 uBoatPositions[4];
+            varying vec3 vWorldPos;
+
+            float hash(vec2 p) {
+              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
+
+            void main() {
+              vec3 viewDir = normalize(cameraPosition - vWorldPos);
+
+              // 多层江水微波法线（下游 +X 方向流淌）
+              float n1 = sin(vWorldPos.x * 0.55 - uTime * 2.1 + vWorldPos.z * 1.8) * 0.5
+                       + cos(vWorldPos.z * 2.7 + uTime * 1.6) * 0.5;
+              float n2 = sin(vWorldPos.x * 1.35 - uTime * 2.9 - vWorldPos.z * 3.1) * 0.5
+                       + cos(vWorldPos.z * 4.5 - uTime * 2.4) * 0.5;
+              vec3 normal = normalize(vec3(n1 * 0.06 + n2 * 0.04, 1.0, n1 * 0.11 + n2 * 0.07));
+
+              // 深沉幽蓝的夜色江水底色 + 菲涅尔天光反射
+              float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.4);
+              vec3 deepWater = vec3(0.012, 0.026, 0.058);
+              vec3 skyReflect = vec3(0.055, 0.095, 0.185);
+              vec3 color = mix(deepWater, skyReflect, fresnel * 0.85);
+
+              // 横向破碎水波高光调制
+              float shimmer = 0.55 + 0.45 * sin(vWorldPos.z * 3.4 + n1 * 4.5 + uTime * 2.3);
+              float fineRipple = 0.6 + 0.4 * cos(vWorldPos.z * 7.2 + n2 * 5.0 - uTime * 3.1);
+              float waveMod = shimmer * fineRipple;
+
+              // 1. 洪崖洞暖金与灯笼红倒影光柱
+              float dxHong = (vWorldPos.x - uHongyaX) / 42.0;
+              float zDistFromShore = max(0.0, vWorldPos.z - (uHongyaZ + 18.0));
+              float hongMask = exp(-dxHong * dxHong * 1.5) * exp(-zDistFromShore * 0.017);
+              // 将洪崖洞横向细分为西、中、东三组光带
+              float wingRipple = 0.68 + 0.32 * cos((vWorldPos.x - uHongyaX) * 0.25);
+              vec3 amberGlow = vec3(1.55, 0.72, 0.14) * hongMask * wingRipple * waveMod;
+              vec3 crimsonGlow = vec3(1.3, 0.24, 0.07) * hongMask * (0.5 + 0.5 * sin(vWorldPos.x * 0.8 + n1 * 3.0)) * fineRipple;
+              color += amberGlow + crimsonGlow * 0.65;
+
+              // 2. 滨江路路灯与城市沿江连绵倒影
+              float shoreBand = exp(-max(0.0, vWorldPos.z + 12.0) * 0.06);
+              float lampCols = pow(0.5 + 0.5 * cos(vWorldPos.x * 0.45), 6.0);
+              color += vec3(1.1, 0.62, 0.22) * shoreBand * lampCols * waveMod * 0.7;
+
+              // 3. 千厮门大桥斜拉索与梭形主塔倒影
+              float dxBridge = abs(vWorldPos.x - uBridgeX);
+              float bridgeLine = exp(-dxBridge * 0.24) * waveMod;
+              color += vec3(1.35, 0.56, 0.14) * bridgeLine * 0.95;
+
+              float distPylon = length(vec2((vWorldPos.x - uBridgeX) * 0.75, (vWorldPos.z - uBridgePylonZ) * 0.45));
+              color += vec3(1.5, 0.78, 0.22) * exp(-distPylon * 0.12) * waveMod * 0.95;
+
+              // 4. 北岸江北嘴与大剧院冷青蓝倒影
+              float northShore = max(0.0, 126.0 - vWorldPos.z);
+              float northMask = exp(-northShore * 0.028) * step(-20.0, vWorldPos.z);
+              float northStreak = pow(0.5 + 0.5 * sin(vWorldPos.x * 0.28 + 1.2), 4.0);
+              color += vec3(0.28, 0.68, 1.2) * northMask * northStreak * waveMod * 0.55;
+
+              // 5. 动态游船实时倒影
+              for (int i = 0; i < 4; i++) {
+                vec2 dBoat = (vWorldPos.xz - uBoatPositions[i].xz);
+                dBoat.x *= 0.14;
+                dBoat.y *= 0.26;
+                float bGlow = exp(-dot(dBoat, dBoat) * 0.55) * waveMod;
+                color += vec3(1.45, 0.92, 0.34) * bGlow * 0.95;
+              }
+
+              // 6. 与场景匹配的指数雾效
+              float camDist = length(vWorldPos - cameraPosition);
+              float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
+              color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+              gl_FragColor = vec4(color, 1.0);
+            }
+          `
+        });
+      }
+
+      setFogDensity(density) {
+        this.material.uniforms.uFogDensity.value = density;
+      }
+
+      update(time, boatPositions) {
+        this.material.uniforms.uTime.value = time;
+        for (let i = 0; i < 4 && i < boatPositions.length; i++) {
+          this.material.uniforms.uBoatPositions.value[i].copy(boatPositions[i]);
+        }
+      }
+    }
+
+    /* ========================================================================
+       7. 独立组件六：两江夜游船队（多层灯火舱室、航行尾迹与平滑航线）
+       ======================================================================== */
+    class CruiseFleetComponent {
+      constructor(scene, textures) {
+        this.group = new THREE.Group();
+        this.group.name = 'CruiseFleet';
+        this.textures = textures;
+        this.ships = [];
+        this.shipWorldPositions = [];
+
+        this._buildFleet();
+        scene.add(this.group);
+      }
+
+      _createCruiseShip(accentColorHex) {
+        const ship = new THREE.Group();
+
+        const hullMat = new THREE.MeshStandardMaterial({ color: 0x0e1829, roughness: 0.45, metalness: 0.4 });
+        const trimMat = new THREE.MeshBasicMaterial({ color: accentColorHex });
+        const cabinMat = new THREE.MeshBasicMaterial({ color: 0xffda84 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x162236, roughness: 0.5 });
+
+        // 船体主壳与流线船首
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(15.5, 1.5, 4.0), hullMat);
+        hull.position.y = 0.7;
+        ship.add(hull);
+
+        const bow = new THREE.Mesh(new THREE.ConeGeometry(2.0, 4.4, 4), hullMat);
+        bow.rotation.z = -Math.PI / 2;
+        bow.rotation.x = Math.PI / 4;
+        bow.scale.set(0.65, 1, 1.4);
+        bow.position.set(9.8, 0.75, 0);
+        ship.add(bow);
+
+        // 水线霓虹灯带
+        const waterLine = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.18, 4.12), trimMat);
+        waterLine.position.y = 1.25;
+        ship.add(waterLine);
+
+        // 一层、二层明亮观光客舱
+        const deck1 = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.6, 3.4), cabinMat);
+        deck1.position.set(-0.6, 2.2, 0);
+        ship.add(deck1);
+
+        const deck1Roof = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.25, 3.8), roofMat);
+        deck1Roof.position.set(-0.6, 3.1, 0);
+        ship.add(deck1Roof);
+
+        const deck2 = new THREE.Mesh(new THREE.BoxGeometry(9.4, 1.45, 2.9), cabinMat);
+        deck2.position.set(-1.0, 3.9, 0);
+        ship.add(deck2);
+
+        const deck2Roof = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.25, 3.3), trimMat);
+        deck2Roof.position.set(-1.0, 4.72, 0);
+        ship.add(deck2Roof);
+
+        // 三层驾驶台与露天灯光弧顶
+        const wheelHouse = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 2.1), hullMat);
+        wheelHouse.position.set(1.5, 5.3, 0);
+        ship.add(wheelHouse);
+
+        const topArch = new THREE.Mesh(
+          new THREE.TorusGeometry(1.6, 0.12, 6, 16, Math.PI),
+          trimMat
+        );
+        topArch.rotation.y = Math.PI / 2;
+        topArch.position.set(-2.5, 4.8, 0);
+        ship.add(topArch);
+
+        // 船尾白色/金色人字形水花尾迹
+        const wakeMat = new THREE.MeshBasicMaterial({
+          color: 0xaad4ff,
+          transparent: true,
+          opacity: 0.34,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const wakeLeft = new THREE.Mesh(new THREE.PlaneGeometry(14, 0.9), wakeMat);
+        wakeLeft.rotation.x = -Math.PI / 2;
+        wakeLeft.rotation.z = 0.19;
+        wakeLeft.position.set(-14.2, 0.12, 1.6);
+
+        const wakeRight = new THREE.Mesh(new THREE.PlaneGeometry(14, 0.9), wakeMat);
+        wakeRight.rotation.x = -Math.PI / 2;
+        wakeRight.rotation.z = -0.19;
+        wakeRight.position.set(-14.2, 0.12, -1.6);
+        ship.add(wakeLeft, wakeRight);
+
+        return ship;
+      }
+
+      _buildFleet() {
+        const configs = [
+          { rx: 145, rz: 14, cx: 0, cz: 26, speed: 0.085, phase: 0.4, color: 0xffb347, scale: 1.06 },
+          { rx: 155, rz: 16, cx: 10, cz: 48, speed: -0.072, phase: 2.3, color: 0x52d6ff, scale: 0.96 },
+          { rx: 138, rz: 12, cx: -12, cz: 68, speed: 0.065, phase: 4.1, color: 0xff7b42, scale: 1.0 },
+          { rx: 150, rz: 14, cx: 5, cz: 86, speed: -0.078, phase: 5.5, color: 0xffd266, scale: 0.9 }
+        ];
+
+        for (const cfg of configs) {
+          const mesh = this._createCruiseShip(cfg.color);
+          mesh.scale.setScalar(cfg.scale);
+          this.group.add(mesh);
+          this.ships.push({ mesh, cfg });
+          this.shipWorldPositions.push(new THREE.Vector3());
+        }
+        this.update(0);
+      }
+
+      update(time) {
+        for (let i = 0; i < this.ships.length; i++) {
+          const { mesh, cfg } = this.ships[i];
+          const angle = cfg.phase + time * cfg.speed;
+          const x = cfg.cx + Math.cos(angle) * cfg.rx;
+          const z = cfg.cz + Math.sin(angle) * cfg.rz;
+
+          // 沿椭圆轨迹切线计算航向
+          const dx = -Math.sin(angle) * cfg.rx * cfg.speed;
+          const dz = Math.cos(angle) * cfg.rz * cfg.speed;
+          const heading = Math.atan2(-dz, dx);
+
+          mesh.position.set(x, Math.sin(time * 1.5 + cfg.phase) * 0.12, z);
+          mesh.rotation.set(
+            Math.sin(time * 1.8 + cfg.phase) * 0.02,
+            heading,
+            Math.cos(time * 1.2 + cfg.phase) * 0.015
+          );
+          this.shipWorldPositions[i].set(x, 0, z);
+        }
+      }
+    }
+
+    /* ========================================================================
+       8. 独立组件七：渝中半岛与江北嘴城市高楼天际线（参照实景建筑群与顶部环形 LED 灯带）
+       ======================================================================== */
+    class CitySkylineComponent {
+      constructor(scene, textures) {
+        this.group = new THREE.Group();
+        this.group.name = 'CitySkyline';
+        this.textures = textures;
+        this.beacons = [];
+        this._buildReferenceSkylineHeroes();
+        this._buildSkyscrapers();
+        this._buildLandmarks();
+        scene.add(this.group);
+      }
+
+      _addWrapAroundLED(parent, w, d, topY, colorHex, {
+        bands = 2,
+        gap = 2.0,
+        barThickness = 0.65,
+        stepped = false,
+        hasFins = false
+      } = {}) {
+        const ledMat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const pad = 0.32;
+
+        const addRing = (rw, rd, ry, thick) => {
+          const front = new THREE.Mesh(new THREE.BoxGeometry(rw + pad * 2, thick, 0.35), ledMat);
+          front.position.set(0, ry, rd * 0.5 + pad * 0.5);
+          const back = front.clone();
+          back.position.z = -rd * 0.5 - pad * 0.5;
+
+          const left = new THREE.Mesh(new THREE.BoxGeometry(0.35, thick, rd + pad * 2), ledMat);
+          left.position.set(-rw * 0.5 - pad * 0.5, ry, 0);
+          const right = left.clone();
+          right.position.x = rw * 0.5 + pad * 0.5;
+
+          parent.add(front, back, left, right);
+        };
+
+        for (let b = 0; b < bands; b++) {
+          addRing(w, d, topY - 0.5 - b * gap, barThickness);
+        }
+
+        if (stepped) {
+          const crownH = 4.2;
+          const crownW = w * 0.78;
+          const crownD = d * 0.78;
+          const crownBody = new THREE.Mesh(
+            new THREE.BoxGeometry(crownW, crownH, crownD),
+            new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.45 })
+          );
+          crownBody.position.set(0, topY + crownH * 0.5, 0);
+          parent.add(crownBody);
+          addRing(crownW, crownD, topY + crownH - 0.4, barThickness * 1.1);
+        }
+
+        if (hasFins) {
+          const finGeo = new THREE.BoxGeometry(0.45, 7.5, 0.45);
+          const corners = [
+            [-w * 0.48, -d * 0.48],
+            [w * 0.48, -d * 0.48],
+            [-w * 0.48, d * 0.48],
+            [w * 0.48, d * 0.48],
+            [0, d * 0.5],
+            [-w * 0.24, d * 0.5],
+            [w * 0.24, d * 0.5]
+          ];
+          for (const [fx, fz] of corners) {
+            const fin = new THREE.Mesh(finGeo, ledMat);
+            fin.position.set(fx, topY - 3.6, fz);
+            parent.add(fin);
+          }
+        }
+      }
+
+      _buildReferenceSkylineHeroes() {
+        const baseY = 36;
+        const makeTower = ({ x, z, w, h, d, tex, emissive = 0xffb85c, emissiveIntensity = 1.0 }) => {
+          const g = new THREE.Group();
+          g.position.set(x, baseY, z);
+          const mat = new THREE.MeshStandardMaterial({
+            map: tex,
+            emissiveMap: tex,
+            emissive: new THREE.Color(emissive),
+            emissiveIntensity,
+            roughness: 0.45,
+            metalness: 0.32
+          });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          body.position.y = h * 0.5;
+          g.add(body);
+          this.group.add(g);
+          return g;
+        };
+
+        // 1. 最左侧横向肌理高楼（顶部暖金双环 LED）
+        const farLeft = makeTower({
+          x: -86, z: -76, w: 16, h: 76, d: 15,
+          tex: this.textures.facadeDenseWarm, emissive: 0xffaa50, emissiveIntensity: 0.85
+        });
+        this._addWrapAroundLED(farLeft, 16, 15, 76, 0xffd078, { bands: 2, gap: 2.2 });
+
+        // 2. 左侧双子塔楼（参考图左上方两栋密窗暖棕大楼，顶部双层阶梯暖金环形 LED）
+        const twinA = makeTower({
+          x: -54, z: -88, w: 15, h: 78, d: 15,
+          tex: this.textures.facadeDenseWarm, emissive: 0xffb45c, emissiveIntensity: 1.05
+        });
+        this._addWrapAroundLED(twinA, 15, 15, 78, 0xffd67c, { bands: 2, gap: 1.9, stepped: true });
+
+        const twinB = makeTower({
+          x: -38, z: -90, w: 14, h: 74, d: 14,
+          tex: this.textures.facadeDenseWarm, emissive: 0xffb45c, emissiveIntensity: 1.0
+        });
+        this._addWrapAroundLED(twinB, 14, 14, 74, 0xffd67c, { bands: 2, gap: 1.9, stepped: true });
+
+        // 3. 左中低层商业楼（屋顶蓝青发光标识牌 + 环形边灯）
+        const leftMid = makeTower({
+          x: -24, z: -72, w: 15, h: 32, d: 13,
+          tex: this.textures.facadeCool, emissive: 0x72c8ff, emissiveIntensity: 0.8
+        });
+        this._addWrapAroundLED(leftMid, 15, 13, 32, 0x62d6ff, { bands: 1 });
+        const leftSign = new THREE.Mesh(
+          new THREE.BoxGeometry(8.5, 2.2, 0.5),
+          new THREE.MeshBasicMaterial({ map: this.textures.signs.skyLogo })
+        );
+        leftSign.position.set(0, 33.8, 6.4);
+        leftMid.add(leftSign);
+
+        // 4. 中部附楼（带蓝色楼顶招牌）与中部深色玻璃主楼（顶部标志性鲜红环形 LED）
+        const centerWing = makeTower({
+          x: -14, z: -82, w: 13, h: 48, d: 13,
+          tex: this.textures.facadeDarkGlass, emissive: 0x7bc2ff, emissiveIntensity: 0.9
+        });
+        this._addWrapAroundLED(centerWing, 13, 13, 48, 0x4ca8ff, { bands: 1 });
+        const blueCap = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 2.4, 0.6),
+          new THREE.MeshBasicMaterial({ color: 0x2d8cff })
+        );
+        blueCap.position.set(0, 49.4, 6.2);
+        centerWing.add(blueCap);
+
+        const redCrownTower = makeTower({
+          x: -3, z: -92, w: 18, h: 66, d: 16,
+          tex: this.textures.facadeDarkGlass, emissive: 0x9cd8ff, emissiveIntensity: 0.95
+        });
+        this._addWrapAroundLED(redCrownTower, 18, 16, 66, 0xff2618, {
+          bands: 2, gap: 2.1, barThickness: 1.05
+        });
+        // 参考图红顶楼中下段暖金拱形光幕
+        const archGlow = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.5, 5.5, 0.4, 16, 1, false, 0, Math.PI),
+          new THREE.MeshBasicMaterial({ color: 0xffc668 })
+        );
+        archGlow.rotation.z = Math.PI / 2;
+        archGlow.rotation.y = Math.PI / 2;
+        archGlow.position.set(0, 22, 8.1);
+        redCrownTower.add(archGlow);
+
+        // 5. 中右方深蓝玻璃幕墙超高层（顶部多层冷白青环形 LED 灯冠）
+        const blueGlassGiant = makeTower({
+          x: 15, z: -98, w: 23, h: 102, d: 20,
+          tex: this.textures.facadeDarkGlass, emissive: 0x8ad8ff, emissiveIntensity: 1.05
+        });
+        this._addWrapAroundLED(blueGlassGiant, 23, 20, 102, 0xc4efff, {
+          bands: 3, gap: 2.4, barThickness: 0.78, stepped: true
+        });
+        // 竖向冷白角部边线
+        [-11.3, 11.3].forEach((ex) => {
+          const edge = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 98, 0.32),
+            new THREE.MeshBasicMaterial({ color: 0x9cdfff })
+          );
+          edge.position.set(ex, 49, 10.1);
+          blueGlassGiant.add(edge);
+        });
+
+        // 6. 右侧双座超高层阶梯塔楼（顶部璀璨金白环形灯冠 + 竖向交叉桁架灯带）
+        const rightStepA = makeTower({
+          x: 34, z: -92, w: 20, h: 90, d: 18,
+          tex: this.textures.facadeWarm, emissive: 0xffca78, emissiveIntensity: 0.95
+        });
+        this._addWrapAroundLED(rightStepA, 20, 18, 90, 0xffe7ad, {
+          bands: 3, gap: 2.3, barThickness: 0.9, stepped: true, hasFins: true
+        });
+        const diagStrip = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.2, 84),
+          new THREE.MeshBasicMaterial({ map: this.textures.facadeDiagBrace })
+        );
+        diagStrip.position.set(-6.5, 43, 9.15);
+        rightStepA.add(diagStrip);
+
+        const rightStepB = makeTower({
+          x: 50, z: -88, w: 17, h: 80, d: 16,
+          tex: this.textures.facadeDenseWarm, emissive: 0xffc674, emissiveIntensity: 0.95
+        });
+        this._addWrapAroundLED(rightStepB, 17, 16, 80, 0xffdf9a, {
+          bands: 2, gap: 2.0, barThickness: 0.85, stepped: true
+        });
+
+        // 7. 最右侧标志性浅米白拱窗大楼
+        const creamBuilding = makeTower({
+          x: 68, z: -74, w: 21, h: 48, d: 18,
+          tex: this.textures.facadeCreamArch, emissive: 0xd8c6b2, emissiveIntensity: 0.52
+        });
+        this._addWrapAroundLED(creamBuilding, 21, 18, 48, 0xffd79e, { bands: 1, barThickness: 0.55 });
+      }
+
+      _buildSkyscrapers() {
+        const rng = createSeededRandom(2025);
+        const variants = [
+          { tex: this.textures.facadeWarm, emissive: 0xffa840, list: [] },
+          { tex: this.textures.facadeCool, emissive: 0x62bfff, list: [] },
+          { tex: this.textures.facadeMixed, emissive: 0xffc66e, list: [] }
+        ];
+
+        // 渝中半岛外围及远排高楼群（避开中心近景 9 座特征大楼走廊，保证视角不被遮挡）
+        for (let i = 0; i < 98; i++) {
+          const x = -220 + rng() * 440;
+          const inHeroCorridor = x > -95 && x < 82;
+          const z = inHeroCorridor ? (-118 - rng() * 80) : (-64 - rng() * 126);
+          const distCenter = Math.abs(x) / 220;
+          const w = 9 + rng() * 14;
+          const d = 9 + rng() * 14;
+          const h = (40 + rng() * 88) * (1.14 - distCenter * 0.4);
+          const baseY = 36;
+          variants[i % 3].list.push({ x, y: baseY + h * 0.5, z, w, h, d, topY: baseY + h, isWarm: i % 3 !== 1 });
+        }
+
+        // 江北嘴北岸城市楼群（z: 140 .. 208）
+        for (let i = 0; i < 44; i++) {
+          const x = -205 + rng() * 410;
+          const z = 140 + rng() * 68;
+          const w = 10 + rng() * 15;
+          const d = 10 + rng() * 14;
+          const h = 38 + rng() * 80;
+          const baseY = 5.5;
+          variants[i % 3].list.push({ x, y: baseY + h * 0.5, z, w, h, d, topY: baseY + h, isWarm: i % 3 !== 1 });
+        }
+
+        const unitBox = new THREE.BoxGeometry(1, 1, 1);
+        const dummy = new THREE.Object3D();
+        const warmBars = [];
+        const coolBars = [];
+
+        for (const v of variants) {
+          const mat = new THREE.MeshStandardMaterial({
+            map: v.tex,
+            emissiveMap: v.tex,
+            emissive: new THREE.Color(v.emissive),
+            emissiveIntensity: 0.92,
+            roughness: 0.5,
+            metalness: 0.35
+          });
+          const inst = new THREE.InstancedMesh(unitBox, mat, v.list.length);
+          v.list.forEach((b, idx) => {
+            dummy.position.set(b.x, b.y, b.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(b.w, b.h, b.d);
+            dummy.updateMatrix();
+            inst.setMatrixAt(idx, dummy.matrix);
+
+            // 大约 88% 的背景高楼配备顶部四面环形包边 LED 灯带
+            if (rng() > 0.12) {
+              const target = b.isWarm ? warmBars : coolBars;
+              const bands = b.h > 78 ? 2 : 1;
+              for (let band = 0; band < bands; band++) {
+                const ry = b.topY - 0.65 - band * 2.1;
+                const thick = 0.65;
+                // 前后两条
+                target.push({ x: b.x, y: ry, z: b.z + b.d * 0.5 + 0.18, sx: b.w + 0.5, sy: thick, sz: 0.35 });
+                target.push({ x: b.x, y: ry, z: b.z - b.d * 0.5 - 0.18, sx: b.w + 0.5, sy: thick, sz: 0.35 });
+                // 左右两条
+                target.push({ x: b.x - b.w * 0.5 - 0.18, y: ry, z: b.z, sx: 0.35, sy: thick, sz: b.d + 0.5 });
+                target.push({ x: b.x + b.w * 0.5 + 0.18, y: ry, z: b.z, sx: 0.35, sy: thick, sz: b.d + 0.5 });
+              }
+            }
+          });
+          inst.instanceMatrix.needsUpdate = true;
+          this.group.add(inst);
+        }
+
+        const buildLedBatch = (bars, colorHex) => {
+          if (bars.length === 0) return;
+          const ledInst = new THREE.InstancedMesh(
+            unitBox,
+            new THREE.MeshBasicMaterial({ color: colorHex }),
+            bars.length
+          );
+          bars.forEach((r, idx) => {
+            dummy.position.set(r.x, r.y, r.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(r.sx, r.sy, r.sz);
+            dummy.updateMatrix();
+            ledInst.setMatrixAt(idx, dummy.matrix);
+          });
+          ledInst.instanceMatrix.needsUpdate = true;
+          this.group.add(ledInst);
+        };
+
+        buildLedBatch(warmBars, 0xffd274);
+        buildLedBatch(coolBars, 0x8ee2ff);
+      }
+
+      _buildLandmarks() {
+        // 1. 远景东侧朝天门来福士风帆剪影
+        const sailGroup = new THREE.Group();
+        sailGroup.position.set(148, 36, -112);
+        const sailMat = new THREE.MeshStandardMaterial({
+          map: this.textures.facadeCool,
+          emissiveMap: this.textures.facadeCool,
+          emissive: 0x7fd6ff,
+          emissiveIntensity: 1.0
+        });
+        for (let i = 0; i < 4; i++) {
+          const sail = new THREE.Mesh(new THREE.BoxGeometry(8, 92 + (i % 2) * 14, 11), sailMat);
+          sail.position.set((i - 1.5) * 12, 48, 0);
+          sail.rotation.z = -0.05;
+          sailGroup.add(sail);
+        }
+        const skyTube = new THREE.Mesh(
+          new THREE.BoxGeometry(48, 4.8, 9),
+          new THREE.MeshBasicMaterial({ color: 0x9ce2ff })
+        );
+        skyTube.position.set(-1.5, 92, 0);
+        sailGroup.add(skyTube);
+        this.group.add(sailGroup);
+
+        // 2. 最高塔顶航空警示红灯
+        const beacon1 = new THREE.Mesh(
+          new THREE.SphereGeometry(0.85, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff2b1a })
+        );
+        beacon1.position.set(15, 144.5, -98);
+        this.beacons.push(beacon1);
+        this.group.add(beacon1);
+
+        // 3. 北岸江北嘴重庆大剧院晶格轮廓
+        const theatre = new THREE.Group();
+        theatre.position.set(-22, 6, 146);
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: 0x1e5c8f,
+          emissive: 0x2a88d8,
+          emissiveIntensity: 1.1,
+          roughness: 0.25,
+          metalness: 0.6
+        });
+        const prism1 = new THREE.Mesh(new THREE.BoxGeometry(24, 15, 16), glassMat);
+        prism1.position.set(0, 8, 0);
+        prism1.rotation.z = 0.08;
+        const prism2 = new THREE.Mesh(new THREE.BoxGeometry(16, 20, 14), glassMat);
+        prism2.position.set(11, 10, 4);
+        prism2.rotation.z = -0.1;
+        theatre.add(prism1, prism2);
+        this.group.add(theatre);
+      }
+
+      update(time) {
+        const blink = Math.sin(time * 3.1) > 0.2 ? 1.15 : 0.2;
+        for (const b of this.beacons) {
+          b.scale.setScalar(blink);
+        }
+      }
+    }
+
+    /* ========================================================================
+       9. 主应用控制器：渲染器、后期辉光、视角预设与分级加载进度条
+       ======================================================================== */
+    class ChongqingNightApp {
+      constructor() {
+        this.container = document.getElementById('canvas-container');
+        this.progressBar = document.getElementById('progress-bar');
+        this.loaderStatus = document.getElementById('loader-status');
+        this.loadingScreen = document.getElementById('loading-screen');
+        this.perfLabel = document.getElementById('hud-perf');
+
+        this.scene = new THREE.Scene();
+        this.fogIndex = 1;
+        this.scene.fog = new THREE.FogExp2(SCENE_CONFIG.fogColor, SCENE_CONFIG.fogLevels[1].density);
+        this.scene.background = new THREE.Color(SCENE_CONFIG.fogColor);
+
+        this.camera = new THREE.PerspectiveCamera(
+          52,
+          window.innerWidth / window.innerHeight,
+          0.5,
+          650
+        );
+        this.camera.position.set(32, 23, 68);
+
+        this.renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = SCENE_CONFIG.toneMappingExposure;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.container.appendChild(this.renderer.domElement);
+
+        this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.target.set(-5, 27, -34);
+        this.controls.minDistance = 24;
+        this.controls.maxDistance = 225;
+        this.controls.maxPolarAngle = Math.PI * 0.488; // 防止视角穿入江底
+        this.controls.minPolarAngle = 0.14;
+        this.controls.autoRotate = false;
+        this.controls.autoRotateSpeed = 0.42;
+
+        this.bloomEnabled = true;
+        this.composer = null;
+        this.bloomPass = null;
+        this.components = {};
+
+        this.cameraTween = null;
+        this.clock = new THREE.Clock();
+        this.fpsFrames = 0;
+        this.fpsAccum = 0;
+
+        this.presets = {
+          photo: {
+            pos: new THREE.Vector3(32, 23, 68),
+            target: new THREE.Vector3(-5, 27, -34)
+          },
+          panorama: {
+            pos: new THREE.Vector3(26, 26, 102),
+            target: new THREE.Vector3(-14, 20, -16)
+          },
+          hongya: {
+            pos: new THREE.Vector3(6, 11, 16),
+            target: new THREE.Vector3(-4, 23, -28)
+          },
+          bridge: {
+            pos: new THREE.Vector3(-24, 30, 88),
+            target: new THREE.Vector3(-64, 46, 22)
+          },
+          river: {
+            pos: new THREE.Vector3(8, 6.2, 68),
+            target: new THREE.Vector3(-10, 17, -14)
+          },
+          aerial: {
+            pos: new THREE.Vector3(42, 86, 126),
+            target: new THREE.Vector3(-12, 18, -12)
+          }
+        };
+
+        this._setupPostProcessing();
+        this._bindEvents();
+      }
+
+      _setupPostProcessing() {
+        try {
+          this.composer = new EffectComposer(this.renderer);
+          const renderPass = new RenderPass(this.scene, this.camera);
+          this.bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            SCENE_CONFIG.bloom.strength,
+            SCENE_CONFIG.bloom.radius,
+            SCENE_CONFIG.bloom.threshold
+          );
+          const outputPass = new OutputPass();
+          this.composer.addPass(renderPass);
+          this.composer.addPass(this.bloomPass);
+          this.composer.addPass(outputPass);
+        } catch (err) {
+          console.warn('Bloom 后期初始化回退至标准渲染:', err);
+          this.bloomEnabled = false;
+          this.composer = null;
+        }
+      }
+
+      async _setProgress(percent, text) {
+        this.progressBar.style.width = `${percent}%`;
+        this.loaderStatus.textContent = `${text} (${percent}%)`;
+        await nextFrame();
+      }
+
+      async init() {
+        await this._setProgress(12, '正在生成巴渝窗格、霓虹招牌与摩天大楼贴图');
+        const texGen = new ProceduralTextures();
+        const textures = texGen.buildAll();
+
+        await this._setProgress(26, '正在营造夜空弯月、山城雾气与灯光氛围');
+        this.components.sky = new SkyAndAtmosphereComponent(this.scene, textures);
+
+        await this._setProgress(42, '正在雕刻渝中半岛崖壁与嘉陵江滨江路');
+        this.components.cliff = new CliffAndRoadwayComponent(this.scene, textures);
+
+        await this._setProgress(62, '正在搭建洪崖洞十层吊脚楼、飞檐与红灯笼');
+        this.components.hongya = new HongyaCaveComponent(this.scene, textures);
+
+        await this._setProgress(78, '正在架设千厮门大桥与六号线过江轻轨');
+        this.components.bridge = new QiansimenBridgeComponent(this.scene);
+
+        await this._setProgress(90, '正在绘制嘉陵江倒影水波与两江夜游船队');
+        this.components.river = new JialingRiverComponent(this.scene);
+        this.components.cruises = new CruiseFleetComponent(this.scene, textures);
+
+        await this._setProgress(98, '正在点亮渝中与江北嘴城市天际线');
+        this.components.skyline = new CitySkylineComponent(this.scene, textures);
+
+        // 预编译着色器，减少进入画面后的首帧卡顿
+        this.renderer.compile(this.scene, this.camera);
+        await this._setProgress(100, '山城夜色已就绪，欢迎漫游');
+
+        setTimeout(() => {
+          this.loadingScreen.classList.add('hidden');
+        }, 320);
+
+        this._animate();
+      }
+
+      _flyToPreset(name) {
+        const preset = this.presets[name];
+        if (!preset) return;
+        this.cameraTween = {
+          startPos: this.camera.position.clone(),
+          endPos: preset.pos.clone(),
+          startTarget: this.controls.target.clone(),
+          endTarget: preset.target.clone(),
+          progress: 0,
+          duration: 1.25
+        };
+      }
+
+      _bindEvents() {
+        window.addEventListener('resize', () => {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h);
+          if (this.composer) {
+            this.composer.setSize(w, h);
+          }
+          if (this.bloomPass) {
+            this.bloomPass.setSize(w, h);
+          }
+        });
+
+        // 相机预设按钮
+        const presetBtns = document.querySelectorAll('[data-preset]');
+        presetBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            presetBtns.forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            this._flyToPreset(btn.dataset.preset);
+          });
+        });
+
+        // 鼠标拖动时中断相机过场动画
+        this.controls.addEventListener('start', () => {
+          this.cameraTween = null;
+        });
+
+        // 自动环绕切换
+        const orbitBtn = document.getElementById('btn-orbit');
+        orbitBtn.addEventListener('click', () => {
+          this.controls.autoRotate = !this.controls.autoRotate;
+          orbitBtn.classList.toggle('active', this.controls.autoRotate);
+        });
+
+        // 夜景辉光切换（适合低配笔记本随时切换）
+        const bloomBtn = document.getElementById('btn-bloom');
+        bloomBtn.addEventListener('click', () => {
+          if (!this.composer) return;
+          this.bloomEnabled = !this.bloomEnabled;
+          bloomBtn.classList.toggle('active', this.bloomEnabled);
+        });
+
+        // 雾气浓度循环切换
+        const fogBtn = document.getElementById('btn-fog');
+        fogBtn.addEventListener('click', () => {
+          this.fogIndex = (this.fogIndex + 1) % SCENE_CONFIG.fogLevels.length;
+          const cfg = SCENE_CONFIG.fogLevels[this.fogIndex];
+          this.scene.fog.density = cfg.density;
+          this.components.river?.setFogDensity(cfg.density);
+          fogBtn.textContent = cfg.label;
+        });
+      }
+
+      _animate() {
+        requestAnimationFrame(() => this._animate());
+
+        const delta = Math.min(this.clock.getDelta(), 0.08);
+        const elapsed = this.clock.elapsedTime;
+
+        // 相机平滑过场插值
+        if (this.cameraTween) {
+          this.cameraTween.progress += delta / this.cameraTween.duration;
+          const t = Math.min(this.cameraTween.progress, 1);
+          const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          this.camera.position.lerpVectors(this.cameraTween.startPos, this.cameraTween.endPos, ease);
+          this.controls.target.lerpVectors(this.cameraTween.startTarget, this.cameraTween.endTarget, ease);
+          if (t >= 1) this.cameraTween = null;
+        }
+
+        this.controls.update();
+
+        // 更新各个独立组件动画
+        this.components.sky?.update(elapsed);
+        this.components.cliff?.update(elapsed, delta);
+        this.components.hongya?.update(elapsed);
+        this.components.bridge?.update(elapsed, delta);
+        this.components.cruises?.update(elapsed);
+        this.components.river?.update(elapsed, this.components.cruises?.shipWorldPositions || []);
+        this.components.skyline?.update(elapsed);
+
+        if (this.bloomEnabled && this.composer) {
+          this.composer.render();
+        } else {
+          this.renderer.render(this.scene, this.camera);
+        }
+
+        // 轻量 FPS 指示
+        this.fpsFrames++;
+        this.fpsAccum += delta;
+        if (this.fpsAccum >= 0.7) {
+          const fps = Math.round(this.fpsFrames / this.fpsAccum);
+          if (this.perfLabel) {
+            this.perfLabel.textContent = `实时帧率 ${fps} FPS · 独立组件架构`;
+          }
+          this.fpsFrames = 0;
+          this.fpsAccum = 0;
+        }
+      }
+    }
+
+    const app = new ChongqingNightApp();
+    app.init();
+  </script>
+</body>
+</html>

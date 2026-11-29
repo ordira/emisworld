@@ -1,0 +1,1728 @@
+(function (global) {
+  'use strict';
+
+  function injectStyles() {
+    if (document.getElementById('world-rpg-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'world-rpg-styles';
+    style.textContent = `
+      .wrpg-hud-bar {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        z-index: 42;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .wrpg-pill {
+        appearance: none;
+        border: 1px solid rgba(255, 244, 214, 0.34);
+        background: rgba(16, 30, 44, 0.8);
+        color: #fffaf0;
+        padding: 6px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        backdrop-filter: blur(8px);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .wrpg-pill:hover { background: rgba(34, 56, 78, 0.92); }
+      .wrpg-pill.merchant {
+        background: linear-gradient(135deg, #c94b32, #d9822b);
+        border-color: rgba(255, 232, 185, 0.55);
+      }
+      .wrpg-radar {
+        position: fixed;
+        left: 14px;
+        bottom: 14px;
+        z-index: 42;
+        min-width: 220px;
+        max-width: 305px;
+        padding: 10px 13px;
+        border-radius: 14px;
+        background: rgba(14, 26, 40, 0.84);
+        border: 1px solid rgba(255, 240, 200, 0.28);
+        color: #fffaf0;
+        font-size: 12px;
+        line-height: 1.55;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        pointer-events: auto;
+      }
+      .wrpg-boss-btn {
+        margin-top: 6px;
+        width: 100%;
+        appearance: none;
+        border: 1px solid rgba(255, 216, 108, 0.6);
+        border-radius: 9px;
+        padding: 5px 9px;
+        font-size: 11.5px;
+        font-weight: 800;
+        background: linear-gradient(135deg, #5d32a8, #8c4be0);
+        color: #fff8e6;
+        cursor: pointer;
+      }
+      .wrpg-boss-btn:hover { filter: brightness(1.1); }
+      .wrpg-boss-btn.locked {
+        background: rgba(90, 96, 112, 0.55);
+        border-color: rgba(255, 255, 255, 0.22);
+        color: #d7dce4;
+      }
+      .wrpg-toast {
+        position: fixed;
+        left: 50%;
+        top: 66px;
+        transform: translateX(-50%) translateY(-10px);
+        z-index: 95;
+        padding: 9px 16px;
+        border-radius: 12px;
+        background: rgba(18, 36, 48, 0.94);
+        border: 1px solid rgba(255, 224, 140, 0.55);
+        color: #fffaf0;
+        font-size: 13px;
+        font-weight: 700;
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.22s ease;
+        max-width: 90vw;
+        text-align: center;
+      }
+      .wrpg-toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .wrpg-modal-bg {
+        position: fixed;
+        inset: 0;
+        z-index: 120;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(10, 18, 28, 0.62);
+        backdrop-filter: blur(5px);
+      }
+      .wrpg-modal-bg.active { display: flex; }
+      .wrpg-modal-card {
+        width: min(520px, 95vw);
+        max-height: 88vh;
+        overflow-y: auto;
+        border-radius: 18px;
+        background: linear-gradient(160deg, #fffdf7, #f4ead2);
+        color: #2f2213;
+        border: 1.5px solid rgba(154, 118, 66, 0.42);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+        padding: 20px 22px;
+      }
+      .wrpg-stepper {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .wrpg-step-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        border: 1px solid rgba(154, 118, 66, 0.28);
+        background: #f5ebd4;
+        color: #786044;
+      }
+      .wrpg-step-pill.done {
+        background: #dff5e6;
+        border-color: rgba(45, 138, 86, 0.42);
+        color: #1e6e42;
+      }
+      .wrpg-step-pill.current {
+        background: linear-gradient(135deg, #f3a64b, #d46b27);
+        border-color: transparent;
+        color: #fffdf8;
+      }
+      .wrpg-opt-btn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        margin-top: 8px;
+        padding: 10px 12px;
+        border-radius: 11px;
+        border: 1px solid rgba(154, 118, 66, 0.32);
+        background: #fff9eb;
+        color: #362716;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .wrpg-opt-btn:hover:not(:disabled) { background: #f3e0b5; }
+      .wrpg-opt-btn:disabled { opacity: 0.58; cursor: default; }
+      .wrpg-opt-btn.wrong {
+        background: #fdecec;
+        border-color: rgba(186, 62, 50, 0.45);
+        color: #8c2e24;
+      }
+      .wrpg-opt-btn.correct {
+        background: #e2f6e9;
+        border-color: rgba(46, 140, 86, 0.5);
+        color: #1c633b;
+      }
+      .wrpg-action-btn {
+        appearance: none;
+        border: 1px solid rgba(154, 118, 66, 0.38);
+        background: #f5ebd4;
+        color: #362716;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .wrpg-action-btn.primary {
+        border: none;
+        background: linear-gradient(135deg, #2d8a56, #3ca86a);
+        color: #fffdf8;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function makeSpriteLabel(THREE, text, bgColor, borderColor, textColor) {
+    const c = document.createElement('canvas');
+    c.width = 340;
+    c.height = 68;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgColor || 'rgba(18, 34, 52, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(8, 8, 324, 52, 24);
+    ctx.fill();
+    ctx.strokeStyle = borderColor || 'rgba(255, 224, 140, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = textColor || '#fffaf0';
+    ctx.font = 'bold 21px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(text || '').slice(0, 18), 170, 35);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+    sp.scale.set(4.35, 0.9, 1);
+    return { sprite: sp, tex };
+  }
+
+  function formatRemaining(ms, isEn) {
+    const hrs = Math.max(1, Math.ceil(ms / 3600000));
+    const d = Math.floor(hrs / 24);
+    const h = hrs % 24;
+    if (d > 0) return isEn ? `${d}d ${h}h` : `${d}天${h}小时`;
+    return isEn ? `${hrs}h` : `${hrs}小时`;
+  }
+
+  function mount(opts) {
+    const THREE = opts && opts.THREE;
+    const scene = opts && opts.scene;
+    const camera = opts && opts.camera;
+    const renderer = opts && opts.renderer;
+    const mapId = opts && opts.mapId;
+    const RPG = global.GHIBLI_RPG || {};
+    const DATA = RPG.DATA || {};
+    const I18N = RPG.I18N;
+    const Store = RPG.PlayerStore;
+    const EQUIP = global.GHIBLI_EQUIP;
+    const cfg = RPG.WORLD_CONFIGS && RPG.WORLD_CONFIGS[mapId];
+
+    if (!THREE || !scene || !camera || !Store || !cfg) {
+      return null;
+    }
+
+    injectStyles();
+    if (Store && typeof Store.markWorldVisited === 'function') {
+      Store.markWorldVisited(mapId);
+    }
+    let currentLang = (opts.getLang && opts.getLang()) || (I18N && I18N.getLang()) || 'en';
+    const rootGroup = new THREE.Group();
+    rootGroup.name = 'WorldRpgEngine_' + mapId;
+    scene.add(rootGroup);
+
+    const getGroundY = typeof opts.getGroundY === 'function'
+      ? opts.getGroundY
+      : ((x, z) => 0);
+
+    function getPlayerPoint() {
+      if (typeof opts.getPlayerPos === 'function') {
+        const p = opts.getPlayerPos();
+        if (p) return p;
+      }
+      return camera.position;
+    }
+
+    const NAV = RPG.NAV;
+    const urlParams = new URLSearchParams(global.location ? global.location.search : '');
+    const fromParam = urlParams.get('from') || '';
+    const fromBattle = fromParam === 'battle';
+    const curPageFile = (NAV && NAV.getCurrentWorldFile && NAV.getCurrentWorldFile()) || cfg.pageFile;
+    if (fromParam === 'flee' || fromParam === 'defeat') {
+      NAV?.clearWorldPosition?.(curPageFile);
+    } else if (NAV && NAV.shouldSkipLoadingScreen && NAV.shouldSkipLoadingScreen(curPageFile)) {
+      const savedPos = NAV.consumeWorldPosition(curPageFile);
+      if (savedPos && Number.isFinite(savedPos.x) && Number.isFinite(savedPos.z)) {
+        camera.position.set(savedPos.x, savedPos.y, savedPos.z);
+      }
+    }
+    let battleGraceUntil = Date.now() + (fromBattle ? 5500 : 2500);
+    let isEnteringBattle = false;
+    let npcCooldownTimer = null;
+
+    function clearNpcTimer() {
+      if (npcCooldownTimer) {
+        clearInterval(npcCooldownTimer);
+        npcCooldownTimer = null;
+      }
+    }
+
+    const rayTargets = [];
+    const worldColliders = Array.isArray(opts.colliders) ? opts.colliders : [];
+    const dynamicCollidersOut = Array.isArray(opts.dynamicCollidersOut) ? opts.dynamicCollidersOut : null;
+    const PHYSICS = global.GHIBLI_RPG && global.GHIBLI_RPG.PHYSICS;
+
+    function resolveEntitySpot(x, z, radius = 0.85) {
+      const gy0 = getGroundY(x, z);
+      if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && worldColliders.length) {
+        const res = PHYSICS.resolveHorizontal(x, z, worldColliders, { radius, y: gy0, height: 2.0 });
+        return { x: res.x, y: getGroundY(res.x, res.z), z: res.z, moved: res.moved };
+      }
+      return { x, y: gy0, z, moved: false };
+    }
+
+    // 1) 3D Market Merchant Stall
+    const merCfg = cfg.merchant;
+    let merchantObj = null;
+    if (merCfg) {
+      const mGroup = new THREE.Group();
+      const merSpot = resolveEntitySpot(merCfg.x, merCfg.z, 1.6);
+      mGroup.position.set(merSpot.x, merSpot.y, merSpot.z);
+      if (dynamicCollidersOut) {
+        dynamicCollidersOut.push({
+          shape: 'circle',
+          x: merSpot.x,
+          z: merSpot.z,
+          radius: 1.35,
+          minY: merSpot.y - 0.5,
+          maxY: merSpot.y + 3.2
+        });
+      }
+
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 1.1, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.8 })
+      );
+      base.position.y = 0.55;
+      base.castShadow = true;
+      const awning = new THREE.Mesh(
+        new THREE.ConeGeometry(2.5, 1.1, 4),
+        new THREE.MeshStandardMaterial({ color: merCfg.roofColor || 0xc94b32, roughness: 0.6 })
+      );
+      awning.rotation.y = Math.PI / 4;
+      awning.position.y = 2.9;
+      const merBodyRoot = new THREE.Group();
+      mGroup.add(merBodyRoot);
+      let merchantVisualCtrl = null;
+      const BeastVis = global.GHIBLI_RPG && global.GHIBLI_RPG.BeastVisuals;
+      if (BeastVis && typeof BeastVis.buildNpcVisual === 'function') {
+        const builtMer = BeastVis.buildNpcVisual(THREE, { appearance: merCfg.appearance || 'peach_merchant', coatColor: merCfg.accentColor, hatColor: merCfg.roofColor });
+        merBodyRoot.add(builtMer.group);
+        merchantVisualCtrl = builtMer;
+      } else {
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.42, 1.25, 10),
+          new THREE.MeshStandardMaterial({ color: merCfg.accentColor || 0xffd166, roughness: 0.5 })
+        );
+        body.position.set(0, 1.35, -0.2);
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xffe0c4, roughness: 0.6 })
+        );
+        head.position.set(0, 2.15, -0.2);
+        merBodyRoot.add(body, head);
+      }
+      const hitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.2, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.y = 1.5;
+      hitMesh.userData.wrpgType = 'merchant';
+
+      const lbZh = makeSpriteLabel(THREE, `🏮 ${merCfg.name}`, 'rgba(130,42,24,0.88)', '#ffd875');
+      const lbEn = makeSpriteLabel(THREE, `🏮 ${merCfg.nameEn}`, 'rgba(130,42,24,0.88)', '#ffd875');
+      const labelSp = lbZh.sprite;
+      labelSp.position.y = 3.9;
+      mGroup.add(base, awning, hitMesh, labelSp);
+      rootGroup.add(mGroup);
+      rayTargets.push(hitMesh);
+      merchantObj = { group: mGroup, labelSp, texZh: lbZh.tex, texEn: lbEn.tex, visualCtrl: merchantVisualCtrl };
+    }
+
+    // 2) 3D Quest NPCs with cached 3-stage label textures
+    const npcInstances = [];
+    const npcLabelCache = new Map();
+    function getNpcBadgeTex(npc, statusKey, isEn) {
+      const cacheKey = `${npc.id}|${statusKey}|${isEn ? 'en' : 'zh'}`;
+      if (npcLabelCache.has(cacheKey)) return npcLabelCache.get(cacheKey);
+      const nm = isEn ? (npc.nameEn || npc.name) : npc.name;
+      let prefix = '💬';
+      let bg = 'rgba(20,44,62,0.88)';
+      let border = '#7ceeff';
+      if (statusKey === 'done') {
+        prefix = '✅';
+        bg = 'rgba(24,68,44,0.88)';
+        border = '#8cf5b8';
+      } else if (statusKey.startsWith('cd_')) {
+        prefix = `⏳ ${statusKey.slice(3)}`;
+        bg = 'rgba(74,52,22,0.9)';
+        border = '#ffd875';
+      } else if (statusKey.startsWith('st_')) {
+        prefix = `💬 ${statusKey.slice(3)}`;
+      }
+      const res = makeSpriteLabel(THREE, `${prefix} ${nm}`, bg, border);
+      npcLabelCache.set(cacheKey, res.tex);
+      return res.tex;
+    }
+
+    const GlbLoader = global.GHIBLI_RPG && global.GHIBLI_RPG.GlbModelLoader;
+    const BeastVisuals = global.GHIBLI_RPG && global.GHIBLI_RPG.BeastVisuals;
+
+    for (const npc of (cfg.npcs || [])) {
+      const g = new THREE.Group();
+      const npcSpot = resolveEntitySpot(npc.x, npc.z, 0.95);
+      if (npcSpot.moved) {
+        npc.x = Number(npcSpot.x.toFixed(2));
+        npc.z = Number(npcSpot.z.toFixed(2));
+      }
+      g.position.set(npcSpot.x, npcSpot.y, npcSpot.z);
+      if (dynamicCollidersOut) {
+        dynamicCollidersOut.push({
+          shape: 'circle',
+          x: npcSpot.x,
+          z: npcSpot.z,
+          radius: 0.52,
+          minY: npcSpot.y - 0.5,
+          maxY: npcSpot.y + 2.3
+        });
+      }
+
+      const visualRoot = new THREE.Group();
+      g.add(visualRoot);
+      let visualCtrl = null;
+      if (BeastVisuals && typeof BeastVisuals.buildNpcVisual === 'function') {
+        const built = BeastVisuals.buildNpcVisual(THREE, npc);
+        visualRoot.add(built.group);
+        visualCtrl = built;
+      } else {
+        const cloak = new THREE.Mesh(
+          new THREE.ConeGeometry(0.55, 1.5, 12),
+          new THREE.MeshStandardMaterial({ color: npc.coatColor || 0x4b9c6e, roughness: 0.65 })
+        );
+        cloak.position.y = 0.78;
+        cloak.castShadow = true;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xfee0c6, roughness: 0.55 })
+        );
+        head.position.y = 1.72;
+        const hat = new THREE.Mesh(
+          new THREE.ConeGeometry(0.42, 0.35, 10),
+          new THREE.MeshStandardMaterial({ color: npc.hatColor || 0xffe484, roughness: 0.5 })
+        );
+        hat.position.y = 2.08;
+        visualRoot.add(cloak, head, hat);
+      }
+
+      const hit = new THREE.Mesh(
+        new THREE.SphereGeometry(1.5, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = 1.25;
+      hit.userData.wrpgType = 'npc';
+      hit.userData.npcId = npc.id;
+
+      const initTex = getNpcBadgeTex(npc, 'init', currentLang === 'en');
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: initTex, transparent: true, depthTest: true }));
+      tag.scale.set(4.35, 0.9, 1);
+      tag.position.y = 2.92;
+      g.add(hit, tag);
+      rootGroup.add(g);
+      rayTargets.push(hit);
+
+      const npcRec = { def: npc, group: g, tag, visualRoot, visualCtrl, glbCtrl: null };
+      npcInstances.push(npcRec);
+
+      if (GlbLoader && typeof GlbLoader.tryLoadNpcGlb === 'function') {
+        GlbLoader.tryLoadNpcGlb(THREE, npc).then((glbInst) => {
+          if (!glbInst) return;
+          for (const ch of visualRoot.children.slice()) {
+            visualRoot.remove(ch);
+          }
+          visualRoot.add(glbInst.root);
+          npcRec.glbCtrl = glbInst;
+        }).catch(() => {});
+      }
+    }
+
+    // 3) 3D Collectible Herbs
+    const herbInstances = [];
+    const herbLastGathered = {};
+    for (const spot of (cfg.herbs || [])) {
+      const itemDef = (DATA.ITEMS && DATA.ITEMS[spot.itemId]) || { id: spot.itemId, name: spot.itemId, nameEn: spot.itemId, icon: '🌿' };
+      const g = new THREE.Group();
+      const hSpot = resolveEntitySpot(spot.x, spot.z, 0.75);
+      g.position.set(hSpot.x, hSpot.y, hSpot.z);
+      const glow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.65, 0.14, 16),
+        new THREE.MeshBasicMaterial({ color: 0x7effb2, transparent: true, opacity: 0.45 })
+      );
+      glow.position.y = 0.08;
+      const stem = new THREE.Mesh(
+        new THREE.ConeGeometry(0.28, 0.68, 7),
+        new THREE.MeshStandardMaterial({ color: 0x3ec478, emissive: 0x1e6b42, emissiveIntensity: 0.45 })
+      );
+      stem.position.y = 0.45;
+      const bloom = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.24, 0),
+        new THREE.MeshStandardMaterial({ color: cfg.accentColor || 0xffe484, emissive: cfg.accentColor || 0xffe484, emissiveIntensity: 0.65 })
+      );
+      bloom.position.y = 0.92;
+      const hit = new THREE.Mesh(
+        new THREE.SphereGeometry(1.15, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = 0.6;
+      hit.userData.wrpgType = 'herb';
+      hit.userData.herbId = spot.id;
+      g.add(glow, stem, bloom, hit);
+      rootGroup.add(g);
+      rayTargets.push(hit);
+      herbInstances.push({ spot, itemDef, group: g, bloom });
+    }
+
+    // 4) 3D Regional Normal Monsters & World Boss
+    const beastInstances = [];
+    function spawnBeastVisual(spawnCfg, isBoss) {
+      const def = (DATA.BEASTS && DATA.BEASTS[spawnCfg.beastId]) || { id: spawnCfg.beastId, name: spawnCfg.beastId, nameEn: spawnCfg.beastId, maxHp: 150, scale: 1.0, bodyColor: 0x8b4433, accentColor: 0xffd56b };
+      const g = new THREE.Group();
+      const visualRoot = new THREE.Group();
+      g.add(visualRoot);
+
+      let visualCtrl = null;
+      if (BeastVisuals && typeof BeastVisuals.buildBeastVisual === 'function') {
+        visualCtrl = BeastVisuals.buildBeastVisual(THREE, def, isBoss);
+        visualRoot.add(visualCtrl.group);
+      } else {
+        const matBody = new THREE.MeshStandardMaterial({
+          color: def.bodyColor || 0x7a4b38,
+          emissive: def.emissiveColor ? new THREE.Color(def.emissiveColor) : new THREE.Color(0x000000),
+          emissiveIntensity: def.emissiveColor ? 0.38 : 0.0,
+          roughness: 0.48
+        });
+        const body = new THREE.Mesh(new THREE.DodecahedronGeometry(isBoss ? 1.1 : 0.72, 0), matBody);
+        body.position.y = isBoss ? 1.65 : 0.9;
+        body.castShadow = true;
+        visualRoot.add(body);
+      }
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(isBoss ? 1.9 : 1.1, isBoss ? 2.2 : 1.35, 24),
+        new THREE.MeshBasicMaterial({ color: isBoss ? 0xb978ff : 0xff6247, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      const hit = new THREE.Mesh(
+        new THREE.SphereGeometry(isBoss ? 2.5 : 1.6, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = isBoss ? 1.7 : 1.05;
+      hit.userData.wrpgType = isBoss ? 'boss' : 'beast';
+      hit.userData.instanceId = spawnCfg.instanceId;
+
+      const lblZh = makeSpriteLabel(THREE, `${isBoss ? '👑 ' : '⚔️ '}${def.name}`, isBoss ? 'rgba(66,26,112,0.9)' : 'rgba(92,24,24,0.88)', isBoss ? '#ffd86b' : '#ff9c82');
+      const lblEn = makeSpriteLabel(THREE, `${isBoss ? '👑 ' : '⚔️ '}${def.nameEn}`, isBoss ? 'rgba(66,26,112,0.9)' : 'rgba(92,24,24,0.88)', isBoss ? '#ffd86b' : '#ff9c82');
+      const tag = lblZh.sprite;
+      tag.position.y = isBoss ? 4.35 : 2.75;
+      g.add(ring, hit, tag);
+      rootGroup.add(g);
+      rayTargets.push(hit);
+
+      const rec = {
+        spawn: spawnCfg,
+        def,
+        isBoss,
+        group: g,
+        visualRoot,
+        visualCtrl,
+        glbCtrl: null,
+        ring,
+        tag,
+        texZh: lblZh.tex,
+        texEn: lblEn.tex,
+        angle: Math.random() * Math.PI * 2
+      };
+
+      if (GlbLoader && typeof GlbLoader.tryLoadBeastGlb === 'function') {
+        GlbLoader.tryLoadBeastGlb(THREE, def).then((glbInst) => {
+          if (!glbInst) return;
+          for (const ch of visualRoot.children.slice()) {
+            visualRoot.remove(ch);
+          }
+          visualRoot.add(glbInst.root);
+          rec.glbCtrl = glbInst;
+        }).catch(() => {});
+      }
+
+      return rec;
+    }
+
+    for (const sp of (cfg.beasts || [])) {
+      beastInstances.push(spawnBeastVisual(sp, false));
+    }
+    const bossInstance = cfg.boss ? spawnBeastVisual(cfg.boss, true) : null;
+    if (bossInstance) {
+      bossInstance.group.visible = false;
+    }
+    const finaleBossInstance = cfg.finaleBoss ? spawnBeastVisual(cfg.finaleBoss, true) : null;
+    if (finaleBossInstance) {
+      finaleBossInstance.group.visible = false;
+    }
+
+    // 5) HUD DOM Elements (skip top bar if host scene supplies unified customHudBar)
+    if (!opts.customHudBar) {
+      const hudBar = document.createElement('div');
+      hudBar.className = 'wrpg-hud-bar hud-layer';
+      hudBar.innerHTML = `
+        <a class="wrpg-pill" id="wrpg-lnk-equip" href="equipment.html">🛡️ Equip</a>
+        <button type="button" class="wrpg-pill merchant" id="wrpg-btn-merchant">🏮 Market</button>
+        <a class="wrpg-pill" id="wrpg-lnk-bag" href="backpack.html">🎒 Bag</a>
+        <a class="wrpg-pill" id="wrpg-lnk-map" href="index.html">🌍 Map</a>
+        <button type="button" class="wrpg-pill" id="wrpg-btn-story">📖 Story</button>
+      `;
+      document.body.appendChild(hudBar);
+      const saveEngPos = () => {
+        const p = getPlayerPoint();
+        if (NAV && typeof NAV.saveWorldPosition === 'function' && p) {
+          NAV.saveWorldPosition(curPageFile, { x: p.x, y: p.y, z: p.z, tx: p.x, ty: p.y + 1.4, tz: p.z, graceMs: 0 });
+        }
+      };
+      hudBar.querySelector('#wrpg-lnk-equip')?.addEventListener('click', saveEngPos);
+      hudBar.querySelector('#wrpg-lnk-bag')?.addEventListener('click', saveEngPos);
+      hudBar.querySelector('#wrpg-lnk-map')?.addEventListener('click', saveEngPos);
+    }
+
+    const radarEl = document.createElement('div');
+    radarEl.className = 'wrpg-radar hud-layer';
+    if (Number.isFinite(opts.radarBottomOffset)) {
+      radarEl.style.bottom = `${opts.radarBottomOffset}px`;
+    }
+    document.body.appendChild(radarEl);
+
+    const toastEl = document.createElement('div');
+    toastEl.className = 'wrpg-toast';
+    document.body.appendChild(toastEl);
+
+    const modalBg = document.createElement('div');
+    modalBg.className = 'wrpg-modal-bg';
+    modalBg.innerHTML = `<div class="wrpg-modal-card" id="wrpg-modal-card"></div>`;
+    document.body.appendChild(modalBg);
+
+    function closeModal() {
+      clearNpcTimer();
+      modalBg.classList.remove('active');
+    }
+
+    modalBg.addEventListener('click', (e) => {
+      if (e.target === modalBg) closeModal();
+    });
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('visible');
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(() => toastEl.classList.remove('visible'), 3200);
+    }
+
+    // 6) Unified Portal Boss-Seal Rules (1 clear = 3 days / 3 clears = permanent, or 1/1 for Van Gogh / Unit Zero)
+    function getNpcTrialProgress() {
+      const npcList = Array.isArray(cfg.npcs) ? cfg.npcs : [];
+      let doneCount = 0;
+      for (let i = 0; i < npcList.length; i++) {
+        const n = npcList[i];
+        const total = (n && Array.isArray(n.stages) && n.stages.length) || 3;
+        if (Store.getNpcStageProgress && Store.getNpcStageProgress(n.id, total).done) {
+          doneCount++;
+        }
+      }
+      return { doneCount, totalCount: npcList.length, allDone: npcList.length === 0 || doneCount >= npcList.length };
+    }
+
+    function getPortalRecord() {
+      const npcProg = getNpcTrialProgress();
+      if (!cfg.boss) {
+        return {
+          count: 0, portalPermanentClears: 3, portalOpen: true, permanentUnlocked: true, remainingMs: Infinity,
+          cluesReady: true, clues: { collected: 0, total: 0, allCollected: true },
+          npcsReady: true, doneNpcsCount: npcProg.doneCount, totalNpcsCount: npcProg.totalCount,
+          canChallenge: false
+        };
+      }
+      const bDef = (DATA.BEASTS && cfg.boss.beastId) ? DATA.BEASTS[cfg.boss.beastId] : null;
+      const maxC = (bDef && bDef.maxClears) || 3;
+      const permC = (bDef && bDef.portalPermanentClears) || maxC || 3;
+      const reqClues = cfg.boss.requiresClues !== undefined
+        ? Boolean(cfg.boss.requiresClues)
+        : (Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0);
+      const reqNpcs = Boolean(cfg.boss.requiresAllNpcs);
+      const base = (typeof Store.getBossClearRecord === 'function')
+        ? Store.getBossClearRecord(cfg.boss.instanceId, {
+            maxClears: maxC,
+            portalPermanentClears: permC,
+            requiresClues: reqClues,
+            requiredClueIds: cfg.clueIds || []
+          })
+        : { count: 0, maxClears: maxC, portalPermanentClears: permC, portalOpen: false, permanentUnlocked: false, remainingMs: 0, cluesReady: !reqClues, clues: { collected: 0, total: (cfg.clueIds || []).length, allCollected: !reqClues }, canChallenge: !reqClues };
+      const npcsReady = !reqNpcs || npcProg.allDone;
+      return Object.assign({}, base, {
+        npcsReady,
+        doneNpcsCount: npcProg.doneCount,
+        totalNpcsCount: npcProg.totalCount,
+        canChallenge: Boolean(base.canChallenge && npcsReady)
+      });
+    }
+
+    function getFinaleRecord() {
+      if (!cfg.finaleBoss) return null;
+      const reqId = cfg.finaleBoss.requiresBossClear;
+      const prereqRec = (reqId && typeof Store.getBossClearRecord === 'function')
+        ? Store.getBossClearRecord(reqId, { maxClears: 99, portalPermanentClears: 3, requiresClues: false })
+        : { count: 1 };
+      const unlocked = !reqId || (prereqRec.count || 0) >= 1;
+      const fRec = typeof Store.getBossClearRecord === 'function'
+        ? Store.getBossClearRecord(cfg.finaleBoss.instanceId, { maxClears: 99, portalPermanentClears: 3, requiresClues: false })
+        : { count: 0, portalPermanentClears: 3, portalOpen: false, permanentUnlocked: false, remainingMs: 0, canChallenge: true };
+      return Object.assign({}, fRec, {
+        unlocked,
+        canChallenge: unlocked && Boolean(fRec.canChallenge)
+      });
+    }
+
+    function isPortalUnlocked() {
+      return Boolean(getPortalRecord().portalOpen);
+    }
+
+    function getPortalTooltipText(openLabelZh, openLabelEn) {
+      const isEn = currentLang === 'en';
+      const rec = getPortalRecord();
+      if (!cfg.boss) {
+        return isEn ? (openLabelEn || '❀ Click to Enter Time Portal') : (openLabelZh || '❀ 单击穿越时空隧道');
+      }
+      const permC = rec.portalPermanentClears || 3;
+      if (rec.permanentUnlocked) {
+        return isEn
+          ? `${openLabelEn || '❀ Enter Time Portal'} (✨ Permanent ${permC}/${permC})`
+          : `${openLabelZh || '❀ 单击穿越时空隧道'}（✨ 已永久开放 ${permC}/${permC}）`;
+      }
+      if (rec.portalOpen) {
+        const rem = formatRemaining(rec.remainingMs, isEn);
+        return isEn
+          ? `${openLabelEn || '❀ Enter Time Portal'} (${rec.count}/${permC} · ${rem} left)`
+          : `${openLabelZh || '❀ 单击穿越时空隧道'}（${rec.count}/${permC} · 剩余${rem}）`;
+      }
+      const bossName = bossInstance ? (isEn ? bossInstance.def.nameEn : bossInstance.def.name) : 'Boss';
+      if (!rec.cluesReady) {
+        return isEn
+          ? `🪨 Dormant Arch · Gather ${rec.clues.collected}/${rec.clues.total} clues to awaken ${bossName}`
+          : `🪨 石门未激活 · 集齐 ${rec.clues.collected}/${rec.clues.total} 条情报唤醒「${bossName}」`;
+      }
+      return isEn
+        ? `🔒 Portal Sealed (${rec.count}/${permC}) · Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `1 clear = 3 days, ${permC} clears = permanent`})`
+        : `🔒 时空隧道已封印 (${rec.count}/${permC}) · 击败「${bossName}」${permC === 1 ? '1 次即永久开放' : `开放3天（${permC}次永久开放）`}`;
+    }
+
+    let lastPortalWarnAt = 0;
+    function tryWarpPortal(warpFn) {
+      if (isPortalUnlocked()) {
+        if (typeof warpFn === 'function') warpFn();
+        return true;
+      }
+      const now = Date.now();
+      if (now - lastPortalWarnAt > 2200) {
+        lastPortalWarnAt = now;
+        const isEn = currentLang === 'en';
+        const rec = getPortalRecord();
+        const permC = rec.portalPermanentClears || 3;
+        const bossName = bossInstance ? (isEn ? bossInstance.def.nameEn : bossInstance.def.name) : 'Boss';
+        if (!rec.cluesReady) {
+          showToast(isEn
+            ? `🪨 Portal Dormant (${rec.clues.collected}/${rec.clues.total} clues)! Complete all mentor trials first.`
+            : `🪨 时空隧道尚未激活（情报 ${rec.clues.collected}/${rec.clues.total}）！请先找导师完成试炼。`);
+        } else {
+          showToast(isEn
+            ? `🔒 Portal Sealed (${rec.count}/${permC})! Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `${permC} clears = permanent`}).`
+            : `🔒 时空隧道已封印 (${rec.count}/${permC})！击败「${bossName}」${permC === 1 ? '1 次即永久开放。' : `开放 3 天（通关 ${permC} 次永久开放）。`}`);
+        }
+      }
+      return false;
+    }
+
+    function launchBattle(beastId, instanceId, isBoss) {
+      if (isEnteringBattle) return;
+      const isFinaleTarget = Boolean(cfg.finaleBoss && instanceId === cfg.finaleBoss.instanceId);
+      if (isBoss) {
+        const pRec = isFinaleTarget ? getFinaleRecord() : getPortalRecord();
+        if (isFinaleTarget && pRec && !pRec.unlocked) {
+          const isEn = currentLang === 'en';
+          showToast(isEn
+            ? '☁️ Clear Celestial Palace Guardian (Lv.50) first to unlock the Bunker Trio Finale!'
+            : '☁️ 需先通关「九霄天庭 · 穹霄神使 (Lv.50)」，方可开启重返赛博终局三巨头之战！');
+          return;
+        }
+        if (pRec && !pRec.canChallenge) {
+          const isEn = currentLang === 'en';
+          if (pRec.lockReason === 'pass_active') {
+            const remStr = formatRemaining(pRec.remainingMs, isEn);
+            showToast(isEn
+              ? `⏳ Time Portal open (${remStr} left) — World Boss will respawn after the 3-day pass expires.`
+              : `⏳ 时空隧道开放期免战中（剩余 ${remStr}），3 天有效期内大Boss不会重现。`);
+          } else if (pRec.lockReason === 'max_clears') {
+            showToast(isEn
+              ? `✨ All ${pRec.portalPermanentClears}/${pRec.portalPermanentClears} clears achieved! The Time Portal is permanently open.`
+              : `✨ 已圆满通关 (${pRec.count}/${pRec.portalPermanentClears})，时空隧道永久开放，无需再次挑战大Boss。`);
+          } else {
+            const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: (cfg.clueIds || []).length };
+            showToast(isEn
+              ? `📜 Clues Required (${clueProg.collected}/${clueProg.total})! Complete all ${clueProg.total} mentor trials first.`
+              : `📜 需先集齐本世界情报 (${clueProg.collected}/${clueProg.total})！请先找导师完成试炼。`);
+          }
+          return;
+        }
+      }
+      isEnteringBattle = true;
+      const pPos = getPlayerPoint();
+      if (NAV && typeof NAV.saveWorldPosition === 'function' && pPos) {
+        NAV.saveWorldPosition(curPageFile, { x: pPos.x, y: pPos.y, z: pPos.z, tx: pPos.x, ty: pPos.y + 1.4, tz: pPos.z, graceMs: 7000 });
+      }
+      const room = (Store.getState().roomCode || 'wind-valley');
+      const qs = new URLSearchParams({
+        beast: beastId,
+        instance: instanceId,
+        return: cfg.pageFile,
+        room,
+        lang: currentLang
+      });
+      if (isBoss && !isFinaleTarget && cfg.clueIds && cfg.clueIds.length) {
+        qs.set('clues', cfg.clueIds.join(','));
+      }
+      if (isBoss) qs.set('coop', '1');
+      global.location.href = 'battle-ghibli.html?' + qs.toString();
+    }
+
+    function getNpcStages(npc) {
+      if (Array.isArray(npc.stages) && npc.stages.length > 0) return npc.stages;
+      return [{
+        title: '试炼',
+        titleEn: 'Trial',
+        q: npc.question,
+        qEn: npc.questionEn,
+        options: npc.options || [],
+        correctIndex: npc.correctIndex || 0,
+        explain: npc.explain,
+        explainEn: npc.explainEn,
+        cooldownMs: 0,
+        stageReward: { gold: 0, xp: 0 }
+      }];
+    }
+
+    function openNpcModal(npc, practiceModeOpt = false, reviewIdxOpt = 0) {
+      clearNpcTimer();
+      const stagesList = getNpcStages(npc);
+      const totalStages = stagesList.length;
+      const prog = Store.getNpcProgress
+        ? Store.getNpcProgress(npc.id, totalStages, mapId)
+        : { stage: 0, totalStages, done: Boolean(Store.getState().completedNpcs?.[npc.id]), onCooldown: false, remainingCooldownMs: 0, mistakes: 0 };
+
+      let practiceMode = Boolean(practiceModeOpt);
+      let reviewIdx = Math.max(0, Math.min(totalStages - 1, Number(reviewIdxOpt) || 0));
+      const isEn = currentLang === 'en';
+      const card = document.getElementById('wrpg-modal-card');
+      const npcName = isEn ? (npc.nameEn || npc.name) : npc.name;
+      const npcRole = isEn ? (npc.roleEn || npc.role) : npc.role;
+
+      const stepperHtml = `
+        <div class="wrpg-stepper">
+          ${stagesList.map((stObj, i) => {
+            const cleared = prog.done || i < prog.stage;
+            const isCurr = !prog.done && i === prog.stage && !prog.onCooldown;
+            const label = (isEn ? stObj.titleEn : stObj.title) || (isEn ? `Stage ${i + 1}` : `第 ${i + 1} 阶`);
+            const cls = cleared ? 'done' : (isCurr ? 'current' : '');
+            return `<span class="wrpg-step-pill ${cls}">${cleared ? '✅ ' : (isCurr ? '✦ ' : '')}${label}</span>`;
+          }).join('')}
+        </div>
+      `;
+
+      const headerHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:16px;">💬 ${npcName}</strong>
+          <button type="button" id="wrpg-modal-close" style="border:0;background:#e8d8b8;padding:4px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+        </div>
+        <div style="font-size:12px;color:#786044;margin-bottom:8px;">${npcRole}</div>
+        ${stepperHtml}
+      `;
+
+      modalBg.classList.add('active');
+
+      const GUIDE = global.GHIBLI_RPG && global.GHIBLI_RPG.GUIDE;
+      const bossDefObj = (cfg.boss && DATA.BEASTS) ? DATA.BEASTS[cfg.boss.beastId] : null;
+      const getNextGuideHtml = (fromNpc) => {
+        if (!GUIDE || typeof GUIDE.resolveNextGuide !== 'function') return '';
+        const info = GUIDE.resolveNextGuide({
+          npcs: cfg.npcs || [],
+          spawnPos: cfg.spawnPos,
+          currentNpc: fromNpc,
+          fromPos: fromNpc,
+          store: Store,
+          boss: cfg.boss || null,
+          bossDef: bossDefObj
+        });
+        return GUIDE.renderGuideCardHtml(info, isEn);
+      };
+
+      // Case 1: Completed and not reviewing
+      if (prog.done && !practiceMode) {
+        const nextGuideHtml = getNextGuideHtml(npc);
+        card.innerHTML = `
+          ${headerHtml}
+          <div style="padding:12px 14px;border-radius:12px;background:#e6f6ec;border:1px solid rgba(46,140,86,0.38);color:#1d643c;font-weight:700;font-size:13.5px;line-height:1.55;">
+            ✅ ${isEn
+              ? `All ${totalStages} trial stages completed! Your Clue is safely logged in your Backpack.`
+              : `已完成全部 ${totalStages} 阶渐进试炼！本位导师的世界情报已收入背包。`}
+          </div>
+          ${nextGuideHtml}
+          <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;">
+            <button type="button" class="wrpg-action-btn primary" id="wrpg-review-btn">${isEn ? '🔄 Review Stages' : '🔄 重温试炼'}</button>
+          </div>
+        `;
+        card.querySelector('#wrpg-modal-close').onclick = closeModal;
+        card.querySelector('#wrpg-review-btn').onclick = () => openNpcModal(npc, true, 0);
+        return;
+      }
+
+      // Case 2: On cooldown between stages (3 min reflection) or after wrong answer (6 min freeze)
+      if (prog.onCooldown && !practiceMode) {
+        const isMistakeCd = prog.cooldownReason === 'mistake';
+        const cdStageIdx = Math.min(totalStages - 1, prog.stage);
+        const rawCdStage = stagesList[cdStageIdx] || stagesList[0] || {};
+        const cdAge = Store?.getPlayerAge?.() ?? 11;
+        const activeCooldownQObj = (global.GHIBLI_RPG?.AgeQuizBank?.getStageQuestion)
+          ? global.GHIBLI_RPG.AgeQuizBank.getStageQuestion(npc.id, cdStageIdx, cdAge, rawCdStage, 'wrpg')
+          : rawCdStage;
+        const prevStage = stagesList[Math.max(0, prog.stage - 1)] || {};
+        const promptTxt = isMistakeCd
+          ? (isEn
+            ? 'Take a moment to rethink this question carefully or explore nearby herbs and mentors—once the 6-minute freeze ends, you can try again!'
+            : '答错没关系！先结合下方提示好好想一想，或去周围采药、找其他导师逛逛，6 分钟思考冷冻结束后即可重新作答！')
+          : ((isEn ? prevStage.reflectionPromptEn : prevStage.reflectionPrompt)
+            || (isEn
+              ? 'Take a 3-minute stroll to let this insight settle—or complete any activity below to unlock the next stage early!'
+              : '先绕场景散步沉淀 3 分钟，或完成以下任一实践即可提前解锁下一阶试炼！'));
+
+        const formatCd = (ms) => {
+          const s = Math.max(0, Math.ceil(ms / 1000));
+          const m = Math.floor(s / 60);
+          const sec = s % 60;
+          return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        };
+
+        const renderActionBadges = (pObj) => {
+          const ca = (pObj && pObj.cooldownActions) || { herbs: 0, calms: 0, battles: 0 };
+          const tgt = (pObj && pObj.reflectionTargets)
+            || (Store.getReflectionTargetsForWorld ? Store.getReflectionTargetsForWorld(mapId) : { herbs: 3, calms: 2, battles: 1 });
+          const items = [
+            isEn ? `🌿 Herbs ${Math.min(ca.herbs, tgt.herbs)}/${tgt.herbs}` : `🌿 采药 ${Math.min(ca.herbs, tgt.herbs)}/${tgt.herbs}`
+          ];
+          if (cfg.empathyEncounter) {
+            items.push(isEn ? `💗 Soothe ${Math.min(ca.calms, tgt.calms)}/${tgt.calms}` : `💗 安抚生灵 ${Math.min(ca.calms, tgt.calms)}/${tgt.calms}`);
+          }
+          items.push(isEn ? `⚔️ Win Battle ${Math.min(ca.battles, tgt.battles)}/${tgt.battles}` : `⚔️ 切磋获胜 ${Math.min(ca.battles, tgt.battles)}/${tgt.battles}`);
+          return items.map((lbl) => `<span style="padding:3px 8px;border-radius:999px;background:#fffdf6;border:1px solid rgba(43,111,74,0.32);font-size:11.5px;color:#205c3b;font-weight:700;">${lbl}</span>`).join('');
+        };
+
+        const resolvedHint = isMistakeCd
+          ? ((I18N && typeof I18N.resolveMistakeHint === 'function')
+            ? I18N.resolveMistakeHint(prog, activeCooldownQObj, isEn, stagesList)
+            : (isEn ? (prog.lastMistakeHintEn || '') : (prog.lastMistakeHintZh || prog.lastMistakeHint || '')))
+          : '';
+        const hintSection = (isMistakeCd && resolvedHint)
+          ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff1ef;border:1px solid rgba(186,62,50,0.3);color:#913127;font-weight:700;">💡 ${resolvedHint}</div>`
+          : '';
+        const earlySection = isMistakeCd
+          ? ''
+          : `<div style="margin-top:8px;font-size:12px;color:#2b6f4a;font-weight:700;">✨ ${isEn
+              ? 'Early unlock — complete ANY ONE below:'
+              : '提前解锁（完成任意一项即可继续）：'}</div>
+            <div id="wrpg-cd-actions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${renderActionBadges(prog)}</div>`;
+
+        card.innerHTML = `
+          ${headerHtml}
+          <div style="padding:13px 14px;border-radius:12px;background:${isMistakeCd ? '#fdf0ef' : '#fff6e2'};border:1px solid ${isMistakeCd ? 'rgba(196,74,62,0.42)' : 'rgba(206,152,58,0.42)'};color:${isMistakeCd ? '#6b221a' : '#5c3d12'};font-size:13.5px;line-height:1.6;">
+            <div style="font-weight:800;margin-bottom:6px;">${isMistakeCd
+              ? (isEn ? '❄️ Wrong-Answer Freeze (6 min)' : '❄️ 答错冷静思考冷冻中 (6 分钟)')
+              : (isEn ? '⏳ Reflection Pause (3 min)' : '⏳ 沉淀思考时间 (3 分钟)')} · <span id="wrpg-cd-clock">${formatCd(prog.remainingCooldownMs)}</span></div>
+            <div>${promptTxt}</div>
+            ${hintSection}
+            ${earlySection}
+          </div>
+          <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;">
+            <button type="button" class="wrpg-action-btn" id="wrpg-cd-close">${isEn
+              ? (isMistakeCd ? 'Step Back & Think' : 'Go Explore & Practice')
+              : (isMistakeCd ? '先去逛逛思考' : '去采药 / 共情体验')}</button>
+          </div>
+        `;
+        card.querySelector('#wrpg-modal-close').onclick = closeModal;
+        card.querySelector('#wrpg-cd-close').onclick = closeModal;
+
+        npcCooldownTimer = setInterval(() => {
+          const pNow = Store.getNpcProgress ? Store.getNpcProgress(npc.id, totalStages, mapId) : { onCooldown: false, remainingCooldownMs: 0 };
+          const clk = document.getElementById('wrpg-cd-clock');
+          const actEl = document.getElementById('wrpg-cd-actions');
+          if (!modalBg.classList.contains('active')) {
+            clearNpcTimer();
+            return;
+          }
+          if (!pNow.onCooldown) {
+            clearNpcTimer();
+            openNpcModal(npc, false, 0);
+          } else {
+            if (clk) clk.textContent = formatCd(pNow.remainingCooldownMs);
+            if (actEl) actEl.innerHTML = renderActionBadges(pNow);
+          }
+        }, 500);
+        return;
+      }
+
+      // Case 3: Active Stage Question (Normal or Review)
+      const stageIdx = practiceMode ? reviewIdx : Math.min(totalStages - 1, prog.stage);
+      const rawQObj = stagesList[stageIdx] || stagesList[0];
+      const playerAge = Store?.getPlayerAge?.() ?? 11;
+      const qObj = (global.GHIBLI_RPG?.AgeQuizBank?.getStageQuestion)
+        ? global.GHIBLI_RPG.AgeQuizBank.getStageQuestion(npc.id, stageIdx, playerAge, rawQObj, 'wrpg')
+        : rawQObj;
+      const stageTitle = (isEn ? qObj.titleEn : qObj.title) || (isEn ? `Stage ${stageIdx + 1}` : `第 ${stageIdx + 1} 阶`);
+      const ageBadgeHtml = qObj?.targetAge
+        ? `<span style="display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:#1d4ed8;font-size:11px;font-weight:800;vertical-align:middle;">🎓 ${isEn ? `Age ${qObj.targetAge}` : `适配 ${qObj.targetAge}岁`}</span>`
+        : '';
+      const qText = isEn ? (qObj.qEn || qObj.q) : qObj.q;
+      const optsList = qObj.options || [];
+      const optsHtml = optsList.map((o, idx) => `
+        <button type="button" class="wrpg-opt-btn" data-wrpg-opt="${idx}">${isEn ? (o.textEn || o.text) : o.text}</button>
+      `).join('');
+
+      card.innerHTML = `
+        ${headerHtml}
+        <div style="font-size:12px;font-weight:800;color:#8a561e;margin-bottom:4px;">${stageTitle}${practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}${ageBadgeHtml}</div>
+        <div style="font-size:14.5px;font-weight:800;line-height:1.5;margin-bottom:10px;">${qText}</div>
+        <div id="wrpg-opts-wrap">${optsHtml}</div>
+        <div id="wrpg-npc-fb" style="margin-top:10px;font-size:13px;line-height:1.55;"></div>
+        <div id="wrpg-next-wrap" style="margin-top:12px;display:none;justify-content:flex-end;">
+          <button type="button" class="wrpg-action-btn primary" id="wrpg-next-btn"></button>
+        </div>
+      `;
+
+      card.querySelector('#wrpg-modal-close').onclick = closeModal;
+
+      let stageSolved = false;
+      card.querySelectorAll('[data-wrpg-opt]').forEach((btn) => {
+        btn.onclick = () => {
+          if (stageSolved) return;
+          const picked = Number(btn.dataset.wrpgOpt);
+          const fb = document.getElementById('wrpg-npc-fb');
+          if (picked !== (qObj.correctIndex || 0)) {
+            btn.classList.add('wrong');
+            const hintZh = (qObj.wrongHints || [])[picked] || '勇敢试错很棒！先别急着找答案，结合提示换个思路再想想吧！';
+            const hintEn = (qObj.wrongHintsEn || [])[picked] || 'Good try—making guesses is how your brain learns! Check the clue again and try another option.';
+            const hintMsg = isEn ? hintEn : hintZh;
+            if (!practiceMode) {
+              card.querySelectorAll('[data-wrpg-opt]').forEach((b) => { b.disabled = true; });
+              const mRes = Store.recordNpcMistake
+                ? Store.recordNpcMistake(npc.id, { cooldownMs: 360000, hint: hintMsg, hintZh, hintEn, pickedIndex: picked })
+                : { remainingCooldownMs: 360000 };
+              const fmtCd = (ms) => {
+                const s = Math.max(0, Math.ceil(ms / 1000));
+                return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+              };
+              fb.innerHTML = `
+                <div style="padding:8px 10px;border-radius:10px;background:#fff1ef;border:1px solid rgba(186,62,50,0.3);color:#913127;font-weight:700;">💡 ${hintMsg}</div>
+                <div style="margin-top:6px;padding:7px 10px;border-radius:10px;background:#fdf6e8;border:1px solid rgba(196,122,42,0.38);color:#7a4412;font-size:12.5px;font-weight:800;">❄️ ${isEn ? 'Retry locked for 6 min' : '已进入 6 分钟冷静思考冷冻期'} · <span id="wrpg-mistake-clock">${fmtCd(mRes.remainingCooldownMs || 360000)}</span></div>
+              `;
+              clearNpcTimer();
+              npcCooldownTimer = setInterval(() => {
+                const pNow = Store.getNpcProgress ? Store.getNpcProgress(npc.id, totalStages) : { onCooldown: false, remainingCooldownMs: 0 };
+                if (!modalBg.classList.contains('active')) {
+                  clearNpcTimer();
+                  return;
+                }
+                if (!pNow.onCooldown) {
+                  clearNpcTimer();
+                  openNpcModal(npc, false, 0);
+                } else {
+                  const clk = document.getElementById('wrpg-mistake-clock');
+                  if (clk) clk.textContent = fmtCd(pNow.remainingCooldownMs);
+                }
+              }, 500);
+              refreshHud();
+            } else {
+              btn.disabled = true;
+              fb.innerHTML = `<div style="padding:8px 10px;border-radius:10px;background:#fff1ef;border:1px solid rgba(186,62,50,0.3);color:#913127;font-weight:700;">💡 ${hintMsg}</div>`;
+            }
+            return;
+          }
+
+          stageSolved = true;
+          btn.classList.add('correct');
+          card.querySelectorAll('[data-wrpg-opt]').forEach((b) => { b.disabled = true; });
+
+          const explainTxt = isEn ? (qObj.explainEn || qObj.explain || '') : (qObj.explain || '');
+          let bonusLine = '';
+          let stageRes = null;
+
+          if (!practiceMode && Store.completeNpcStage) {
+            const prevReady = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds).allCollected : false;
+            const prevNpcsReady = getNpcTrialProgress().allDone;
+            stageRes = Store.completeNpcStage(npc.id, {
+              totalStages,
+              stageIndex: stageIdx,
+              cooldownMs: qObj.cooldownMs !== undefined ? qObj.cooldownMs : 180000,
+              stageReward: qObj.stageReward || { gold: 0, xp: 0 },
+              finalRewards: npc.rewards
+            });
+            const parts = [];
+            if (stageRes.goldEarned > 0) parts.push(`+${stageRes.goldEarned} ${isEn ? 'Gold' : '金币'}`);
+            if (stageRes.xpEarned > 0) parts.push(`+${stageRes.xpEarned} XP`);
+            if (stageRes.courageBonusXp > 0) {
+              parts.push(isEn ? `🌱 Courage +${stageRes.courageBonusXp} XP` : `🌱 试错勇气 +${stageRes.courageBonusXp} XP`);
+            }
+            if (parts.length) {
+              bonusLine = `<div style="margin-top:6px;font-size:12.5px;color:#8a561e;font-weight:800;">🎁 ${parts.join(' · ')}</div>`;
+            }
+            const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 1, total: 3, allCollected: false };
+            const nowNpcProg = getNpcTrialProgress();
+            if (cfg.boss && cfg.boss.requiresAllNpcs) {
+              if (!prevNpcsReady && nowNpcProg.allDone) {
+                showToast(isEn
+                  ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
+                  : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
+              } else if (stageRes.completedAllStages) {
+                showToast(isEn
+                  ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to summon the Boss.`
+                  : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将现身大Boss！`);
+              }
+            } else if (!prevReady && clueProg.allCollected) {
+              showToast(isEn
+                ? `👑 All ${clueProg.total}/${clueProg.total} clues gathered! World Boss awakened!`
+                : `👑 ${clueProg.total}/${clueProg.total} 情报全部集齐！本世界大Boss已苏醒，可前往挑战！`);
+            } else if (stageRes.clueAdded) {
+              showToast(isEn
+                ? `🎉 Earned World Clue (${clueProg.collected}/${clueProg.total})!`
+                : `🎉 获得本域世界情报 (${clueProg.collected}/${clueProg.total})！`);
+            }
+          }
+
+          const stageDoneNow = !practiceMode && stageRes && stageRes.progress && stageRes.progress.done;
+          const nextGuideCard = stageDoneNow ? getNextGuideHtml(npc) : '';
+
+          fb.innerHTML = `
+            <div style="padding:9px 11px;border-radius:10px;background:#e6f6ec;border:1px solid rgba(46,140,86,0.36);color:#1e6e42;font-weight:700;">
+              ✨ ${explainTxt}
+              ${bonusLine}
+            </div>
+            ${nextGuideCard}
+          `;
+
+          const nextWrap = document.getElementById('wrpg-next-wrap');
+          const nextBtn = document.getElementById('wrpg-next-btn');
+          nextWrap.style.display = 'flex';
+          if (practiceMode) {
+            if (reviewIdx + 1 < totalStages) {
+              nextBtn.textContent = isEn ? 'Next Review Stage →' : '重温下一阶 →';
+              nextBtn.onclick = () => openNpcModal(npc, true, reviewIdx + 1);
+            } else {
+              nextBtn.textContent = isEn ? 'Finish Review' : '完成重温';
+              nextBtn.onclick = closeModal;
+            }
+          } else if (stageRes && stageRes.progress && !stageRes.progress.done) {
+            nextBtn.textContent = stageRes.progress.onCooldown
+              ? (isEn ? 'Enter Reflection Pause ⏳' : '进入沉淀时间 ⏳')
+              : (isEn ? 'Next Stage →' : '继续下一阶 →');
+            nextBtn.onclick = () => openNpcModal(npc, false, 0);
+          } else {
+            nextBtn.textContent = isEn ? 'Awesome! Close' : '太棒了！收下奖励';
+            nextBtn.onclick = closeModal;
+          }
+          refreshHud();
+        };
+      });
+    }
+
+    function gatherHerb(herbInst) {
+      const now = Date.now();
+      if (now - (herbLastGathered[herbInst.spot.id] || 0) < 45000) return false;
+      herbLastGathered[herbInst.spot.id] = now;
+      herbInst.group.visible = false;
+      Store.addItem(herbInst.spot.itemId, 1);
+      const isEn = currentLang === 'en';
+      const nm = isEn ? (herbInst.itemDef.nameEn || herbInst.itemDef.name) : herbInst.itemDef.name;
+      const npcIds = (cfg.npcs || []).map((n) => n.id);
+      const fallbackTargets = Store.getReflectionTargetsForWorld ? Store.getReflectionTargetsForWorld(mapId) : { herbs: 3, calms: 2, battles: 1 };
+      const refRes = Store.recordReflectionProgress
+        ? Store.recordReflectionProgress(npcIds, 'herb', 1, mapId)
+        : { unlocked: [], activeCount: 0, bestProgress: { herbs: 0, targets: fallbackTargets } };
+      const tgtH = (refRes.bestProgress && refRes.bestProgress.targets && refRes.bestProgress.targets.herbs) || fallbackTargets.herbs || 3;
+      if (refRes.unlocked.length > 0) {
+        showToast(isEn
+          ? `🌿 Gathered ${nm} ×1! ${tgtH}/${tgtH} Herbs complete — a mentor’s next stage is ready!`
+          : `🌿 采摘到「${nm}」×1！已采满 ${tgtH} 株草药，导师的下一阶试炼已可继续！`);
+      } else if (refRes.activeCount > 0) {
+        const curH = Math.min(refRes.bestProgress.herbs, tgtH);
+        showToast(isEn
+          ? `🌿 Gathered ${nm} ×1 (Reflection Herbs ${curH}/${tgtH})`
+          : `🌿 采摘到「${nm}」×1！（沉淀采药 ${curH}/${tgtH}）`);
+      } else {
+        showToast(isEn ? `🌿 Gathered ${nm} ×1!` : `🌿 采摘到「${nm}」×1！`);
+      }
+      refreshHud();
+      return true;
+    }
+
+    function refreshHud() {
+      const isEn = currentLang === 'en';
+      const st = Store.getState();
+      const eqStats = EQUIP ? EQUIP.computeStats(st) : { effectiveMaxHp: st.maxHp };
+      const eqEl = document.getElementById('wrpg-lnk-equip');
+      const bagEl = document.getElementById('wrpg-lnk-bag');
+      const mapEl = document.getElementById('wrpg-lnk-map');
+      const merEl = document.getElementById('wrpg-btn-merchant');
+      const storyEl = document.getElementById('wrpg-btn-story');
+      const NAV = global.GHIBLI_RPG && global.GHIBLI_RPG.NAV;
+      const curWorld = (NAV && NAV.getCurrentWorldFile()) || (config && config.returnPage) || 'ghibli-valley.html';
+      if (eqEl) {
+        eqEl.textContent = `🛡️ ${isEn ? 'Equip' : '装备'} (Lv.${st.level} · ❤️${st.hp}/${eqStats.effectiveMaxHp})`;
+        eqEl.href = NAV ? NAV.withReturn('equipment.html', curWorld, currentLang) : (I18N ? I18N.withLang('equipment.html', currentLang) : 'equipment.html');
+      }
+      if (bagEl) {
+        bagEl.textContent = isEn ? '🎒 Bag' : '🎒 背包';
+        bagEl.href = NAV ? NAV.withReturn('backpack.html', curWorld, currentLang) : (I18N ? I18N.withLang('backpack.html', currentLang) : 'backpack.html');
+      }
+      if (mapEl) {
+        mapEl.textContent = isEn ? '🌍 Map' : '🌍 地图';
+        mapEl.href = I18N ? I18N.withLang('index.html', currentLang) : 'index.html';
+      }
+      if (merEl) merEl.textContent = isEn ? '🏮 Market' : '🏮 集市';
+      if (storyEl) storyEl.textContent = isEn ? '📖 Story' : '📖 故事';
+
+      for (const n of npcInstances) {
+        const total = getNpcStages(n.def).length;
+        const prog = Store.getNpcProgress
+          ? Store.getNpcProgress(n.def.id, total)
+          : { stage: 0, totalStages: total, done: Boolean(st.completedNpcs?.[n.def.id]), onCooldown: false };
+        let statusKey = 'init';
+        if (prog.done) statusKey = 'done';
+        else if (prog.onCooldown) statusKey = `cd_${prog.stage}/${prog.totalStages}`;
+        else if (prog.stage > 0) statusKey = `st_${prog.stage}/${prog.totalStages}`;
+        n.tag.material.map = getNpcBadgeTex(n.def, statusKey, isEn);
+        n.tag.material.needsUpdate = true;
+      }
+      for (const b of beastInstances) {
+        b.tag.material.map = isEn ? b.texEn : b.texZh;
+        b.tag.material.needsUpdate = true;
+      }
+      if (bossInstance) {
+        bossInstance.tag.material.map = isEn ? bossInstance.texEn : bossInstance.texZh;
+        bossInstance.tag.material.needsUpdate = true;
+      }
+      if (merchantObj) {
+        merchantObj.labelSp.material.map = isEn ? merchantObj.texEn : merchantObj.texZh;
+        merchantObj.labelSp.material.needsUpdate = true;
+      }
+    }
+
+    const merBtnEl = document.getElementById('wrpg-btn-merchant');
+    if (merBtnEl) {
+      merBtnEl.onclick = () => global.GHIBLI_RPG?.MarketMerchant?.open(mapId);
+    }
+    const storyBtnEl = document.getElementById('wrpg-btn-story');
+    if (storyBtnEl) {
+      storyBtnEl.onclick = () => global.GHIBLI_RPG?.StoryOpenings?.showSceneOpening(mapId, { force: true, getLang: () => currentLang });
+    }
+
+    function openBeastEncounterModal(beastInst) {
+      if (!beastInst || modalBg.classList.contains('active')) return;
+      clearNpcTimer();
+      const isEn = currentLang === 'en';
+      const def = beastInst.def || {};
+      const sp = beastInst.spawn || {};
+      const st = Store.getState();
+      const herbCount = (st.inventory && st.inventory.herb_peach_dew) || 0;
+      const card = document.getElementById('wrpg-modal-card');
+      const bName = isEn ? (def.nameEn || def.name) : def.name;
+      const habText = isEn ? (sp.habitatEn || 'Valley Creature') : (sp.habitatZh || '桃花谷生灵');
+      const whisper = isEn
+        ? (sp.whisperEn || 'Its breath trembles—not from malice, but from uneasiness in the valley.')
+        : (sp.whisperZh || '它的呼吸有些急促，并不是出于恶意，而是感应到了灵气失衡的不安。');
+
+      function applyEmpathySuccess(replyMsg) {
+        const res = Store.recordEmpathyCalm
+          ? Store.recordEmpathyCalm(def.id, sp.instanceId, {
+              gold: Math.round((def.gold || 45) * 0.8),
+              xp: Math.round((def.xp || 70) * 0.85),
+              items: def.essenceDrops || { petal_essence: 1 }
+            })
+          : { ok: true, goldEarned: 35, xpEarned: 60 };
+        const empFallback = Store.getReflectionTargetsForWorld ? Store.getReflectionTargetsForWorld(mapId) : { herbs: 3, calms: 2, battles: 1 };
+        const empRefRes = Store.recordReflectionProgress
+          ? Store.recordReflectionProgress((cfg.npcs || []).map((n) => n.id), 'calm', 1, mapId)
+          : { unlocked: [], activeCount: 0, bestProgress: { calms: 0, targets: empFallback } };
+        const tgtC = (empRefRes.bestProgress && empRefRes.bestProgress.targets && empRefRes.bestProgress.targets.calms) || empFallback.calms || 2;
+        const refNote = empRefRes.unlocked.length > 0
+          ? (isEn ? '<br/>✨ Empathy reflection complete — mentor’s next stage unlocked!' : '<br/>✨ 共情沉淀达标，导师的下一阶试炼已可继续！')
+          : (empRefRes.activeCount > 0
+            ? (isEn ? `<br/>⏳ Empathy Reflection: ${Math.min(empRefRes.bestProgress.calms, tgtC)}/${tgtC} soothed` : `<br/>⏳ 沉淀进度：安抚生灵 ${Math.min(empRefRes.bestProgress.calms, tgtC)}/${tgtC}`)
+            : '');
+        beastInst.group.visible = false;
+        battleGraceUntil = Date.now() + 2500;
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:16px;">💗 ${isEn ? 'Empathy Soothed' : '万物共情 · 安抚成功'}</strong>
+            <button type="button" id="wrpg-modal-close" style="border:0;background:#e8d8b8;padding:4px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+          </div>
+          <div style="padding:12px 14px;border-radius:12px;background:#e6f6ec;border:1px solid rgba(46,140,86,0.38);color:#1d643c;font-size:13.5px;line-height:1.6;">
+            ✨ ${replyMsg}<br/>
+            <strong>🎁 +${res.goldEarned || 0} ${isEn ? 'Gold' : '金币'} · +${res.xpEarned || 0} XP · +20% ${isEn ? 'Herb Healing unlocked!' : '万物共情草药疗效解锁！'}</strong>
+            ${refNote}
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+            <button type="button" class="wrpg-action-btn primary" id="wrpg-emp-done">${isEn ? 'Continue Exploring' : '继续漫游'}</button>
+          </div>
+        `;
+        card.querySelector('#wrpg-modal-close').onclick = closeModal;
+        card.querySelector('#wrpg-emp-done').onclick = closeModal;
+        showToast(empRefRes.unlocked.length > 0
+          ? (isEn ? `💗 Soothed ${bName}! Mentor’s next stage ready!` : `💗 已温柔安抚「${bName}」！导师的下一阶试炼已可继续！`)
+          : (isEn ? `💗 Soothed ${bName}! (+20% Herb Heal)` : `💗 已温柔安抚「${bName}」！草药疗效 +20%`));
+        refreshHud();
+      }
+
+      modalBg.classList.add('active');
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:16px;">🌸 ${bName}</strong>
+          <button type="button" id="wrpg-modal-close" style="border:0;background:#e8d8b8;padding:4px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+        </div>
+        <div style="font-size:12px;color:#8a561e;font-weight:700;margin-bottom:8px;">${habText} · Lv.${def.level || 4}</div>
+        <div style="padding:11px 13px;border-radius:12px;background:#fff7ea;border:1px solid rgba(196,152,78,0.35);font-size:13.5px;line-height:1.58;margin-bottom:12px;">
+          “${whisper}”
+        </div>
+        <div id="wrpg-emp-area" style="display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="wrpg-action-btn primary" id="wrpg-btn-soothe-herb">
+            🌿 ${herbCount > 0
+              ? (isEn ? `Soothe with Peach Dew Herb (Have ×${herbCount})` : `递上「桃花灵露草」温柔安抚（背包 ×${herbCount}）`)
+              : (isEn ? 'Listen & Soothe with Empathy' : '静心倾听 · 用共情安抚它')}
+          </button>
+          <button type="button" class="wrpg-action-btn" id="wrpg-btn-battle-beast">⚔️ ${isEn ? 'Friendly Spar (3D Battle)' : '切磋迎战（进入 3D 战斗）'}</button>
+          <button type="button" class="wrpg-action-btn" id="wrpg-btn-step-back">🚶 ${isEn ? 'Step Back Gently' : '轻轻退后绕行'}</button>
+        </div>
+      `;
+
+      card.querySelector('#wrpg-modal-close').onclick = () => {
+        battleGraceUntil = Date.now() + 4500;
+        closeModal();
+      };
+      card.querySelector('#wrpg-btn-step-back').onclick = () => {
+        battleGraceUntil = Date.now() + 4500;
+        closeModal();
+      };
+      card.querySelector('#wrpg-btn-battle-beast').onclick = () => {
+        closeModal();
+        launchBattle(sp.beastId, sp.instanceId, false);
+      };
+      card.querySelector('#wrpg-btn-soothe-herb').onclick = () => {
+        if (herbCount > 0 && Store.removeItem('herb_peach_dew', 1)) {
+          const reply = isEn
+            ? (sp.empathyPrompt?.sootheReplyEn || `${bName} sipped the Peach Dew calmly and bowed gently to you.`)
+            : (sp.empathyPrompt?.sootheReply || `「${bName}」接过桃花灵露草，焦躁渐渐平息，朝你温柔地点头致谢！`);
+          applyEmpathySuccess(reply);
+          return;
+        }
+        const ep = sp.empathyPrompt || {
+          q: '它此刻心里害怕不安，哪种方式更能让它平静下来？',
+          qEn: 'It feels anxious right now. What calms its heart best?',
+          options: [
+            { text: '放低声音耐心倾听，轻声回应它的担忧', textEn: 'Speak softly, listen first, and acknowledge its worry' },
+            { text: '举起木剑大喊吓唬它', textEn: 'Wave a sword and shout loudly' },
+            { text: '假装没看见转身走开', textEn: 'Ignore it completely' }
+          ],
+          correctIndex: 0,
+          sootheReply: `听完你温柔的回应，「${def.name}」安下心来，把一颗灵魄留在你的掌心。`,
+          sootheReplyEn: `Hearing your gentle voice, ${bName} calms down and gifts you a luminous spirit essence.`
+        };
+        const area = document.getElementById('wrpg-emp-area');
+        area.innerHTML = `
+          <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">💗 ${isEn ? (ep.qEn || ep.q) : ep.q}</div>
+          ${(ep.options || []).map((o, idx) => `<button type="button" class="wrpg-opt-btn" data-emp-opt="${idx}">${isEn ? (o.textEn || o.text) : o.text}</button>`).join('')}
+          <div id="wrpg-emp-fb" style="font-size:12.5px;margin-top:4px;"></div>
+        `;
+        area.querySelectorAll('[data-emp-opt]').forEach((btn) => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.empOpt);
+            if (idx !== (ep.correctIndex || 0)) {
+              btn.disabled = true;
+              btn.classList.add('wrong');
+              document.getElementById('wrpg-emp-fb').innerHTML = `<span style="color:#913127;font-weight:700;">💡 ${isEn ? 'Think gently from its point of view and try again!' : '试着站在小生灵的立场想一想，再选一次！'}</span>`;
+              return;
+            }
+            applyEmpathySuccess(isEn ? (ep.sootheReplyEn || ep.sootheReply) : ep.sootheReply);
+          };
+        });
+      };
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    let pDown = null;
+    const domEl = (renderer && renderer.domElement) || window;
+
+    domEl.addEventListener('pointerdown', (e) => {
+      pDown = { x: e.clientX, y: e.clientY };
+    });
+    domEl.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 || !pDown) return;
+      const moved = Math.hypot(e.clientX - pDown.x, e.clientY - pDown.y);
+      pDown = null;
+      if (moved >= 7) return;
+      const rect = domEl.getBoundingClientRect ? domEl.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(rayTargets, false);
+      const valid = hits.find((h) => h.object.visible && (!h.object.parent || h.object.parent.visible));
+      if (!valid) return;
+      const ud = valid.object.userData || {};
+      if (ud.wrpgType === 'merchant') {
+        global.GHIBLI_RPG?.MarketMerchant?.open(mapId);
+      } else if (ud.wrpgType === 'npc') {
+        const inst = npcInstances.find((n) => n.def.id === ud.npcId);
+        if (inst) openNpcModal(inst.def);
+      } else if (ud.wrpgType === 'herb') {
+        const inst = herbInstances.find((h) => h.spot.id === ud.herbId);
+        if (inst) gatherHerb(inst);
+      } else if (ud.wrpgType === 'beast') {
+        const inst = beastInstances.find((b) => b.spawn.instanceId === ud.instanceId);
+        if (inst) {
+          if (cfg.empathyEncounter) openBeastEncounterModal(inst);
+          else launchBattle(inst.spawn.beastId, inst.spawn.instanceId, false);
+        }
+      } else if (ud.wrpgType === 'boss') {
+        if (finaleBossInstance && ud.instanceId === finaleBossInstance.spawn.instanceId) {
+          launchBattle(finaleBossInstance.spawn.beastId, finaleBossInstance.spawn.instanceId, true);
+        } else if (bossInstance) {
+          launchBattle(bossInstance.spawn.beastId, bossInstance.spawn.instanceId, true);
+        }
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyF') {
+        const p = getPlayerPoint();
+        let best = null;
+        let bestD = 7.5;
+        for (const h of herbInstances) {
+          if (!h.group.visible) continue;
+          const d = Math.hypot(p.x - h.group.position.x, p.z - h.group.position.z);
+          if (d < bestD) { bestD = d; best = h; }
+        }
+        if (best) gatherHerb(best);
+      } else if (e.code === 'Escape' && modalBg.classList.contains('active')) {
+        closeModal();
+      }
+    });
+
+    if (bossInstance) {
+      bossInstance.group.visible = Boolean(getPortalRecord().canChallenge);
+    }
+    if (finaleBossInstance) {
+      const fInit = getFinaleRecord();
+      finaleBossInstance.group.visible = Boolean(fInit && fInit.canChallenge);
+    }
+    Store.subscribe(refreshHud);
+    refreshHud();
+
+    let radarTimer = 0;
+
+    function update(dt, elapsed) {
+      const pPos = getPlayerPoint();
+      const now = Date.now();
+      const aggroReady = !isEnteringBattle && now >= battleGraceUntil && !modalBg.classList.contains('active');
+      const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: 3, allCollected: false };
+
+      // 1) Herb respawn & gentle hover
+      for (const h of herbInstances) {
+        const onCd = (now - (herbLastGathered[h.spot.id] || 0)) < 45000;
+        h.group.visible = !onCd;
+        if (!onCd) {
+          h.bloom.rotation.y += dt * 1.6;
+          h.bloom.position.y = 0.92 + Math.sin(elapsed * 2.5 + h.spot.x) * 0.08;
+        }
+      }
+
+      // 1.5) NPC & Merchant idle animation tick
+      if (merchantObj && merchantObj.visualCtrl && typeof merchantObj.visualCtrl.animate === 'function') {
+        merchantObj.visualCtrl.animate(dt, elapsed);
+      }
+      for (const n of npcInstances) {
+        if (n.glbCtrl) n.glbCtrl.update(dt, elapsed);
+        else if (n.visualCtrl && typeof n.visualCtrl.animate === 'function') n.visualCtrl.animate(dt, elapsed);
+      }
+
+      // 2) Beasts patrol + proximity aggro
+      for (const b of beastInstances) {
+        const onCd = Store.isBeastOnCooldown ? Store.isBeastOnCooldown(b.spawn.instanceId, 60000) : false;
+        b.group.visible = !onCd;
+        if (onCd) continue;
+        b.angle += dt * (b.spawn.speed || 0.5);
+        let bx = b.spawn.x + Math.cos(b.angle) * (b.spawn.patrolRadius || 6);
+        let bz = b.spawn.z + Math.sin(b.angle) * (b.spawn.patrolRadius || 6);
+        let by = b.spawn.placement === 'water'
+          ? ((b.spawn.waterY !== undefined ? b.spawn.waterY : 0.15) + Math.sin(elapsed * 2.2 + b.angle) * 0.12)
+          : getGroundY(bx, bz);
+        if (b.spawn.placement !== 'water' && !b.spawn.flyOffsetY && PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && worldColliders.length) {
+          const bRes = PHYSICS.resolveHorizontal(bx, bz, worldColliders, { radius: 0.95, y: by, height: 1.8 });
+          if (bRes.moved) {
+            bx = bRes.x;
+            bz = bRes.z;
+            by = getGroundY(bx, bz);
+          }
+        }
+        b.group.position.set(bx, by, bz);
+        b.group.rotation.y = -b.angle + Math.PI * 0.5;
+        if (b.glbCtrl) b.glbCtrl.update(dt, elapsed);
+        else if (b.visualCtrl && typeof b.visualCtrl.animate === 'function') b.visualCtrl.animate(dt, elapsed);
+        if (aggroReady) {
+          const distXZ = Math.hypot(pPos.x - bx, pPos.z - bz);
+          const distY = Math.abs(pPos.y - by);
+          if (distXZ < (b.spawn.aggroRadius || 8.5) && distY < 9.5) {
+            if (cfg.empathyEncounter) openBeastEncounterModal(b);
+            else launchBattle(b.spawn.beastId, b.spawn.instanceId, false);
+            return;
+          }
+        }
+      }
+
+      // 3) Sky Aircraft Collision for Oriental Cyberpunk World
+      let nearestCraftD = Infinity;
+      const groundAtPlayer = getGroundY(pPos.x, pPos.z);
+      const altitude = pPos.y - groundAtPlayer;
+      if (cfg.skyAircraftEncounter && typeof opts.getSkyAircraft === 'function') {
+        const ships = opts.getSkyAircraft() || [];
+        for (let i = 0; i < ships.length; i++) {
+          const s = ships[i];
+          const pos = (s && s.mesh && s.mesh.position) || (s && s.position);
+          if (!pos) continue;
+          const d = Math.hypot(pPos.x - pos.x, pPos.y - pos.y, pPos.z - pos.z);
+          if (d < nearestCraftD) nearestCraftD = d;
+          if (aggroReady && altitude >= (cfg.skyEncounterAltitude || 4.5) && d < (cfg.skyEncounterRadius || 9.2)) {
+            const bId = (i % 2 === 0) ? 'cyber_drone_interceptor' : 'cyber_gunship';
+            launchBattle(bId, `skycraft_${mapId}_${i}`, false);
+            return;
+          }
+        }
+      }
+
+      // 4) World Mid-Boss & Cyberpunk Return Finale Boss (hidden while 3-day pass is active or 3/3 cleared)
+      const pRec = getPortalRecord();
+      const fRec = getFinaleRecord();
+      for (const [instObj, canFight] of [[bossInstance, Boolean(pRec.canChallenge)], [finaleBossInstance, Boolean(fRec && fRec.canChallenge)]]) {
+        if (!instObj) continue;
+        instObj.group.visible = canFight;
+        if (!instObj.group.visible) continue;
+        instObj.angle += dt * (instObj.spawn.speed || 0.4);
+        const bx = instObj.spawn.x + Math.cos(instObj.angle) * (instObj.spawn.patrolRadius || 3.0);
+        const bz = instObj.spawn.z + Math.sin(instObj.angle) * (instObj.spawn.patrolRadius || 3.0);
+        const by = getGroundY(bx, bz) + (instObj.spawn.flyOffsetY || 0) + (instObj.spawn.flyOffsetY ? Math.sin(elapsed * 2.0) * 0.6 : 0);
+        instObj.group.position.set(bx, by, bz);
+        instObj.group.rotation.y = -instObj.angle + Math.PI * 0.5;
+        if (instObj.glbCtrl) instObj.glbCtrl.update(dt, elapsed);
+        else if (instObj.visualCtrl && typeof instObj.visualCtrl.animate === 'function') instObj.visualCtrl.animate(dt, elapsed);
+        const bossD = Math.hypot(pPos.x - bx, pPos.z - bz);
+        if (aggroReady && bossD < (instObj.spawn.aggroRadius || 10.5) && Math.abs(pPos.y - by) < 12) {
+          launchBattle(instObj.spawn.beastId, instObj.spawn.instanceId, true);
+          return;
+        }
+      }
+
+      // 5) Periodic Radar UI & NPC Cooldown Label Refresh (~0.35s)
+      radarTimer += dt;
+      if (radarTimer >= 0.35) {
+        radarTimer = 0;
+        refreshHud();
+        const isEn = currentLang === 'en';
+        let nearNpc = null, nearNpcD = Infinity;
+        for (const n of npcInstances) {
+          const d = Math.hypot(pPos.x - n.group.position.x, pPos.z - n.group.position.z);
+          if (d < nearNpcD) { nearNpcD = d; nearNpc = n.def; }
+        }
+        let nearHerb = null, nearHerbD = Infinity;
+        for (const h of herbInstances) {
+          if (!h.group.visible) continue;
+          const d = Math.hypot(pPos.x - h.group.position.x, pPos.z - h.group.position.z);
+          if (d < nearHerbD) { nearHerbD = d; nearHerb = h.itemDef; }
+        }
+        let nearBeast = null, nearBeastD = Infinity;
+        for (const b of beastInstances) {
+          if (!b.group.visible) continue;
+          const d = Math.hypot(pPos.x - b.group.position.x, pPos.z - b.group.position.z);
+          if (d < nearBeastD) { nearBeastD = d; nearBeast = b.def; }
+        }
+
+        let enemyLine = '';
+        if (cfg.skyAircraftEncounter) {
+          const airborne = altitude >= (cfg.skyEncounterAltitude || 4.5);
+          enemyLine = isEn
+            ? `<div style="color:${airborne ? '#7effd4' : '#cfd6e0'};">🛸 Sky Craft: <strong>${airborne ? 'Airborne Combat Ready' : 'Fly Up to Intercept'}</strong> (${Number.isFinite(nearestCraftD) ? Math.round(nearestCraftD) + 'm' : '-'})</div>`
+            : `<div style="color:${airborne ? '#7effd4' : '#cfd6e0'};">🛸 空中拦截：<strong>${airborne ? '高空交战就绪' : '无地面怪(需升空)'}</strong> (${Number.isFinite(nearestCraftD) ? Math.round(nearestCraftD) + 'm' : '-'})</div>`;
+        } else if (beastInstances.length > 0) {
+          const bName = nearBeast ? (isEn ? nearBeast.nameEn : nearBeast.name) : (isEn ? 'Respawning' : '巡游冷却');
+          enemyLine = isEn
+            ? `<div>⚔️ Nearest Beast: <strong>${bName}</strong> (${nearBeast ? Math.round(nearBeastD) + 'm' : '-'})</div>`
+            : `<div>⚔️ 最近野兽：<strong>${bName}</strong> (${nearBeast ? Math.round(nearBeastD) + 'm' : '-'})</div>`;
+        }
+
+        let portalLine = '';
+        if (cfg.boss) {
+          const permC = pRec.portalPermanentClears || 3;
+          if (pRec.permanentUnlocked) {
+            portalLine = isEn
+              ? `<div style="color:#8cf5b8;">✨ Portal: <strong>Permanently Open (${permC}/${permC})</strong></div>`
+              : `<div style="color:#8cf5b8;">✨ 时空隧道：<strong>已永久开放 (${permC}/${permC})</strong></div>`;
+          } else if (pRec.portalOpen) {
+            const remStr = formatRemaining(pRec.remainingMs, isEn);
+            portalLine = isEn
+              ? `<div style="color:#9ee8ff;">❀ Portal Open: <strong>${remStr} left</strong> (${pRec.count}/${permC})</div>`
+              : `<div style="color:#9ee8ff;">❀ 时空隧道：<strong>开放中 · 剩${remStr}</strong> (${pRec.count}/${permC})</div>`;
+          } else if (!pRec.cluesReady) {
+            portalLine = isEn
+              ? `<div style="color:#cfd6e0;">🪨 Portal: <strong>Dormant</strong> (${pRec.clues.collected}/${pRec.clues.total} Clues)</div>`
+              : `<div style="color:#cfd6e0;">🪨 时空隧道：<strong>未激活</strong> (${pRec.clues.collected}/${pRec.clues.total} 情报)</div>`;
+          } else {
+            portalLine = isEn
+              ? `<div style="color:#ffd85c;">🔒 Portal: <strong>Boss-Sealed</strong> (${pRec.count}/${permC})</div>`
+              : `<div style="color:#ffd85c;">🔒 时空隧道：<strong>Boss封印中</strong> (${pRec.count}/${permC})</div>`;
+          }
+        }
+
+        const bossName = bossInstance ? (isEn ? bossInstance.def.nameEn : bossInstance.def.name) : '';
+        const bossLv = bossInstance && bossInstance.def ? `Lv.${bossInstance.def.level || 5}` : '';
+        const bossIcon = bossInstance && bossInstance.def && bossInstance.def.isBenevolentBoss ? '🌸' : '👑';
+        let bossBtnHtml = '';
+        if (bossInstance && !pRec.portalOpen) {
+          const lockedLabel = (cfg.boss && cfg.boss.requiresAllNpcs && !pRec.npcsReady)
+            ? (isEn ? `🔒 Boss Sealed (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} Mentors)` : `🔒 Boss 未苏醒 (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} 导师试炼)`)
+            : (isEn ? `🔒 Boss Sealed (${clueProg.collected}/${clueProg.total} Clues)` : `🔒 Boss 未苏醒 (${clueProg.collected}/${clueProg.total} 情报)`);
+          bossBtnHtml = `<button type="button" class="wrpg-boss-btn ${pRec.canChallenge ? '' : 'locked'}" id="wrpg-boss-trigger">${pRec.canChallenge ? (isEn ? `${bossIcon} Challenge ${bossName} (${bossLv})` : `${bossIcon} 挑战 ${bossName} (${bossLv})`) : lockedLabel}</button>`;
+        }
+
+        let finaleLine = '';
+        let finaleBtnHtml = '';
+        if (finaleBossInstance && fRec && fRec.unlocked) {
+          if (fRec.portalOpen) {
+            const fRem = formatRemaining(fRec.remainingMs, isEn);
+            finaleLine = fRec.permanentUnlocked
+              ? (isEn ? `<div style="color:#ffe28a;">🌟 Finale Trio: <strong>Cleared (${fRec.count}/3)</strong></div>` : `<div style="color:#ffe28a;">🌟 终局三巨头：<strong>已圆满 (${fRec.count}/3)</strong></div>`)
+              : (isEn ? `<div style="color:#ffe28a;">🌟 Finale Harmony: <strong>${fRem} left</strong> (${fRec.count}/3)</div>` : `<div style="color:#ffe28a;">🌟 终局共鸣期：<strong>剩${fRem}</strong> (${fRec.count}/3)</div>`);
+          } else {
+            finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-trigger" style="background:linear-gradient(135deg,#b5334a,#e29b29);">${isEn ? '⚡ Challenge Finale Trio · Darry Aurt (Lv.55 ×3)' : '⚡ 决战终局三巨头 · 达里·奥尔特等 (Lv.55 ×3)'}</button>`;
+          }
+        }
+
+        const empSummary = (cfg.empathyEncounter && Store.getEmpathySummary) ? Store.getEmpathySummary() : null;
+        const empLine = empSummary
+          ? (isEn
+            ? `<div style="color:#ffb6d9;">💗 Empathy: <strong>${empSummary.totalCalms} Soothed</strong>${empSummary.herbBonusPct ? ` (+${empSummary.herbBonusPct}% Herb Heal)` : ''}</div>`
+            : `<div style="color:#ffb6d9;">💗 万物共情：<strong>已安抚 ${empSummary.totalCalms} 只</strong>${empSummary.herbBonusPct ? ` (+${empSummary.herbBonusPct}% 药疗)` : ''}</div>`)
+          : '';
+
+        const GUIDE = global.GHIBLI_RPG && global.GHIBLI_RPG.GUIDE;
+        const nextGuideInfo = (npcInstances.length > 0 && GUIDE && typeof GUIDE.resolveNextGuide === 'function')
+          ? GUIDE.resolveNextGuide({
+              npcs: cfg.npcs || [],
+              spawnPos: cfg.spawnPos,
+              fromPos: pPos,
+              store: Store,
+              boss: cfg.boss || null,
+              bossDef: bossInstance ? bossInstance.def : null
+            })
+          : null;
+        const nextTrialLine = (GUIDE && typeof GUIDE.renderRadarNextHtml === 'function')
+          ? GUIDE.renderRadarNextHtml(nextGuideInfo, isEn)
+          : '';
+
+        const hasClues = Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0;
+        const cluesLine = hasClues
+          ? (isEn ? `<div>📜 World Clues: <strong>${clueProg.collected}/${clueProg.total}</strong></div>` : `<div>📜 本域情报：<strong>${clueProg.collected}/${clueProg.total}</strong></div>`)
+          : '';
+        const npcLine = npcInstances.length > 0
+          ? (isEn ? `<div>💬 Nearest NPC: <strong>${nearNpc ? nearNpc.nameEn : '-'}</strong> (${nearNpc ? Math.round(nearNpcD) + 'm' : '-'})</div>` : `<div>💬 最近NPC：<strong>${nearNpc ? nearNpc.name : '-'}</strong> (${nearNpc ? Math.round(nearNpcD) + 'm' : '-'})</div>`)
+          : '';
+        const herbLine = herbInstances.length > 0
+          ? (isEn ? `<div>🌿 Nearest Herb (F): <strong>${nearHerb ? nearHerb.nameEn : 'Respawning'}</strong> (${nearHerb ? Math.round(nearHerbD) + 'm' : '-'})</div>` : `<div>🌿 最近草药(F)：<strong>${nearHerb ? nearHerb.name : '再生中'}</strong> (${nearHerb ? Math.round(nearHerbD) + 'm' : '-'})</div>`)
+          : '';
+
+        radarEl.innerHTML =
+          cluesLine +
+          npcLine +
+          nextTrialLine +
+          herbLine +
+          enemyLine +
+          empLine +
+          portalLine +
+          bossBtnHtml +
+          finaleLine +
+          finaleBtnHtml;
+
+        const bBtn = document.getElementById('wrpg-boss-trigger');
+        if (bBtn && bossInstance) {
+          bBtn.onclick = () => launchBattle(bossInstance.spawn.beastId, bossInstance.spawn.instanceId, true);
+        }
+        const fBtn = document.getElementById('wrpg-finale-trigger');
+        if (fBtn && finaleBossInstance) {
+          fBtn.onclick = () => launchBattle(finaleBossInstance.spawn.beastId, finaleBossInstance.spawn.instanceId, true);
+        }
+      }
+    }
+
+    function setLang(lang) {
+      currentLang = String(lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+      refreshHud();
+      if (modalBg.classList.contains('active')) closeModal();
+    }
+
+    return {
+      group: rootGroup,
+      update,
+      setLang,
+      refreshHud,
+      getPortalRecord,
+      isPortalUnlocked,
+      getPortalTooltipText,
+      tryWarpPortal
+    };
+  }
+
+  global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  global.GHIBLI_RPG.WorldRpgEngine = { mount };
+})(window);

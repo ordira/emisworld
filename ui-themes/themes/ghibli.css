@@ -1,0 +1,372 @@
+/* ==========================================================================
+   Theme: Meadow Tale · 风之绘本   (the Ghibli-style 2D theme)
+   Hand-painted storybook game UI: big soft sky, drifting clouds, rolling
+   meadows; parchment panels in chunky wooden frames; candy-press buttons.
+   Fonts: Fredoka + Nunito (EN), ZCOOL QingKe HuangYou (ZH titles).
+   ========================================================================== */
+
+:root[data-ui-theme="ghibli"] {
+  /* ---- palette ---- */
+  --gh-sky: #8ecfee;
+  --gh-sky-l: #d6eef8;
+  --gh-cream: #fffaf0;
+  --gh-parch: #f8ecd2;
+  --gh-wood: #a26f3f;
+  --gh-wood-d: #6f4522;
+  --gh-wood-l: #c9955e;
+  --gh-leaf: #72b356;
+  --gh-leaf-d: #4c8a3a;
+  --gh-leaf-dd: #366a29;
+  --gh-berry: #e46a4f;
+  --gh-sun: #f6c64f;
+  --gh-plum: #9171c4;
+  --gh-plum-d: #6b4f9e;
+  --gh-ink: #4a3322;
+  --gh-ink-soft: #7a5f45;
+  --gh-lake: #4f9cc7;
+
+  --gh-clouds: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 220'%3E%3Cg fill='%23ffffff'%3E%3Cellipse cx='110' cy='122' rx='72' ry='34'/%3E%3Ccircle cx='84' cy='102' r='34'/%3E%3Ccircle cx='130' cy='86' r='45'/%3E%3Ccircle cx='174' cy='110' r='30'/%3E%3C/g%3E%3Cpath d='M42 130 Q110 152 188 128 Q178 152 110 156 Q58 154 42 130Z' fill='%23dcebf5'/%3E%3Cg fill='%23ffffff' opacity='.92'%3E%3Cellipse cx='452' cy='74' rx='54' ry='22'/%3E%3Ccircle cx='430' cy='62' r='24'/%3E%3Ccircle cx='468' cy='52' r='31'/%3E%3C/g%3E%3Cpath d='M400 82 Q452 96 506 80 Q496 96 452 98 Q414 96 400 82Z' fill='%23dcebf5' opacity='.9'/%3E%3C/svg%3E");
+  --gh-hills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 260' preserveAspectRatio='none'%3E%3Cpath d='M0 120 C 200 60 380 70 560 110 C 760 154 940 80 1140 84 C 1290 88 1380 110 1440 122 L1440 260 L0 260Z' fill='%23b7dc9b'/%3E%3Cpath d='M0 170 C 220 128 420 150 600 172 C 800 196 1000 140 1200 146 C 1320 150 1400 166 1440 172 L1440 260 L0 260Z' fill='%2389c06a'/%3E%3Cpath d='M0 215 C 260 190 520 205 760 218 C 1000 230 1220 200 1440 208 L1440 260 L0 260Z' fill='%236aa651'/%3E%3C/svg%3E");
+  --gh-flowers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40'%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='16' cy='26' r='3.2'/%3E%3Ccircle cx='70' cy='14' r='2.6'/%3E%3Ccircle cx='122' cy='30' r='3.4'/%3E%3C/g%3E%3Cg fill='%23f6c64f'%3E%3Ccircle cx='16' cy='26' r='1.3'/%3E%3Ccircle cx='122' cy='30' r='1.4'/%3E%3C/g%3E%3Ccircle cx='96' cy='24' r='2.6' fill='%23f7a7b8'/%3E%3Ccircle cx='44' cy='34' r='2.2' fill='%23f7a7b8'/%3E%3C/svg%3E");
+  --gh-sprig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48'%3E%3Cpath d='M6 42 C 22 34 36 26 56 8' stroke='%234c8a3a' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cpath d='M30 28 C 26 14 36 6 48 6 C 48 18 42 28 30 28Z' fill='%2372b356'/%3E%3Cpath d='M20 35 C 8 31 6 21 10 13 C 20 17 24 27 20 35Z' fill='%2396d06f'/%3E%3Cpath d='M44 17 C 52 19 58 27 58 35 C 48 35 42 27 44 17Z' fill='%2366a84a'/%3E%3C/svg%3E");
+  --gh-sky-grad: linear-gradient(180deg, #86c9ec 0%, #bfe4f3 46%, #eef3dc 100%);
+
+  /* ---- typography ---- */
+  --ui-font: "Nunito", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+  --ui-font-display: "Fredoka", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-font-num: "Fredoka", "Nunito", "PingFang SC", sans-serif;
+  --ui-font-btn: "Fredoka", "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* chunky storybook Chinese only for the big titles */
+  --gh-title-font: "Fredoka", "ZCOOL QingKe HuangYou", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-fs: 14.5px;
+  --ui-title-size: 25px;
+  --ui-title-weight: 700;
+  --ui-title-color: #fffaf0;
+  --ui-btn-weight: 600;
+  --ui-btn-fs: 14px;
+
+  /* ---- page ---- */
+  --ui-page-bg: var(--gh-flowers) left bottom 6px / 160px 40px repeat-x, var(--gh-hills) center bottom / 100% 210px no-repeat, var(--gh-sky-grad);
+  --ui-text: var(--gh-ink);
+  --ui-text-soft: var(--gh-ink-soft);
+  --ui-text-faint: #a08a6e;
+
+  /* ---- surfaces: parchment in a wooden frame ---- */
+  --ui-panel-bg: linear-gradient(180deg, #fffaf0 0%, #f8ecd2 100%);
+  --ui-panel-border: var(--gh-wood);
+  --ui-panel-bw: 4px;
+  --ui-panel-radius: 22px;
+  --ui-panel-shadow: 0 0 0 3px var(--gh-wood-d), inset 0 0 0 3px rgba(255, 255, 255, 0.55), 0 12px 24px rgba(60, 40, 20, 0.22);
+  --ui-panel-pad: 18px;
+  --ui-topbar-bg:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 11px, rgba(111, 69, 34, 0.16) 11px 12px),
+    linear-gradient(180deg, #cf9c64 0%, #a26f3f 100%);
+  --ui-topbar-text: #fffaf0;
+  --ui-card-bg: #fffdf6;
+  --ui-card-border: #dcbf92;
+  --ui-card-bw: 2px;
+  --ui-card-radius: 16px;
+  --ui-card-shadow: 0 3px 0 #e3c99f;
+  --ui-card-hover-shadow: 0 6px 0 #dcbf92, 0 12px 20px rgba(80, 50, 20, 0.14);
+  --ui-icon-bg: radial-gradient(circle at 35% 30%, #ffffff 0%, #e8f5e0 66%, #d1eac2 100%);
+  --ui-icon-radius: 50%;
+  --ui-inset-bg: rgba(236, 222, 190, 0.45);
+  --ui-divider: rgba(162, 111, 63, 0.3);
+
+  /* ---- buttons: chunky candy-press ---- */
+  --ui-btn-bg: linear-gradient(180deg, #fffaf0, #f0dfbb);
+  --ui-btn-hover-bg: linear-gradient(180deg, #ffffff, #f6e8c9);
+  --ui-btn-text: var(--gh-ink);
+  --ui-btn-border: var(--gh-wood-d);
+  --ui-btn-bw: 2px;
+  --ui-btn-radius: 14px;
+  --ui-btn-shadow: 0 3px 0 var(--gh-wood-d), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  --ui-btn-pad: 7px 14px;
+  --ui-primary-bg: linear-gradient(180deg, #9ad672 0%, #64a748 100%);
+  --ui-primary-solid: var(--gh-leaf);
+  --ui-primary-text: #ffffff;
+  --ui-primary-border: var(--gh-leaf-dd);
+  --ui-primary-shadow: 0 3px 0 var(--gh-leaf-dd), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  --ui-warm-bg: linear-gradient(180deg, #f6a273 0%, #dd6a43 100%);
+  --ui-warm-solid: #e07a4f;
+  --ui-warm-text: #ffffff;
+  --ui-warm-border: #a8452a;
+  --ui-relic-bg: linear-gradient(180deg, #b9a0e6 0%, #8a6cc4 100%);
+  --ui-relic-text: #ffffff;
+  --ui-relic-border: #5e4396;
+  --ui-danger-bg: linear-gradient(180deg, #ffece6, #f8cbbd);
+  --ui-danger-text: #9e3320;
+  --ui-danger-border: #a8452a;
+
+  /* ---- status ---- */
+  --ui-good: #4c8a3a;
+  --ui-good-soft: #e3f3d6;
+  --ui-good-card-bg: #f4fbec;
+  --ui-bad: #b2472f;
+  --ui-bad-soft: #fde3da;
+  --ui-relic: #8a6cc4;
+  --ui-relic-soft: #eee6fb;
+  --ui-relic-ink: #5e4396;
+  --ui-relic-card-bg: linear-gradient(160deg, #fbf8ff, #efe7fb);
+  --ui-gold: #c99620;
+  --ui-gold-soft: #fff1c6;
+  --ui-gold-ink: #7d5a0c;
+  --ui-hp: var(--gh-berry);
+  --ui-hp-soft: #fde3da;
+  --ui-hp-ink: #a8452a;
+  --ui-mp: var(--gh-lake);
+  --ui-mp-soft: #dff0f9;
+  --ui-mp-ink: #2b6f97;
+  --ui-xp: var(--gh-sun);
+
+  /* ---- tabs ---- */
+  --ui-tab-bg: linear-gradient(180deg, #fffaf0, #f2e3c3);
+  --ui-tab-hover-bg: #fffdf6;
+  --ui-tab-text: var(--gh-ink-soft);
+  --ui-tab-border: #c9a874;
+  --ui-tab-bw: 2px;
+  --ui-tab-radius: 14px;
+  --ui-tab-active-bg: linear-gradient(180deg, #9ad672, #64a748);
+  --ui-tab-active-text: #ffffff;
+  --ui-tab-active-border: var(--gh-leaf-dd);
+  --ui-tab-active-shadow: 0 3px 0 var(--gh-leaf-dd), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  --ui-tabs-gap: 8px;
+
+  /* ---- chips ---- */
+  --ui-chip-bg: #f6ead0;
+  --ui-chip-text: #5e4329;
+  --ui-chip-border: #e2c99f;
+  --ui-chip-bw: 1px;
+  --ui-chip-radius: 999px;
+
+  /* ---- bars: glossy capsules in a wood rim ---- */
+  --ui-bar-h: 14px;
+  --ui-bar-radius: 999px;
+  --ui-bar-track: linear-gradient(180deg, #5b3a1f, #7a5130);
+  --ui-bar-border: var(--gh-wood-d);
+  --ui-bar-bw: 2px;
+  --ui-bar-hp: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0 32%, transparent 32%), linear-gradient(90deg, #f39a7d, #e0553c);
+  --ui-bar-mp: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0 32%, transparent 32%), linear-gradient(90deg, #7fcaf0, #3b8fc4);
+  --ui-bar-xp: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0 32%, transparent 32%), linear-gradient(90deg, #ffe48a, #f2b632);
+
+  /* ---- inputs / overlays ---- */
+  --ui-input-bg: #fffdf6;
+  --ui-input-border: #c9a874;
+  --ui-input-bw: 2px;
+  --ui-input-radius: 12px;
+  --ui-focus: #f6c64f;
+  --ui-overlay: rgba(36, 58, 44, 0.45);
+  --ui-modal-bg: linear-gradient(180deg, #fffaf0 0%, #f7e9cc 100%);
+  --ui-modal-border: var(--gh-wood);
+  --ui-modal-bw: 5px;
+  --ui-modal-radius: 26px;
+  --ui-pop-bg: #fffaf0;
+  --ui-tooltip-bg: #fffaf0;
+  --ui-tooltip-text: var(--gh-ink);
+  --ui-tooltip-border: var(--gh-wood);
+  --ui-tooltip-radius: 14px;
+  --ui-toast-bg: #fffaf0;
+  --ui-toast-text: var(--gh-ink);
+  --ui-toast-radius: 16px;
+  --ui-toast-border: 3px solid var(--gh-wood);
+  --ui-sheet-head-bg: var(--ui-topbar-bg);
+  --ui-sheet-head-text: #fffaf0;
+  --ui-sheet-head-border: 3px solid var(--gh-wood-d);
+  --ui-sheet-sub-color: rgba(255, 250, 240, 0.9);
+  --gm-price-color: #8a5a10;
+
+  /* ---- 3D stage: painted sky over a meadow ---- */
+  --ui-stage-bg:
+    radial-gradient(circle at 76% 16%, rgba(255, 246, 205, 0.95) 0 5%, rgba(255, 238, 180, 0.35) 12%, transparent 26%),
+    var(--gh-flowers) left bottom 12px / 160px 40px repeat-x,
+    var(--gh-hills) center bottom / 100% 34% no-repeat,
+    var(--gh-sky-grad);
+  --ui-stage-divider: 4px solid var(--gh-wood);
+  --ui-stage-pedestal: #86c264;
+  --ui-stage-ring: #fff3c4;
+  --ui-stage-hud-bg: rgba(255, 250, 240, 0.94);
+  --ui-stage-hud-text: var(--gh-ink);
+  --ui-stage-hud-border: var(--gh-wood-l);
+  --ui-stage-hud-bw: 2px;
+  --ui-stage-hud-radius: 999px;
+  --ui-stage-hud-shadow: 0 3px 0 rgba(111, 69, 34, 0.45);
+  --ui-stage-hud-active-bg: linear-gradient(180deg, #9ad672, #64a748);
+  --ui-stage-hud-active-text: #ffffff;
+  --ui-slot-bg: radial-gradient(circle at 35% 30%, #fffaf0, #ecd9b2);
+  --ui-slot-border: var(--gh-wood);
+  --ui-slot-bw: 3px;
+  --ui-slot-radius: 50%;
+  --ui-slot-shadow: 0 3px 0 var(--gh-wood-d);
+  --ui-slot-lit-bg: radial-gradient(circle at 35% 30%, #ffffff, #dcf1cb);
+  --ui-slot-lit-border: var(--gh-leaf-d);
+  --ui-slot-lit-shadow: 0 3px 0 var(--gh-leaf-dd), 0 0 16px rgba(150, 214, 110, 0.75);
+  --ui-slot-set-bg: radial-gradient(circle at 35% 30%, #ffffff, #ebe1fb);
+  --ui-slot-set-border: var(--gh-plum-d);
+  --ui-slot-set-shadow: 0 3px 0 #4b3580, 0 0 16px rgba(185, 160, 230, 0.8);
+
+  /* ---- refine altar: a starry night painted in gouache ---- */
+  --ui-altar-bg:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.9) 0 1px, transparent 1.6px) 0 0 / 37px 41px,
+    radial-gradient(circle at 70% 60%, rgba(255, 246, 210, 0.75) 0 1.2px, transparent 1.8px) 0 0 / 53px 47px,
+    radial-gradient(ellipse at 50% 32%, #4a76ad 0%, #26467a 58%, #182c50 100%);
+  --ui-altar-text: #fff8e6;
+  --ui-altar-soft: #dbe7ff;
+  --ui-altar-border: var(--gh-wood);
+  --ui-altar-radius: 22px;
+  --ui-altar-orbit: rgba(255, 230, 160, 0.38);
+  --ui-altar-pent: rgba(190, 215, 255, 0.45);
+  --ui-altar-star: #f6c64f;
+  --ui-altar-star-fill: rgba(246, 198, 79, 0.14);
+  --ui-altar-node-bg: rgba(24, 44, 80, 0.92);
+  --ui-altar-node-have-bg: rgba(56, 100, 62, 0.94);
+  --ui-altar-node-line: rgba(255, 255, 255, 0.4);
+  --ui-altar-ok: #b9f2a2;
+  --ui-altar-miss: #ffc6b4;
+  --ui-altar-glow: #ffe58a;
+
+  --bp-lv-border: 4px solid #fff3c4;
+}
+
+/* ----------------------- drifting clouds (page) ----------------------- */
+:root[data-ui-theme="ghibli"] .ui-page::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 200vw;
+  height: 70vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    var(--gh-clouds) 4vw 4vh / 560px auto no-repeat,
+    var(--gh-clouds) 58vw 18vh / 420px auto no-repeat,
+    var(--gh-clouds) 104vw 4vh / 560px auto no-repeat,
+    var(--gh-clouds) 158vw 18vh / 420px auto no-repeat;
+  animation: gh-drift 140s linear infinite;
+  opacity: 0.95;
+}
+@keyframes gh-drift { from { transform: translateX(0); } to { transform: translateX(-100vw); } }
+
+/* --------------------------- wood & parchment ------------------------- */
+:root[data-ui-theme="ghibli"] .ui-title,
+:root[data-ui-theme="ghibli"] .ui-sheet-title { font-family: var(--gh-title-font); font-synthesis: none; letter-spacing: 0.02em; }
+:root[data-ui-theme="ghibli"] .ui-title { text-shadow: 0 2px 0 var(--gh-wood-d), 0 0 10px rgba(80, 50, 20, 0.25); }
+:root[data-ui-theme="ghibli"] .ui-topbar { border-color: var(--gh-wood-d); }
+:root[data-ui-theme="ghibli"] .ui-topbar::after {
+  content: '';
+  position: absolute;
+  top: -24px;
+  left: -24px;
+  width: 50px;
+  height: 38px;
+  pointer-events: none;
+  background: var(--gh-sprig) center / contain no-repeat;
+  transform: scaleX(-1) rotate(-12deg);
+}
+:root[data-ui-theme="ghibli"] .ui-panel::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1.5px dashed rgba(162, 111, 63, 0.28);
+  border-radius: 16px;
+  pointer-events: none;
+}
+:root[data-ui-theme="ghibli"] .ui-topbar::before { display: none; }
+
+/* ------------------------------ buttons ------------------------------- */
+:root[data-ui-theme="ghibli"] .ui-btn.is-primary,
+:root[data-ui-theme="ghibli"] .ui-btn.is-warm,
+:root[data-ui-theme="ghibli"] .ui-btn.is-relic,
+:root[data-ui-theme="ghibli"] .ui-tab.is-active,
+:root[data-ui-theme="ghibli"] .eq-pose.is-active { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28); }
+:root[data-ui-theme="ghibli"] .ui-btn:active,
+:root[data-ui-theme="ghibli"] .ui-tab:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--gh-wood-d); }
+:root[data-ui-theme="ghibli"] .ui-tabs.is-big .ui-tab { font-size: 16px; padding: 9px 18px; }
+:root[data-ui-theme="ghibli"] .ui-tab { box-shadow: 0 2px 0 #c9a874; }
+:root[data-ui-theme="ghibli"] .ui-tab.is-active { box-shadow: var(--ui-tab-active-shadow); }
+
+/* ------------------------------- cards -------------------------------- */
+:root[data-ui-theme="ghibli"] .ui-icon { box-shadow: 0 0 0 3px #e2c99f, inset 0 -4px 0 rgba(76, 138, 58, 0.1); }
+:root[data-ui-theme="ghibli"] .ui-card.is-good .ui-icon { box-shadow: 0 0 0 3px #9ad672, inset 0 -4px 0 rgba(76, 138, 58, 0.12); }
+:root[data-ui-theme="ghibli"] .ui-card.is-relic .ui-icon { background: radial-gradient(circle at 35% 30%, #ffffff, #ebe1fb); box-shadow: 0 0 0 3px #c7b3ec; }
+:root[data-ui-theme="ghibli"] .ui-tile-name,
+:root[data-ui-theme="ghibli"] .gm-name,
+:root[data-ui-theme="ghibli"] .eq-name { font-family: var(--ui-font-display); font-weight: 600; }
+:root[data-ui-theme="ghibli"] .ui-qty {
+  color: var(--gh-ink);
+  background: radial-gradient(circle at 35% 30%, #ffe9a3, #f6c64f);
+  border: 2px solid #b5851a;
+  font-family: var(--ui-font-num);
+}
+:root[data-ui-theme="ghibli"] .ui-chip { font-family: var(--ui-font-num); font-weight: 600; }
+
+/* ----------------------------- accordion ------------------------------ */
+:root[data-ui-theme="ghibli"] .ui-acc { box-shadow: 0 4px 0 #e3c99f; }
+:root[data-ui-theme="ghibli"] .ui-acc-arrow {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  color: #fffaf0;
+  background: linear-gradient(180deg, #c9955e, #a26f3f);
+  border: 2px solid var(--gh-wood-d);
+  border-radius: 50%;
+  box-shadow: 0 2px 0 var(--gh-wood-d);
+}
+:root[data-ui-theme="ghibli"] .ui-acc-body { border-top: 2px dashed rgba(162, 111, 63, 0.25); padding-top: 12px; }
+:root[data-ui-theme="ghibli"] .ui-step.is-done::before { border-radius: 50%; }
+:root[data-ui-theme="ghibli"] .ui-step::before { border-radius: 50%; }
+
+/* ------------------------- modal & overlays --------------------------- */
+:root[data-ui-theme="ghibli"] .ui-modal-card { box-shadow: 0 0 0 4px var(--gh-wood-d), 0 26px 60px rgba(30, 40, 20, 0.45); }
+:root[data-ui-theme="ghibli"] .ui-sheet-head { border-radius: 20px 20px 0 0; }
+:root[data-ui-theme="ghibli"] .ui-sheet-title { text-shadow: 0 2px 0 var(--gh-wood-d); }
+:root[data-ui-theme="ghibli"] .ui-sheet-head::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  bottom: -20px;
+  width: 50px;
+  height: 38px;
+  pointer-events: none;
+  background: var(--gh-sprig) center / contain no-repeat;
+  transform: rotate(12deg);
+}
+:root[data-ui-theme="ghibli"] .ui-sheet-head .ui-btn { box-shadow: 0 3px 0 #4a2c14, inset 0 2px 0 rgba(255, 255, 255, 0.85); }
+:root[data-ui-theme="ghibli"] .ui-sheet-head .ui-chip { background: #fff6dd; border-color: #e2c99f; }
+:root[data-ui-theme="ghibli"] .ui-sheet-avatar { box-shadow: 0 0 0 3px #fff3c4; }
+:root[data-ui-theme="ghibli"] .ui-tooltip,
+:root[data-ui-theme="ghibli"] .ui-theme-pop { box-shadow: 0 0 0 2px var(--gh-wood-d), 0 12px 26px rgba(60, 40, 20, 0.3); border-width: 3px; }
+:root[data-ui-theme="ghibli"] .ui-toast { box-shadow: 0 0 0 2px var(--gh-wood-d), 0 12px 26px rgba(60, 40, 20, 0.3); }
+
+/* --------------------------- equipment stage -------------------------- */
+:root[data-ui-theme="ghibli"] .eq-stage::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 60%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    var(--gh-clouds) 2% 18% / 46% auto no-repeat,
+    var(--gh-clouds) 52% 18% / 46% auto no-repeat;
+  animation: gh-drift-stage 90s linear infinite;
+}
+@keyframes gh-drift-stage { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+:root[data-ui-theme="ghibli"] .eq-stat { font-weight: 600; }
+:root[data-ui-theme="ghibli"] .eq-poses { padding: 5px; }
+:root[data-ui-theme="ghibli"] .eq-slot-icon { font-size: 25px; }
+:root[data-ui-theme="ghibli"] .eq-altar { border-width: 4px; box-shadow: 0 0 0 3px var(--gh-wood-d), 0 14px 30px rgba(20, 30, 60, 0.35); }
+:root[data-ui-theme="ghibli"] .eq-note { border: 2px solid #e2c99f; }
+:root[data-ui-theme="ghibli"] .eq-pick.is-selected { border-color: var(--gh-leaf-d); box-shadow: 0 0 0 3px #9ad672; }
+:root[data-ui-theme="ghibli"] .eq-piece { border-radius: 50%; }
+
+/* ------------------------------ backpack ------------------------------ */
+:root[data-ui-theme="ghibli"] .bp-zone { border-color: #d6b886; background: rgba(255, 250, 235, 0.6); }
+:root[data-ui-theme="ghibli"] .bp-zone.is-new { border-color: #e07a4f; background: rgba(253, 227, 218, 0.45); }
+:root[data-ui-theme="ghibli"] .bp-lv { box-shadow: 0 0 0 3px var(--gh-leaf-dd), 0 4px 0 var(--gh-leaf-dd), 0 8px 16px rgba(0, 0, 0, 0.15); }
+:root[data-ui-theme="ghibli"] .bp-lv b { text-shadow: 0 2px 0 var(--gh-leaf-dd); }
+:root[data-ui-theme="ghibli"] .ui-bar { box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); }

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backpack · Amy's World</title>
+  <!-- UI themes: sets data-ui-theme + loads theme CSS/fonts (see ui-themes/README.md) -->
+  <link rel="stylesheet" id="ui-base-css" href="ui-themes/ui-base.css" />
+  <script src="ui-themes/theme-manager.js"></script>
+  <style>
+    /* Page layout only — the panels are drawn by game/backpack-ui.js (shared with the in-scene bag). */
+    .bp-wrap { max-width: 1000px; margin: 0 auto; padding: 20px 16px 56px; display: flex; flex-direction: column; gap: 14px; }
+    .bp-panel { min-height: 240px; }
+  </style>
+</head>
+<body class="ui-page">
+  <div class="bp-wrap">
+    <header class="ui-topbar">
+      <h1 class="ui-title" id="bp-heading">🎒 Backpack</h1>
+      <div class="ui-actions">
+        <span id="theme-picker"></span>
+        <button type="button" class="ui-btn is-icon" id="btn-lang">中</button>
+        <button type="button" class="ui-btn is-warm" id="btn-open-merchant">🏮 Market</button>
+        <a class="ui-btn" id="btn-equip-page" href="equipment.html">🛡️ Gear</a>
+        <a class="ui-btn" id="btn-world-atlas" href="index.html">🌍 Map</a>
+        <a class="ui-btn is-primary" id="btn-back-valley" href="ghibli-valley.html">← Back</a>
+      </div>
+    </header>
+
+    <section class="ui-panel bp-hero" id="stats-strip" aria-label="Stats"></section>
+    <nav class="ui-tabs is-big" id="bp-tabs" role="tablist"></nav>
+    <section class="ui-panel bp-panel" id="bp-view"></section>
+  </div>
+
+  <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/habit-widgets.js"></script>
+  <script src="game/market-merchant.js"></script>
+  <script src="game/backpack-ui.js"></script>
+  <script>
+    const Store = window.GHIBLI_RPG.PlayerStore;
+    const I18N = window.GHIBLI_RPG.I18N;
+    const UITheme = window.GHIBLI_RPG.UITheme;
+    const BUI = window.GHIBLI_RPG.BackpackUI;
+    I18N.initLang();
+
+    const qs = new URLSearchParams(location.search);
+    let activeTab = BUI.TAB_IDS.includes(qs.get('tab')) ? qs.get('tab') : 'items';
+    const hostState = BUI.createHostState();
+
+    (() => {
+      const NAV0 = window.GHIBLI_RPG.NAV;
+      const ret0 = NAV0 ? NAV0.getReturnInfo(I18N.getLang(), { from: 'backpack' }) : null;
+      if (ret0 && ret0.sceneId && Store.markWorldVisited && Store.isWorldVisited && !Store.isWorldVisited(ret0.sceneId)) {
+        Store.markWorldVisited(ret0.sceneId);
+      }
+    })();
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('is-show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('is-show'), 2400);
+    }
+
+    function setTab(id, focusZone) {
+      activeTab = BUI.TAB_IDS.includes(id) ? id : 'items';
+      if (focusZone && hostState && hostState.collapsedZones) hostState.collapsedZones.delete(focusZone);
+      render();
+      if (focusZone) BUI.flashZone(document.getElementById('bp-view'), focusZone);
+    }
+
+    function render() {
+      const NAV = window.GHIBLI_RPG.NAV;
+      const lang = I18N.getLang();
+      const isEn = lang === 'en';
+      const T = BUI.STR[isEn ? 'en' : 'zh'];
+      const retInfo = NAV ? NAV.getReturnInfo(lang, { from: 'backpack' }) : {
+        file: 'ghibli-valley.html', zh: '风之河谷', en: 'Valley of the Wind', sceneId: 'ghibli-valley',
+        backText: isEn ? '← Back to Valley' : '← 返回风之河谷',
+        href: I18N.withLang('ghibli-valley.html')
+      };
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      document.title = `${T.title.replace('🎒 ', '')} · ${isEn ? retInfo.en : retInfo.zh}`;
+
+      /* ---------- Top bar ---------- */
+      const langBtn = document.getElementById('btn-lang');
+      langBtn.textContent = isEn ? '中' : 'EN';
+      langBtn.title = isEn ? '中文' : 'English';
+      document.getElementById('btn-open-merchant').textContent = T.market;
+      document.getElementById('bp-heading').textContent = T.title;
+      const backBtn = document.getElementById('btn-back-valley');
+      backBtn.textContent = `← ${isEn ? retInfo.en : retInfo.zh}`;
+      backBtn.title = retInfo.backText;
+      backBtn.href = retInfo.href;
+      const eqBtn = document.getElementById('btn-equip-page');
+      eqBtn.textContent = T.gear;
+      eqBtn.href = NAV ? NAV.withReturn('equipment.html', retInfo.file, lang) : I18N.withLang('equipment.html');
+      const atlasBtn = document.getElementById('btn-world-atlas');
+      atlasBtn.textContent = T.atlas;
+      atlasBtn.href = 'index.html';
+      if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
+
+      /* ---------- Shared views ---------- */
+      const ctx = BUI.makeCtx({
+        lang,
+        sceneId: (retInfo && retInfo.sceneId) || 'ghibli-valley',
+        host: hostState,
+        toast: showToast,
+        rerender: render,
+        navigateCompartment: (compId) => setTab(compId === 'herb' ? 'herbs' : 'items', compId)
+      });
+      const tabsEl = document.getElementById('bp-tabs');
+      tabsEl.innerHTML = BUI.tabsHtml(ctx, activeTab);
+      tabsEl.querySelectorAll('[data-bp-tab]').forEach((b) => { b.onclick = () => setTab(b.dataset.bpTab); });
+      BUI.renderView('stats', document.getElementById('stats-strip'), ctx);
+      BUI.renderView(activeTab, document.getElementById('bp-view'), ctx);
+    }
+
+    // Any language switch (page button or the Market's) re-renders the page.
+    I18N.subscribe(() => render());
+    document.getElementById('btn-lang').addEventListener('click', () => I18N.toggleLang());
+    document.getElementById('btn-open-merchant').addEventListener('click', () => {
+      const NAV = window.GHIBLI_RPG.NAV;
+      const retInfo = NAV ? NAV.getReturnInfo(I18N.getLang()) : null;
+      window.GHIBLI_RPG.MarketMerchant?.open((retInfo && retInfo.sceneId) || 'ghibli-valley');
+    });
+
+    Store.subscribe(render);
+    Store.syncFromCloud();
+    render();
+  </script>
+</body>
+</html>

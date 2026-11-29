@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Valley of the Wind · 3D Equipment &amp; Wardrobe</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #2f2316;
+      background: linear-gradient(155deg, #d8eff9 0%, #f5edd6 55%, #e6d5af 100%);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(340px, 46%) 1fr;
+      height: 100vh;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46vh 1fr;
+      }
+    }
+
+    .stage-col {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #bce8ff 0%, #7ec2e8 52%, #4a785c 100%);
+      border-right: 1px solid rgba(154, 118, 66, 0.28);
+      overflow: hidden;
+    }
+
+    #stage-canvas {
+      position: absolute;
+      inset: 0;
+    }
+
+    .stage-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 14;
+      pointer-events: none;
+    }
+
+    .stage-stats-bar {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 14px;
+      background: rgba(16, 30, 44, 0.72);
+      border: 1px solid rgba(255, 244, 214, 0.28);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(10, 22, 34, 0.22);
+    }
+
+    .stage-stat-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px 4px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #fffaf0;
+      min-width: 0;
+    }
+
+    .stage-stat-label {
+      font-size: 10px;
+      color: rgba(255, 244, 214, 0.76);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .stage-stat-val {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fffdf6;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+
+    @media (max-width: 1120px) {
+      .stage-stats-bar {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .stage-slots-col {
+      position: absolute;
+      top: 52%;
+      transform: translateY(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .stage-slots-left { left: 14px; }
+    .stage-slots-right { right: 14px; }
+
+    .stage-slot-tile {
+      pointer-events: auto;
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(255, 244, 214, 0.28);
+      background: rgba(16, 30, 44, 0.44);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .stage-slot-tile:hover {
+      transform: scale(1.07);
+      border-color: rgba(255, 224, 130, 0.85);
+    }
+
+    .stage-slot-tile.active-cat {
+      box-shadow: 0 0 0 2px #ffd978, 0 8px 18px rgba(0, 0, 0, 0.26);
+    }
+
+    .stage-slot-tile .slot-icon {
+      font-size: 25px;
+      line-height: 1;
+      opacity: 0.36;
+      filter: grayscale(0.85);
+      transition: opacity 0.18s ease, filter 0.18s ease, transform 0.18s ease;
+      user-select: none;
+    }
+
+    .stage-slot-tile.lit {
+      background: radial-gradient(circle at 35% 30%, #fffef7, #e6faee 78%);
+      border: 2px solid #48b876;
+      box-shadow: 0 0 14px rgba(72, 184, 118, 0.52), 0 6px 14px rgba(14, 34, 24, 0.24);
+    }
+
+    .stage-slot-tile.lit.set-glow {
+      background: radial-gradient(circle at 35% 30%, #fffdf8, #efe4ff 78%);
+      border-color: #9e6bff;
+      box-shadow: 0 0 16px rgba(158, 107, 255, 0.58), 0 6px 16px rgba(32, 16, 68, 0.28);
+    }
+
+    .stage-slot-tile.lit .slot-icon {
+      opacity: 1;
+      filter: none;
+    }
+
+    .stage-slot-tile .slot-unequip-x {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 19px;
+      height: 19px;
+      border-radius: 999px;
+      border: 1.5px solid #fff;
+      background: #c94836;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .stage-slot-tile.lit:hover .slot-unequip-x {
+      display: flex;
+    }
+
+    .stage-slot-tooltip {
+      position: absolute;
+      z-index: 25;
+      pointer-events: none;
+      display: none;
+      min-width: 195px;
+      max-width: 255px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(18, 30, 44, 0.94);
+      border: 1px solid rgba(255, 224, 146, 0.55);
+      color: #fffaf0;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 10px 26px rgba(8, 16, 28, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .stage-slot-tooltip.visible { display: block; }
+
+    .stage-hint-pill {
+      position: absolute;
+      bottom: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(20, 40, 58, 0.58);
+      border: 1px solid rgba(255, 244, 214, 0.24);
+      color: rgba(255, 250, 240, 0.92);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+
+    .pose-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(20, 40, 58, 0.74);
+      border: 1px solid rgba(255, 244, 214, 0.32);
+      backdrop-filter: blur(8px);
+    }
+
+    .pose-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 244, 214, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fffdf6;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pose-btn.active {
+      background: #ffd978;
+      color: #2b2012;
+      border-color: #fff4cf;
+    }
+
+    .wardrobe-col {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+      padding: 18px 20px 32px;
+      gap: 14px;
+    }
+
+    .wardrobe-col > * {
+      flex-shrink: 0;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 16px;
+      border-radius: 16px;
+      background: rgba(255, 251, 242, 0.9);
+      border: 1px solid rgba(164, 128, 72, 0.28);
+    }
+
+    .topbar h1 {
+      font-size: 19px;
+      color: #362716;
+    }
+
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(142, 106, 56, 0.35);
+      background: #fff9eb;
+      color: #46321b;
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn:hover { background: #f5e4be; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4b9c6e, #337953);
+      color: #fffef8;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover { background: linear-gradient(135deg, #56ae7b, #3a895e); }
+
+    .stage-avatar-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 8px;
+      pointer-events: none;
+    }
+
+    .stage-avatar-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(16, 30, 44, 0.72);
+      border: 1px solid rgba(255, 244, 214, 0.28);
+      color: #fffaf0;
+      font-size: 12px;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 16px rgba(10, 22, 34, 0.22);
+    }
+
+    .stage-avatar-select {
+      appearance: auto;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fffdf6;
+      border: 1px solid rgba(255, 244, 214, 0.35);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .stage-avatar-select option {
+      background: #1a2d40;
+      color: #fffaf0;
+    }
+
+    .sets-accordion {
+      border-radius: 13px;
+      background: rgba(255, 251, 242, 0.88);
+      border: 1px solid rgba(132, 92, 204, 0.28);
+      overflow: hidden;
+    }
+
+    .sets-toggle-btn {
+      width: 100%;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      color: #3d246e;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: left;
+    }
+
+    .sets-toggle-btn:hover {
+      background: rgba(132, 92, 204, 0.08);
+    }
+
+    .sets-bar-wrap {
+      padding: 0 12px 12px;
+      border-top: 1px solid rgba(132, 92, 204, 0.16);
+      padding-top: 10px;
+    }
+
+    .cat-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cat-tab {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(154, 118, 66, 0.34);
+      background: rgba(255, 250, 238, 0.78);
+      color: #543e25;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cat-tab.active {
+      background: #3d2b17;
+      color: #fff9eb;
+      border-color: #3d2b17;
+    }
+
+    .gear-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 10px;
+    }
+
+    .gear-card {
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(255, 253, 247, 0.96);
+      border: 1px solid rgba(164, 128, 72, 0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+    }
+
+    .gear-card.equipped {
+      border: 2px solid #3f9c67;
+      background: #f2fbf5;
+    }
+
+    .gear-card.mystery {
+      background: linear-gradient(150deg, #f5f0fc, #eae1f8);
+      border: 1.5px dashed rgba(114, 72, 204, 0.52);
+      color: #422c6b;
+    }
+
+    .stat-tag.mystery-tag {
+      background: rgba(110, 72, 186, 0.14);
+      color: #55358e;
+    }
+
+    .sets-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+
+    .set-chip {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(255, 252, 245, 0.96), rgba(244, 236, 255, 0.92));
+      border: 1px solid rgba(132, 92, 204, 0.35);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .set-chip.active-set {
+      border: 2px solid #48a870;
+      background: linear-gradient(145deg, #f3fcf6, #eef8ff);
+    }
+
+    .set-chip.upcoming {
+      opacity: 0.78;
+      background: rgba(250, 246, 238, 0.85);
+      border-style: dashed;
+      border-color: rgba(154, 126, 86, 0.42);
+    }
+
+    .set-bonus-pill {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: rgba(138, 118, 92, 0.14);
+      color: #5b4832;
+      margin-right: 4px;
+      margin-top: 2px;
+    }
+
+    .set-bonus-pill.unlocked {
+      background: #dff7e7;
+      color: #1f6e43;
+      border: 1px solid rgba(52, 160, 98, 0.4);
+    }
+
+    .set-piece-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+    }
+
+    .set-piece-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(138, 118, 92, 0.12);
+      color: #7d6b56;
+      opacity: 0.72;
+    }
+
+    .set-piece-pill.owned {
+      background: #ece0fc;
+      color: #4a2685;
+      opacity: 1;
+    }
+
+    .set-piece-pill.equipped {
+      background: #dff7e7;
+      color: #1f6e43;
+      border: 1px solid rgba(52, 160, 98, 0.45);
+      opacity: 1;
+    }
+
+    .forge-clan-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .forge-clan-tab {
+      appearance: none;
+      border: 1px solid rgba(132, 92, 204, 0.32);
+      background: rgba(255, 255, 255, 0.75);
+      color: #422678;
+      border-radius: 8px;
+      padding: 5px 4px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .forge-clan-tab.active {
+      background: #5c33a8;
+      color: #fffaf0;
+      border-color: #5c33a8;
+    }
+
+    .crystal-prob-list {
+      margin-top: 5px;
+      font-size: 10.5px;
+      color: #d9c8ff;
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .boss-drop-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #6234d9, #b975ff);
+      color: #fff8de;
+      border: 1px solid rgba(255, 215, 110, 0.7);
+      white-space: nowrap;
+    }
+
+    .refine-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffd45a, #f29d35);
+      color: #361e04;
+      white-space: nowrap;
+    }
+
+    .main-modes {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-tab {
+      appearance: none;
+      border: 1.5px solid rgba(132, 98, 52, 0.35);
+      background: rgba(255, 250, 238, 0.85);
+      color: #46321b;
+      padding: 8px 15px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .mode-tab.active {
+      background: linear-gradient(135deg, #4b3178, #7246b8);
+      color: #fff9eb;
+      border-color: transparent;
+    }
+
+    .refine-wrap {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.9fr) minmax(300px, 1.1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .refine-wrap { grid-template-columns: 1fr; }
+    }
+
+    .refine-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+
+    .refine-pick {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 253, 247, 0.94);
+      border: 1px solid rgba(164, 128, 72, 0.28);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .refine-pick.selected {
+      border: 2px solid #7246b8;
+      background: #f5efff;
+    }
+
+    .pentagram-box {
+      padding: 16px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 42%, rgba(72, 42, 128, 0.94), rgba(22, 18, 44, 0.98));
+      color: #fff9eb;
+      border: 1.5px solid rgba(255, 214, 108, 0.55);
+      box-shadow: 0 14px 36px rgba(24, 14, 48, 0.34);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pentagram-box.forging svg {
+      filter: drop-shadow(0 0 18px #ffe478);
+    }
+
+    .skill-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .skill-card {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255, 253, 247, 0.96);
+      border: 1px solid rgba(164, 128, 72, 0.28);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .gear-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 800;
+    }
+
+    .gear-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .stat-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #efe2be;
+      color: #4d371c;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 60;
+      padding: 9px 15px;
+      border-radius: 12px;
+      background: rgba(24, 48, 34, 0.92);
+      color: #fffef6;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.22s ease;
+      pointer-events: none;
+    }
+
+    .toast.visible { opacity: 1; transform: translateY(0); }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <div class="stage-col">
+      <div id="stage-canvas"></div>
+      <div class="stage-overlay-top">
+        <div class="stage-stats-bar" id="stage-stats-bar"></div>
+        <div class="stage-avatar-row">
+          <div class="stage-avatar-pill">
+            <label for="stage-avatar-select" id="lbl-avatar-choose">角色切换：</label>
+            <select id="stage-avatar-select" class="stage-avatar-select">
+              <option value="casual-girl" id="opt-av-girl">👧 休闲女孩</option>
+              <option value="chinese-chef" id="opt-av-chef">👨‍🍳 中式厨师</option>
+              <option value="glb_link">🗡️ 林克 · 动画 (GLB)</option>
+              <option value="glb_zelda">👑 塞尔达 · 动画 (GLB)</option>
+              <option value="glb_limuny">⚔️ 莉姆妮 · 剑姬 (GLB)</option>
+              <option value="glb_adventure_boy">🧭 冒险男孩 (GLB)</option>
+              <option value="glb_chibi_girl">🎀 萌系女孩 (GLB)</option>
+              <option value="glb_dino_boy">🦖 恐龙男孩 (GLB)</option>
+              <option value="glb_unicorn">🦄 独角兽 (GLB)</option>
+            </select>
+            <button type="button" id="btn-load-glb" class="stage-avatar-select" title="Preview local .glb character">📂 .GLB</button>
+            <input type="file" id="glb-file-input" accept=".glb,.gltf" style="display:none;" />
+          </div>
+        </div>
+      </div>
+      <div class="stage-slots-col stage-slots-left" id="stage-slots-left"></div>
+      <div class="stage-slots-col stage-slots-right" id="stage-slots-right"></div>
+      <div class="stage-slot-tooltip" id="stage-slot-tooltip"></div>
+      <div class="stage-hint-pill" id="stage-hint">🔄 Drag to rotate · Scroll to zoom</div>
+      <div class="pose-bar">
+        <button class="pose-btn active" data-pose="idle" id="pose-idle">Idle</button>
+        <button class="pose-btn" data-pose="walk" id="pose-walk">Walk</button>
+        <button class="pose-btn" data-pose="run" id="pose-run">Run</button>
+        <button class="pose-btn" data-pose="fly" id="pose-fly">Fly</button>
+        <button class="pose-btn" data-pose="attack" id="pose-attack">Attack</button>
+      </div>
+    </div>
+
+    <div class="wardrobe-col">
+      <div class="topbar">
+        <h1 id="page-title">🛡️ 3D Equipment &amp; Avatar Dressing Room</h1>
+        <div class="nav-actions">
+          <button class="btn" id="btn-lang">中文</button>
+          <button class="btn" id="btn-open-merchant" style="background:linear-gradient(135deg,#c94b32,#d9822b);color:#fff9eb;border-color:transparent;">🏮 Market</button>
+          <a class="btn" id="lnk-backpack" href="backpack.html">🎒 Backpack</a>
+          <a class="btn btn-primary" id="lnk-valley" href="ghibli-valley.html">← Back to Valley</a>
+        </div>
+      </div>
+
+      <div class="main-modes" id="main-modes"></div>
+
+      <div class="sets-accordion" id="sets-accordion">
+        <button type="button" class="sets-toggle-btn" id="sets-toggle-btn" aria-expanded="false">
+          <span id="sets-toggle-label">👑 Clan Relic Sets</span>
+          <span id="sets-toggle-arrow">▾</span>
+        </button>
+        <div class="sets-bar-wrap" id="sets-bar-wrap" style="display:none;">
+          <div class="sets-bar" id="sets-bar"></div>
+        </div>
+      </div>
+
+      <div class="cat-tabs" id="cat-tabs"></div>
+
+      <div class="gear-grid" id="gear-grid"></div>
+
+      <div id="refine-panel" style="display:none;"></div>
+
+      <div id="skills-panel" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script>
+  <script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script>
+  <script src="skills/gale-storm.js"></script>
+  <script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script>
+  <script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script>
+  <script src="skills/cyber-mind.js"></script>
+  <script src="game/market-merchant.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const DATA = window.GHIBLI_RPG.DATA;
+    const I18N = window.GHIBLI_RPG.I18N;
+    const Store = window.GHIBLI_RPG.PlayerStore;
+    const Loader = window.GHIBLI_RPG.AvatarLoader;
+    const EQUIP = window.GHIBLI_EQUIP;
+    const SKILLS = (window.GHIBLI_SKILLS || []).slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+    I18N.initLang();
+
+    const stageEl = document.getElementById('stage-canvas');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, Math.max(1, stageEl.clientWidth) / Math.max(1, stageEl.clientHeight), 0.1, 80);
+    camera.position.set(0.45, 1.42, 3.55);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(Math.max(1, stageEl.clientWidth), Math.max(1, stageEl.clientHeight));
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    stageEl.appendChild(renderer.domElement);
+
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const envGeo = new THREE.SphereGeometry(12, 20, 12);
+      const envMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: 'varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 sky=mix(vec3(0.93,0.97,1.0), vec3(0.49,0.78,1.0), clamp(d.y,0.0,1.0)); vec3 gnd=vec3(0.48,0.66,0.36); vec3 c=d.y>=0.0 ? sky : mix(vec3(0.85,0.92,0.82), gnd, clamp(-d.y*2.0,0.0,1.0)); gl_FragColor=vec4(c,1.0); }'
+      });
+      envScene.add(new THREE.Mesh(envGeo, envMat));
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      if ('environmentIntensity' in scene) scene.environmentIntensity = 0.90;
+      envGeo.dispose(); envMat.dispose(); pmrem.dispose();
+    } catch (_) {}
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.02, 0);
+    controls.minDistance = 1.6;
+    controls.maxDistance = 6.0;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xf4faff, 0x8eb374, 1.55));
+    const keyLight = new THREE.DirectionalLight(0xfff7e6, 2.15);
+    keyLight.position.set(3.2, 5.4, 3.8);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+    const frontFillLight = new THREE.DirectionalLight(0xfff0d8, 1.05);
+    frontFillLight.position.set(-3.2, 2.6, 3.6);
+    scene.add(frontFillLight);
+    const rimLight = new THREE.DirectionalLight(0xc2eaff, 0.85);
+    rimLight.position.set(-2.5, 3.0, -3.5);
+    scene.add(rimLight);
+
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.32, 0.24, 36),
+      new THREE.MeshStandardMaterial({ color: 0x7bc268, roughness: 0.85 })
+    );
+    pedestal.position.y = -0.12;
+    pedestal.receiveShadow = true;
+    scene.add(pedestal);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.16, 0.025, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfff0b2 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.01;
+    scene.add(ring);
+
+    let activeAvatar = null;
+    let activeEquipCtrl = null;
+    let activeCat = 'weapon';
+    let setsExpanded = false;
+    const eqParams = new URLSearchParams(window.location.search);
+    const reqTab = eqParams.get('tab');
+    let activeMainTab = (reqTab === 'refine' || reqTab === 'skills') ? reqTab : 'wardrobe';
+    let selectedRefineItemId = null;
+    let selectedCrystalId = null;
+    let selectedForgeClanId = 'dragon';
+    let touchPreviewSlot = null;
+    let forgeFlashUntil = 0;
+    let previewPose = 'idle';
+    let loadingSeq = 0;
+    let localGlbPreviewId = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('visible'), 2200);
+    }
+
+    function populateAvatarSelect(lang) {
+      const sel = document.getElementById('stage-avatar-select');
+      if (!sel || !Loader) return;
+      if (typeof Loader.getSelectableAvatars === 'function') {
+        sel.innerHTML = Loader.getSelectableAvatars(lang).map((av) =>
+          `<option value="${av.id}">${av.icon} ${av.label}</option>`
+        ).join('');
+        return;
+      }
+      if (!Loader.AVATAR_CATALOG) return;
+      const isEn = lang === 'en';
+      sel.innerHTML = Object.values(Loader.AVATAR_CATALOG).map((spec) => {
+        const label = isEn ? (spec.nameEn || spec.name) : (spec.name || spec.nameEn);
+        return `<option value="${spec.id}">${spec.icon || '👤'} ${label}</option>`;
+      }).join('');
+    }
+
+    async function ensureStageAvatar(avatarId) {
+      await Loader.initManifest?.();
+      const targetId = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[avatarId]) ? avatarId : 'casual-girl';
+      const spec = Loader.AVATAR_CATALOG[targetId];
+      if (spec && spec.type === 'glb' && !spec.isTempPreview && window.location.protocol === 'file:') {
+        const isEn = I18N.getLang() === 'en';
+        showToast(isEn
+          ? 'file:// blocks .glb loading — run start.bat (http://localhost:8790) or click 📂 .GLB'
+          : '直接双击 file:// 无法加载内置 .glb，请运行 start.bat 打开 http://localhost:8790 或点 📂 .GLB');
+      }
+      if (activeAvatar && activeAvatar.id === targetId) {
+        activeEquipCtrl = EQUIP.applyToAvatar(THREE, activeAvatar, Store.getState().equipped);
+        return;
+      }
+      const seq = ++loadingSeq;
+      const inst = await Loader.loadAvatar(THREE, targetId, {
+        scale: (spec && spec.type === 'glb') ? 1.0 : 1.05,
+        pose: previewPose === 'fly' ? 'idle' : previewPose
+      });
+      if (seq !== loadingSeq) {
+        inst.dispose?.();
+        return;
+      }
+      if (activeAvatar) {
+        scene.remove(activeAvatar.root);
+        activeAvatar.dispose?.();
+      }
+      activeAvatar = inst;
+      scene.add(activeAvatar.root);
+      activeEquipCtrl = EQUIP.applyToAvatar(THREE, activeAvatar, Store.getState().equipped);
+    }
+
+    function renderUI() {
+      const lang = I18N.getLang();
+      const isEn = lang === 'en';
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      document.title = isEn ? 'Valley of the Wind · 3D Equipment & Wardrobe' : '风之河谷 · 3D 角色装备试衣间';
+      document.getElementById('btn-lang').textContent = isEn ? '中文' : 'EN';
+      document.getElementById('page-title').textContent = isEn ? '🛡️ 3D Equipment & Avatar Wardrobe' : '🛡️ 3D 角色装备与试衣间';
+      document.getElementById('stage-hint').textContent = isEn ? '🔄 Drag to rotate · Scroll to zoom' : '🔄 拖动旋转角色 · 滚轮缩放视角';
+      document.getElementById('lbl-avatar-choose').textContent = isEn ? 'Character:' : '角色切换：';
+      const btnGlb = document.getElementById('btn-load-glb');
+      if (btnGlb) btnGlb.title = isEn ? 'Preview local .glb character' : '本地预览 .glb 精细模型';
+
+      document.getElementById('pose-idle').textContent = isEn ? 'Idle' : '待机';
+      document.getElementById('pose-walk').textContent = isEn ? 'Walk' : '行走';
+      document.getElementById('pose-run').textContent = isEn ? 'Run' : '快跑';
+      document.getElementById('pose-fly').textContent = isEn ? 'Fly' : '飞行';
+      const atkPoseBtn = document.getElementById('pose-attack');
+      if (atkPoseBtn) atkPoseBtn.textContent = isEn ? '⚔️ Attack' : '⚔️ 攻击';
+
+      const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
+      const retInfo = NAV ? NAV.getReturnInfo(lang, { from: 'equip' }) : {
+        file: 'ghibli-valley.html',
+        sceneId: 'ghibli-valley',
+        backText: isEn ? '← Back to Valley' : '← 返回风之河谷',
+        href: I18N.withLang('ghibli-valley.html')
+      };
+      const lnkBp = document.getElementById('lnk-backpack');
+      lnkBp.textContent = isEn ? '🎒 Backpack' : '🎒 背包页';
+      lnkBp.href = NAV ? NAV.withReturn('backpack.html', retInfo.file, lang) : I18N.withLang('backpack.html');
+      const mBtn = document.getElementById('btn-open-merchant');
+      if (mBtn) {
+        mBtn.textContent = isEn ? '🏮 Market' : '🏮 集市贩子';
+        mBtn.onclick = () => window.GHIBLI_RPG.MarketMerchant?.open(retInfo.sceneId || 'ghibli-valley');
+      }
+      const lnkVal = document.getElementById('lnk-valley');
+      lnkVal.textContent = retInfo.backText;
+      lnkVal.href = retInfo.href;
+
+      const st = Store.getState();
+      const derived = EQUIP.computeStats(st);
+      const refinesMap = st.equipRefines || {};
+
+      populateAvatarSelect(lang);
+      const activeId = localGlbPreviewId || st.avatarId;
+      const curAvatar = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[activeId]) ? activeId : 'casual-girl';
+      const avatarSelEl = document.getElementById('stage-avatar-select');
+      if (avatarSelEl) avatarSelEl.value = curAvatar;
+
+      const statsBarEl = document.getElementById('stage-stats-bar');
+      if (statsBarEl) {
+        statsBarEl.innerHTML = `
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'ATK' : '攻击'}</span><span class="stage-stat-val">⚔️ +${derived.atkBonus}</span></div>
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'DEF' : '防御'}</span><span class="stage-stat-val">🛡️ +${derived.defBonus}</span></div>
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'Max HP' : '气血'}</span><span class="stage-stat-val">❤️ ${derived.effectiveMaxHp}</span></div>
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'Max MP' : '灵力'}</span><span class="stage-stat-val">💧 ${derived.effectiveMaxMp}</span></div>
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'Speed' : '速度'}</span><span class="stage-stat-val">⚡ ${Math.round(derived.speedMult * 100)}%</span></div>
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'Flight' : '飞行'}</span><span class="stage-stat-val">${derived.canFly ? (isEn ? '🪽 Ready' : '🪽 可飞') : (isEn ? '🔒 No' : '🔒 无')}</span></div>
+          <div class="stage-stat-chip"><span class="stage-stat-label">${isEn ? 'Gold' : '金币'}</span><span class="stage-stat-val">💰 ${st.gold}</span></div>
+        `;
+      }
+
+      const stageColEl = document.querySelector('.stage-col');
+      const tooltipEl = document.getElementById('stage-slot-tooltip');
+      const SLOT_FALLBACK_ICONS = {
+        weapon: '⚔️',
+        top: '👕',
+        pants: '👖',
+        boots: '🥾',
+        flyer: '🪽',
+        accessory: '💍'
+      };
+
+      function renderSlotTile(catId, side) {
+        const catDef = EQUIP.CATEGORIES.find((c) => c.id === catId) || { id: catId, name: catId, nameEn: catId };
+        const eqId = st.equipped && st.equipped[catId];
+        const item = eqId ? EQUIP.getItem(eqId) : null;
+        const litCls = item ? ('lit' + ((item.setId || item.bossDropOnly) ? ' set-glow' : '')) : '';
+        const activeCls = (activeMainTab === 'wardrobe' && activeCat === catId) ? ' active-cat' : '';
+        const iconHtml = item ? item.icon : (SLOT_FALLBACK_ICONS[catId] || '✨');
+        return `
+          <div class="stage-slot-tile ${litCls}${activeCls}" data-slot-tile="${catId}" data-slot-side="${side}" role="button" tabindex="0">
+            <span class="slot-icon">${iconHtml}</span>
+            ${item ? `<button type="button" class="slot-unequip-x" data-unequip="${catId}" title="${isEn ? 'Unequip' : '卸下'}">×</button>` : ''}
+          </div>
+        `;
+      }
+
+      const leftSlotsEl = document.getElementById('stage-slots-left');
+      const rightSlotsEl = document.getElementById('stage-slots-right');
+      if (leftSlotsEl && rightSlotsEl) {
+        leftSlotsEl.innerHTML = ['weapon', 'top', 'pants'].map((cid) => renderSlotTile(cid, 'left')).join('');
+        rightSlotsEl.innerHTML = ['boots', 'flyer', 'accessory'].map((cid) => renderSlotTile(cid, 'right')).join('');
+      }
+      if (tooltipEl) tooltipEl.classList.remove('visible');
+
+      function showSlotTooltip(tile, catId, side) {
+        if (!tooltipEl || !stageColEl) return;
+        const catDef = EQUIP.CATEGORIES.find((c) => c.id === catId) || { id: catId, name: catId, nameEn: catId };
+        const slotLabel = I18N.pick(catDef, 'name', lang);
+        const eqId = st.equipped && st.equipped[catId];
+        const item = eqId ? EQUIP.getItem(eqId) : null;
+        if (item) {
+          const refRec = refinesMap[item.id];
+          const rs = EQUIP.getRefinedItemStats ? EQUIP.getRefinedItemStats(item, refRec) : (item.stats || {});
+          const setDef = item.setId && EQUIP.getSet ? EQUIP.getSet(item.setId) : null;
+          const tags = [];
+          if (rs.atk) tags.push(`⚔️ +${rs.atk}`);
+          if (rs.def) tags.push(`🛡️ +${rs.def}`);
+          if (rs.maxHp) tags.push(`❤️ +${rs.maxHp}`);
+          if (rs.maxMp) tags.push(`💧 +${rs.maxMp}`);
+          if (rs.speed) tags.push(`⚡ +${Math.round(rs.speed * 100)}%`);
+          if (rs.canFly) tags.push(isEn ? '🪽 Flight' : '🪽 可飞行');
+          if (rs.canTeleport) tags.push(isEn ? '⚡ Teleport (T)' : '⚡ 瞬移(T)');
+          const refTxt = refRec ? ` <span style="color:#ffd86b;">+${refRec.level}</span>` : '';
+          const setLine = setDef ? `<div style="font-size:10.5px;color:#d8b8ff;margin-top:2px;">${setDef.icon} ${I18N.pick(setDef, 'name', lang)}</div>` : '';
+          tooltipEl.innerHTML = `
+            <div style="font-size:10.5px;color:rgba(255,244,214,0.72);">${slotLabel}</div>
+            <div style="font-weight:800;font-size:13px;margin-top:1px;">${item.icon} ${I18N.pick(item, 'name', lang)}${refTxt}</div>
+            ${setLine}
+            <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:5px;color:#bde8cb;font-weight:700;">${tags.join(' · ')}</div>
+            <div style="margin-top:4px;font-size:10px;color:rgba(255,244,214,0.62);">${isEn ? 'Click/Tap again to switch · × to remove' : '点击或再轻触挑选替换 · 点右上 × 卸下'}</div>
+          `;
+        } else {
+          tooltipEl.innerHTML = `
+            <div style="font-weight:800;">${SLOT_FALLBACK_ICONS[catId] || '✨'} ${slotLabel}</div>
+            <div style="color:rgba(255,244,214,0.76);margin-top:3px;">${isEn ? 'Empty — Click to pick gear' : '未装备 — 点击前往挑选'}</div>
+          `;
+        }
+        const stageRect = stageColEl.getBoundingClientRect();
+        const tileRect = tile.getBoundingClientRect();
+        tooltipEl.classList.add('visible');
+        const topPx = Math.max(76, Math.min(stageRect.height - 115, tileRect.top - stageRect.top));
+        tooltipEl.style.top = `${topPx}px`;
+        if (side === 'left') {
+          tooltipEl.style.left = `${tileRect.right - stageRect.left + 10}px`;
+          tooltipEl.style.right = 'auto';
+        } else {
+          tooltipEl.style.left = 'auto';
+          tooltipEl.style.right = `${stageRect.right - tileRect.left + 10}px`;
+        }
+      }
+
+      if (stageColEl && !stageColEl._touchCloseWired) {
+        stageColEl._touchCloseWired = true;
+        stageColEl.addEventListener('pointerdown', (e) => {
+          if (e.target && e.target.closest && e.target.closest('[data-slot-tile]')) return;
+          touchPreviewSlot = null;
+          if (tooltipEl) tooltipEl.classList.remove('visible');
+        });
+      }
+
+      document.querySelectorAll('[data-slot-tile]').forEach((tile) => {
+        const catId = tile.dataset.slotTile;
+        const side = tile.dataset.slotSide;
+        let lastPointerType = 'mouse';
+        tile.addEventListener('pointerdown', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+        });
+        tile.onclick = (e) => {
+          if (e.target && e.target.closest && e.target.closest('[data-unequip]')) return;
+          if (lastPointerType === 'touch' && touchPreviewSlot !== catId) {
+            touchPreviewSlot = catId;
+            showSlotTooltip(tile, catId, side);
+            return;
+          }
+          touchPreviewSlot = null;
+          activeMainTab = 'wardrobe';
+          activeCat = catId;
+          renderUI();
+        };
+        tile.addEventListener('mouseenter', () => {
+          showSlotTooltip(tile, catId, side);
+        });
+        tile.addEventListener('mouseleave', () => {
+          if (tooltipEl && touchPreviewSlot !== catId) tooltipEl.classList.remove('visible');
+        });
+      });
+
+      document.querySelectorAll('[data-unequip]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          Store.unequipSlot(btn.dataset.unequip);
+          showToast(isEn ? 'Unequipped item' : '已卸下装备');
+        };
+      });
+
+      const mainModesEl = document.getElementById('main-modes');
+      if (mainModesEl) {
+        mainModesEl.innerHTML = `
+          <button class="mode-tab ${activeMainTab === 'wardrobe' ? 'active' : ''}" data-maintab="wardrobe">🛡️ ${isEn ? 'Equip Wardrobe' : '装备试衣间'}</button>
+          <button class="mode-tab ${activeMainTab === 'refine' ? 'active' : ''}" data-maintab="refine">⭐ ${isEn ? 'Pentagram Refine' : '五行五芒星炼化'}</button>
+          <button class="mode-tab ${activeMainTab === 'skills' ? 'active' : ''}" data-maintab="skills">✨ ${isEn ? 'Skill Upgrades' : '技能精魄修炼'}</button>
+        `;
+        mainModesEl.querySelectorAll('[data-maintab]').forEach((b) => {
+          b.onclick = () => {
+            activeMainTab = b.dataset.maintab;
+            renderUI();
+          };
+        });
+      }
+
+      const setsAccordionEl = document.getElementById('sets-accordion');
+      const setsToggleBtnEl = document.getElementById('sets-toggle-btn');
+      const setsToggleLabelEl = document.getElementById('sets-toggle-label');
+      const setsToggleArrowEl = document.getElementById('sets-toggle-arrow');
+      const setsBarWrapEl = document.getElementById('sets-bar-wrap');
+      const setsBarEl = document.getElementById('sets-bar');
+      const catTabsEl = document.getElementById('cat-tabs');
+      const gearGridEl = document.getElementById('gear-grid');
+      const refinePanelEl = document.getElementById('refine-panel');
+      const skillsPanelEl = document.getElementById('skills-panel');
+
+      const showWardrobe = activeMainTab === 'wardrobe';
+      if (setsAccordionEl) setsAccordionEl.style.display = showWardrobe ? 'block' : 'none';
+      if (setsBarWrapEl) setsBarWrapEl.style.display = (showWardrobe && setsExpanded) ? 'block' : 'none';
+      catTabsEl.style.display = showWardrobe ? 'flex' : 'none';
+      gearGridEl.style.display = showWardrobe ? 'grid' : 'none';
+      refinePanelEl.style.display = activeMainTab === 'refine' ? 'block' : 'none';
+      skillsPanelEl.style.display = activeMainTab === 'skills' ? 'block' : 'none';
+
+      if (setsBarEl && typeof EQUIP.getSetProgress === 'function') {
+        const progresses = EQUIP.getSetProgress(st);
+        const activeBadges = progresses
+          .filter((p) => p.equippedCount > 0 || p.ownedCount > 0)
+          .map((p) => `<span style="margin-left:6px;padding:1px 7px;border-radius:999px;background:${p.equippedCount >= 2 ? '#dff7e7' : '#ece0fc'};color:${p.equippedCount >= 2 ? '#1f6e43' : '#50298c'};font-size:11px;">${p.set.icon} ${p.equippedCount}/${p.set.totalPieces}</span>`)
+          .join('');
+        if (setsToggleLabelEl) {
+          setsToggleLabelEl.innerHTML = (isEn
+            ? `👑 Clan Relic Sets (${progresses.length} Sets · 2/4/6pc Bonuses)`
+            : `👑 特别神装套装图鉴（${progresses.length}套 · 2/4/6件加成）`) + activeBadges;
+        }
+        if (setsToggleArrowEl) setsToggleArrowEl.textContent = setsExpanded ? '▴' : '▾';
+        if (setsToggleBtnEl) {
+          setsToggleBtnEl.setAttribute('aria-expanded', setsExpanded ? 'true' : 'false');
+          setsToggleBtnEl.onclick = () => {
+            setsExpanded = !setsExpanded;
+            renderUI();
+          };
+        }
+
+        const ownedSetForBar = new Set(st.ownedEquip || []);
+        const allCatalogItems = EQUIP.getAllItems ? EQUIP.getAllItems() : [];
+        setsBarEl.innerHTML = progresses.map(({ set, ownedCount, equippedCount }) => {
+          const isUnlockedAny = ownedCount > 0;
+          const hasBonus = equippedCount >= 2;
+          const tiersHtml = (set.bonuses || []).map((b) => {
+            const unlocked = equippedCount >= b.count;
+            return `<span class="set-bonus-pill ${unlocked ? 'unlocked' : ''}">${unlocked ? '✅ ' : ''}${I18N.pick(b, 'label', lang)}</span>`;
+          }).join('');
+          const setPiecesHtml = EQUIP.CATEGORIES.map((cat) => {
+            const it = allCatalogItems.find((x) => x.setId === set.id && x.slot === cat.id);
+            if (!it) return '';
+            const isOw = ownedSetForBar.has(it.id);
+            const isEq = st.equipped && st.equipped[cat.id] === it.id;
+            const cls = isEq ? 'equipped' : (isOw ? 'owned' : '');
+            const catLabel = I18N.pick(cat, 'name', lang);
+            return `<span class="set-piece-pill ${cls}" title="${catLabel}: ${isOw ? I18N.pick(it, 'name', lang) : '???'}">${isEq ? '✅' : (isOw ? it.icon : '❓')}${catLabel}</span>`;
+          }).join('');
+          const equipSetBtn = ownedCount >= 2
+            ? `<button type="button" class="btn btn-primary" data-equipset="${set.id}" style="margin-top:4px;font-size:11px;padding:4px 9px;">⚡ ${isEn ? `Equip Set (${ownedCount}pc)` : `一键穿戴套装 (${ownedCount}件)`}</button>`
+            : '';
+          const statusRight = set.available
+            ? `<span style="font-weight:800;color:${hasBonus ? '#1f6e43' : '#6540a8'};">${ownedCount}/${set.totalPieces}${isEn ? ' Owned' : ' 件收集'} · ${equippedCount}${isEn ? ' Equipped' : ' 已穿'}</span>`
+            : `<span style="font-size:10.5px;font-weight:700;color:#7a6245;">🗺️ ${I18N.pick(set, 'sourceWorld', lang)}</span>`;
+
+          return `
+            <div class="set-chip ${hasBonus ? 'active-set' : ''} ${!set.available ? 'upcoming' : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:12.5px;color:#2f2213;">${set.icon} ${I18N.pick(set, 'name', lang)}</strong>
+                ${statusRight}
+              </div>
+              <div style="font-size:11px;color:#68533b;">
+                ${isEn ? 'World: ' : '出没世界：'}${I18N.pick(set, 'sourceWorld', lang)} · ${isEn ? 'Boss: ' : '守卫：'}${I18N.pick(set, 'bossName', lang)}${!set.available && !isUnlockedAny ? '' : ''}
+              </div>
+              <div class="set-piece-row">${setPiecesHtml}</div>
+              <div>${tiersHtml}</div>
+              ${equipSetBtn}
+            </div>
+          `;
+        }).join('');
+
+        setsBarEl.querySelectorAll('[data-equipset]').forEach((btn) => {
+          btn.onclick = () => {
+            const res = Store.equipSet ? Store.equipSet(btn.dataset.equipset) : { ok: false };
+            if (res.ok) {
+              showToast(isEn ? `⚡ Equipped ${res.equippedCount} set piece(s)!` : `⚡ 已一键穿戴 ${res.equippedCount} 件套装装备！`);
+            }
+          };
+        });
+      }
+
+      document.getElementById('cat-tabs').innerHTML = EQUIP.CATEGORIES.map((cat) => `
+        <button class="cat-tab ${cat.id === activeCat ? 'active' : ''}" data-cat="${cat.id}">
+          ${I18N.pick(cat, 'name', lang)} (${EQUIP.getByCategory(cat.id).length})
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-cat]').forEach((btn) => {
+        btn.onclick = () => {
+          activeCat = btn.dataset.cat;
+          renderUI();
+        };
+      });
+
+      const list = EQUIP.getByCategory(activeCat);
+      const ownedSet = new Set(st.ownedEquip || []);
+      const curEquippedId = st.equipped && st.equipped[activeCat];
+      const refines = st.equipRefines || {};
+
+      document.getElementById('gear-grid').innerHTML = list.map((item) => {
+        const isOwned = ownedSet.has(item.id);
+        const isEq = curEquippedId === item.id;
+        const setDef = item.setId && EQUIP.getSet ? EQUIP.getSet(item.setId) : null;
+        const setIcon = setDef ? setDef.icon : '👑';
+        const clanTitle = setDef ? I18N.pick(setDef, 'clanName', lang) : (isEn ? 'Boss' : '领主');
+        const refinable = EQUIP.isRefinable && EQUIP.isRefinable(item);
+        const refRec = refines[item.id];
+
+        if (!isOwned && item.bossDropOnly) {
+          const dropSource = setDef
+            ? I18N.pick(setDef, 'bossName', lang)
+            : (item.dropSource ? I18N.pick(item, 'dropSource', lang) : (isEn ? 'Portal Boss' : '时空隧道大Boss'));
+          return `
+            <div class="gear-card mystery">
+              <div>
+                <div class="gear-head">
+                  <span>❓ ${isEn ? `??? Mystery ${clanTitle} Relic` : `？？？ 神秘${clanTitle}神器`}</span>
+                  <span class="boss-drop-badge">${setIcon} ${isEn ? `${clanTitle} Set` : `${clanTitle}套装`}</span>
+                </div>
+                <div class="gear-tags">
+                  <span class="stat-tag mystery-tag">🔒 ${isEn ? '??? · Defeat Boss to reveal' : '？？？ · 掉落后解锁属性'}</span>
+                </div>
+                <p style="font-size:12px;color:#5b4288;line-height:1.45;margin-top:7px;">
+                  ${isEn
+                    ? `Defeat <strong>${dropSource}</strong> to unlock this hidden artifact and reveal its 3D model &amp; stats.`
+                    : `击败「<strong>${dropSource}</strong>」掉落后即可点亮此部位神秘图鉴，并展示 3D 外观与套装属性。`}
+                </p>
+              </div>
+              <button class="btn" disabled style="opacity:0.72;cursor:not-allowed;background:#e4daf7;color:#4f3185;border-color:#c2aee8;">🔒 ${isEn ? 'Locked · Boss Drop Only' : '未解锁 · 击败大Boss掉落'}</button>
+            </div>
+          `;
+        }
+
+        const s = (EQUIP.getRefinedItemStats && refRec) ? EQUIP.getRefinedItemStats(item, refRec) : (item.stats || {});
+        const tags = [];
+        if (s.atk) tags.push(`⚔️ +${s.atk} ATK`);
+        if (s.def) tags.push(`🛡️ +${s.def} DEF`);
+        if (s.maxHp) tags.push(`❤️ +${s.maxHp} HP`);
+        if (s.maxMp) tags.push(`💧 +${s.maxMp} MP`);
+        if (s.speed) tags.push(`⚡ +${Math.round(s.speed * 100)}% SPD`);
+        if (s.canFly) tags.push(isEn ? '🪽 Flight' : '🪽 可飞行');
+        if (s.canTeleport) tags.push(isEn ? '⚡ Teleport (T)' : '⚡ 瞬移(T)');
+        if (refinable) tags.push(`<span style="background:#f6e8ff;color:#5f33a8;padding:2px 6px;border-radius:6px;">⭐ ${isEn ? 'Refinable' : '五行可炼化'}</span>`);
+
+        let btnHtml = '';
+        if (isEq) {
+          btnHtml = `<button class="btn" data-remove="${item.slot}">${isEn ? 'Equipped (Remove)' : '已装备（卸下）'}</button>`;
+        } else if (isOwned) {
+          btnHtml = `<button class="btn btn-primary" data-equip="${item.id}" data-slot="${item.slot}">${isEn ? 'Equip 3D Gear' : '穿戴到角色'}</button>`;
+        } else if (item.merchantExclusive) {
+          btnHtml = `<button class="btn" data-openmarket-gear="${item.id}" style="background:#fff0dc;border-color:#d49048;color:#7a3e0a;">🏮 ${isEn ? `Buy at Market (${item.price}G)` : `集市行商购入 (${item.price}G)`}</button>`;
+        } else {
+          btnHtml = `<button class="btn" data-buy="${item.id}" data-price="${item.price}">💰 ${isEn ? 'Buy' : '购买'} (${item.price})</button>`;
+        }
+
+        const refineJumpBtn = (isOwned && refinable)
+          ? `<button class="btn" data-gorefine="${item.id}" style="margin-top:4px;font-size:11.5px;background:#f4ecff;border-color:#b89cf0;color:#4f2e8f;">⭐ ${isEn ? 'Pentagram Refine' : '五行五芒星炼化'}</button>`
+          : '';
+
+        const refBadge = refRec ? `<span class="refine-badge">+${refRec.level} (+${refRec.bonusPct}%)</span>` : '';
+        const bossBadge = item.bossDropOnly
+          ? `<span class="boss-drop-badge">${setIcon} ${isEn ? `${clanTitle} Relic` : `${clanTitle}神器`}</span>`
+          : (item.merchantExclusive ? `<span class="boss-drop-badge" style="background:linear-gradient(135deg,#c94b32,#e08b28);">🏮 ${isEn ? 'Market' : '集市限定'}</span>` : '');
+
+        return `
+          <div class="gear-card ${isEq ? 'equipped' : ''}">
+            <div>
+              <div class="gear-head">
+                <span>${item.icon} ${I18N.pick(item, 'name', lang)} ${refBadge}</span>
+                ${bossBadge}
+              </div>
+              <div class="gear-tags">${tags.map((t) => (t.startsWith('<span') ? t : `<span class="stat-tag">${t}</span>`)).join('')}</div>
+              <p style="font-size:12px;color:#6d573e;line-height:1.45;margin-top:7px;">${I18N.pick(item, 'desc', lang)}</p>
+            </div>
+            <div>
+              ${btnHtml}
+              ${refineJumpBtn}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-equip]').forEach((btn) => {
+        btn.onclick = () => {
+          Store.equipItem(btn.dataset.slot, btn.dataset.equip);
+          showToast(isEn ? '3D gear equipped!' : '已穿戴 3D 装备！');
+        };
+      });
+      document.querySelectorAll('[data-remove]').forEach((btn) => {
+        btn.onclick = () => Store.unequipSlot(btn.dataset.remove);
+      });
+      document.querySelectorAll('[data-buy]').forEach((btn) => {
+        btn.onclick = () => {
+          const res = Store.buyEquip(btn.dataset.buy, Number(btn.dataset.price));
+          if (res.ok) {
+            const it = EQUIP.getItem(btn.dataset.buy);
+            if (it) Store.equipItem(it.slot, it.id);
+            showToast(isEn ? 'Purchased & equipped!' : '购买并自动穿戴成功！');
+          } else {
+            showToast(res.reason);
+          }
+        };
+      });
+      document.querySelectorAll('[data-openmarket-gear]').forEach((btn) => {
+        btn.onclick = () => window.GHIBLI_RPG.MarketMerchant?.open('ghibli-valley', { mode: 'buy', buyCat: 'gear' });
+      });
+      document.querySelectorAll('[data-gorefine]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedRefineItemId = btn.dataset.gorefine;
+          activeMainTab = 'refine';
+          renderUI();
+        };
+      });
+
+      // Render Pentagram Five-Element Refinement Panel
+      const refinableOwned = (st.ownedEquip || [])
+        .map((id) => EQUIP.getItem(id))
+        .filter((it) => it && EQUIP.isRefinable(it));
+      if (!selectedRefineItemId || !refinableOwned.some((x) => x.id === selectedRefineItemId)) {
+        selectedRefineItemId = refinableOwned.length ? refinableOwned[0].id : null;
+      }
+      const selItem = selectedRefineItemId ? EQUIP.getItem(selectedRefineItemId) : null;
+      const allowedCrystals = selItem ? EQUIP.getAllowedCenterCrystals(selItem) : ['crystal_arcane', 'crystal_star'];
+      if (!selectedCrystalId || !allowedCrystals.includes(selectedCrystalId)) {
+        selectedCrystalId = allowedCrystals[0];
+      }
+      const elements = (DATA && DATA.FIVE_ELEMENTS) || [];
+      const inv = st.inventory || {};
+      const selRec = selItem ? (refines[selItem.id] || { level: 0, bonusPct: 0 }) : { level: 0, bonusPct: 0 };
+      const all5Ready = elements.every((el) => (inv[el.itemId] || 0) >= 1);
+      const centerReady = selectedCrystalId && (inv[selectedCrystalId] || 0) >= 1;
+      const canForge = Boolean(selItem && selRec.level < 5 && all5Ready && centerReady);
+      const crystalDef = DATA && DATA.ITEMS && selectedCrystalId ? DATA.ITEMS[selectedCrystalId] : null;
+      const prof = (crystalDef && crystalDef.refineProfile) || { minPct: 8, maxPct: 15, critChance: 0.15, critPct: 20 };
+
+      const cx = 160, cy = 152, R = 104;
+      const verts = elements.map((el, i) => {
+        const ang = ((-90 + i * 72) * Math.PI) / 180;
+        return { el, x: Math.round(cx + Math.cos(ang) * R), y: Math.round(cy + Math.sin(ang) * R) };
+      });
+      const starOrder = [0, 2, 4, 1, 3];
+      const starPoints = starOrder.map((idx) => `${verts[idx].x},${verts[idx].y}`).join(' ');
+      const pentPoints = verts.map((v) => `${v.x},${v.y}`).join(' ');
+
+      const listHtml = refinableOwned.length
+        ? refinableOwned.map((it) => {
+            const rec = refines[it.id];
+            const isS = it.id === selectedRefineItemId;
+            return `
+              <div class="refine-pick ${isS ? 'selected' : ''}" data-pickref="${it.id}">
+                <span>${it.icon} <strong>${I18N.pick(it, 'name', lang)}</strong> ${it.bossDropOnly ? '👑' : '⭐'}</span>
+                <span class="refine-badge">${rec ? `+${rec.level} (+${rec.bonusPct}%)` : (isEn ? 'Lv.0' : '未炼化')}</span>
+              </div>
+            `;
+          }).join('')
+        : `<div style="padding:14px;border-radius:12px;background:#fff8ea;font-size:12.5px;color:#6d573e;">${isEn
+            ? 'No owned refinable high-tier or Boss Set gear yet. Defeat the Portal Boss or buy Starlight/Amber high-tier gear!'
+            : '暂无可炼化的高级装备或 Boss 套装。低级装备不可炼化，请先获取高阶星辉/琥珀装备或龙族神器！'}</div>`;
+
+      const crystalButtons = allowedCrystals.map((cId) => {
+        const cd = DATA.ITEMS[cId];
+        if (!cd) return '';
+        const cnt = inv[cId] || 0;
+        const activeC = cId === selectedCrystalId;
+        return `
+          <button class="btn ${activeC ? 'btn-primary' : ''}" data-pickcry="${cId}" style="font-size:11.5px;padding:5px 9px;">
+            ${cd.icon} ${I18N.pick(cd, 'name', lang)} (${cnt})
+          </button>
+        `;
+      }).join('');
+
+      const coreCfgs = (DATA && DATA.BOSS_CORES_CONFIG) || {};
+      const clanOrder = ['dragon', 'celestial', 'elf', 'pyro'];
+      if (!coreCfgs[selectedForgeClanId]) selectedForgeClanId = 'dragon';
+      const activeForgeCfg = coreCfgs[selectedForgeClanId] || {
+        clanId: 'dragon',
+        name: '龙族',
+        nameEn: 'Dragon Clan',
+        icon: '🐉',
+        coreId: 'rift_core',
+        crystalId: 'crystal_dragon',
+        transmuteGold: 60,
+        forgeGold: 120,
+        relicIds: ['wp_rift_blade', 'top_chrono_aegis', 'pants_rift_greaves', 'boot_rift_treads', 'fly_rift_wings', 'acc_chrono_halo']
+      };
+      const ownedEqSet = new Set(st.ownedEquip || []);
+      const forgeRelics = activeForgeCfg.relicIds || [];
+      const missingClanRelics = forgeRelics.filter((id) => !ownedEqSet.has(id));
+      const coreDef = DATA && DATA.ITEMS && DATA.ITEMS[activeForgeCfg.coreId];
+      const targetCrystalDef = DATA && DATA.ITEMS && DATA.ITEMS[activeForgeCfg.crystalId];
+      const coreName = coreDef ? I18N.pick(coreDef, 'name', lang) : activeForgeCfg.coreId;
+      const targetCrystalName = targetCrystalDef ? I18N.pick(targetCrystalDef, 'name', lang) : activeForgeCfg.crystalId;
+      const clanLabel = I18N.pick(activeForgeCfg, 'name', lang);
+      const coreCnt = inv[activeForgeCfg.coreId] || 0;
+      const tGold = activeForgeCfg.transmuteGold || 60;
+      const fGold = activeForgeCfg.forgeGold || 120;
+      const canTransmuteCore = coreCnt >= 1 && st.gold >= tGold;
+      const canForgeRelic = missingClanRelics.length > 0 && coreCnt >= 2 && st.gold >= fGold;
+      const forgeClanTabsHtml = clanOrder.map((cid) => {
+        const c = coreCfgs[cid];
+        if (!c) return '';
+        const cnt = inv[c.coreId] || 0;
+        return `<button type="button" class="forge-clan-tab ${cid === selectedForgeClanId ? 'active' : ''}" data-forgeclan="${cid}">${c.icon} ${I18N.pick(c, 'name', lang)}${cnt > 0 ? ` (${cnt})` : ''}</button>`;
+      }).join('');
+      const crystalProbSummary = allowedCrystals.map((cId) => {
+        const cd = DATA && DATA.ITEMS && DATA.ITEMS[cId];
+        if (!cd || !cd.refineProfile) return '';
+        const p = cd.refineProfile;
+        return `${cd.icon} ${I18N.pick(cd, 'name', lang)}: +${p.minPct}%~+${p.maxPct}% · ${Math.round((p.critChance || 0) * 100)}%${isEn ? ' Crit' : '暴击'}+${p.critPct}%`;
+      }).filter(Boolean).join('<br/>');
+
+      const capBonus = (Store.getUpgradeCapBonus ? Store.getUpgradeCapBonus() : 0);
+      const maxRefineLv = (Store.getMaxRefineLevel ? Store.getMaxRefineLevel() : 5);
+      const cyberBannerHtml = capBonus > 0
+        ? `<div style="padding:7px 11px;border-radius:10px;background:linear-gradient(135deg,rgba(22,42,68,0.92),rgba(58,28,96,0.92));color:#80ffe8;border:1px solid rgba(0,245,212,0.55);font-size:11.5px;font-weight:700;margin-bottom:8px;">⚡ ${isEn ? `Cyber Overclock Active: All Gear & Skill Max Caps +${capBonus} (+${maxRefineLv} / Lv.${5 + capBonus})` : `已激活赛博超频突破：全装备炼化与技能等级上限永久 +${capBonus}（最高 +${maxRefineLv} / Lv.${5 + capBonus}）`}</div>`
+        : `<div style="padding:6px 10px;border-radius:10px;background:rgba(28,36,56,0.08);color:#5c4830;font-size:11px;margin-bottom:8px;">💡 ${isEn ? 'Tip: Defeat Cyber Overlord in Oriental Cyberpunk skies to unlock +2 Max Cap (+7 / Lv.7)!' : '提示：击败东方赛博世界高空「零号机皇」后，可将全装备炼化与技能上限再突破 +2（+7 / Lv.7）！'}</div>`;
+
+      const forgingCls = Date.now() < forgeFlashUntil ? 'forging' : '';
+      refinePanelEl.innerHTML = `
+        ${cyberBannerHtml}
+        <div class="refine-wrap">
+          <div>
+            <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;color:#4a351e;">
+              ${isEn ? `1. Select Refinable High-Tier / Boss Gear (+0 ~ +${maxRefineLv})` : `1. 选择可炼化高级装备 / Boss 套装（最高 +${maxRefineLv}）`}
+            </div>
+            <div class="refine-list">${listHtml}</div>
+            <button class="btn" id="btn-refine-shop" style="width:100%;margin-top:8px;background:#fff1d8;border-color:#d49048;color:#7a3e0a;">
+              🏮 ${isEn ? 'Buy Essences & Crystals at Market' : '去集市购买五行精魄 / 炼化晶石'}
+            </button>
+            <div style="margin-top:10px;padding:11px;border-radius:12px;background:linear-gradient(150deg,#f7f0ff,#efe3fc);border:1px solid rgba(132,92,204,0.4);">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;color:#422678;margin-bottom:6px;">
+                <span>${coreDef ? coreDef.icon : '🔮'} ${isEn ? 'Clan Core Forge' : '四大族群Boss核心工坊'}</span>
+                <span>${isEn ? `${coreName}: ${coreCnt}` : `持有${coreName}：${coreCnt} 颗`}</span>
+              </div>
+              <div class="forge-clan-tabs">${forgeClanTabsHtml}</div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <button class="btn" id="btn-core-crystal" ${canTransmuteCore ? '' : 'disabled'} style="font-size:11.5px;opacity:${canTransmuteCore ? 1 : 0.52};">
+                  ${targetCrystalDef ? targetCrystalDef.icon : '💎'} ${isEn ? `Transmute ${targetCrystalName} (1 Core + ${tGold}G)` : `提炼「${targetCrystalName}」 (1 核 + ${tGold}G)`}
+                </button>
+                <button class="btn btn-primary" id="btn-core-relic" ${canForgeRelic ? '' : 'disabled'} style="font-size:11.5px;opacity:${canForgeRelic ? 1 : 0.52};">
+                  ${missingClanRelics.length === 0
+                    ? (isEn ? `✅ Full ${forgeRelics.length}/${forgeRelics.length} ${clanLabel} Set` : `✅ ${clanLabel} ${forgeRelics.length}/${forgeRelics.length} 件套已集齐`)
+                    : (isEn ? `👑 Forge Missing ${clanLabel} Relic (2 Cores + ${fGold}G)` : `👑 锻造缺失${clanLabel}神器 (2 核 + ${fGold}G)`)}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="pentagram-box ${forgingCls}">
+            <div style="font-size:13.5px;font-weight:800;text-align:center;">
+              ${selItem
+                ? `${selItem.icon} ${I18N.pick(selItem, 'name', lang)} · ${selRec.level > 0 ? `+${selRec.level} (+${selRec.bonusPct}%)` : (isEn ? 'Unrefined' : '未炼化')}`
+                : (isEn ? 'Five-Element Pentagram Altar' : '五行五芒星炼化法阵')}
+            </div>
+            <svg viewBox="0 0 320 300" width="290" height="270" aria-label="Pentagram">
+              <circle cx="${cx}" cy="${cy}" r="${R + 12}" fill="none" stroke="rgba(255,216,110,0.28)" stroke-width="1.5" stroke-dasharray="5 5"/>
+              <polygon points="${pentPoints}" fill="none" stroke="rgba(196,162,255,0.45)" stroke-width="1.5"/>
+              <polygon points="${starPoints}" fill="rgba(255,212,102,0.10)" stroke="#ffd66b" stroke-width="2.2" stroke-linejoin="round"/>
+              ${verts.map((v) => {
+                const have = inv[v.el.itemId] || 0;
+                return `
+                  <g>
+                    <circle cx="${v.x}" cy="${v.y}" r="24" fill="${have > 0 ? 'rgba(34,64,52,0.92)' : 'rgba(28,20,46,0.92)'}" stroke="${have > 0 ? v.el.color : 'rgba(255,255,255,0.28)'}" stroke-width="2.5"/>
+                    <text x="${v.x}" y="${v.y - 3}" text-anchor="middle" fill="#fff" font-size="14">${v.el.icon}</text>
+                    <text x="${v.x}" y="${v.y + 13}" text-anchor="middle" fill="${have > 0 ? '#9ef5b8' : '#ffb8b8'}" font-size="10" font-weight="bold">${I18N.pick(v.el, 'name', lang)} ${have}/1</text>
+                  </g>
+                `;
+              }).join('')}
+              <g>
+                <circle cx="${cx}" cy="${cy}" r="34" fill="${centerReady ? 'rgba(84,36,128,0.96)' : 'rgba(34,24,56,0.94)'}" stroke="${centerReady ? '#ffd86b' : 'rgba(255,255,255,0.35)'}" stroke-width="3"/>
+                <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="19">${crystalDef ? crystalDef.icon : '💎'}</text>
+                <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${centerReady ? '#ffe688' : '#ffb8b8'}" font-size="10" font-weight="bold">${centerReady ? (isEn ? 'Ready' : '晶石就绪') : (isEn ? 'Missing' : '缺晶石')}</text>
+              </g>
+            </svg>
+            <div style="width:100%;">
+              <div style="font-size:11.5px;color:#e8dcff;margin-bottom:5px;text-align:center;">
+                ${selItem && selItem.setId
+                  ? (isEn ? 'Required Center Clan Crystal:' : '套装专属中央晶石：')
+                  : (isEn ? 'Select Center Crystal (determines boost roll):' : '选择中央主水晶（按属性概率提升比例）：')}
+              </div>
+              <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:6px;">${crystalButtons}</div>
+              <div style="font-size:11px;color:#ffe69b;text-align:center;">
+                ${isEn
+                  ? `Selected Roll: +${prof.minPct}%~+${prof.maxPct}% (${Math.round((prof.critChance || 0) * 100)}% chance for +${prof.critPct}% Crit)`
+                  : `当前选中预期提升：+${prof.minPct}%~+${prof.maxPct}%（${Math.round((prof.critChance || 0) * 100)}% 概率暴击 +${prof.critPct}%）`}
+              </div>
+              <div class="crystal-prob-list">${crystalProbSummary}</div>
+            </div>
+            <button class="btn btn-primary" id="btn-forge-pentagram" ${canForge ? '' : 'disabled'} style="width:100%;font-size:13.5px;padding:9px;opacity:${canForge ? 1 : 0.5};">
+              ${selRec.level >= maxRefineLv
+                ? (isEn ? `✨ Max Refined (+${maxRefineLv})` : `✨ 已炼化至满级 (+${maxRefineLv})`)
+                : (isEn ? '⭐ Ignite Pentagram & Refine' : '⭐ 注入五行精魄启动炼化')}
+            </button>
+          </div>
+        </div>
+      `;
+
+      refinePanelEl.querySelectorAll('[data-pickref]').forEach((el) => {
+        el.onclick = () => {
+          selectedRefineItemId = el.dataset.pickref;
+          selectedCrystalId = null;
+          renderUI();
+        };
+      });
+      refinePanelEl.querySelectorAll('[data-pickcry]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedCrystalId = btn.dataset.pickcry;
+          renderUI();
+        };
+      });
+      refinePanelEl.querySelectorAll('[data-forgeclan]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedForgeClanId = btn.dataset.forgeclan;
+          renderUI();
+        };
+      });
+      const rShopBtn = document.getElementById('btn-refine-shop');
+      if (rShopBtn) rShopBtn.onclick = () => window.GHIBLI_RPG.MarketMerchant?.open('ghibli-valley', { mode: 'buy', buyCat: 'essences' });
+      const coreCrystalBtn = document.getElementById('btn-core-crystal');
+      if (coreCrystalBtn) {
+        coreCrystalBtn.onclick = () => {
+          const res = Store.transmuteBossCoreToCrystal
+            ? Store.transmuteBossCoreToCrystal(selectedForgeClanId)
+            : Store.transmuteRiftCoreToCrystal();
+          if (res.ok) {
+            showToast(isEn
+              ? `✨ Transmuted ${coreName} into ${targetCrystalName} ×1!`
+              : `✨ 成功将「${coreName}」提炼为「${targetCrystalName}」×1！`);
+          } else {
+            showToast(res.reason);
+          }
+          renderUI();
+        };
+      }
+      const coreRelicBtn = document.getElementById('btn-core-relic');
+      if (coreRelicBtn) {
+        coreRelicBtn.onclick = () => {
+          const res = Store.forgeClanRelicFromCore
+            ? Store.forgeClanRelicFromCore(selectedForgeClanId)
+            : Store.forgeDragonRelicFromCore();
+          if (res.ok) {
+            const it = EQUIP.getItem(res.itemId);
+            selectedRefineItemId = res.itemId;
+            showToast(isEn
+              ? `👑 Forged ${I18N.pick(it, 'name', lang)}! Added to Wardrobe.`
+              : `👑 锻造成功！解锁${clanLabel}神器「${I18N.pick(it, 'name', lang)}」！`);
+          } else {
+            showToast(res.reason);
+          }
+          renderUI();
+        };
+      }
+      const forgeBtn = document.getElementById('btn-forge-pentagram');
+      if (forgeBtn) {
+        forgeBtn.onclick = () => {
+          if (!selItem || !selectedCrystalId) return;
+          const res = Store.refineEquip(selItem.id, selectedCrystalId);
+          if (res.ok) {
+            forgeFlashUntil = Date.now() + 900;
+            showToast(isEn
+              ? `${res.isCrit ? '💥 CRIT ' : '⭐ '}Refined +${res.level}! Added +${res.rollPct}% (Total +${res.totalBonusPct}%)`
+              : `${res.isCrit ? '💥 暴击炼化 ' : '⭐ '}升至 +${res.level}！本次 +${res.rollPct}%（累计提升 +${res.totalBonusPct}%）`);
+          } else {
+            showToast(res.reason);
+          }
+          renderUI();
+        };
+      }
+
+      // Render Skill Upgrades Panel
+      const upgCfgMap = (DATA && DATA.SKILL_UPGRADES) || {};
+      skillsPanelEl.innerHTML = cyberBannerHtml + `<div class="skill-grid">` + SKILLS.map((sk) => {
+        const cfg = upgCfgMap[sk.id] || { maxLevel: 5 };
+        const isUnlocked = !sk.requiresUnlock || (Store.isSkillUnlocked && Store.isSkillUnlocked(sk.id));
+        const cost = Store.getSkillUpgradeCost(sk.id);
+        const curLv = cost ? cost.level : 1;
+        const maxLv = cost ? cost.maxLevel : 5;
+        const cdNow = (typeof sk.getCooldown === 'function') ? sk.getCooldown(st) : (sk.cooldownSec || 0);
+        const powerBonusPct = (curLv - 1) * (cfg.dmgPctPerLv || cfg.healPctPerLv || 15);
+        const reqListHtml = isUnlocked && cost && !cost.maxed
+          ? cost.materials.map((m) => {
+              const md = DATA.ITEMS[m.itemId];
+              const have = inv[m.itemId] || 0;
+              const ok = have >= m.qty;
+              return `<span class="stat-tag" style="background:${ok ? '#e3f7ea' : '#fde8e4'};color:${ok ? '#1f6e43' : '#943022'};">${md ? md.icon : '✨'} ${md ? I18N.pick(md, 'name', lang) : m.itemId} ${have}/${m.qty}</span>`;
+            }).join('') + `<span class="stat-tag">💰 ${st.gold}/${cost.gold}</span>`
+          : '';
+        const canUpg = Boolean(isUnlocked && cost && !cost.maxed && st.gold >= cost.gold && cost.materials.every((m) => (inv[m.itemId] || 0) >= m.qty));
+        const lockSrc = isEn ? (sk.unlockSourceEn || 'Boss Clear') : (sk.unlockSource || '击败特定大Boss');
+
+        return `
+          <div class="skill-card" style="${isUnlocked ? '' : 'opacity:0.78;'}">
+            <div>
+              <div class="gear-head">
+                <span>${sk.icon} ${I18N.pick(sk, 'name', lang)}</span>
+                <span class="refine-badge">${isUnlocked ? `Lv.${curLv} / ${maxLv}` : (isEn ? '🔒 Locked' : '🔒 未开启')}</span>
+              </div>
+              <div class="gear-tags">
+                <span class="stat-tag">💥 +${powerBonusPct}% ${cfg.healPctPerLv ? (isEn ? 'Heal' : '治疗') : (isEn ? 'Power' : '威力')}</span>
+                ${cdNow > 0 ? `<span class="stat-tag">⏱️ CD ${cdNow}s</span>` : ''}
+              </div>
+              <p style="font-size:12px;color:#6d573e;line-height:1.45;margin-top:6px;">${I18N.pick(sk, 'desc', lang)}</p>
+              ${!isUnlocked
+                ? `<div style="margin-top:8px;font-size:11.5px;font-weight:700;color:#943022;">🔒 ${isEn ? `Defeat ${lockSrc} to unlock` : `击败「${lockSrc}」即可开启`}</div>`
+                : (cost && !cost.maxed ? `<div style="margin-top:8px;"><div style="font-size:11px;font-weight:700;color:#5a4428;margin-bottom:4px;">${isEn ? 'Next Level Cost:' : '升级所需精魄与金币：'}</div><div class="gear-tags">${reqListHtml}</div></div>` : '')}
+            </div>
+            ${!isUnlocked
+              ? `<button class="btn" disabled>🔒 ${isEn ? 'Boss Unlock Required' : '需开启后修炼'}</button>`
+              : (cost && cost.maxed
+                ? `<button class="btn" disabled>✨ ${isEn ? 'Max Level' : '已修炼至满级'}</button>`
+                : `<button class="btn btn-primary" data-upgskill="${sk.id}" ${canUpg ? '' : 'disabled'}>⬆️ ${isEn ? `Upgrade to Lv.${curLv + 1}` : `消耗精魄升至 Lv.${curLv + 1}`}</button>`)}
+          </div>
+        `;
+      }).join('') + `</div>`;
+
+      skillsPanelEl.querySelectorAll('[data-upgskill]').forEach((btn) => {
+        btn.onclick = () => {
+          const res = Store.upgradeSkill(btn.dataset.upgskill);
+          if (res.ok) {
+            showToast(isEn ? `Skill upgraded to Lv.${res.level}!` : `技能修炼突破至 Lv.${res.level}！`);
+          } else {
+            showToast(res.reason);
+          }
+          renderUI();
+        };
+      });
+
+      ensureStageAvatar(localGlbPreviewId || st.avatarId);
+    }
+
+    document.getElementById('stage-avatar-select').onchange = (e) => {
+      const val = e.target.value;
+      const spec = Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[val];
+      if (!spec) return;
+      if (spec.isTempPreview) {
+        localGlbPreviewId = val;
+        ensureStageAvatar(val);
+        return;
+      }
+      localGlbPreviewId = null;
+      const isEn = I18N.getLang() === 'en';
+      if (spec.type === 'glb' && !spec.isTempPreview && window.location.protocol === 'file:') {
+        showToast(isEn
+          ? 'Open via start.bat (http://localhost:8790) or use 📂 .GLB to load from disk'
+          : '直接双击 file:// 无法加载内置 .glb，请通过 start.bat 访问 http://localhost:8790 或点右侧 📂 .GLB 选择本地文件');
+      }
+      Store.setAvatarId(val);
+      const label = isEn ? (spec.nameEn || spec.name) : (spec.name || spec.nameEn);
+      if (!(spec.type === 'glb' && !spec.isTempPreview && window.location.protocol === 'file:')) {
+        showToast(isEn ? `Switched to ${label}` : `已切换角色：${label}`);
+      }
+    };
+
+    const glbInput = document.getElementById('glb-file-input');
+    const glbBtn = document.getElementById('btn-load-glb');
+    let lastBlobUrl = null;
+    if (glbBtn && glbInput) {
+      glbBtn.onclick = () => glbInput.click();
+      glbInput.onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(file);
+        const previewId = 'glb_preview_local';
+        Loader.registerGlbAvatar({
+          id: previewId,
+          name: `${file.name} (预览)`,
+          nameEn: `${file.name} (Preview)`,
+          icon: '✨',
+          url: lastBlobUrl,
+          targetHeight: 1.65,
+          isTempPreview: true
+        });
+        localGlbPreviewId = previewId;
+        if (activeAvatar && activeAvatar.id === previewId) {
+          scene.remove(activeAvatar.root);
+          activeAvatar.dispose?.();
+          activeAvatar = null;
+        }
+        renderUI();
+        const isEn = I18N.getLang() === 'en';
+        showToast(isEn ? `Loaded local GLB: ${file.name}` : `已加载本地 GLB 模型：${file.name}`);
+        glbInput.value = '';
+      };
+    }
+    document.getElementById('btn-lang').onclick = () => {
+      I18N.toggleLang();
+      renderUI();
+    };
+
+    document.querySelectorAll('[data-pose]').forEach((btn) => {
+      btn.onclick = () => {
+        const pose = btn.dataset.pose;
+        if (pose === 'attack') {
+          if (activeAvatar) activeAvatar.playAction?.('attack');
+          return;
+        }
+        document.querySelectorAll('[data-pose]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        previewPose = pose;
+        if (activeAvatar) activeAvatar.setPose?.(previewPose === 'fly' ? 'idle' : previewPose);
+      };
+    });
+
+    function onResize() {
+      const w = Math.max(1, stageEl.clientWidth);
+      const h = Math.max(1, stageEl.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    window.GHIBLI_EQUIP_RUNTIME = {
+      getActiveAvatar: () => activeAvatar,
+      store: Store,
+      equip: EQUIP
+    };
+
+    Loader.initManifest?.().then(() => { renderUI(); }).catch(() => {});
+    Store.subscribe(renderUI);
+    renderUI();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      const isFly = previewPose === 'fly';
+      if (activeAvatar) {
+        activeAvatar.root.position.y = isFly ? (0.35 + Math.sin(elapsed * 3.0) * 0.12) : 0;
+        activeAvatar.update(dt, elapsed, {
+          isMoving: previewPose === 'walk',
+          isRunning: previewPose === 'run',
+          isFlying: isFly
+        });
+      }
+      if (activeEquipCtrl) {
+        activeEquipCtrl.update(dt, elapsed, isFly);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
