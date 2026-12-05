@@ -367,6 +367,18 @@
       habitBonuses.push({ id: 'routine', label: `🌙 规律作息 +${hVals.hp} 气血上限`, labelEn: `🌙 Steady Rhythm +${hVals.hp} Max HP` });
     }
 
+    let mentalControlBonus = 0;
+    if (habits.breathingActive) {
+      const breathMpBonus = Math.max(18, Math.round((baseMaxMp + mpBonus) * 0.30));
+      mpBonus += breathMpBonus;
+      mentalControlBonus = 0.50;
+      habitBonuses.push({
+        id: 'breathing',
+        label: `🧘 静心箱式呼吸 +30% 灵力(+${breathMpBonus}) · +50% 精神控制`,
+        labelEn: `🧘 Box Breathing +30% MP(+${breathMpBonus}) · +50% Mind Control`
+      });
+    }
+
     return {
       atkBonus,
       defBonus,
@@ -378,6 +390,7 @@
       effectiveMaxMp: baseMaxMp + mpBonus,
       canFly,
       canTeleport,
+      mentalControlBonus,
       activeSets,
       habitBonuses
     };

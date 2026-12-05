@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Dragon Masters World · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #243658;
+      --hud-card-bg: rgba(20, 30, 52, 0.78);
+      --hud-card-border: rgba(255, 212, 128, 0.42);
+      --hud-accent: #ffbf47;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createSkyDome, createGlowingArenaRing, createWaterfall, createFloatingParticles, createMountainRing, createCrystalSpire } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'dragon-masters-world',
+      defaultReturnPage: 'dragon-masters-world.html',
+      defaultBeastId: 'plain_drake',
+      titleEn: 'Dragon Masters World · Battle Encounter',
+      titleZh: '驯龙大师世界 · 虹翼试炼',
+      backgroundColor: 0x4b87c8,
+      fogColor: 0xa4d2f2,
+      fogDensity: 0.008,
+      hemiSky: 0xdff2ff,
+      hemiGround: 0x4f7848,
+      sunColor: 0xffe8c2,
+      pmrem: { topColor: 0x3e7dc4, horizonColor: 0xdfeffc, groundColor: 0x5c7a48, intensity: 0.9 },
+      buildArena({ THREE, scene }) {
+        scene.add(createSkyDome(THREE, { topColor: 0x2f68ad, midColor: 0x6cb6eb, horizonColor: 0xf4e8d2, bottomColor: 0x628750 }));
+
+        // Highland grass valley floor
+        const valley = new THREE.Mesh(
+          new THREE.CircleGeometry(72, 48),
+          new THREE.MeshStandardMaterial({ color: 0x4f8d4b, roughness: 0.92 })
+        );
+        valley.rotation.x = -Math.PI / 2;
+        valley.position.y = -0.25;
+        scene.add(valley);
+
+        // Dragon-Crest Stone Battlement Dais (y=0)
+        const dais = new THREE.Mesh(
+          new THREE.CylinderGeometry(10.0, 10.7, 0.5, 16),
+          new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: 0.85, flatShading: true })
+        );
+        dais.position.y = -0.25;
+        dais.receiveShadow = true;
+        scene.add(dais);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.4, primaryColor: 0xffc65c, secondaryColor: 0xff623b, runeCount: 12, style: 'hex' });
+        scene.add(arenaRing.group);
+
+        // Crenellated parapet stone pillars with flickering dragon braziers around rear arc
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0x7c8391, roughness: 0.85 });
+        const flameMat = new THREE.MeshBasicMaterial({ color: 0xff9b38 });
+        const flames = [];
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI * 1.05 + (i / 7) * Math.PI * 0.9;
+          const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.1, 0.95), pillarMat);
+          p.position.set(Math.cos(a) * 10.6, 0.85, Math.sin(a) * 10.6);
+          p.castShadow = true;
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.35, 0.35, 8), new THREE.MeshStandardMaterial({ color: 0x3b3532, metalness: 0.5 }));
+          bowl.position.set(p.position.x, 2.05, p.position.z);
+          const fl = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), flameMat);
+          fl.scale.set(0.85, 1.5, 0.85);
+          fl.position.set(p.position.x, 2.45, p.position.z);
+          flames.push(fl);
+          scene.add(p, bowl, fl);
+        }
+
+        // Giant Rainbow Arc spanning behind the battlefield
+        const rainbowColors = [0xff5e62, 0xffa64d, 0xffe45e, 0x69e085, 0x5cc8ff, 0x9b72ff];
+        rainbowColors.forEach((c, idx) => {
+          const arc = new THREE.Mesh(
+            new THREE.TorusGeometry(26 - idx * 0.45, 0.24, 8, 56, Math.PI),
+            new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.52 })
+          );
+          arc.position.set(0, -1, -24);
+          scene.add(arc);
+        });
+
+        // King Roland's Medieval Castle Towers on back-left
+        const castle = new THREE.Group();
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xc2c6cf, roughness: 0.82 });
+        const spireMat = new THREE.MeshStandardMaterial({ color: 0x2c569c, roughness: 0.45 });
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(6.5, 7.5, 5.2), wallMat);
+        keep.position.y = 3.75;
+        castle.add(keep);
+        [[-3.6, 0, 2.2, 9.5], [3.6, 0, 1.8, 8.2], [0, -2.5, 2.0, 11.2]].forEach(([tx, tz, tr, th]) => {
+          const tw = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.85, tr, th, 10), wallMat);
+          tw.position.set(tx, th * 0.5, tz);
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(tr * 1.15, 3.4, 10), spireMat);
+          sp.position.set(tx, th + 1.6, tz);
+          castle.add(tw, sp);
+        });
+        castle.position.set(-16.5, -0.2, -20);
+        castle.rotation.y = 0.35;
+        scene.add(castle);
+
+        // Rainbow-misted cliff waterfall on back-right
+        const cliff = new THREE.Mesh(new THREE.ConeGeometry(7.5, 16, 7), new THREE.MeshStandardMaterial({ color: 0x5d656d, roughness: 0.94, flatShading: true }));
+        cliff.position.set(17.5, 6.5, -22);
+        scene.add(cliff);
+        const waterfall = createWaterfall(THREE, { width: 4.5, height: 14.0, color: 0x6cd4ff });
+        waterfall.group.position.set(15.2, -0.2, -18.5);
+        waterfall.group.rotation.y = -0.38;
+        scene.add(waterfall.group);
+
+        // Elemental dragon crystals on flanks
+        [[14, -4, 0xff623b], [-14, -3, 0x56d8ff], [15, 4, 0xffd24d], [-14, 4, 0x7bff8f]].forEach(([cx, cz, col]) => {
+          const sp = createCrystalSpire(THREE, { radius: 0.65, height: 3.6, color: col, emissiveIntensity: 0.45 });
+          sp.position.set(cx, -0.2, cz);
+          scene.add(sp);
+        });
+
+        // Distant soaring dragon silhouettes circling in sky
+        const skyDragons = [];
+        const dMat = new THREE.MeshStandardMaterial({ color: 0x24334a, roughness: 0.6 });
+        for (let i = 0; i < 3; i++) {
+          const dg = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.2, 6), dMat);
+          body.rotation.x = Math.PI / 2;
+          const wL = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.9), dMat);
+          wL.position.x = -1.1;
+          const wR = wL.clone();
+          wR.position.x = 1.1;
+          dg.add(body, wL, wR);
+          dg.userData = { angle: i * 2.1, radius: 18 + i * 5, y: 12 + i * 2.5, wL, wR };
+          scene.add(dg);
+          skyDragons.push(dg);
+        }
+
+        scene.add(createMountainRing(THREE, { count: 14, minDist: 45, maxDist: 68, minH: 15, maxH: 28, color: 0x4b6378, snowCap: true }));
+        const embers = createFloatingParticles(THREE, { count: 85, colors: [0xff9845, 0xffe47a, 0x82e6ff], size: 0.25, speedY: 0.65, driftX: 0.45 });
+        scene.add(embers.points);
+
+        return {
+          update(dt, elapsed) {
+            arenaRing.update(dt, elapsed);
+            waterfall.update(dt, elapsed);
+            embers.update(dt, elapsed);
+            flames.forEach((fl, i) => {
+              fl.scale.y = 1.35 + Math.sin(elapsed * 9 + i) * 0.25;
+              fl.rotation.y += dt * 3;
+            });
+            skyDragons.forEach((dg) => {
+              dg.userData.angle += dt * 0.28;
+              const a = dg.userData.angle;
+              dg.position.set(Math.cos(a) * dg.userData.radius, dg.userData.y + Math.sin(elapsed * 1.4 + a) * 0.8, Math.sin(a) * dg.userData.radius - 14);
+              dg.rotation.y = -a;
+              const flap = Math.sin(elapsed * 5 + a) * 0.35;
+              dg.userData.wL.rotation.z = flap;
+              dg.userData.wR.rotation.z = -flap;
+            });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

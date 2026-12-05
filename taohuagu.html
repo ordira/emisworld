@@ -419,7 +419,7 @@
     <a class="hud-top-btn" id="btn-backpack" href="backpack.html?return=taohuagu.html" style="background:linear-gradient(135deg, rgba(244,198,102,0.88), rgba(222,152,64,0.92));color:#2c2010;font-weight:700;">🎒 背包</a>
     <a class="hud-top-btn" id="btn-map" href="index.html" style="text-decoration:none;">🌍 地图</a>
     <button class="hud-top-btn" id="btn-story">📖 故事</button>
-    <button class="hud-top-btn" id="btn-lang" title="Switch to English">English</button>
+    <button class="hud-top-btn" id="btn-lang" title="Switch to English">En</button>
     <button class="hud-top-btn" id="btn-hud-toggle" title="快捷键 H">隐藏界面</button>
   </div>
 
@@ -580,8 +580,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -1264,6 +1264,43 @@
     }
 
     // 统一连续地形高度函数：供地形网格、桃林植树、木屋地基、松鼠奔跑、相机防穿模共用
+    // Creek arch bridge by the Blossom Fairy (z = 40). Both ends rest on the bank tops and a
+    // gentle arch spans the creek; the planks and the walkable surface share deckY().
+    const STREAM_BRIDGE = (() => {
+      const z = 40, ang = 0.16, span = 16, rise = 0.9, halfW = 1.4;
+      const c = Math.cos(ang), s = Math.sin(ang);
+      let frame = null;
+      function get() {
+        if (frame) return frame;
+        const cx = getStreamCenterX(z);
+        // World point for bridge-local (lx along the deck, lz across it).
+        const world = (lx, lz) => ({ x: cx + lx * c + lz * s, z: z - lx * s + lz * c });
+        const bankY = (lx) => {
+          let y = -Infinity;
+          for (const lz of [-halfW, 0, halfW]) {
+            const w = world(lx, lz);
+            y = Math.max(y, getValleyTerrainHeight(w.x, w.z));
+          }
+          return y + 0.06;
+        };
+        frame = { cx, z, ang, c, s, span, rise, halfW, world, yWest: bankY(-span / 2), yEast: bankY(span / 2) };
+        return frame;
+      }
+      // Top of the deck at bridge-local lx (-span/2 .. span/2).
+      function deckY(lx) {
+        const f = get();
+        const u = clamp(lx / f.span + 0.5, 0, 1);
+        return lerp(f.yWest, f.yEast, u) + f.rise * Math.sin(u * Math.PI);
+      }
+      // Bridge-local coordinates of a world point.
+      function toLocal(x, wz) {
+        const f = get();
+        const dx = x - f.cx, dz = wz - f.z;
+        return { lx: dx * f.c - dz * f.s, lz: dx * f.s + dz * f.c };
+      }
+      return { get, deckY, toLocal };
+    })();
+
     function getValleyTerrainHeight(x, z) {
       const rOrigin = Math.hypot(x, z);
       const noiseLow = fbm2D(x * 0.014, z * 0.014, 3);
@@ -1318,6 +1355,13 @@
         // 南侧与东南侧稍作台地延展
         const frontShelf = (1 - smoothstep(12, 22, Math.hypot(x - 1, z + 2))) * 15.8;
         h = Math.max(h, Math.max(islandH, frontShelf));
+      }
+      // 2b. 琴师听澜 (-6.5, 2.0) 与赏桃亭 (1.5, 5.5) 周边加宽山体台地，留出充裕键盘步行空地
+      const dBardTerrace = Math.hypot((x - 1.2) * 0.92, (z - 5.2) * 1.0);
+      if (dBardTerrace < 15.5) {
+        const btMask = 1 - smoothstep(8.8, 15.2, dBardTerrace);
+        const btH = lerp(-4.5, 15.75 + noiseMid * 0.2, btMask);
+        h = Math.max(h, btH);
       }
 
       // 3. 西南桥头望楼石台 (-52, 26)
@@ -2558,12 +2602,18 @@
           [38, 32, 1.5], [46, 44, 1.8], [55, 22, 1.4], [24, 38, 2.1],
           [16, -2, 2.6], [-19, 8, 2.5], [48, 56, 1.7], [51, 12, 1.6]
         ];
+        // Keep bridge approaches clear (the rock at (16,-2) blocked the east bridge by Tinglan's terrace).
+        const blocksBridge = (x, z) => distToViaduct(x, z) < 4.2;
         for (const [rx, rz, rs] of rockSpots) {
+          // Draw the random size / tilt first so the remaining rocks keep their look.
+          const sx = rs * (0.9 + rng() * 0.5), sz = rs * (0.85 + rng() * 0.45);
+          const r0 = rng() * 0.6, r1 = rng() * Math.PI, r2 = rng() * 0.6;
+          if (blocksBridge(rx, rz)) continue;
           const rock = new THREE.Mesh(rockGeo, rockMat);
           const gy = Math.max(-0.4, getValleyTerrainHeight(rx, rz));
           rock.position.set(rx, gy + rs * 0.3, rz);
-          rock.scale.set(rs * (0.9 + rng() * 0.5), rs * 0.65, rs * (0.85 + rng() * 0.45));
-          rock.rotation.set(rng() * 0.6, rng() * Math.PI, rng() * 0.6);
+          rock.scale.set(sx, rs * 0.65, sz);
+          rock.rotation.set(r0, r1, r2);
           rock.castShadow = true;
           rock.receiveShadow = true;
           this.group.add(rock);
@@ -2571,6 +2621,130 @@
       }
 
       update() {}
+    }
+
+    // The three elevated stone-pier bridges (same endpoints as PavilionComplexComponent._createViaduct calls).
+    const VALLEY_VIADUCTS = [
+      [-15, -2, -47, 22],
+      [12, -23, 45, -39],
+      [16.08, -1.88, 29, 8]
+    ];
+    const VIADUCT_WALK_SPECS = [
+      { x0: -15, y0: 16.0, z0: -2, x1: -47, y1: 14.0, z1: 22, width: 4.0 },
+      { x0: 12, y0: 18.71, z0: -23, x1: 45, y1: 24.0, z1: -39, width: 4.0 },
+      { x0: 16.08, y0: 15.14, z0: -1.88, x1: 29, y1: 7.6, z1: 8, width: 4.0 }
+    ].map((v) => {
+      const vx = v.x1 - v.x0;
+      const vy = v.y1 - v.y0;
+      const vz = v.z1 - v.z0;
+      const horizLen = Math.hypot(vx, vz);
+      const fullLen = Math.hypot(horizLen, vy);
+      const cosPitch = horizLen / fullLen;
+      const ux = vx / horizLen;
+      const uz = vz / horizLen;
+      const rx = -uz;
+      const rz = ux;
+      const deckExt = 1.0 * cosPitch;
+      const railExt = 0.75 * cosPitch;
+      const deckTopOffset = 0.325 / cosPitch + 0.03;
+      const halfW = v.width * 0.5;
+      const railInner = v.width * 0.46 - 0.09;
+      const maxLat = Math.max(0.55, railInner - 0.43);
+      return {
+        ...v, vx, vy, vz, horizLen, cosPitch, ux, uz, rx, rz,
+        deckExt, railExt, deckTopOffset, halfW, railInner, maxLat,
+        deckY(s) {
+          return this.y0 + this.vy * (s / this.horizLen) + this.deckTopOffset;
+        }
+      };
+    });
+
+    function getStoneStairDeckY(z) {
+      const stBaseY = getValleyTerrainHeight(30, 21.0);
+      const stepTop0 = lerp(stBaseY, 7.6, 1 / 16) + 0.03;
+      if (z <= 21.07) {
+        const stT = clamp((21.07 - z) / 9.0 + 1 / 16, 0, 1);
+        return lerp(stBaseY, 7.6, stT) + 0.03;
+      }
+      const aT = clamp((21.55 - z) / 0.48, 0, 1);
+      return lerp(getValleyTerrainHeight(30, z), stepTop0, aT);
+    }
+
+    const TERRACE_CLIFF_RAILS = (() => {
+      const v1 = VIADUCT_WALK_SPECS[0];
+      const v1Start = -v1.railExt;
+      const v1Off = v1.width * 0.46;
+      const v1SouthX = v1.x0 + v1Start * v1.ux - v1Off * v1.rx;
+      const v1SouthZ = v1.z0 + v1Start * v1.uz - v1Off * v1.rz;
+
+      const v3 = VIADUCT_WALK_SPECS[2];
+      const v3Start = -v3.railExt;
+      const v3Off = v3.width * 0.46;
+      const v3LeftX = v3.x0 + v3Start * v3.ux + v3Off * v3.rx;
+      const v3LeftZ = v3.z0 + v3Start * v3.uz + v3Off * v3.rz;
+      const v3RightX = v3.x0 + v3Start * v3.ux - v3Off * v3.rx;
+      const v3RightZ = v3.z0 + v3Start * v3.uz - v3Off * v3.rz;
+
+      return [
+        // 南侧/西南侧悬崖边缘：1 号高架桥南护栏 -> 听澜与赏桃亭外沿 -> 3 号高架桥左护栏
+        [
+          [v1SouthX, v1SouthZ],
+          [-11.8, 0.8],
+          [-10.2, 3.2],
+          [-8.6, 6.2],
+          [-7.2, 9.2],
+          [-4.6, 12.0],
+          [-1.0, 13.6],
+          [2.8, 13.6],
+          [6.4, 12.0],
+          [9.2, 9.6],
+          [10.8, 6.6],
+          [12.2, 3.6],
+          [13.4, 1.0],
+          [v3LeftX, v3LeftZ]
+        ],
+        // 东侧悬崖边缘：3 号高架桥右护栏 -> 沿东崖向东北延伸至桃花树丛
+        [
+          [v3RightX, v3RightZ],
+          [18.0, -5.4],
+          [19.4, -7.8],
+          [20.2, -10.8],
+          [20.2, -13.8]
+        ]
+      ];
+    })();
+
+    const TERRACE_CLIFF_RAIL_SEGS = [];
+    for (const poly of TERRACE_CLIFF_RAILS) {
+      for (let i = 0; i < poly.length - 1; i++) {
+        const [ax, az] = poly[i];
+        const [bx, bz] = poly[i + 1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.05) continue;
+        const tx = dx / len;
+        const tz = dz / len;
+        const nx = tz;
+        const nz = -tx;
+        const ay = getValleyTerrainHeight(ax, az);
+        const by = getValleyTerrainHeight(bx, bz);
+        TERRACE_CLIFF_RAIL_SEGS.push({
+          ax, az, ay, bx, bz, by, dx, dz, len, tx, tz, nx, nz,
+          yMid: (ay + by) * 0.5,
+          isFirst: i === 0,
+          isLast: i === poly.length - 2
+        });
+      }
+    }
+    function distToViaduct(x, z) {
+      let best = Infinity;
+      for (const [ax, az, bx, bz] of VALLEY_VIADUCTS) {
+        const abx = bx - ax, abz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz)));
+        best = Math.min(best, Math.hypot(x - (ax + abx * t), z - (az + abz * t)));
+      }
+      return best;
     }
 
     /* ========================================================================
@@ -2912,7 +3086,27 @@
         swTower.position.set(-52, 14.0, 26);
         swTower.rotation.y = 0.35;
         this.group.add(swTower);
-        this._addPagodaCollider(-52, 14.0, 26, swTowerOpts, 0.35);
+        // 西南望楼石堡基台（11.5×11.5, rotY 0.28, top y=15.30，可跳跃登上）与上方楼身碰撞分离
+        this.colliders.push({
+          shape: 'box',
+          x: -52,
+          z: 26,
+          halfW: 5.75,
+          halfD: 5.75,
+          rotY: 0.28,
+          minY: 9.0,
+          maxY: 15.15
+        });
+        this.colliders.push({
+          shape: 'box',
+          x: -52,
+          z: 26,
+          halfW: 3.45,
+          halfD: 3.45,
+          rotY: 0.35,
+          minY: 15.15,
+          maxY: 25.8
+        });
       }
 
       // 构建高架石墩木廊桥（还原参考图1跨谷石墩长桥）
@@ -2969,15 +3163,15 @@
       _buildViaductBridges() {
         // 1. 中央孤峰中层 <-> 西南桥头望楼
         this.group.add(
-          this._createViaduct(new THREE.Vector3(-15, 16.0, -2), new THREE.Vector3(-47, 14.0, 22), 3.2, 4)
+          this._createViaduct(new THREE.Vector3(-15, 16.0, -2), new THREE.Vector3(-47, 14.0, 22), 4.0, 4)
         );
         // 2. 中央孤峰中层 <-> 东北高台红阁
         this.group.add(
-          this._createViaduct(new THREE.Vector3(12, 16.0, -23), new THREE.Vector3(45, 24.0, -39), 3.2, 4)
+          this._createViaduct(new THREE.Vector3(12, 18.71, -23), new THREE.Vector3(45, 24.0, -39), 4.0, 4)
         );
         // 3. 中央孤峰南侧 <-> 东南桃林溪谷入口
         this.group.add(
-          this._createViaduct(new THREE.Vector3(12, 16.0, -5), new THREE.Vector3(29, 7.6, 8), 3.0, 3)
+          this._createViaduct(new THREE.Vector3(16.08, 15.14, -1.88), new THREE.Vector3(29, 7.6, 8), 4.0, 3)
         );
         // 桃林入口石阶落地台（高台顶面 y = 7.6）
         const landing = new THREE.Mesh(new THREE.BoxGeometry(6.4, 5.2, 6.4), this.mats.stone);
@@ -3047,25 +3241,107 @@
             this.group.add(cap);
           }
         }
+
+        // 将 3 号高架桥护栏直接延伸衔接至青石阶梯顶端栏杆柱（并围合高台边缘，柳青站立区域位于护栏内侧）
+        const v3 = VIADUCT_WALK_SPECS[2];
+        const sEnd = v3.horizLen + v3.railExt;
+        const railOff = v3.width * 0.46;
+        const leftRailEndX = v3.x0 + sEnd * v3.ux + railOff * v3.rx;
+        const leftRailEndZ = v3.z0 + sEnd * v3.uz + railOff * v3.rz;
+        const rightRailEndX = v3.x0 + sEnd * v3.ux - railOff * v3.rx;
+        const rightRailEndZ = v3.z0 + sEnd * v3.uz - railOff * v3.rz;
+
+        const addLandingRail = (ax, az, bx, bz) => {
+          const dx = bx - ax;
+          const dz = bz - az;
+          const len = Math.hypot(dx, dz);
+          if (len < 0.05) return;
+          const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.85, len + 0.14),
+            this.mats.vermilion
+          );
+          rail.position.set((ax + bx) * 0.5, stairTopY + 0.425, (az + bz) * 0.5);
+          rail.rotation.y = Math.atan2(dx, dz);
+          rail.castShadow = true;
+          this.group.add(rail);
+        };
+        const addLandingPost = (px, pz) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.05, 0.26), this.mats.vermilion);
+          post.position.set(px, stairTopY + 0.525, pz);
+          post.castShadow = true;
+          this.group.add(post);
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this.mats.gold);
+          cap.position.set(px, stairTopY + 1.13, pz);
+          this.group.add(cap);
+        };
+
+        // 左侧直连：桥左护栏末端 -> 青石阶梯左上柱
+        addLandingRail(leftRailEndX, leftRailEndZ, 30 - 1.62, stairTopZ + 0.05);
+        addLandingPost(leftRailEndX, leftRailEndZ);
+
+        // 右侧沿高台边缘绕行衔接（将柳青围在护栏内侧）：桥右护栏末端 -> 东北角 -> 东南角 -> 青石阶梯右上柱
+        addLandingRail(rightRailEndX, rightRailEndZ, 32.95, rightRailEndZ);
+        addLandingRail(32.95, rightRailEndZ, 32.95, stairTopZ + 0.05);
+        addLandingRail(32.95, stairTopZ + 0.05, 30 + 1.62, stairTopZ + 0.05);
+        addLandingPost(rightRailEndX, rightRailEndZ);
+        addLandingPost(32.95, rightRailEndZ);
+        addLandingPost(32.95, stairTopZ + 0.05);
+
+        // 中央孤峰台地山崖护栏（3 号高架桥与山体衔接处，青石阶梯同款朱红扶手与金顶立柱）
+        const addTerracePost = (px, pz) => {
+          const py = getValleyTerrainHeight(px, pz);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.2, 0.26), this.mats.vermilion);
+          post.position.set(px, py + 0.45, pz);
+          post.castShadow = true;
+          this.group.add(post);
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this.mats.gold);
+          cap.position.set(px, py + 1.13, pz);
+          this.group.add(cap);
+        };
+        for (const poly of TERRACE_CLIFF_RAILS) {
+          for (const [px, pz] of poly) {
+            addTerracePost(px, pz);
+          }
+          for (let i = 0; i < poly.length - 1; i++) {
+            const [ax, az] = poly[i];
+            const [bx, bz] = poly[i + 1];
+            const ay = getValleyTerrainHeight(ax, az);
+            const by = getValleyTerrainHeight(bx, bz);
+            const dx = bx - ax;
+            const dy = by - ay;
+            const dz = bz - az;
+            const horizLen = Math.hypot(dx, dz);
+            if (horizLen < 0.05) continue;
+            const fullLen = Math.hypot(horizLen, dy);
+            const handrail = new THREE.Mesh(
+              new THREE.BoxGeometry(0.18, 0.16, fullLen + 0.14),
+              this.mats.vermilion
+            );
+            handrail.position.set((ax + bx) * 0.5, (ay + by) * 0.5 + 0.88, (az + bz) * 0.5);
+            handrail.rotation.order = 'YXZ';
+            handrail.rotation.y = Math.atan2(dx, dz);
+            handrail.rotation.x = -Math.atan2(dy, horizLen);
+            handrail.castShadow = true;
+            this.group.add(handrail);
+          }
+        }
       }
 
       _buildStreamArchBridge() {
-        // 横跨桃林溪流的雅致弧形木拱桥
-        const bz = 40;
-        const bx = getStreamCenterX(bz);
+        // 横跨桃林溪流的雅致弧形木拱桥：两端搭在两岸坡顶，中间缓拱跨过溪流
+        const B = STREAM_BRIDGE.get();
         const arch = new THREE.Group();
-        arch.position.set(bx, 1.35, bz);
-        arch.rotation.y = 0.16;
+        arch.position.set(B.cx, 0, B.z);
+        arch.rotation.y = B.ang;
 
-        const segments = 12;
-        const span = 12.6;
+        const segments = 16;
+        const step = B.span / segments;
         for (let i = 0; i < segments; i++) {
-          const t = (i + 0.5) / segments - 0.5;
-          const x = t * span;
-          const y = Math.cos(t * Math.PI) * 1.45;
-          const slope = -Math.sin(t * Math.PI) * 0.34;
-          const plank = new THREE.Mesh(new THREE.BoxGeometry(span / segments + 0.14, 0.24, 2.8), this.mats.woodBridge);
-          plank.position.set(x, y, 0);
+          const x = -B.span / 2 + (i + 0.5) * step;
+          const yTop = STREAM_BRIDGE.deckY(x);
+          const slope = Math.atan2(STREAM_BRIDGE.deckY(x + step / 2) - STREAM_BRIDGE.deckY(x - step / 2), step);
+          const plank = new THREE.Mesh(new THREE.BoxGeometry(step / Math.cos(slope) + 0.14, 0.24, 2.8), this.mats.woodBridge);
+          plank.position.set(x, yTop - 0.12, 0);
           plank.rotation.z = slope;
           plank.castShadow = true;
           plank.receiveShadow = true;
@@ -3073,7 +3349,7 @@
 
           for (const sz of [-1.25, 1.25]) {
             const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.14), this.mats.vermilion);
-            post.position.set(x, y + 0.55, sz);
+            post.position.set(x, yTop + 0.43, sz);
             arch.add(post);
           }
         }
@@ -3566,11 +3842,11 @@
             this.group.add(slab);
           }
         };
-        addPathSegment(46, 35, 48.2, 40, 5);     // 听溪轩前院 -> 木拱桥西端
-        addPathSegment(59.8, 40, 65, 39.5, 5);   // 木拱桥东端 -> 桃花居前院
+        addPathSegment(46, 35, 45.4, 40.8, 5);   // 听溪轩前院 -> 木拱桥西端
+        addPathSegment(62.6, 38.6, 65, 39.5, 3); // 木拱桥东端 -> 桃花居前院
         addPathSegment(69, 38.5, 79, 30, 8);     // 桃花居 -> 云深舍半山石阶
         addPathSegment(30, 21.8, 44.5, 31.2, 11); // 石阶高台前坪 -> 听溪轩主路
-        addPathSegment(30, 22.4, 47.6, 39.6, 11); // 石阶高台前坪 -> 木拱桥西端小径
+        addPathSegment(30, 22.4, 45.2, 40.2, 11); // 石阶高台前坪 -> 木拱桥西端小径
 
         // 高台楼梯入口石板小坪 (x=30, z=21.6)
         const foreY = getValleyTerrainHeight(30, 21.6);
@@ -3657,6 +3933,7 @@
           const x = Math.cos(ang) * r;
           const z = -16 + Math.sin(ang) * r;
           if (isInBridgeStairCorridor(x, z)) continue;
+          if (Math.hypot(x - 1.5, z - 5.5) < 4.8 || Math.hypot(x + 6.5, z - 2.0) < 3.5) continue;
           const y = getValleyTerrainHeight(x, z);
           if (y > 2.5 && Math.hypot(x, z + 16) > 8.0) {
             placements.push({ x, y, z, scale: 0.72 + rng() * 0.48, rot: rng() * Math.PI * 2 });
@@ -3671,6 +3948,12 @@
           if (y > 6) {
             placements.push({ x, y, z, scale: 0.75 + rng() * 0.48, rot: rng() * Math.PI * 2 });
           }
+        }
+
+        // Clear all three elevated bridges: drop trees whose crown would sit on or over a deck
+        // (done after generation so every other tree keeps its place).
+        for (let i = placements.length - 1; i >= 0; i--) {
+          if (distToViaduct(placements[i].x, placements[i].z) < 4.2) placements.splice(i, 1);
         }
 
         const count = placements.length;
@@ -4810,7 +5093,7 @@
         bagBtn: () => '🎒 背包',
         mapBtn: '🌍 地图',
         storyBtn: '📖 故事',
-        langBtn: 'English',
+        langBtn: 'En',
         langBtnTitle: 'Switch to English',
         hideHud: '隐藏界面',
         showHud: '显示界面',
@@ -4851,7 +5134,7 @@
         bagBtn: () => '🎒 Bag',
         mapBtn: '🌍 Map',
         storyBtn: '📖 Story',
-        langBtn: '中文',
+        langBtn: '中',
         langBtnTitle: '切换为中文',
         hideHud: 'Hide UI',
         showHud: 'Show UI',
@@ -4951,24 +5234,28 @@
         this.fpExplorer = installFirstPersonExplorer({
           camera: this.camera,
           controls: this.controls,
-          spawnPos: [58, Math.max(getValleyTerrainHeight(58, 44), 3.0) + 2.0, 44],
-          spawnLookAt: [-4, 15, -16],
+          spawnPos: [65.0, Math.max(getValleyTerrainHeight(65.0, 44.0), 3.0) + 2.0, 44.0],
+          spawnLookAt: [61, 6.8, 38],
           eyeHeight: 2.0,
+          moveSpeed: 2.5,
+          sprintMult: 3.0,
           bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.5, maxY: 120 },
           getGroundY: (x, z, footY) => this._sampleSurfaceY(x, z, footY),
-          resolveCollision: (camPos) => {
+          resolveCollision: (camPos, prevPos) => {
             const PHYS = window.GHIBLI_RPG && window.GHIBLI_RPG.PHYSICS;
-            if (!PHYS || !this.allColliders || !this.allColliders.length) return;
-            const res = PHYS.resolveHorizontal(camPos.x, camPos.z, this.allColliders, {
-              radius: 0.72,
-              y: camPos.y - 2.0,
-              height: 2.0,
-              bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115 }
-            });
-            camPos.x = res.x;
-            camPos.z = res.z;
+            if (PHYS && this.allColliders && this.allColliders.length) {
+              const res = PHYS.resolveHorizontal(camPos.x, camPos.z, this.allColliders, {
+                radius: 0.72,
+                y: camPos.y - 2.0,
+                height: 2.0,
+                bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115 }
+              });
+              camPos.x = res.x;
+              camPos.z = res.z;
+            }
+            this._resolveBridgeAndRailCollision(camPos, prevPos);
           },
-          isSuspended: () => Boolean(this.thirdPerson && this.thirdPerson.isActive()) || Boolean(document.querySelector('.wrpg-modal-bg.active, #amys-scene-opening-modal')),
+          isSuspended: () => Boolean(this.thirdPerson && this.thirdPerson.isActive()) || Boolean(document.querySelector('.wrpg-modal-bg.active, .npcm-modal-bg.active, #amys-scene-opening-modal')),
           onUserMove: () => { this.cameraTween = null; },
           getLang: () => this.lang
         });
@@ -4978,44 +5265,161 @@
       _sampleSurfaceY(x, z, footY) {
         const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
         let bridgeY = -Infinity;
-        // 1. 桃林溪流弧形木拱桥 (z = 40)
-        const bx = getStreamCenterX(40), bz = 40, ang = 0.16;
-        const c = Math.cos(ang), s = Math.sin(ang);
-        const dx = x - bx, dz = z - bz;
-        const lx = dx * c - dz * s, lz = dx * s + dz * c;
-        if (Math.abs(lx) <= 6.5 && Math.abs(lz) <= 1.65) {
-          const t = lx / 12.6;
-          bridgeY = 1.35 + Math.cos(t * Math.PI) * 1.45 + 0.18;
+        // 1. 桃林溪流弧形木拱桥 (z = 40)，两端与两岸坡顶齐平
+        const sb = STREAM_BRIDGE.get();
+        const { lx, lz } = STREAM_BRIDGE.toLocal(x, z);
+        if (Math.abs(lx) <= sb.span / 2 + 0.2 && Math.abs(lz) <= 1.35) {
+          bridgeY = STREAM_BRIDGE.deckY(lx) + 0.02;
         }
         // 1b. 东南高台步行青石阶梯 (x = 30, z: 21.0 地面 -> 12.0 高台顶面 y = 7.6)
-        if (Math.abs(x - 30) <= 2.05 && z >= 11.7 && z <= 21.6) {
-          const stBaseY = getValleyTerrainHeight(30, 21.0);
-          const stT = clamp((21.0 - z) / 9.0, 0, 1);
-          const stairY = lerp(stBaseY, 7.6, stT);
-          if (refFoot >= stairY - 2.6) {
+        if (Math.abs(x - 30) <= 1.72 && z >= 11.85 && z <= 21.55) {
+          const stairY = getStoneStairDeckY(z);
+          if (refFoot >= stairY - 1.6) {
             bridgeY = Math.max(bridgeY, stairY);
           }
         }
         // 2. 三座跨谷高架石墩廊桥与落地石阶平台
-        const viaducts = [
-          [-15, 16.0, -2, -47, 14.0, 22],
-          [12, 16.0, -23, 45, 24.0, -39],
-          [12, 16.0, -5, 29, 7.6, 8]
-        ];
-        for (const [x0, y0, z0, x1, y1, z1] of viaducts) {
-          const vx = x1 - x0, vz = z1 - z0;
-          const lenSq = vx * vx + vz * vz;
-          const t = Math.max(0, Math.min(1, ((x - x0) * vx + (z - z0) * vz) / lenSq));
-          const px = x0 + vx * t, pz = z0 + vz * t;
-          const py = y0 + (y1 - y0) * t + 0.35;
-          if (Math.hypot(x - px, z - pz) <= 2.05 && refFoot >= py - 3.4 && py > bridgeY) {
-            bridgeY = py;
+        for (const v of VIADUCT_WALK_SPECS) {
+          const s = (x - v.x0) * v.ux + (z - v.z0) * v.uz;
+          const lat = (x - v.x0) * v.rx + (z - v.z0) * v.rz;
+          if (s >= -v.deckExt && s <= v.horizLen + v.deckExt && Math.abs(lat) <= v.halfW + 0.1) {
+            const py = v.deckY(s);
+            if (refFoot >= py - 2.2 && py > bridgeY) {
+              bridgeY = py;
+            }
           }
         }
-        if (Math.abs(x - 30) <= 3.4 && Math.abs(z - 8.8) <= 3.4 && refFoot >= 4.2) {
+        if (Math.abs(x - 30) <= 3.4 && Math.abs(z - 8.8) <= 3.4 && refFoot >= 5.8) {
           bridgeY = Math.max(bridgeY, 7.6);
         }
+        // 3. 西南桥头望楼石堡基台 (11.5x11.5, rotY 0.28, top y = 15.3) 与青石台基顶面 (10x10, rotY 0.35, top y = 15.4)
+        const dxSw = x + 52;
+        const dzSw = z - 26;
+        if (refFoot >= 14.85) {
+          const cosB = Math.cos(0.28);
+          const sinB = Math.sin(0.28);
+          const lxB = dxSw * cosB - dzSw * sinB;
+          const lzB = dxSw * sinB + dzSw * cosB;
+          if (Math.abs(lxB) <= 5.8 && Math.abs(lzB) <= 5.8) {
+            bridgeY = Math.max(bridgeY, 15.32);
+          }
+          const cosSw = Math.cos(0.35);
+          const sinSw = Math.sin(0.35);
+          const lxSw = dxSw * cosSw - dzSw * sinSw;
+          const lzSw = dxSw * sinSw + dzSw * cosSw;
+          if (Math.abs(lxSw) <= 5.05 && Math.abs(lzSw) <= 5.05) {
+            bridgeY = Math.max(bridgeY, 15.42);
+          }
+        }
         return Math.max(getValleyTerrainHeight(x, z), bridgeY, 1.5);
+      }
+
+      _resolveBridgeAndRailCollision(pos, prevPos) {
+        const p = prevPos || pos;
+        const prevFootY = (Number.isFinite(p.y) ? p.y : pos.y) - 2.0;
+
+        // A. 三座跨谷高架石墩廊桥护栏（仅在桥长范围内生效，绝不封堵桥口）
+        let clampedOnViaduct = false;
+        for (let idx = 0; idx < VIADUCT_WALK_SPECS.length; idx++) {
+          const v = VIADUCT_WALK_SPECS[idx];
+          const prevS = (p.x - v.x0) * v.ux + (p.z - v.z0) * v.uz;
+          const prevLat = (p.x - v.x0) * v.rx + (p.z - v.z0) * v.rz;
+          const s = (pos.x - v.x0) * v.ux + (pos.z - v.z0) * v.uz;
+          let lat = (pos.x - v.x0) * v.rx + (pos.z - v.z0) * v.rz;
+          const gMin = -v.railExt;
+          const gMax = v.horizLen + v.railExt;
+          if (s < gMin || s > gMax) continue;
+
+          const curDeckY = v.deckY(clamp(s, gMin, gMax));
+          if (prevFootY < curDeckY - 1.3 || prevFootY > curDeckY + 2.8) continue;
+
+          if (Math.abs(prevLat) <= v.railInner + 0.15 || ((prevS < gMin || prevS > gMax) && Math.abs(prevLat) <= v.halfW + 0.2)) {
+            lat = clamp(lat, -v.maxLat, v.maxLat);
+            pos.x = v.x0 + s * v.ux + lat * v.rx;
+            pos.z = v.z0 + s * v.uz + lat * v.rz;
+            if (idx === 2) clampedOnViaduct = true;
+          } else if (Math.abs(lat) < v.halfW + 0.42 && prevFootY <= curDeckY + 1.8) {
+            const sign = prevLat >= 0 ? 1 : -1;
+            const outLat = sign * (v.halfW + 0.42);
+            pos.x = v.x0 + s * v.ux + outLat * v.rx;
+            pos.z = v.z0 + s * v.uz + outLat * v.rz;
+          }
+        }
+
+        // B. 东南高台连接护栏（y = 7.6，连接阶梯与 3 号高架桥，留出阶梯口与桥口通道）
+        if (!clampedOnViaduct && prevFootY >= 6.4 && prevFootY <= 10.4) {
+          // 西侧连接护栏 (x ≈ 28.40, z ∈ [9.75, 12.08])
+          if (p.x >= 28.2 && pos.z >= 9.75 && pos.z <= 12.08) {
+            pos.x = Math.max(pos.x, 28.88);
+          }
+          // 东侧围栏 (x = 32.95, z ∈ [6.85, 12.08])
+          if (p.x <= 33.1 && pos.z >= 6.85 && pos.z <= 12.08) {
+            pos.x = Math.min(pos.x, 32.48);
+          }
+          // 北侧围栏 (z ≈ 6.95, x ∈ [30.5, 33.1])
+          if (p.z >= 6.8 && pos.x >= 30.5 && pos.x <= 33.1) {
+            pos.z = Math.max(pos.z, 7.42);
+          }
+          // 东南侧围栏 (z = 12.05, x ∈ (31.08, 33.1])，留出阶梯口 x ∈ [28.92, 31.08]
+          if (p.z <= 12.15 && pos.x > 31.08 && pos.x <= 33.1) {
+            pos.z = Math.min(pos.z, 11.58);
+          }
+        }
+
+        // C. 东南高台步行青石阶梯双侧朱红护栏 (仅在 z ∈ [12.05, 21.05] 生效，绝不封堵上下阶梯口)
+        const stairMaxLat = 1.08;
+        const prevStLat = p.x - 30;
+        const curStY = getStoneStairDeckY(clamp(pos.z, 12.0, 21.07));
+        if (pos.z >= 12.05 && pos.z <= 21.05 && prevFootY <= curStY + 2.8) {
+          if ((Math.abs(prevStLat) <= 1.48 || ((p.z < 12.05 || p.z > 21.05) && Math.abs(prevStLat) <= 1.65)) && prevFootY >= curStY - 1.3) {
+            pos.x = 30 + clamp(pos.x - 30, -stairMaxLat, stairMaxLat);
+          } else if (Math.abs(pos.x - 30) < 2.15 && prevFootY <= curStY + 1.4) {
+            const sign = prevStLat >= 0 ? 1 : -1;
+            pos.x = 30 + sign * 2.15;
+          }
+        }
+
+        // D. 桃林溪流弧形木拱桥连续虚拟护栏（仅在桥跨内生效，桥口畅通）
+        const sb = STREAM_BRIDGE.get();
+        const halfSpan = sb.span * 0.5;
+        const gSpan = halfSpan - 0.1;
+        const streamMaxLat = 0.78;
+        const prevL = STREAM_BRIDGE.toLocal(p.x, p.z);
+        const curL = STREAM_BRIDGE.toLocal(pos.x, pos.z);
+        const curDY = STREAM_BRIDGE.deckY(clamp(curL.lx, -halfSpan, halfSpan));
+        if (Math.abs(curL.lx) <= gSpan && prevFootY >= curDY - 1.3 && prevFootY <= curDY + 2.8) {
+          if (Math.abs(prevL.lz) <= 1.25 || (Math.abs(prevL.lx) > gSpan && Math.abs(prevL.lz) <= sb.halfW + 0.15)) {
+            const w = sb.world(curL.lx, clamp(curL.lz, -streamMaxLat, streamMaxLat));
+            pos.x = w.x;
+            pos.z = w.z;
+          } else if (Math.abs(curL.lz) < sb.halfW + 0.42 && prevFootY <= curDY + 1.5) {
+            const sign = prevL.lz >= 0 ? 1 : -1;
+            const w = sb.world(curL.lx, sign * (sb.halfW + 0.42));
+            pos.x = w.x;
+            pos.z = w.z;
+          }
+        }
+
+        // E. 中央孤峰台地悬崖护栏（防止从 3 号桥/1 号桥衔接的山崖边缘坠落，桥口保持畅通）
+        if (prevFootY >= 13.5 && prevFootY <= 19.2) {
+          const railClearance = 0.55;
+          for (let pass = 0; pass < 2; pass++) {
+            for (const seg of TERRACE_CLIFF_RAIL_SEGS) {
+              if (prevFootY < seg.yMid - 1.6 || prevFootY > seg.yMid + 2.8) continue;
+              const proj = (pos.x - seg.ax) * seg.tx + (pos.z - seg.az) * seg.tz;
+              const minProj = seg.isFirst ? 0.0 : -0.35;
+              const maxProj = seg.isLast ? seg.len : seg.len + 0.35;
+              if (proj < minProj || proj > maxProj) continue;
+              const prevSigned = (p.x - seg.ax) * seg.nx + (p.z - seg.az) * seg.nz;
+              const curSigned = (pos.x - seg.ax) * seg.nx + (pos.z - seg.az) * seg.nz;
+              if (prevSigned >= -0.25 && curSigned < railClearance) {
+                const push = railClearance - curSigned;
+                pos.x += seg.nx * push;
+                pos.z += seg.nz * push;
+              }
+            }
+          }
+        }
       }
 
       _applyLanguage() {
@@ -5224,7 +5628,17 @@
           minY: (c.padH ?? 5.4) - 1.5,
           maxY: (c.padH ?? 5.4) + 6.5
         }));
-        this.buildingColliders = [...(this.components.pavilions.colliders || []), ...cabinColliders];
+        const landingCollider = {
+          shape: 'box',
+          x: 30,
+          z: 8.8,
+          halfW: 3.25,
+          halfD: 3.2,
+          rotY: 0,
+          minY: 0.0,
+          maxY: 6.9
+        };
+        this.buildingColliders = [...(this.components.pavilions.colliders || []), ...cabinColliders, landingCollider];
         this.allColliders.length = 0;
         this.allColliders.push(...this.buildingColliders);
         this.thirdPerson = window.GHIBLI_RPG?.WorldAvatarController?.createController({
@@ -5232,12 +5646,16 @@
           scene: this.scene,
           camera: this.camera,
           controls: this.controls,
-          spawnPos: [58, this._sampleSurfaceY(58, 44, 6.5), 44],
-          spawnYaw: -2.4,
+          spawnPos: [65.0, this._sampleSurfaceY(65.0, 44.0, 6.5), 44.0],
+          spawnYaw: -2.55,
           bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, maxY: 95 },
+          walkSpeed: 2.2,
+          sprintSpeed: 6.6,
           getGroundY: (x, z, footY) => this._sampleSurfaceY(x, z, footY),
           isBlockedPos: (x, z, footY) => this._sampleSurfaceY(x, z, footY) < 1.55 && getValleyTerrainHeight(x, z) < 0.25,
           colliders: this.allColliders,
+          collisionEyeHeight: 2.0,
+          resolveCollision: (pos, prevPos) => this._resolveBridgeAndRailCollision(pos, prevPos),
           getEquipStats: () => (window.GHIBLI_EQUIP ? window.GHIBLI_EQUIP.computeStats(window.GHIBLI_RPG.PlayerStore.getState()) : { speedMult: 1.0, canFly: false }),
           getMaxAnisotropy: () => maxAniso,
           onUserMove: () => { this.cameraTween = null; }
@@ -5248,8 +5666,21 @@
           store: window.GHIBLI_RPG?.PlayerStore,
           controls: this.controls,
           getGroundY: (x, z, footY) => this._sampleSurfaceY(x, z, footY),
-          getLang: () => this.lang
+          getLang: () => this.lang,
+          placeAtCamera: true
         });
+        // Presets & Hero Close-Up (game/world-view-options.js) drive this world's character too.
+        window.GHIBLI_RPG.WorldHero = {
+          isActive: () => Boolean(this.thirdPerson && this.thirdPerson.isActive()),
+          setPosition: (x, y, z, yaw) => this.thirdPerson?.setPosition(x, y, z, yaw),
+          closeUp: () => this.thirdPerson?.closeUp(),
+          setCameraDetached: (v) => this.thirdPerson?.setCameraDetached(v),
+          getPosition: () => this.thirdPerson?.getPosition(),
+          camera: this.camera,
+          controls: this.controls,
+          groundY: (x, z, footY) => this._sampleSurfaceY(x, z, footY)
+        };
+        window.GHIBLI_RPG.WorldViewOptions?.setPresets(this.presets);
 
         const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
         const urlParams = new URLSearchParams(window.location.search);
@@ -5291,6 +5722,8 @@
         this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
           THREE,
           mapId: 'taohuagu',
+          // The boss stands guard in front of the Time Portal it seals.
+          bossPortal: SCENE_CONFIG.portal,
           scene: this.scene,
           camera: this.camera,
           renderer: this.renderer,
@@ -5303,7 +5736,7 @@
           getLang: () => this.lang
         });
         window.GHIBLI_RPG?.PlayerStore?.subscribe?.(() => this._refreshTopHud());
-        window.GHIBLI_RPG?.BgmManager?.init?.('taohuagu', { getLang: () => this.lang });
+        window.GHIBLI_RPG?.BgmManager?.init?.('taohuagu', { getLang: () => this.lang, mood: this.currentMood });
         this.focusHeroBtn = window.GHIBLI_RPG?.NAV?.mountFocusHeroButton?.({
           getLang: () => this.lang,
           onFocus: () => {
@@ -5401,6 +5834,7 @@
           this.components.water?.applyMood(this.currentMood);
           this.components.forest?.applyMood(this.currentMood);
           this.renderer.shadowMap.needsUpdate = true;
+          window.GHIBLI_RPG?.BgmManager?.setMood?.(this.currentMood);
         });
 
         // 画质预设切换
@@ -5620,7 +6054,7 @@
           if (t >= 1) this.cameraTween = null;
         }
 
-        const tpSuspended = Boolean(document.querySelector('.wrpg-modal-bg.active, #amys-scene-opening-modal'));
+        const tpSuspended = Boolean(document.querySelector('.wrpg-modal-bg.active, .npcm-modal-bg.active, #amys-scene-opening-modal'));
         this.thirdPerson?.update(delta, elapsed, tpSuspended);
         this.fpExplorer.update(delta);
         this.portalAutoEntry?.update();
@@ -5694,12 +6128,16 @@
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js"></script>
-  <script src="game/world-rpg-data.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/world-rpg-data.js?v=20261204-fox"></script>
   <script src="game/glb-model-loader.js"></script>
   <script src="game/avatar-loader.js"></script>
-  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/world-avatar-controller.js?v=20261204-sync"></script>
   <script src="game/beast-visuals.js"></script>
-  <script src="game/world-rpg-engine.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/npc-manager.js"></script>
+  <script src="game/world-rpg-engine.js?v=20261204-fox"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

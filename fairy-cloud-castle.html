@@ -398,7 +398,7 @@
       <button class="hud-btn active" id="btn-labels">房间铭牌</button>
       <button class="hud-btn" id="btn-tour">漫游巡礼</button>
       <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
-      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
     </div>
     <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
   </div>
@@ -464,19 +464,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -691,6 +694,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -719,6 +726,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -730,6 +741,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -739,6 +751,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1436,7 +1454,7 @@
         tour: '漫游巡礼',
         hideHud: '纯净画面',
         restoreHud: '显示界面 (H)',
-        langSwitch: 'EN',
+        langSwitch: 'En',
         camOverview: '云端全景',
         camHall: '1F 水晶大厅',
         camKitchen: '1F 茶水厨房',
@@ -1495,7 +1513,7 @@
         tour: 'Guided Tour',
         hideHud: 'Clean View',
         restoreHud: 'Show UI (H)',
-        langSwitch: '中文',
+        langSwitch: '中',
         camOverview: 'Cloud Overview',
         camHall: '1F Crystal Hall',
         camKitchen: '1F Tea & Kitchen',
@@ -1633,6 +1651,24 @@
 
     function lerpVal(a, b, t) {
       return a + (b - a) * t;
+    }
+
+    // Hand-drawn figure faces (same style as the game NPCs): one cached material per
+    // (variant, skin) pair; the head is turned so the face points toward `facing`.
+    const FIGURE_FACE_YAW = { '+x': 0, '+z': -Math.PI / 2, '-x': Math.PI, '-z': Math.PI / 2 };
+    const figureFaceMatCache = new Map();
+    function applyFigureFace(head, { variant = 'villager', skin = 0xffe8da, facing = '+z', roughness = 0.62 } = {}) {
+      const BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+      if (!head || !BV || !BV.makeFaceMaterial) return false;
+      const key = `${variant}:${skin}:${roughness}`;
+      let mat = figureFaceMatCache.get(key);
+      if (!mat) {
+        mat = BV.makeFaceMaterial(THREE, { variant, skin, roughness });
+        figureFaceMatCache.set(key, mat);
+      }
+      head.material = mat;
+      head.rotation.y += FIGURE_FACE_YAW[facing] ?? FIGURE_FACE_YAW['+z'];
+      return true;
     }
 
     /* ============================================================================
@@ -3552,6 +3588,8 @@
           body.position.y = 0.54;
           const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 7), skinMat);
           head.position.y = 1.24;
+          // Walkers face +z (rotation.y = atan2(dirX, dirZ) in updateVillagers)
+          applyFigureFace(head, { variant: i % 9 === 4 ? 'elder' : (i % 5 === 2 ? 'child' : 'villager'), skin: 0xffdfc8, roughness: 0.78 });
           person.add(body, head);
           if (i % 2 === 0) {
             const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.32, 0.06, 10), hatMat);
@@ -5261,6 +5299,8 @@
         apron.position.set(0, 0.45, 0.06);
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), skinMat);
         head.position.y = 1.22;
+        // Servant walks and carries the tray toward +z
+        applyFigureFace(head, { variant: 'villager', skin: 0xffe4d6, roughness: 0.6 });
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 0.09, 10), apronMat);
         cap.position.y = 1.38;
 
@@ -5553,6 +5593,8 @@
         dress.position.y = 0.39;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffe8da }));
         head.position.y = 0.92;
+        // Wings sit at -z and the group lookAt()s the spell array, so the fairy faces +z
+        applyFigureFace(head, { variant: 'fairy', skin: 0xffe8da });
         const wingMat = new THREE.MeshBasicMaterial({
           color: 0xffeaff,
           transparent: true,
@@ -6243,6 +6285,8 @@
           gown.position.y = 0.62;
           const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), skin);
           head.position.y = 1.38;
+          // Wing is at -z, so each dancer faces +z
+          applyFigureFace(head, { variant: 'fairy', skin: 0xffe6da, roughness: 0.6 });
           const wingMat = new THREE.MeshBasicMaterial({ color: 0xfff0ff, transparent: true, opacity: 0.58, side: THREE.DoubleSide });
           const wing = new THREE.Mesh(new THREE.CircleGeometry(0.28, 8), wingMat);
           wing.position.set(0, 1.05, -0.22);
@@ -7878,6 +7922,8 @@
         dress.position.y = 0.26;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffe8da }));
         head.position.y = 0.62;
+        // Fairies fly toward +z (rotation.y = atan2(vx, vz) in update)
+        applyFigureFace(head, { variant: 'fairy', skin: 0xffe8da });
 
         const lw = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), wingMat);
         lw.position.set(-0.18, 0.48, -0.10);
@@ -8804,7 +8850,8 @@
           spawnLookAt: [0.0, 4.8, 8.0],
           eyeHeight: 1.85,
           fpTargetDist: 0.28,
-          moveSpeed: 9.5,
+          moveSpeed: 2.5,
+          sprintMult: 3.0,
           vertSpeed: 10.5,
           jumpSpeed: 9.2,
           gravity: 19,
@@ -9025,6 +9072,37 @@
         this.applyMood(this.currentMood);
         this.setProgress(100, 'done');
         await this.yieldFrame();
+
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, marble halls, spiral stairs, terraces & walls.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z, footY) => {
+            const col = this.components?.collision;
+            return col ? col.getWalkableFloorY(x, z, (Number.isFinite(footY) ? footY : 0) + 1.85) : 0;
+          },
+          spawnPos: [0.0, 0.0, 21.0],
+          spawnYaw: Math.atan2(0.0 - 0.0, 8.0 - 21.0),
+          bounds: { minX: -140, maxX: 140, minZ: -150, maxZ: 120, maxY: 110 },
+          // Same wall resolver as 1st-person, so the character cannot walk through the walls.
+          resolveCollision: (pos, prevPos) => {
+            const col = this.components?.collision;
+            if (col) pos.copy(col.resolveMove(prevPos, pos));
+          },
+          collisionEyeHeight: 1.85,
+          isBusy: () => Boolean(this.camLerp || this.tourActive),
+          onUserMove: () => {
+            this.camLerp = null;
+            this.tourActive = false;
+            document.getElementById('btn-tour')?.classList.remove('active');
+          }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(CAMERA_PRESETS);
 
         setTimeout(() => {
           document.getElementById('loading-screen').classList.add('hidden');
@@ -9472,5 +9550,11 @@
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'fairy-cloud-castle' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

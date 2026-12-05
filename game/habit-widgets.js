@@ -442,6 +442,158 @@
         doneCallback(res);
       });
     }
+
+    if (habitType === 'breathing') {
+      const unlocked = Boolean(hs.breathingUnlocked || (Store.getCyberStory && Store.getCyberStory().xuanweiziDone));
+      const latestHs = (Store.getState && Store.getState().habitState) || hs;
+      const activeToday = Boolean(latestHs.breathingActive);
+      const minsToday = Number(latestHs.breathingMinutesToday) || 0;
+      const phases = isEn
+        ? ['Inhale (4s) · Draw Valley Air', 'Hold (4s) · Calm Your Mind', 'Exhale (4s) · Release Screen Fog', 'Rest Hold (4s) · Inner Quiet']
+        : ['缓缓吸气 (4秒) · 感受自然清风', '轻轻屏息 (4秒) · 稳住思绪焦点', '柔和呼气 (4秒) · 吐出电子焦虑', '静定停顿 (4秒) · 倾听内心光亮'];
+      const phaseColors = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24'];
+
+      if (container._brTimer) {
+        clearInterval(container._brTimer);
+        container._brTimer = null;
+      }
+
+      if (!unlocked) {
+        container.innerHTML = `
+          <div class="hw-card" style="padding:12px;border-radius:12px;background:#f3f6fb;border:1.5px dashed rgba(99,102,241,0.34);">
+            <strong style="font-size:13.5px;color:#312e81;">🧘 ${isEn ? 'Box Breathing Meditation (Locked)' : '静心箱式呼吸练习（未解锁）'}</strong>
+            <div style="font-size:12px;color:#4f5d75;margin-top:5px;line-height:1.5;">
+              ${isEn
+                ? 'Ride the Panoramic Elevator up to the 38m Sky Garden in Tolito Cyber City and meet Hermit Xuanweizi to learn Box Breathing (+30% Max MP & Mental Control)!'
+                : '前往托利托东方赛博世界，搭乘观光电梯登上 38m 空中花园拜访「玄微子」，习得 4-4-4-4 箱式呼吸法后解锁（每日 2 分钟练习提供 +30% 灵力上限与精神控制）！'}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="hw-card" style="padding:12px;border-radius:12px;background:linear-gradient(155deg,#eef9ff,#eef2ff);border:1.5px solid rgba(56,189,248,0.42);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:13.5px;color:#1e3a5f;">🧘 ${isEn ? 'Mindful Box Breathing (2-Min Daily Practice)' : '静心箱式呼吸练习（每日 2 分钟 · 4-4-4-4）'}</strong>
+            <span id="hw-br-badge" style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:${activeToday ? '#d5f5e3' : '#dbeafe'};color:${activeToday ? '#15803d' : '#1e40af'};">
+              ${activeToday ? (isEn ? '✅ Today +30% MP & Mind Ctrl' : '✅ 今日 +30% 灵力·精神控制') : (isEn ? '2-Min Daily Buff Ready' : '待完成今日 2 分钟')}
+            </span>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px;">
+            <div id="hw-br-orb" style="width:62px;height:62px;border-radius:50%;background:radial-gradient(circle,#fff 10%,${phaseColors[0]} 85%);box-shadow:0 0 18px ${phaseColors[0]}66;transform:scale(1);transition:transform 0.9s ease, background 0.6s ease;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#0f172a;flex-shrink:0;">
+              02:00
+            </div>
+            <div style="flex:1;min-width:170px;">
+              <div id="hw-br-phase" style="font-size:12.5px;font-weight:800;color:#0f2942;"></div>
+              <div id="hw-br-meta" style="font-size:11.5px;color:#475569;margin-top:3px;"></div>
+              <div style="height:7px;border-radius:999px;background:#dbeafe;overflow:hidden;margin-top:6px;">
+                <div id="hw-br-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#38bdf8,#6366f1);transition:width 0.4s ease;"></div>
+              </div>
+            </div>
+          </div>
+          <div id="hw-br-buff-banner" style="display:${activeToday ? 'block' : 'none'};margin-bottom:8px;padding:7px 10px;border-radius:9px;background:#dcfce7;border:1px solid #86efac;color:#15803d;font-size:12px;font-weight:800;">
+            ${isEn
+              ? '✅ 2-Min Box Breathing Complete! Today’s Battle Buff Active: +30% Max MP & +50% Mental Control'
+              : '✅ 2 分钟箱式呼吸已完成！今日战斗自动加成：灵力上限 +30% · 精神控制抗性 +50%'}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="rpg-action-btn primary" id="hw-br-toggle"></button>
+          </div>
+        </div>
+      `;
+
+      const orbEl = container.querySelector('#hw-br-orb');
+      const phaseEl = container.querySelector('#hw-br-phase');
+      const metaEl = container.querySelector('#hw-br-meta');
+      const barEl = container.querySelector('#hw-br-bar');
+      const toggleBtn = container.querySelector('#hw-br-toggle');
+
+      let curRem = 120;
+      let isRunning = false;
+
+      const syncUi = () => {
+        const rem = Math.max(0, curRem);
+        const elapsed = 120 - rem;
+        const cyclePos = elapsed % 16;
+        const pIdx = Math.min(3, Math.floor(cyclePos / 4));
+        const phaseRem = 4 - (cyclePos % 4);
+        const orbScale = pIdx === 0 ? 1.18 : (pIdx === 1 ? 1.22 : (pIdx === 2 ? 0.88 : 0.84));
+        const pct = Math.min(100, Math.round((elapsed / 120) * 100));
+        const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+        const ss = String(rem % 60).padStart(2, '0');
+
+        if (orbEl) {
+          orbEl.style.background = `radial-gradient(circle,#fff 10%,${phaseColors[pIdx]} 85%)`;
+          orbEl.style.boxShadow = `0 0 18px ${phaseColors[pIdx]}66`;
+          orbEl.style.transform = `scale(${isRunning ? orbScale : 1})`;
+          orbEl.textContent = isRunning ? `${phaseRem}s` : `${mm}:${ss}`;
+        }
+        if (phaseEl) {
+          phaseEl.textContent = isRunning
+            ? phases[pIdx]
+            : (isEn ? 'Press Start to complete a full 2-minute session' : '点击开始 2 分钟沉浸箱式呼吸（计时满自动生效）');
+        }
+        if (metaEl) {
+          metaEl.textContent = isEn
+            ? `Timer: ${mm}:${ss} · Practiced today: ${minsToday} min`
+            : `倒计时：${mm}:${ss} · 今日已练：${minsToday} 分钟`;
+        }
+        if (barEl) {
+          barEl.style.width = `${pct}%`;
+        }
+        if (toggleBtn) {
+          toggleBtn.textContent = isRunning
+            ? (isEn ? '⏸ Pause' : '⏸ 暂停')
+            : (elapsed > 0 ? (isEn ? '▶ Resume 2-Min' : '▶ 继续呼吸') : (isEn ? '▶ Start 2-Min Practice' : '▶ 开始 2 分钟呼吸'));
+        }
+      };
+
+      const stopTimer = () => {
+        if (container._brTimer) {
+          clearInterval(container._brTimer);
+          container._brTimer = null;
+        }
+        isRunning = false;
+      };
+
+      const finishSession = () => {
+        stopTimer();
+        const res = Store.recordBoxBreathing(120);
+        hs.breathingActive = true;
+        renderWidget(container, 'breathing', opts);
+        notify(isEn
+          ? `🧘 2-Min Box Breathing complete! Today +30% Max MP & +50% Mental Control active!${res.firstTime ? ' (+15 Gold, +10 XP)' : ''}`
+          : `🧘 2 分钟箱式呼吸圆满！今日全战斗「灵力上限 +30%」与「精神控制 +50%」已自动激活！${res.firstTime ? '（+15 金币 / +10 XP）' : ''}`);
+        doneCallback(res);
+      };
+
+      toggleBtn.addEventListener('click', () => {
+        if (isRunning) {
+          stopTimer();
+          syncUi();
+          return;
+        }
+        if (curRem <= 0) curRem = 120;
+        isRunning = true;
+        syncUi();
+        container._brTimer = setInterval(() => {
+          const modalBg = typeof container.closest === 'function' ? container.closest('.cs-modal-bg') : null;
+          if (!document.body.contains(container) || (modalBg && !modalBg.classList.contains('active'))) {
+            stopTimer();
+            return;
+          }
+          curRem -= 1;
+          if (curRem <= 0) {
+            finishSession();
+          } else {
+            syncUi();
+          }
+        }, 1000);
+      });
+
+      syncUi();
+    }
   }
 
   function renderDashboard(container, opts = {}) {
@@ -452,18 +604,29 @@
     const isEn = lang === 'en';
     const st = Store.getState();
     const summary = Store.getHabitSummary();
+    const breathSummaryText = summary.breathingUnlocked
+      ? (isEn
+        ? ` · Mindful Breathing +${summary.buffs.breathingMpPct}% Max MP & +${summary.buffs.mentalControlPct}% Mind Ctrl`
+        : ` · 静心呼吸 +${summary.buffs.breathingMpPct}% 灵力上限 · 精神控制 +${summary.buffs.mentalControlPct}%`)
+      : '';
+
+    const heroJournalTitle = Store.formatHeroText
+      ? Store.formatHeroText(isEn
+        ? `{hero}’s Daily Order & Growth Habits (${summary.habitDate || ''}): ${summary.activeCount} / ${summary.totalCount} Active`
+        : `{heroZh}的秩序与成长手账（${summary.habitDate || '今日'}）：已激活 ${summary.activeCount} / ${summary.totalCount} 项日常习惯`, lang)
+      : (isEn
+        ? `Daily Order & Growth Habits (${summary.habitDate || ''}): ${summary.activeCount} / ${summary.totalCount} Active`
+        : `秩序与成长手账（${summary.habitDate || '今日'}）：已激活 ${summary.activeCount} / ${summary.totalCount} 项日常习惯`);
 
     container.innerHTML = `
       <div style="padding:11px 13px;border-radius:12px;background:linear-gradient(135deg,#fff9e6,#eaf7ee);border:1px solid rgba(90,148,96,0.34);margin-bottom:11px;">
         <div style="font-weight:800;font-size:13.5px;color:#264631;">
-          🌱 ${isEn
-            ? `Daily Order & Growth Habits (${summary.habitDate || ''}): ${summary.activeCount} / ${summary.totalCount} Active`
-            : `艾米的秩序与成长手账（${summary.habitDate || '今日'}）：已激活 ${summary.activeCount} / ${summary.totalCount} 项日常习惯`}
+          🌱 ${heroJournalTitle}
         </div>
         <div style="font-size:12px;color:#4a6350;margin-top:4px;line-height:1.5;">
           ${isEn
-            ? `Active Today — Speed +${summary.buffs.speedPct}% · ATK +${summary.buffs.atk} · Max MP +${summary.buffs.mp} · Max HP +${summary.buffs.hp}`
-            : `今日实际加成：移速 +${summary.buffs.speedPct}% · 攻击 +${summary.buffs.atk} · 灵力上限 +${summary.buffs.mp} · 气血上限 +${summary.buffs.hp}`}
+            ? `Active Today — Speed +${summary.buffs.speedPct}% · ATK +${summary.buffs.atk} · Max MP +${summary.buffs.mp} · Max HP +${summary.buffs.hp}${breathSummaryText}`
+            : `今日实际加成：移速 +${summary.buffs.speedPct}% · 攻击 +${summary.buffs.atk} · 灵力上限 +${summary.buffs.mp} · 气血上限 +${summary.buffs.hp}${breathSummaryText}`}
         </div>
         <div style="font-size:11px;color:#687f6e;margin-top:3px;">
           ${isEn
@@ -476,6 +639,7 @@
         <div id="hw-slot-backpack"></div>
         <div id="hw-slot-schedule"></div>
         <div id="hw-slot-routine"></div>
+        <div id="hw-slot-breathing"></div>
       </div>
     `;
 
@@ -490,6 +654,7 @@
     renderWidget(container.querySelector('#hw-slot-backpack'), 'backpack', childOpts);
     renderWidget(container.querySelector('#hw-slot-schedule'), 'schedule', childOpts);
     renderWidget(container.querySelector('#hw-slot-routine'), 'routine', childOpts);
+    renderWidget(container.querySelector('#hw-slot-breathing'), 'breathing', childOpts);
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};

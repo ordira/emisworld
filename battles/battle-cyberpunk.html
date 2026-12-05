@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Tolito Oriental Cyberpunk · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #071024;
+      --hud-card-bg: rgba(8, 20, 44, 0.80);
+      --hud-card-border: rgba(0, 245, 212, 0.44);
+      --hud-pill-bg: rgba(10, 28, 56, 0.88);
+      --hud-log-bg: rgba(6, 16, 36, 0.84);
+      --hud-accent: #00f5d4;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Call Zero-7 & Xiao Kui</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createRng, createSkyDome, createGlowingArenaRing, createPagodaPavilion, createFloatingParticles } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'oriental-cyberpunk-world',
+      defaultReturnPage: 'oriental-cyberpunk-world.html',
+      defaultBeastId: 'cyber_drone_interceptor',
+      titleEn: 'Tolito Oriental Cyberpunk · Skybridge Battle',
+      titleZh: '托利托东方赛博 · 高空航道截击',
+      backgroundColor: 0x09132a,
+      fogColor: 0x102248,
+      fogDensity: 0.011,
+      hemiSky: 0x4db8ff,
+      hemiGround: 0x19233d,
+      hemiIntensity: 1.2,
+      sunColor: 0x9ce2ff,
+      sunIntensity: 1.65,
+      fillColor: 0xff52b8,
+      fillIntensity: 0.72,
+      bloomStrength: 0.62,
+      pmrem: { topColor: 0x081330, horizonColor: 0x183c6b, groundColor: 0x10182b, intensity: 0.85 },
+      buildArena({ THREE, scene, beastId }) {
+        const rng = createRng(207601);
+        const isBossMode = beastId === 'cyber_overlord';
+
+        scene.add(createSkyDome(THREE, {
+          topColor: 0x050b1c,
+          midColor: 0x0e214a,
+          horizonColor: isBossMode ? 0x451a38 : 0x184369,
+          bottomColor: 0x081020,
+          stars: 120,
+          starColor: 0x9ceeff
+        }));
+
+        // Rain-slicked metallic Hex-Grid Skybridge Deck (y=0)
+        const deck = new THREE.Mesh(
+          new THREE.CylinderGeometry(10.6, 11.2, 0.55, 6),
+          new THREE.MeshStandardMaterial({ color: 0x142238, metalness: 0.72, roughness: 0.22 })
+        );
+        deck.position.y = -0.275;
+        deck.receiveShadow = true;
+        scene.add(deck);
+
+        const gridHelper = new THREE.GridHelper(20, 20, 0x00f5d4, 0x1d3f6b);
+        gridHelper.position.y = 0.015;
+        scene.add(gridHelper);
+
+        const arenaRing = createGlowingArenaRing(THREE, {
+          radius: 9.5,
+          primaryColor: isBossMode ? 0xff4769 : 0x00f5d4,
+          secondaryColor: 0xff42b8,
+          runeCount: 18,
+          style: 'hex'
+        });
+        scene.add(arenaRing.group);
+
+        // Towering Neo-Oriental Cyber Pagoda behind center
+        const pagoda = createPagodaPavilion(THREE, {
+          width: 6.4,
+          height: 11.5,
+          tiers: 3,
+          pillarColor: 0x8f1d38,
+          roofColor: 0x121d33,
+          trimColor: 0x00f5d4,
+          eaveGlowColor: isBossMode ? 0xff3b5c : 0x00f5d4,
+          lanternColor: 0xff52b8
+        });
+        pagoda.position.set(0, -0.2, -21.5);
+        scene.add(pagoda);
+
+        // Dense neon cyber skyscrapers & holographic billboards
+        const makeSignTex = (txt, fg, bg) => {
+          const c = document.createElement('canvas');
+          c.width = 128; c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 256);
+          ctx.strokeStyle = fg; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 120, 248);
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 34px "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          [...txt].forEach((ch, idx) => ctx.fillText(ch, 64, 56 + idx * 46));
+          const t = new THREE.CanvasTexture(c);
+          t.colorSpace = THREE.SRGBColorSpace;
+          return t;
+        };
+        const signTexts = [
+          ['天枢算力', '#00f5d4', '#081b2e'],
+          ['终极玩家', '#ff4dd2', '#260b28'],
+          ['HH·1986', '#ffd95a', '#1e1908'],
+          ['觉醒档案', '#62b6ff', '#0b1c36']
+        ];
+        const bMat = new THREE.MeshStandardMaterial({ color: 0x101c33, metalness: 0.6, roughness: 0.35 });
+        const bldgCoords = [
+          [-20, -24, 5.5, 22], [-13, -27, 4.8, 26], [13, -27, 4.8, 25], [20, -24, 5.5, 21],
+          [-23, -12, 4.5, 18], [23, -12, 4.5, 19], [-24, 1, 4.2, 15], [24, 1, 4.2, 15]
+        ];
+        bldgCoords.forEach(([bx, bz, bw, bh], idx) => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), bMat);
+          b.position.set(bx, bh * 0.5 - 8, bz);
+          scene.add(b);
+          const [txt, fg, bg] = signTexts[idx % signTexts.length];
+          const sign = new THREE.Mesh(
+            new THREE.PlaneGeometry(bw * 0.65, bh * 0.45),
+            new THREE.MeshBasicMaterial({ map: makeSignTex(txt, fg, bg) })
+          );
+          sign.position.set(bx, bh * 0.42 - 4, bz + bw * 0.52);
+          scene.add(sign);
+        });
+
+        // Elevated skyway traffic pods streaking behind arena
+        const pods = [];
+        const podMatCyan = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
+        const podMatMag = new THREE.MeshBasicMaterial({ color: 0xff4dd2 });
+        for (let i = 0; i < 8; i++) {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 0.45), i % 2 === 0 ? podMatCyan : podMatMag);
+          p.position.set((rng() - 0.5) * 44, 5 + (i % 3) * 3.5, -14 - (i % 4) * 3.5);
+          p.userData = { speed: (i % 2 === 0 ? 1 : -1) * (8 + (i % 3) * 3) };
+          scene.add(p);
+          pods.push(p);
+        }
+
+        // Boss mode: Red-Alert rotating beacons & Harry Hinton 1986 Golden Neural Hologram
+        let hintonRing = null;
+        const alertBeacons = [];
+        if (isBossMode) {
+          hintonRing = new THREE.Mesh(
+            new THREE.TorusGeometry(4.2, 0.14, 10, 48),
+            new THREE.MeshBasicMaterial({ color: 0xffd95a, transparent: true, opacity: 0.85 })
+          );
+          hintonRing.position.set(0, 9.2, -16);
+          scene.add(hintonRing);
+          [-10, 10].forEach((ax) => {
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 3.2, 8), new THREE.MeshBasicMaterial({ color: 0xff3355 }));
+            b.position.set(ax, 1.6, -9);
+            scene.add(b);
+            alertBeacons.push(b);
+          });
+        }
+
+        const dataMotes = createFloatingParticles(THREE, {
+          count: 100,
+          colors: isBossMode ? [0xff3b5c, 0xffd95a, 0x00f5d4] : [0x00f5d4, 0xff4dd2, 0x62b6ff],
+          size: 0.24,
+          speedY: 0.55,
+          driftX: 0.25
+        });
+        scene.add(dataMotes.points);
+
+        return {
+          update(dt, elapsed) {
+            arenaRing.update(dt, elapsed);
+            dataMotes.update(dt, elapsed);
+            pods.forEach((p) => {
+              p.position.x += p.userData.speed * dt;
+              if (p.position.x > 26) p.position.x = -26;
+              if (p.position.x < -26) p.position.x = 26;
+            });
+            if (hintonRing) {
+              hintonRing.rotation.z += dt * 0.7;
+              hintonRing.rotation.y = Math.sin(elapsed * 0.8) * 0.35;
+            }
+            alertBeacons.forEach((b, i) => {
+              b.scale.y = 0.85 + Math.abs(Math.sin(elapsed * 5 + i)) * 0.4;
+            });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

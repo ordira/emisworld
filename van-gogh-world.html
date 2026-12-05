@@ -455,10 +455,11 @@
     </div>
     <div class="toolbar-group glass-pill">
       <button class="hud-btn active" id="btn-bloom">油画辉光</button>
+      <button class="hud-btn" id="btn-quality">画质: 高清</button>
       <button class="hud-btn active" id="btn-labels">街区铭牌</button>
       <button class="hud-btn" id="btn-orbit">漫游巡航</button>
       <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
-      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
     </div>
     <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
   </div>
@@ -513,7 +514,9 @@
       function update() {
         if (triggered) return;
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
-        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
+        const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
@@ -610,19 +613,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -837,6 +843,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -865,6 +875,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -876,6 +890,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -885,6 +900,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1156,53 +1177,130 @@
     }
 
     function installAdaptivePerfGovernor(opts = {}) {
-      const { renderer, composer = null, bloomPass = null, bloomScale = 0.35 } = opts;
+      const {
+        renderer,
+        composer = null,
+        bloomPass = null,
+        getBaseTier = () => ({ maxDpr: 1.75, msaaSamples: 4, shadowMapSize: 2048, shadowInterval: 2, bloomScale: 0.5 }),
+        onApplyRenderParams = null
+      } = opts;
+
+      const initialTier = getBaseTier();
       const state = {
         level: 0,
         allowComposer: Boolean(composer),
         lowStreak: 0,
+        highStreak: 0,
         frames: 0,
         lastCheck: performance.now(),
         startTime: performance.now(),
-        shadowTick: 0
+        shadowTick: 0,
+        shadowInterval: initialTier.shadowInterval || 2,
+        currentDpr: Math.min(window.devicePixelRatio || 1, initialTier.maxDpr || 1.75),
+        currentBloomScale: initialTier.bloomScale || 0.5,
+        currentMsaaSamples: initialTier.msaaSamples ?? 4,
+        currentShadowSize: initialTier.shadowMapSize || 2048
       };
       if (typeof window !== 'undefined') window.__PERF_GOVERNOR__ = state;
 
+      function applyLevelParams(lastFps = 60) {
+        const tier = getBaseTier();
+        const nativeDpr = window.devicePixelRatio || 1;
+        const baseDpr = Math.min(nativeDpr, tier.maxDpr || 1.75);
+        const baseBloomScale = tier.bloomScale || 0.5;
+        const baseShadowInterval = tier.shadowInterval || 2;
+        const baseMsaa = tier.msaaSamples ?? 4;
+        const baseShadowSize = tier.shadowMapSize || 2048;
+
+        let targetDpr = baseDpr;
+        let targetBloomScale = baseBloomScale;
+        let targetShadowInterval = baseShadowInterval;
+        let allowComp = Boolean(composer);
+
+        if (state.level === 1) {
+          targetShadowInterval = Math.max(baseShadowInterval * 2, 4);
+          targetBloomScale = Math.min(baseBloomScale, 0.35);
+        } else if (state.level === 2) {
+          targetDpr = Math.max(Math.min(1.0, baseDpr), baseDpr * 0.85);
+          targetShadowInterval = 6;
+          targetBloomScale = Math.min(baseBloomScale, 0.35);
+        } else if (state.level >= 3) {
+          allowComp = false;
+          targetDpr = lastFps < 22 ? Math.min(baseDpr, 0.85) : Math.min(baseDpr, 1.0);
+          targetShadowInterval = 6;
+          targetBloomScale = Math.min(baseBloomScale, 0.35);
+        }
+
+        state.allowComposer = allowComp;
+        state.currentDpr = targetDpr;
+        state.currentBloomScale = targetBloomScale;
+        state.shadowInterval = targetShadowInterval;
+        state.currentMsaaSamples = baseMsaa;
+        state.currentShadowSize = baseShadowSize;
+
+        if (typeof onApplyRenderParams === 'function') {
+          onApplyRenderParams({
+            dpr: targetDpr,
+            bloomScale: targetBloomScale,
+            msaaSamples: baseMsaa,
+            shadowMapSize: baseShadowSize
+          });
+        } else if (renderer) {
+          renderer.setPixelRatio(targetDpr);
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
+          if (bloomPass) {
+            bloomPass.setSize(
+              Math.max(1, Math.floor(window.innerWidth * targetBloomScale)),
+              Math.max(1, Math.floor(window.innerHeight * targetBloomScale))
+            );
+          }
+        }
+      }
+
+      function resetForTier() {
+        state.level = 0;
+        state.lowStreak = 0;
+        state.highStreak = 0;
+        state.frames = 0;
+        const now = performance.now();
+        state.startTime = now;
+        state.lastCheck = now;
+        applyLevelParams(60);
+      }
+
       function tick(now = performance.now()) {
         state.frames++;
-        if (now - state.startTime < 900) {
-          if (now - state.lastCheck >= 1000) {
+        if (now - state.startTime < 3200) {
+          if (now - state.lastCheck >= 1500) {
             state.frames = 0;
             state.lastCheck = now;
           }
           return state;
         }
         const elapsedMs = now - state.lastCheck;
-        if (elapsedMs >= 700) {
+        if (elapsedMs >= 1500) {
           const fps = (state.frames * 1000) / elapsedMs;
           state.frames = 0;
           state.lastCheck = now;
-          if (fps < 30) {
+          if (fps < 27) {
+            state.highStreak = 0;
             state.lowStreak++;
-            if (state.lowStreak >= 1 && state.level < 4) {
+            if (state.lowStreak >= 2 && state.level < 3) {
               state.level++;
               state.lowStreak = 0;
-              if (state.level === 1) {
-                state.allowComposer = false;
-                if (bloomPass) bloomPass.setSize(Math.floor(window.innerWidth * 0.25), Math.floor(window.innerHeight * 0.25));
-              } else if (state.level === 2 && renderer) {
-                renderer.setPixelRatio(0.85);
-                renderer.setSize(window.innerWidth, window.innerHeight, false);
-              } else if (state.level === 3 && renderer) {
-                renderer.setPixelRatio(0.72);
-                renderer.setSize(window.innerWidth, window.innerHeight, false);
-              } else if (state.level === 4 && renderer) {
-                renderer.setPixelRatio(0.60);
-                renderer.setSize(window.innerWidth, window.innerHeight, false);
-              }
+              applyLevelParams(fps);
             }
-          } else if (fps >= 34) {
+          } else if (fps >= 38 && state.level > 0) {
             state.lowStreak = 0;
+            state.highStreak++;
+            if (state.highStreak >= 3) {
+              state.level--;
+              state.highStreak = 0;
+              applyLevelParams(fps);
+            }
+          } else {
+            state.lowStreak = 0;
+            if (fps < 38) state.highStreak = 0;
           }
         }
         return state;
@@ -1217,11 +1315,14 @@
       function createComposer(ren) {
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
-        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
+        const rt = new THREE.WebGLRenderTarget(w, h, {
+          type: THREE.HalfFloatType,
+          samples: state.currentMsaaSamples
+        });
         return new EffectComposer(ren, rt);
       }
 
-      return { state, tick, shouldUseComposer, bloomScale, createComposer };
+      return { state, tick, shouldUseComposer, resetForTier, createComposer };
     }
 
 
@@ -1245,7 +1346,7 @@
         orbit: '漫游巡航',
         hideHud: '纯净画面',
         restoreHud: '显示界面 (H)',
-        langSwitch: 'EN',
+        langSwitch: 'En',
         camPanorama: '小镇全景',
         camCafe: '星空咖啡馆',
         camMarket: '商业街漫步',
@@ -1297,7 +1398,7 @@
         orbit: 'Auto Cruise',
         hideHud: 'Clean View',
         restoreHud: 'Show UI (H)',
-        langSwitch: '中文',
+        langSwitch: '中',
         camPanorama: 'Panorama',
         camCafe: 'Café Terrace',
         camMarket: 'Market Street',
@@ -1337,84 +1438,127 @@
       }
     };
 
+    const QUALITY_ORDER = ['high', 'ultra', 'balanced'];
+    const QUALITY_PRESETS = {
+      high: {
+        key: 'high',
+        label: '画质: 高清',
+        labelEn: 'Quality: High',
+        shortZh: '高清',
+        shortEn: 'High',
+        maxDpr: 1.75,
+        msaaSamples: 4,
+        shadowMapSize: 2048,
+        shadowInterval: 2,
+        bloomScale: 0.5
+      },
+      ultra: {
+        key: 'ultra',
+        label: '画质: 极清 Ultra',
+        labelEn: 'Quality: Ultra',
+        shortZh: '极清',
+        shortEn: 'Ultra',
+        maxDpr: 2.0,
+        msaaSamples: 4,
+        shadowMapSize: 4096,
+        shadowInterval: 1,
+        bloomScale: 0.6
+      },
+      balanced: {
+        key: 'balanced',
+        label: '画质: 均衡',
+        labelEn: 'Quality: Balanced',
+        shortZh: '均衡',
+        shortEn: 'Balanced',
+        maxDpr: 1.25,
+        msaaSamples: 2,
+        shadowMapSize: 2048,
+        shadowInterval: 4,
+        bloomScale: 0.35
+      }
+    };
+
     const MOOD_PRESETS = {
       starry: {
-        skyTop: new THREE.Color(0x091433),
-        skyMid: new THREE.Color(0x173775),
-        skyHorizon: new THREE.Color(0x2b558e),
+        skyTop: new THREE.Color(0x11255c),
+        skyMid: new THREE.Color(0x234ea0),
+        skyHorizon: new THREE.Color(0x4074b8),
         swirlAccent: new THREE.Color(0x4b89cf),
         cloudWarm: new THREE.Color(0xd2bf6e),
         sunColor: new THREE.Color(0xffe988),
         moonDir: new THREE.Vector3(0.46, 0.34, -0.82).normalize(),
-        fogColor: new THREE.Color(0x172852),
-        fogDensity: 0.0052,
-        dirColor: new THREE.Color(0x9bc4ff),
-        dirIntensity: 1.05,
-        hemiSky: new THREE.Color(0x416ab8),
-        hemiGround: new THREE.Color(0x8a5e28),
-        hemiIntensity: 0.72,
-        rimColor: new THREE.Color(0xffbe5a),
-        rimIntensity: 0.45,
+        fogColor: new THREE.Color(0x263f78),
+        fogDensity: 0.0028,
+        dirColor: new THREE.Color(0xb8d8ff),
+        dirIntensity: 1.85,
+        hemiSky: new THREE.Color(0x6c96e0),
+        hemiGround: new THREE.Color(0xb88442),
+        hemiIntensity: 1.08,
+        rimColor: new THREE.Color(0xffcb70),
+        rimIntensity: 0.82,
+        envIntensity: 0.72,
         waterDeep: new THREE.Color(0x09193c),
         waterMid: new THREE.Color(0x1b427d),
         waterRefl: new THREE.Color(0xffcf54),
         starStrength: 1.0,
         lampIntensity: 1.0,
-        bloomStrength: 0.28,
-        bloomThreshold: 0.78,
-        exposure: 0.98
+        bloomStrength: 0.26,
+        bloomThreshold: 0.82,
+        exposure: 1.12
       },
       twilight: {
-        skyTop: new THREE.Color(0x121d4a),
-        skyMid: new THREE.Color(0x3a3d7a),
-        skyHorizon: new THREE.Color(0xd98756),
+        skyTop: new THREE.Color(0x1e3278),
+        skyMid: new THREE.Color(0x5a5ea8),
+        skyHorizon: new THREE.Color(0xf5aa6e),
         swirlAccent: new THREE.Color(0x7c6cb8),
         cloudWarm: new THREE.Color(0xffad70),
         sunColor: new THREE.Color(0xffce7a),
         moonDir: new THREE.Vector3(0.42, 0.26, -0.87).normalize(),
-        fogColor: new THREE.Color(0x2c305e),
-        fogDensity: 0.0046,
-        dirColor: new THREE.Color(0xffc38a),
-        dirIntensity: 1.32,
-        hemiSky: new THREE.Color(0x786bb8),
-        hemiGround: new THREE.Color(0xa6643a),
-        hemiIntensity: 0.80,
-        rimColor: new THREE.Color(0xff9a6c),
-        rimIntensity: 0.56,
+        fogColor: new THREE.Color(0x5a6294),
+        fogDensity: 0.0024,
+        dirColor: new THREE.Color(0xffd296),
+        dirIntensity: 2.25,
+        hemiSky: new THREE.Color(0xa69ce0),
+        hemiGround: new THREE.Color(0xc88352),
+        hemiIntensity: 1.18,
+        rimColor: new THREE.Color(0xffb47a),
+        rimIntensity: 0.90,
+        envIntensity: 0.82,
         waterDeep: new THREE.Color(0x151e48),
         waterMid: new THREE.Color(0x36447a),
         waterRefl: new THREE.Color(0xffb866),
         starStrength: 0.68,
         lampIntensity: 0.88,
-        bloomStrength: 0.25,
-        bloomThreshold: 0.80,
-        exposure: 1.01
+        bloomStrength: 0.24,
+        bloomThreshold: 0.84,
+        exposure: 1.14
       },
       sunflower: {
-        skyTop: new THREE.Color(0x1b57a6),
-        skyMid: new THREE.Color(0x4ca0cf),
-        skyHorizon: new THREE.Color(0xf5d88b),
+        skyTop: new THREE.Color(0x1e66c8),
+        skyMid: new THREE.Color(0x5eb8eb),
+        skyHorizon: new THREE.Color(0xfae8a8),
         swirlAccent: new THREE.Color(0x88cbe8),
         cloudWarm: new THREE.Color(0xfff4c4),
         sunColor: new THREE.Color(0xfff0a2),
         moonDir: new THREE.Vector3(0.50, 0.44, -0.74).normalize(),
-        fogColor: new THREE.Color(0xc7c4a5),
-        fogDensity: 0.0032,
-        dirColor: new THREE.Color(0xffe7a8),
-        dirIntensity: 1.95,
-        hemiSky: new THREE.Color(0x98cff0),
-        hemiGround: new THREE.Color(0xb88b48),
-        hemiIntensity: 0.92,
-        rimColor: new THREE.Color(0x8cd0f2),
-        rimIntensity: 0.40,
+        fogColor: new THREE.Color(0xdce8e0),
+        fogDensity: 0.0018,
+        dirColor: new THREE.Color(0xfff3cc),
+        dirIntensity: 2.50,
+        hemiSky: new THREE.Color(0xb2dfff),
+        hemiGround: new THREE.Color(0xc89d58),
+        hemiIntensity: 1.32,
+        rimColor: new THREE.Color(0xffe3a6),
+        rimIntensity: 0.85,
+        envIntensity: 0.88,
         waterDeep: new THREE.Color(0x184b82),
         waterMid: new THREE.Color(0x377bb0),
         waterRefl: new THREE.Color(0xffe28a),
         starStrength: 0.06,
         lampIntensity: 0.18,
-        bloomStrength: 0.14,
-        bloomThreshold: 0.86,
-        exposure: 1.03
+        bloomStrength: 0.15,
+        bloomThreshold: 0.88,
+        exposure: 1.14
       }
     };
 
@@ -1590,11 +1734,20 @@
         };
       }
 
+      static maxAnisotropy = 8;
+
+      static setAnisotropy(val) {
+        VanGoghTextures.maxAnisotropy = Math.max(1, Math.min(16, val || 8));
+      }
+
       static makeCanvas(w, h) {
+        const scale = Math.max(w, h) <= 256 ? 2 : 1;
         const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        return { canvas, ctx: canvas.getContext('2d') };
+        canvas.width = w * scale;
+        canvas.height = h * scale;
+        const ctx = canvas.getContext('2d');
+        if (scale > 1) ctx.scale(scale, scale);
+        return { canvas, ctx };
       }
 
       static toTexture(canvas, { repeatX = 1, repeatY = 1, isColor = true, clamp = false } = {}) {
@@ -1603,7 +1756,7 @@
         tex.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
         tex.repeat.set(repeatX, repeatY);
         if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
+        tex.anisotropy = VanGoghTextures.maxAnisotropy;
         tex.needsUpdate = true;
         return tex;
       }
@@ -2159,8 +2312,19 @@
      * 3D 无接缝旋涡天穹着色器 + 金黄新月 + 11颗同心光环繁星 + 主光源 / 半球光 / 雾效。
      * ========================================================================== */
     class StarryNightSkyComponent {
-      constructor(scene) {
+      constructor(scene, renderer = null) {
         this.scene = scene;
+        this.renderer = renderer;
+        this.envCache = new Map();
+        this.pmremGen = null;
+        if (this.renderer && THREE.PMREMGenerator) {
+          try {
+            this.pmremGen = new THREE.PMREMGenerator(this.renderer);
+            this.pmremGen.compileEquirectangularShader();
+          } catch (_) {
+            this.pmremGen = null;
+          }
+        }
         this.group = new THREE.Group();
         this.group.name = 'StarryNightSkyComponent';
 
@@ -2312,18 +2476,22 @@
         this.group.add(skyMesh);
 
         // 主方向光（投影光）
+        this._sunOffset = preset.moonDir.clone().multiplyScalar(88);
+        this.currentShadowHalf = 58;
         this.dirLight = new THREE.DirectionalLight(preset.dirColor, preset.dirIntensity);
-        this.dirLight.position.copy(preset.moonDir).multiplyScalar(88);
+        this.dirLight.position.copy(this._sunOffset);
         this.dirLight.castShadow = true;
-        this.dirLight.shadow.mapSize.set(1024, 1024);
+        this.dirLight.shadow.mapSize.set(2048, 2048);
         this.dirLight.shadow.camera.near = 10;
-        this.dirLight.shadow.camera.far = 210;
-        this.dirLight.shadow.camera.left = -56;
-        this.dirLight.shadow.camera.right = 56;
-        this.dirLight.shadow.camera.top = 56;
-        this.dirLight.shadow.camera.bottom = -56;
-        this.dirLight.shadow.bias = -0.0007;
+        this.dirLight.shadow.camera.far = 230;
+        this.dirLight.shadow.camera.left = -this.currentShadowHalf;
+        this.dirLight.shadow.camera.right = this.currentShadowHalf;
+        this.dirLight.shadow.camera.top = this.currentShadowHalf;
+        this.dirLight.shadow.camera.bottom = -this.currentShadowHalf;
+        this.dirLight.shadow.bias = -0.00035;
+        this.dirLight.shadow.normalBias = 0.022;
         this.group.add(this.dirLight);
+        this.scene.add(this.dirLight.target);
 
         // 天地半球环境光（天空蓝 + 地面暖赭反射）
         this.hemiLight = new THREE.HemisphereLight(preset.hemiSky, preset.hemiGround, preset.hemiIntensity);
@@ -2336,6 +2504,103 @@
 
         // 指数氛围雾
         this.scene.fog = new THREE.FogExp2(preset.fogColor.getHex(), preset.fogDensity);
+        this._applyEnvForMood('starry');
+      }
+
+      _getMoodEnvTexture(moodKey, p) {
+        if (!this.pmremGen) return null;
+        if (this.envCache.has(moodKey)) return this.envCache.get(moodKey);
+        try {
+          const envScene = new THREE.Scene();
+          const envGeo = new THREE.SphereGeometry(20, 24, 16);
+          const envMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            uniforms: {
+              uTop: { value: p.skyTop.clone() },
+              uMid: { value: p.skyMid.clone() },
+              uHoriz: { value: p.skyHorizon.clone() },
+              uGround: { value: p.hemiGround.clone() },
+              uSunCol: { value: p.sunColor.clone() },
+              uSunDir: { value: p.moonDir.clone().normalize() }
+            },
+            vertexShader: `
+              varying vec3 vDir;
+              void main() {
+                vDir = normalize(position);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 uTop, uMid, uHoriz, uGround, uSunCol, uSunDir;
+              varying vec3 vDir;
+              void main() {
+                vec3 d = normalize(vDir);
+                vec3 col = d.y >= 0.0
+                  ? mix(uHoriz, mix(uMid, uTop, smoothstep(0.18, 0.8, d.y)), smoothstep(0.0, 0.28, d.y))
+                  : mix(uHoriz, uGround, smoothstep(0.0, -0.45, d.y));
+                float sd = max(dot(d, normalize(uSunDir)), 0.0);
+                col += uSunCol * (pow(sd, 12.0) * 0.45 + smoothstep(0.985, 0.998, sd) * 1.1);
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `
+          });
+          envScene.add(new THREE.Mesh(envGeo, envMat));
+          const rt = this.pmremGen.fromScene(envScene, 0.035);
+          envGeo.dispose();
+          envMat.dispose();
+          this.envCache.set(moodKey, rt.texture);
+          return rt.texture;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      _applyEnvForMood(moodKey) {
+        const p = MOOD_PRESETS[moodKey];
+        if (!p) return;
+        const envTex = this._getMoodEnvTexture(moodKey, p);
+        if (envTex) {
+          this.scene.environment = envTex;
+          if ('environmentIntensity' in this.scene) {
+            this.scene.environmentIntensity = p.envIntensity;
+          }
+        }
+      }
+
+      setShadowMapSize(size) {
+        if (!this.dirLight || !this.dirLight.shadow) return;
+        const s = Math.max(512, Number(size) || 2048);
+        if (this.dirLight.shadow.mapSize.x === s && this.dirLight.shadow.mapSize.y === s) return;
+        this.dirLight.shadow.mapSize.set(s, s);
+        if (this.dirLight.shadow.map) {
+          this.dirLight.shadow.map.dispose();
+          this.dirLight.shadow.map = null;
+        }
+        if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
+      }
+
+      updateShadowFocus(focusPos, tightMode) {
+        if (!this.dirLight || !this.dirLight.shadow) return;
+        const targetHalf = tightMode ? 34 : 58;
+        if (tightMode && focusPos) {
+          const sx = Math.round(focusPos.x * 2) * 0.5;
+          const sy = Math.round(focusPos.y * 2) * 0.5;
+          const sz = Math.round(focusPos.z * 2) * 0.5;
+          this.dirLight.target.position.set(sx, sy, sz);
+        } else {
+          this.dirLight.target.position.set(0, 0, 0);
+        }
+        this.dirLight.target.updateMatrixWorld();
+        this.dirLight.position.copy(this.dirLight.target.position).add(this._sunOffset);
+        if (this.currentShadowHalf !== targetHalf) {
+          this.currentShadowHalf = targetHalf;
+          this.dirLight.shadow.camera.left = -targetHalf;
+          this.dirLight.shadow.camera.right = targetHalf;
+          this.dirLight.shadow.camera.top = targetHalf;
+          this.dirLight.shadow.camera.bottom = -targetHalf;
+          this.dirLight.shadow.camera.updateProjectionMatrix();
+          if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
+        }
       }
 
       applyMood(moodKey, bloomPass, renderer) {
@@ -2350,9 +2615,10 @@
         this.uniforms.uMoonDir.value.copy(p.moonDir);
         this.uniforms.uStarStrength.value = p.starStrength;
 
+        this._sunOffset.copy(p.moonDir).multiplyScalar(88);
         this.dirLight.color.copy(p.dirColor);
         this.dirLight.intensity = p.dirIntensity;
-        this.dirLight.position.copy(p.moonDir).multiplyScalar(88);
+        this.dirLight.position.copy(this.dirLight.target.position).add(this._sunOffset);
 
         this.hemiLight.color.copy(p.hemiSky);
         this.hemiLight.groundColor.copy(p.hemiGround);
@@ -2363,6 +2629,7 @@
 
         this.scene.fog.color.copy(p.fogColor);
         this.scene.fog.density = p.fogDensity;
+        this._applyEnvForMood(moodKey);
 
         if (bloomPass) {
           bloomPass.strength = p.bloomStrength;
@@ -2398,7 +2665,7 @@
 
       buildBaseTerrain() {
         const size = 260;
-        const seg = 72;
+        const seg = 144;
         const geo = new THREE.PlaneGeometry(size, size, seg, seg);
         geo.rotateX(-Math.PI * 0.5);
 
@@ -4521,6 +4788,16 @@
           beret: new THREE.SphereGeometry(0.17, 8, 5)
         };
 
+        // Shared hand-drawn face: one cached material, head geometry turned so the
+        // face looks along local +Z (the walking direction, see update()). Rotating the
+        // geometry keeps the face aligned while seated patrons / shopkeepers turn their heads.
+        this.BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+        this.faceMat = null;
+        if (this.BV && this.BV.makeFaceMaterial) {
+          this.faceMat = this.BV.makeFaceMaterial(THREE, { variant: 'villager', skin: 0xf1c29b, roughness: 0.78 });
+          this.sharedGeo.head.rotateY(-Math.PI / 2);
+        }
+
         this.buildWalkingGroups();
         this.buildSeatedPatrons();
         this.buildShopkeepers();
@@ -4528,7 +4805,7 @@
 
       createPersonMesh({ coatColor, pantsColor, hatType = 'straw', isDress = false, prop = null }) {
         const person = new THREE.Group();
-        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.78 });
+        const skinMat = this.faceMat || new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.78 });
         const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.82 });
         const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.86 });
 
@@ -5246,9 +5523,12 @@
         const params = new URLSearchParams(window.location.search);
         this.lang = params.get('lang') === 'en' ? 'en' : 'zh';
         this.currentMood = 'starry';
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(this.currentMood);
         this.bloomEnabled = true;
         this.labelsVisible = true;
         this.autoOrbit = false;
+        this.qualityOrder = QUALITY_ORDER;
+        this.qualityIndex = 0;
         this.keys = new Set();
         this.moveVel = new THREE.Vector3();
         this.camLerp = null;
@@ -5270,18 +5550,29 @@
         const h = window.innerHeight;
 
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(50, w / h, 0.25, 420);
+        this.camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 420);
         this.camera.position.copy(CAMERA_PRESETS.panorama.pos);
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.maxHardwareAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy ? this.renderer.capabilities.getMaxAnisotropy() : 8, 16);
+        VanGoghTextures.setAnisotropy(this.maxHardwareAniso);
+
+        const initTier = QUALITY_PRESETS[this.qualityOrder[this.qualityIndex]];
+        const isWebGL2 = Boolean(this.renderer.capabilities.isWebGL2);
+        this.activeDpr = Math.min(window.devicePixelRatio || 1, initTier.maxDpr);
+        this.activeBloomScale = initTier.bloomScale;
+        this.activeMsaaSamples = isWebGL2 ? initTier.msaaSamples : 0;
+        this.activeShadowSize = initTier.shadowMapSize;
+
         this.renderer.setSize(w, h);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+        this.renderer.setPixelRatio(this.activeDpr);
         this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFShadowMap;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.shadowMap.autoUpdate = false;
         this.renderer.shadowMap.needsUpdate = true;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = MOOD_PRESETS.starry.exposure;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         container.appendChild(this.renderer.domElement);
 
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -5308,17 +5599,83 @@
           getLang: () => this.lang
         });
 
-        // 后处理：低开销油画柔光辉光
-        this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), { type: THREE.HalfFloatType, samples: 0 }));
+        // 后处理：4x MSAA 半浮点抗锯齿 + 油画柔光辉光
+        this.composer = new EffectComposer(
+          this.renderer,
+          new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
+            type: THREE.HalfFloatType,
+            samples: this.activeMsaaSamples
+          })
+        );
+        this.composer.setPixelRatio(this.activeDpr);
+        this.composer.setSize(w, h);
         this.composer.addPass(new RenderPass(this.scene, this.camera));
         this.bloomPass = new UnrealBloomPass(
-          new THREE.Vector2(Math.floor(w * 0.35), Math.floor(h * 0.35)),
+          new THREE.Vector2(
+            Math.max(1, Math.floor(w * this.activeBloomScale)),
+            Math.max(1, Math.floor(h * this.activeBloomScale))
+          ),
           MOOD_PRESETS.starry.bloomStrength,
           0.65,
           MOOD_PRESETS.starry.bloomThreshold
         );
         this.composer.addPass(this.bloomPass);
         this.composer.addPass(new OutputPass());
+      }
+
+      applyRenderQuality(params = {}) {
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        const isWebGL2 = Boolean(this.renderer?.capabilities?.isWebGL2);
+        const nextDpr = params.dpr || this.activeDpr;
+        const nextBloomScale = params.bloomScale || this.activeBloomScale;
+        const rawMsaa = params.msaaSamples !== undefined ? params.msaaSamples : this.activeMsaaSamples;
+        const nextMsaa = isWebGL2 ? rawMsaa : 0;
+        const nextShadowSize = params.shadowMapSize || this.activeShadowSize;
+
+        this.activeDpr = nextDpr;
+        this.activeBloomScale = nextBloomScale;
+        this.activeShadowSize = nextShadowSize;
+
+        if (nextMsaa !== this.activeMsaaSamples) {
+          this.activeMsaaSamples = nextMsaa;
+          try {
+            const nextRT = new THREE.WebGLRenderTarget(w, h, {
+              type: THREE.HalfFloatType,
+              samples: this.activeMsaaSamples
+            });
+            this.composer.reset(nextRT);
+          } catch (_) {
+            this.activeMsaaSamples = 0;
+            this.composer.reset(new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 }));
+          }
+        }
+
+        this.renderer.setPixelRatio(this.activeDpr);
+        this.renderer.setSize(w, h);
+        this.composer.setPixelRatio(this.activeDpr);
+        this.composer.setSize(w, h);
+        if (this.bloomPass) {
+          this.bloomPass.setSize(
+            Math.max(1, Math.floor(w * this.activeBloomScale)),
+            Math.max(1, Math.floor(h * this.activeBloomScale))
+          );
+        }
+        if (this.components?.sky?.setShadowMapSize) {
+          this.components.sky.setShadowMapSize(this.activeShadowSize);
+        }
+        this.syncQualityBadge();
+      }
+
+      syncQualityBadge(fpsOverride = null) {
+        const badge = document.getElementById('fps-badge');
+        if (!badge) return;
+        const tier = QUALITY_PRESETS[this.qualityOrder[this.qualityIndex]] || QUALITY_PRESETS.high;
+        const tierShort = this.lang === 'en' ? tier.shortEn : tier.shortZh;
+        const dprStr = (this.activeDpr || 1).toFixed(2).replace(/\.00$/, '');
+        const m = fpsOverride === null ? badge.textContent.match(/^(\d+|--)\s*FPS/) : null;
+        const fpsPart = fpsOverride !== null ? fpsOverride : (m ? m[1] : '--');
+        badge.textContent = `${fpsPart} FPS · ${tierShort} ${dprStr}x`;
       }
 
       setProgress(pct, stepKey) {
@@ -5340,7 +5697,8 @@
 
         this.setProgress(18, 'sky');
         await this.nextFrame();
-        const sky = new StarryNightSkyComponent(this.scene);
+        const sky = new StarryNightSkyComponent(this.scene, this.renderer);
+        sky.setShadowMapSize(this.activeShadowSize);
         this.scene.add(sky.group);
         this.components.sky = sky;
         this.updatables.push(sky);
@@ -5416,6 +5774,8 @@
         this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
           THREE,
           mapId: 'van-gogh-world',
+          // The boss stands guard in front of the Time Portal it seals.
+          bossPortal: PORTAL_CONFIG,
           scene: this.scene,
           camera: this.camera,
           renderer: this.renderer,
@@ -5424,6 +5784,24 @@
           getGroundY: (x, z) => getGroundY(x, z),
           getLang: () => this.lang
         });
+
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, streets & stairs.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z) => getGroundY(x, z),
+          spawnPos: [0.5, getGroundY(0.5, 16.5), 16.5],
+          spawnYaw: Math.atan2(-3.5 - 0.5, -6.0 - 16.5),
+          bounds: { minX: -82, maxX: 82, minZ: -78, maxZ: 88, maxY: 65 },
+          isBusy: () => Boolean(this.camLerp),
+          onUserMove: () => { this.camLerp = null; }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(CAMERA_PRESETS);
 
         // 暴露至全局方便后续按组件单独调整测试
         window.VAN_GOGH_WORLD = {
@@ -5454,7 +5832,13 @@
         this.setProgress(100, 'done');
         await this.nextFrame();
         this.renderer.shadowMap.needsUpdate = true;
-        this.perfGov = installAdaptivePerfGovernor({ renderer: this.renderer, composer: this.composer, bloomPass: this.bloomPass, bloomScale: 0.35 });
+        this.perfGov = installAdaptivePerfGovernor({
+          renderer: this.renderer,
+          composer: this.composer,
+          bloomPass: this.bloomPass,
+          getBaseTier: () => QUALITY_PRESETS[this.qualityOrder[this.qualityIndex]],
+          onApplyRenderParams: (p) => this.applyRenderQuality(p)
+        });
         setTimeout(() => {
           document.getElementById('loading-screen').classList.add('hidden');
         }, 260);
@@ -5482,6 +5866,7 @@
         const p = MOOD_PRESETS[moodKey];
         if (!p) return;
         this.currentMood = moodKey;
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(moodKey);
         if (this.components.sky) this.components.sky.applyMood(moodKey, this.bloomPass, this.renderer);
         if (this.components.terrain) this.components.terrain.applyMood(moodKey);
         if (this.components.lamps) this.components.lamps.setMoodFactor(p.lampIntensity);
@@ -5509,6 +5894,11 @@
         document.getElementById('btn-mood-twilight').textContent = t.moodTwilight;
         document.getElementById('btn-mood-sunflower').textContent = t.moodSunflower;
         document.getElementById('btn-bloom').textContent = t.bloom;
+        const qualBtn = document.getElementById('btn-quality');
+        if (qualBtn) {
+          const curTier = QUALITY_PRESETS[this.qualityOrder[this.qualityIndex]] || QUALITY_PRESETS.high;
+          qualBtn.textContent = lang === 'en' ? curTier.labelEn : curTier.label;
+        }
         document.getElementById('btn-labels').textContent = t.labels;
         document.getElementById('btn-orbit').textContent = t.orbit;
         document.getElementById('btn-hide-hud').textContent = t.hideHud;
@@ -5549,6 +5939,22 @@
         document.getElementById('btn-bloom').addEventListener('click', e => {
           this.bloomEnabled = !this.bloomEnabled;
           e.currentTarget.classList.toggle('active', this.bloomEnabled);
+        });
+
+        document.getElementById('btn-quality').addEventListener('click', () => {
+          this.qualityIndex = (this.qualityIndex + 1) % this.qualityOrder.length;
+          const tier = QUALITY_PRESETS[this.qualityOrder[this.qualityIndex]];
+          if (this.perfGov) {
+            this.perfGov.resetForTier();
+          } else {
+            this.applyRenderQuality({
+              dpr: Math.min(window.devicePixelRatio || 1, tier.maxDpr),
+              bloomScale: tier.bloomScale,
+              msaaSamples: tier.msaaSamples,
+              shadowMapSize: tier.shadowMapSize
+            });
+          }
+          this.applyLanguage(this.lang);
         });
 
         document.getElementById('btn-labels').addEventListener('click', e => {
@@ -5597,9 +6003,12 @@
           const h = window.innerHeight;
           this.camera.aspect = w / h;
           this.camera.updateProjectionMatrix();
-          this.renderer.setSize(w, h);
-          this.composer.setSize(w, h);
-          this.bloomPass.setSize(Math.floor(w * 0.35), Math.floor(h * 0.35));
+          this.applyRenderQuality({
+            dpr: this.activeDpr,
+            bloomScale: this.activeBloomScale,
+            msaaSamples: this.activeMsaaSamples,
+            shadowMapSize: this.activeShadowSize
+          });
         });
 
         // 时空隧道悬停高亮与单击穿越至埃及吉萨金字塔（自动区分拖拽视角与单击）
@@ -5611,16 +6020,23 @@
         let isWarping = false;
         this._triggerPortalWarp = () => {
           if (isWarping || !this.portal) return;
-          isWarping = true;
-          portalTooltip.classList.remove('visible');
-          portalTransition.classList.add('active');
-          setTimeout(() => {
-            const target = this.portal.targetUrl;
-            window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
-          }, 760);
+          const doWarp = () => {
+            isWarping = true;
+            portalTooltip.classList.remove('visible');
+            portalTransition.classList.add('active');
+            setTimeout(() => {
+              const target = this.portal.targetUrl;
+              window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
+            }, 760);
+          };
+          if (this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+            this.worldRpg.tryWarpPortal(doWarp);
+            return;
+          }
+          doWarp();
         };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.portal ? [this.portal] : []),
+          getPortals: () => (this.portal && (!this.worldRpg || this.worldRpg.isPortalUnlocked()) ? [this.portal] : []),
           getCheckPoints: () => [this.camera.position],
           isBusy: () => Boolean(this.camLerp),
           onTrigger: () => this._triggerPortalWarp()
@@ -5641,6 +6057,11 @@
           this.portal.setHovered(hit);
           this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
           if (hit) {
+            if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
+              portalTooltip.textContent = this.worldRpg.getPortalTooltipText(I18N.zh.portalTooltip, I18N.en.portalTooltip);
+            } else {
+              portalTooltip.textContent = I18N[this.lang].portalTooltip;
+            }
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
             portalTooltip.classList.add('visible');
@@ -5745,8 +6166,18 @@
           comp.update(elapsed, delta);
         }
 
+        const heroPos = (this.worldAvatar && this.worldAvatar.isActive()) ? this.worldAvatar.getPosition() : this.camera.position;
+        const tightShadow = Boolean(this.worldAvatar && this.worldAvatar.isActive() && this.camera.position.distanceTo(heroPos) < 34);
+        this.components.sky?.updateShadowFocus?.(heroPos, tightShadow);
+
         const nowMs = performance.now();
-        if (this.perfGov) this.perfGov.tick(nowMs);
+        if (this.perfGov) {
+          this.perfGov.tick(nowMs);
+          const shadowEvery = Math.max(1, this.perfGov.state.shadowInterval || 2);
+          if ((++this.perfGov.state.shadowTick % shadowEvery) === 0 && this.renderer?.shadowMap?.enabled) {
+            this.renderer.shadowMap.needsUpdate = true;
+          }
+        }
         if (this.perfGov ? this.perfGov.shouldUseComposer(this.bloomEnabled) : (this.bloomEnabled && (!this.bloomPass || this.bloomPass.strength > 0.01))) {
           this.composer.render();
         } else {
@@ -5757,7 +6188,7 @@
         const now = performance.now();
         if (now - this.fpsLast >= 500) {
           const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLast));
-          document.getElementById('fps-badge').textContent = `${fps} FPS`;
+          this.syncQualityBadge(fps);
           this.fpsFrames = 0;
           this.fpsLast = now;
         }
@@ -5781,11 +6212,19 @@
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/npc-manager.js"></script>
   <script src="game/world-rpg-engine.js"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'van-gogh-world' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

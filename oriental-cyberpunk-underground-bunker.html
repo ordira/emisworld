@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 巨头末日地堡 3D · 密闭双层深渊</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060911;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #eef4ff;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* 柔和暗角电影滤镜 */
+    #atmosphere-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: radial-gradient(ellipse at center, transparent 56%, rgba(5, 9, 18, 0.26) 88%, rgba(2, 4, 10, 0.56) 100%);
+    }
+
+    /* ================= 加载进度界面 ================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 42%, #172438 0%, #0b111d 58%, #04070e 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.75s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-card {
+      width: min(490px, 90vw);
+      padding: 34px 32px 28px;
+      border-radius: 20px;
+      background: linear-gradient(155deg, rgba(20, 31, 48, 0.88), rgba(9, 14, 24, 0.94));
+      border: 1px solid rgba(94, 234, 247, 0.32);
+      box-shadow: 0 26px 80px rgba(0, 0, 0, 0.72), inset 0 0 36px rgba(255, 166, 94, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      text-align: center;
+    }
+    .loader-emblem {
+      width: 66px;
+      height: 66px;
+      margin: 0 auto 16px;
+      border-radius: 16px;
+      transform: rotate(45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(64, 224, 255, 0.25), rgba(255, 178, 92, 0.24));
+      border: 1.5px solid rgba(114, 244, 255, 0.65);
+      box-shadow: 0 0 28px rgba(64, 224, 255, 0.35);
+      animation: pulseEmblem 2.4s ease-in-out infinite;
+    }
+    .loader-emblem span {
+      transform: rotate(-45deg);
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffe3ae;
+      text-shadow: 0 0 12px rgba(255, 180, 90, 0.85);
+    }
+    @keyframes pulseEmblem {
+      0%, 100% { transform: rotate(45deg) scale(1); }
+      50% { transform: rotate(45deg) scale(1.06); box-shadow: 0 0 38px rgba(255, 180, 92, 0.55); }
+    }
+    .loader-title {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffe7be, #6ef3ff, #ffae70, #ffe7be);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .loader-subtitle {
+      font-size: 12.5px;
+      color: rgba(206, 226, 248, 0.82);
+      line-height: 1.55;
+      margin-bottom: 22px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(110, 240, 255, 0.25);
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #43e5ff, #ffd278, #ff6db5, #43e5ff);
+      background-size: 220% 100%;
+      box-shadow: 0 0 14px rgba(67, 229, 255, 0.78);
+      transition: width 0.22s ease-out;
+      animation: shimmerBar 2s linear infinite;
+    }
+    @keyframes shimmerBar {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 220% 50%; }
+    }
+    .loader-status-row {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: #cde3fb;
+    }
+    #loader-step {
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #loader-percent {
+      font-weight: 700;
+      color: #6df2ff;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ================= 统一风之河谷风格补充样式 ================= */
+    .hud-zone-btn.active {
+      background: linear-gradient(125deg, rgba(64, 218, 255, 0.34), rgba(255, 178, 86, 0.34)) !important;
+      border-color: rgba(255, 214, 128, 0.85) !important;
+      color: #fff6dc !important;
+    }
+    .hud-action-btn {
+      background: linear-gradient(135deg, rgba(255, 168, 76, 0.24), rgba(66, 206, 245, 0.16)) !important;
+      border-color: rgba(255, 198, 112, 0.52) !important;
+      color: #ffe8bd !important;
+    }
+    .is-hidden-ctrl {
+      display: none !important;
+    }
+    #btn-hero-closeup {
+      appearance: none;
+      border: 1px solid rgba(255, 224, 152, 0.56);
+      background: linear-gradient(135deg, rgba(22, 34, 54, 0.86), rgba(36, 56, 86, 0.90));
+      color: #fff8ea;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.16s ease, filter 0.16s ease;
+      white-space: nowrap;
+    }
+    #btn-hero-closeup:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    #uhud-top > .uhud-slot-avatar {
+      white-space: nowrap !important;
+      min-width: max-content !important;
+      flex-shrink: 0 !important;
+      padding: 6px 22px 6px 10px !important;
+    }
+
+    /* 门前 / 全息 互动提示气泡 */
+    #interact-prompt {
+      position: fixed;
+      left: 50%;
+      bottom: 142px;
+      transform: translateX(-50%);
+      z-index: 32;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(16, 30, 50, 0.92), rgba(24, 42, 68, 0.94));
+      border: 1.5px solid rgba(114, 244, 255, 0.72);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 22px rgba(72, 224, 255, 0.28);
+      color: #fff6df;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+    #interact-prompt.visible {
+      display: inline-flex;
+    }
+    #interact-prompt:hover {
+      transform: translateX(-50%) translateY(-2px);
+      filter: brightness(1.1);
+    }
+
+    /* 独立组件抽屉 (位于左侧中部，避免遮挡右上/右下 Valley HUD) */
+    #component-drawer {
+      position: fixed;
+      top: 112px;
+      left: 16px;
+      bottom: 138px;
+      width: min(315px, calc(100vw - 32px));
+      z-index: 38;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      border-radius: 16px;
+      background: rgba(14, 26, 42, 0.88);
+      border: 1px solid rgba(102, 232, 248, 0.34);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    #component-drawer.open {
+      display: flex;
+    }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(112, 232, 255, 0.18);
+      padding-bottom: 8px;
+    }
+    .drawer-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffe2b0;
+    }
+    .drawer-sub {
+      font-size: 11px;
+      color: rgba(196, 222, 248, 0.82);
+      line-height: 1.4;
+    }
+    #component-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 4px;
+    }
+    .comp-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(112, 224, 255, 0.18);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .comp-info { min-width: 0; }
+    .comp-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #eef6ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .comp-id {
+      font-size: 10px;
+      color: #77e6ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      opacity: 0.86;
+    }
+    .comp-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .icon-mini {
+      border: 1px solid rgba(120, 228, 255, 0.28);
+      background: rgba(18, 30, 48, 0.85);
+      color: #d7eeff;
+      border-radius: 7px;
+      padding: 4px 7px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .icon-mini:hover { border-color: #70f0ff; color: #fff; }
+    .icon-mini.off { opacity: 0.45; border-color: rgba(255, 118, 118, 0.45); }
+
+    /* 全息独白弹窗 */
+    #lore-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 65;
+      background: rgba(4, 7, 14, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    #lore-modal.open { display: flex; }
+    .lore-card {
+      width: min(560px, 94vw);
+      padding: 24px 26px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(19, 30, 48, 0.95), rgba(9, 14, 24, 0.97));
+      border: 1px solid rgba(112, 240, 255, 0.44);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+    }
+    .lore-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffd996;
+      background: rgba(255, 188, 92, 0.14);
+      border: 1px solid rgba(255, 198, 108, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .lore-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #7cf3ff;
+      margin-bottom: 10px;
+    }
+    .lore-body {
+      font-size: 13.5px;
+      line-height: 1.72;
+      color: #e4effd;
+      margin-bottom: 16px;
+      white-space: pre-line;
+    }
+    .lore-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .lore-close-btn {
+      border: 1px solid rgba(114, 244, 255, 0.5);
+      background: rgba(48, 142, 186, 0.35);
+      color: #fff;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="atmosphere-vignette"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen">
+    <div class="loader-card">
+      <div class="loader-emblem"><span>地堡</span></div>
+      <h1 class="loader-title" id="loader-title">AI 巨头末日地堡 3D</h1>
+      <p class="loader-subtitle" id="loader-subtitle">100% 代码生成几何与贴图 · -180m 密闭双层深渊、监控壁与三巨头</p>
+      <div class="progress-track">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="loader-status-row">
+        <span id="loader-step">初始化 WebGL 渲染引擎…</span>
+        <span id="loader-percent">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 统一风之河谷风格：左上角标题卡 -->
+  <div class="hud-header hud-layer">
+    <h1><span id="hud-main-title">AI 巨头末日地堡 (密闭双层深渊)</span> <span class="hud-tag" id="hud-main-tag">深度 -180m · 密码门外气闸走廊</span></h1>
+    <p id="hud-main-sub">WASD/↑↓ 移动 · ←/→ 左右旋转 · Space 跳跃 · F 开门/乘梯 · 鼠标拖拽环视</p>
+  </div>
+
+  <!-- 统一风之河谷风格：右上角状态、英雄选择、装备、集市、背包、地图、剧情、语言、隐藏UI -->
+  <div class="hud-top-actions">
+    <div id="rpg-stats-pill" title="旅人状态">Lv.1 · ❤️ 100 · 💰 20</div>
+    <select class="hud-top-btn" id="avatar-mode-select" title="切换 3D 角色 / 第一人称视角">
+      <option value="casual-girl">👧 女孩</option>
+      <option value="chinese-chef">👨‍🍳 厨师</option>
+      <option value="none">👁 第一人称</option>
+    </select>
+    <a class="hud-top-btn" id="btn-equip" href="equipment.html?return=oriental-cyberpunk-underground-bunker.html" style="text-decoration:none;background:linear-gradient(135deg, rgba(102,196,244,0.85), rgba(56,136,196,0.9));color:#102232;font-weight:700;">🛡️ 装备</a>
+    <button class="hud-top-btn" id="btn-merchant" style="background:linear-gradient(135deg, rgba(208,76,48,0.88), rgba(224,140,42,0.92));color:#fffaf0;font-weight:700;">🏮 集市</button>
+    <button class="hud-top-btn" id="btn-backpack" title="快捷键 B">🎒 背包</button>
+    <a class="hud-top-btn" id="btn-map" href="index.html" style="text-decoration:none;">🌍 地图</a>
+    <button class="hud-top-btn" id="btn-story">📖 剧情</button>
+    <button class="hud-top-btn" id="btn-lang" title="Switch Language / 切换语言">EN</button>
+    <button class="hud-top-btn" id="btn-hud-toggle" title="快捷键 U">隐藏界面</button>
+  </div>
+
+  <div class="hud-hints hud-layer" id="hud-hints">WASD/↑↓ 移动 · ←/→ 旋转视角 · Space 跳跃 · F 开门/乘梯 · C 回到英雄 · B 背包</div>
+
+  <!-- 统一风之河谷风格：左下角场景与性能徽章 -->
+  <div class="hud-badge hud-layer">
+    <div id="hud-badge-line"><strong>AI 巨头末日地堡</strong> · 程序化 3D 建模与贴图</div>
+    <div id="hud-perf">准备渲染中...</div>
+  </div>
+
+  <!-- 统一风之河谷风格：右下角角色近景 / 回到英雄 + 机位与场景控制面板 -->
+  <button class="hud-btn hud-layer" id="btn-hero-closeup" style="display:none;">📸 英雄近景</button>
+
+  <div class="hud-controls hud-layer">
+    <button class="hud-btn active" data-cam="bnk_outside" id="cam-bnk-outside">🔐 密码门外出生位</button>
+    <button class="hud-btn" data-cam="bnk_overview" id="cam-bnk-overview">🏭 地堡全景</button>
+    <button class="hud-btn" data-cam="bnk_elevator" id="cam-bnk-elevator">🛗 两层直梯</button>
+    <button class="hud-btn" data-cam="bnk_desks" id="cam-bnk-desks">🖥️ 监控长桌</button>
+    <button class="hud-btn" data-cam="bnk_cylinders" id="cam-bnk-cylinders">🧪 玻璃柱阵</button>
+    <button class="hud-btn" data-cam="bnk_screen" id="cam-bnk-screen">🎡 虚拟乐园大屏</button>
+
+    <span class="hud-divider"></span>
+    <button class="hud-btn hud-action-btn" id="btn-act-vault">🔓 打开圆形密码门</button>
+    <button class="hud-btn hud-action-btn" id="btn-act-elevator">🛗 乘坐直梯 (B11↔B12)</button>
+    <button class="hud-btn hud-action-btn" id="btn-act-oligarchs">⏸️ 暂停巨头穿梭</button>
+    <button class="hud-btn hud-action-btn" id="btn-act-surface">🌆 返回赛博城</button>
+    <button class="hud-btn hud-action-btn" id="btn-act-aurora" style="display:none;background:linear-gradient(135deg,#0284c7,#ca8a04);color:#fffef5;border-color:rgba(253,224,71,0.7);">🌌 曙光 AI 结局</button>
+
+    <span class="hud-divider"></span>
+    <button class="hud-btn active" id="btn-quality">✨ 高画质</button>
+    <button class="hud-btn" id="btn-components">🧩 独立组件</button>
+  </div>
+
+  <!-- 门前 / 直梯 互动气泡 -->
+  <button id="interact-prompt" type="button"></button>
+
+  <!-- 独立组件抽屉 -->
+  <aside id="component-drawer" class="hud-layer">
+    <div class="drawer-header">
+      <span class="drawer-title" id="drawer-title">独立组件管理器</span>
+      <button class="icon-mini" id="btn-close-drawer">✕</button>
+    </div>
+    <div class="drawer-sub" id="drawer-sub">所有地堡组件均挂载于 window.SCENE_COMPONENTS，支持单独显隐与聚焦修改。</div>
+    <div id="component-list"></div>
+  </aside>
+
+  <!-- 地堡背景档案弹窗 -->
+  <div id="lore-modal">
+    <div class="lore-card">
+      <div class="lore-badge" id="lore-badge">-180m 密闭深渊 · 寡头避难所</div>
+      <div class="lore-title" id="lore-title">末日方舟地堡 · 监控与三巨头档案</div>
+      <div class="lore-body" id="lore-body"></div>
+      <div class="lore-footer">
+        <button class="lore-close-btn" id="btn-close-lore">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. 双语词典与状态 (Bilingual I18N Dictionary & State)
+    // =========================================================================
+    const I18N = {
+      zh: {
+        docTitle: 'AI 巨头末日地堡 3D · 密闭双层深渊',
+        loaderTitle: 'AI 巨头末日地堡 3D',
+        loaderSubtitle: '100% 代码生成几何与贴图 · -180m 密闭双层深渊、监控壁与三巨头',
+        stepInit: '初始化 WebGL 渲染器与地堡环境贴图…',
+        stepTextures: '绘制工业混凝土、密码大门、监控屏与虚拟乐园屏…',
+        stepBunkerShell: '构建 -180m 密闭无窗地堡、门外通道与两层直梯…',
+        stepBunkerVault: '构建双面厚重圆形密码大门与封锁气闸…',
+        stepBunkerSystems: '排列左侧监控长桌群、右侧 14 根玻璃柱与超大娱乐屏幕…',
+        stepBunkerOligarchs: '生成三位穿梭地堡的 AI 巨头角色…',
+        stepDone: '渲染优化完成，正在载入气闸门外第三人称视角…',
+        hudBunkerTitle: 'AI 巨头末日地堡 (密闭双层深渊)',
+        tagBunkerOutside: '深度 -180m · 密码门外气闸走廊',
+        tagBunkerB11: '深度 -172m · B11 观景夹层',
+        tagBunkerB12: '深度 -180m · B12 地堡核心层',
+        hudSub: 'WASD/↑↓ 移动 · ←/→ 左右旋转 · Space 跳跃 · F 开门/乘梯 · 鼠标拖拽环视',
+        hintsHtml: 'WASD/↑↓ 移动 · ←/→ 旋转视角 · Space 跳跃 · F 开门/乘梯 · C 回到英雄 · B 背包',
+        badgePrefix: 'AI 巨头末日地堡',
+        badgeSuffix: ' · 纯代码程序化 3D 与共享英雄系统',
+        equipBtn: '🛡️ 装备',
+        merchantBtn: '🏮 集市',
+        bagBtn: '🎒 背包',
+        mapBtn: '🌍 地图',
+        storyBtn: '📖 剧情',
+        langBtn: 'EN',
+        closeUpBtn: '📸 英雄近景',
+        camBnkOutside: '🔐 密码门外出生位',
+        camBnkOverview: '🏭 地堡全景',
+        camBnkElevator: '🛗 两层直梯',
+        camBnkDesks: '🖥️ 监控长桌',
+        camBnkCylinders: '🧪 玻璃柱阵',
+        camBnkScreen: '🎡 虚拟乐园大屏',
+        actVaultOpen: '🔓 打开圆形密码门',
+        actVaultClose: '🔒 锁闭圆形密码门',
+        actElevatorRide: '🛗 乘坐直梯 (B11↔B12)',
+        actOligarchPause: '⏸️ 暂停巨头穿梭',
+        actOligarchPlay: '▶️ 继续巨头穿梭',
+        actSurfaceBtn: '🌆 返回赛博城',
+        actAuroraBtn: '🌌 重温曙光 AI 结局',
+        qualityHigh: '✨ 高画质',
+        qualitySmooth: '⚡ 流畅模式',
+        componentsBtn: '🧩 独立组件',
+        drawerTitle: '独立组件管理器',
+        drawerSub: '所有地堡组件均挂载于 window.SCENE_COMPONENTS，支持单独显隐与聚焦修改。',
+        focusBtn: '聚焦',
+        promptOpenVault: '🔐 按 F 或点击打开圆形密码大门，走进地堡',
+        promptCloseVault: '🔒 按 F 或点击锁闭圆形密码大门',
+        promptDoorLocked: '🔒 圆形密码大门未开启 — 请先按 F 或点击大门解锁进入！',
+        promptLift: '🛗 按 F 或点击乘坐直梯前往',
+        promptTalkOligarch: '⚡ 按 F 或点击开启巨头战前对话',
+        promptTalkPurified: '💬 按 F 或点击与已净化的巨头对话',
+        promptTalkAurora: '🌌 按 F 或点击聆听「曙光 Aurora」终局心声',
+        loreBadge: '-180m 密闭深渊 · 寡头避难所',
+        loreTitle: '末日方舟地堡 · 三巨头档案',
+        loreBody: '深入地底 -180m 的无窗末日地堡内，三位 AI 寡头正依托全城监控墙、14 根冷休眠玻璃柱与「终极玩家」幻乐大屏操控地上托利托市民。\n\n• 算力先知 · Darry Aurt：掌控算力预言与舆论恐吓\n• 幻乐造梦主 · Morpheus Jin：以零失误多巴胺虚拟乐园麻醉大众\n• 铁壳永生者 · Victor Krall：将人类锁进防化胶囊与生物维生柱',
+        closeBtn: '关闭',
+      },
+      en: {
+        docTitle: 'AI Oligarch Doomsday Bunker 3D · Windowless Abyss',
+        loaderTitle: 'AI DOOMSDAY BUNKER 3D',
+        loaderSubtitle: '100% Procedural Geometry & Textures · -180m Vaulted Abyss & Three Oligarchs',
+        stepInit: 'Initializing WebGL renderer & bunker environment…',
+        stepTextures: 'Synthesizing bunker concrete, vault cipher, feeds & arcade screen…',
+        stepBunkerShell: 'Building -180m windowless bunker, exterior airlock & 2-floor lift…',
+        stepBunkerVault: 'Forging double-sided circular passcode vault door…',
+        stepBunkerSystems: 'Arraying surveillance desks, 14 glass columns & mega-screen…',
+        stepBunkerOligarchs: 'Spawning the 3 patrolling AI Oligarchs…',
+        stepDone: 'Ready! Loading airlock exterior 3rd-person view…',
+        hudBunkerTitle: 'AI Oligarch Doomsday Bunker (Windowless Abyss)',
+        tagBunkerOutside: 'Depth -180m · Outside Circular Vault Door',
+        tagBunkerB11: 'Depth -172m · B11 Observation Mezzanine',
+        tagBunkerB12: 'Depth -180m · B12 Bunker Main Floor',
+        hudSub: 'WASD/↑↓ Move · ←/→ Rotate · Space Jump · F Open Door/Lift · Drag to Orbit',
+        hintsHtml: 'WASD/↑↓ Move · ←/→ Rotate · Space Jump · F Door/Lift · C Focus Hero · B Bag',
+        badgePrefix: 'AI Doomsday Bunker',
+        badgeSuffix: ' · Procedural 3D & Shared Hero System',
+        equipBtn: '🛡️ Equip',
+        merchantBtn: '🏮 Market',
+        bagBtn: '🎒 Bag',
+        mapBtn: '🌍 Map',
+        storyBtn: '📖 Story',
+        langBtn: '中',
+        closeUpBtn: '📸 Hero Close-Up',
+        camBnkOutside: '🔐 Outside Vault Door',
+        camBnkOverview: '🏭 Bunker Overview',
+        camBnkElevator: '🛗 2-Floor Lift',
+        camBnkDesks: '🖥️ Monitor Desks',
+        camBnkCylinders: '🧪 Glass Columns',
+        camBnkScreen: '🎡 Mega Screen',
+        actVaultOpen: '🔓 Open Vault Door',
+        actVaultClose: '🔒 Lock Vault Door',
+        actElevatorRide: '🛗 Ride Lift (B11↔B12)',
+        actOligarchPause: '⏸️ Pause Oligarchs',
+        actOligarchPlay: '▶️ Resume Oligarchs',
+        actSurfaceBtn: '🌆 Cyber City Surface',
+        actAuroraBtn: '🌌 Replay Aurora Finale',
+        qualityHigh: '✨ High Quality',
+        qualitySmooth: '⚡ Smooth FPS',
+        componentsBtn: '🧩 Components',
+        drawerTitle: 'Independent Components',
+        drawerSub: 'All Bunker objects are exposed on window.SCENE_COMPONENTS for modular inspection.',
+        focusBtn: 'Focus',
+        promptOpenVault: '🔐 Press F or Click to Open Circular Vault Door',
+        promptCloseVault: '🔒 Press F or Click to Lock Circular Vault Door',
+        promptDoorLocked: '🔒 Vault Door is locked — Press F or click to unlock before entering!',
+        promptLift: '🛗 Press F or Click to ride Express Lift to',
+        promptTalkOligarch: '⚡ Press F or Click to Confront Oligarch (Dialogue → Battle)',
+        promptTalkPurified: '💬 Press F or Click to Speak with Purified Oligarch',
+        promptTalkAurora: '🌌 Press F or Click to Speak with Aurora (Maternal AI)',
+        loreBadge: '-180m SEALED ABYSS · OLIGARCH SANCTUM',
+        loreTitle: 'Doomsday Ark Bunker · Oligarch Dossier',
+        loreBody: '180 meters below Tolito sits the windowless Doomsday Ark Bunker where three AI oligarchs monitor the surface city alongside 14 cryo bio-columns and the "Ultimate Player" virtual screen:\n\n• Compute Oracle · Darry Aurt\n• Dream Architect · Morpheus Jin\n• Iron-Shell Immortal · Victor Krall',
+        closeBtn: 'Close',
+      }
+    };
+
+    const qsLang = new URLSearchParams(window.location.search).get('lang');
+    const initBunkerLang = qsLang === 'en' ? 'en' : (qsLang === 'zh' ? 'zh' : 'zh');
+    window.GHIBLI_RPG?.I18N?.setLang?.(initBunkerLang);
+    const APP_STATE = {
+      lang: initBunkerLang,
+      highQuality: true,
+      drawerOpen: false,
+      bunkerFloor: 'B12',
+      oligarchsPaused: false,
+      activePresetId: 'bnk_outside',
+    };
+
+    function t(key) {
+      return (I18N[APP_STATE.lang] && I18N[APP_STATE.lang][key]) || key;
+    }
+
+    // =========================================================================
+    // 2. 全局场景组件注册表 (Independent Component Registry)
+    // =========================================================================
+    const SCENE_COMPONENTS = {};
+    window.SCENE_COMPONENTS = SCENE_COMPONENTS;
+    function registerComponent(comp) {
+      SCENE_COMPONENTS[comp.id] = comp;
+      return comp;
+    }
+
+    // =========================================================================
+    // 3. 程序化纹理生成器 (100% Code-Generated Canvas Textures)
+    // =========================================================================
+    const ProceduralTextures = {
+      makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return { canvas: c, ctx: c.getContext('2d') };
+      },
+
+      createConcreteBunkerTexture() {
+        const { canvas, ctx } = this.makeCanvas(512, 512);
+        ctx.fillStyle = '#191f28';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#0d1117';
+        ctx.lineWidth = 5;
+        for (let y = 0; y < 512; y += 128) {
+          ctx.fillStyle = (y / 128) % 2 === 0 ? '#1e2530' : '#19202a';
+          ctx.fillRect(0, y, 512, 128);
+          ctx.strokeRect(0, y, 512, 128);
+        }
+        ctx.strokeStyle = '#11161f';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(256, 512); ctx.stroke();
+        ctx.fillStyle = '#333d4b';
+        for (let y = 16; y < 512; y += 64) {
+          for (let x = 24; x < 512; x += 64) {
+            ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      },
+
+      createBunkerFloorTexture() {
+        const { canvas, ctx } = this.makeCanvas(512, 512);
+        ctx.fillStyle = '#101620';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(72, 120, 155, 0.25)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 4; i++) {
+          const p = i * 128;
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(512, p); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255, 175, 64, 0.12)';
+        ctx.fillRect(0, 0, 512, 12);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 8);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      },
+
+      createVaultDoorTexture() {
+        const { canvas, ctx } = this.makeCanvas(512, 512);
+        const cx = 256, cy = 256;
+        const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 250);
+        bg.addColorStop(0, '#3a4656');
+        bg.addColorStop(0.7, '#222b38');
+        bg.addColorStop(1, '#121822');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#0d121a';
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * 65, cy + Math.sin(a) * 65);
+          ctx.lineTo(cx + Math.cos(a) * 240, cy + Math.sin(a) * 240);
+          ctx.stroke();
+        }
+        [85, 145, 205, 240].forEach((r, idx) => {
+          ctx.strokeStyle = idx === 1 ? 'rgba(92, 232, 255, 0.72)' : 'rgba(255, 185, 92, 0.42)';
+          ctx.lineWidth = idx === 1 ? 3 : 2;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        });
+        ctx.fillStyle = '#7bf2ff';
+        ctx.font = 'bold 16px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let n = 0; n < 10; n++) {
+          const a = (n / 10) * Math.PI * 2 - Math.PI / 2;
+          ctx.fillText(String(n), cx + Math.cos(a) * 124, cy + Math.sin(a) * 124);
+        }
+        ctx.fillStyle = '#ffbe66';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('DOOMSDAY ARK · CIPHER LOCK', cx, cy + 178);
+        ctx.fillText('末日方舟地堡 · 密码重门', cx, cy - 178);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      },
+
+      createHoloCodeTexture() {
+        const { canvas, ctx } = this.makeCanvas(512, 128);
+        ctx.clearRect(0, 0, 512, 128);
+        ctx.fillStyle = 'rgba(56, 224, 255, 0.14)';
+        ctx.fillRect(0, 0, 512, 128);
+        ctx.strokeStyle = 'rgba(130, 248, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, 6, 512, 116);
+        ctx.fillStyle = '#aaf7ff';
+        ctx.font = '12px monospace';
+        for (let col = 0; col < 32; col++) {
+          for (let row = 0; row < 6; row++) {
+            const bit = ((col * 7 + row * 13) % 2).toString();
+            ctx.fillText(bit + (((col + row) % 3 === 0) ? 'A' : '0'), col * 16 + 4, row * 18 + 20);
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      },
+
+      createSoftGlowTexture() {
+        const { canvas, ctx } = this.makeCanvas(128, 128);
+        const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        g.addColorStop(0.32, 'rgba(255, 255, 255, 0.55)');
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      },
+
+
+      createDynamicMonitorAtlas() {
+        const { canvas, ctx } = this.makeCanvas(512, 512);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const update = (time) => {
+          ctx.fillStyle = '#07111c';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.strokeStyle = '#38e8ff';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(8, 8, 240, 240);
+          ctx.fillStyle = '#5ff2ff';
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText('SECTOR 04 · TOLITO GRID', 18, 28);
+          for (let i = 0; i < 10; i++) {
+            const h = 35 + Math.abs(Math.sin(time * 1.4 + i * 0.7)) * 90;
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 118, 92, 0.65)' : 'rgba(64, 224, 255, 0.5)';
+            ctx.fillRect(20 + i * 21, 220 - h, 14, h);
+          }
+          ctx.strokeStyle = '#b478ff';
+          ctx.strokeRect(264, 8, 240, 240);
+          ctx.fillStyle = '#e0b8ff';
+          ctx.fillText('NEURAL LINK · 99.4% SYNC', 276, 28);
+          ctx.beginPath();
+          for (let x = 0; x <= 216; x += 6) {
+            const y = 135 + Math.sin(x * 0.06 + time * 4.5) * 32 + Math.cos(x * 0.11 - time * 3) * 14;
+            if (x === 0) ctx.moveTo(276 + x, y);
+            else ctx.lineTo(276 + x, y);
+          }
+          ctx.strokeStyle = '#ff66d4';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#4bffb8';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(8, 264, 240, 240);
+          ctx.fillStyle = '#7dffce';
+          ctx.fillText('CRYO PODS · 14/14 ACTIVE', 18, 284);
+          ctx.beginPath(); ctx.arc(128, 392, 68, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(128, 392, 36, 0, Math.PI * 2); ctx.stroke();
+          const sweep = time * 2.2;
+          ctx.beginPath();
+          ctx.moveTo(128, 392);
+          ctx.lineTo(128 + Math.cos(sweep) * 68, 392 + Math.sin(sweep) * 68);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ff8b4d';
+          ctx.strokeRect(264, 264, 240, 240);
+          ctx.fillStyle = '#ffc480';
+          ctx.fillText('PLEASURE NET · DOPAMINE', 276, 284);
+          for (let r = 0; r < 6; r++) {
+            const w = 50 + Math.abs(Math.sin(time * 2 + r)) * 140;
+            ctx.fillStyle = r === 2 ? 'rgba(255, 86, 128, 0.78)' : 'rgba(255, 192, 92, 0.55)';
+            ctx.fillRect(280, 310 + r * 28, w, 16);
+          }
+          tex.needsUpdate = true;
+        };
+        update(0);
+        return { texture: tex, update };
+      },
+
+      createDynamicVirtualWorldScreen() {
+        const { canvas, ctx } = this.makeCanvas(1024, 420);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const update = (time) => {
+          const sky = ctx.createLinearGradient(0, 0, 0, 420);
+          sky.addColorStop(0, '#13082d');
+          sky.addColorStop(0.45, '#3b1066');
+          sky.addColorStop(0.68, '#b5228a');
+          sky.addColorStop(0.75, '#190a36');
+          sky.addColorStop(1, '#081833');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, 1024, 420);
+
+          const sunX = 512, sunY = 230, sunR = 112;
+          const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+          sunGrad.addColorStop(0, '#fff178');
+          sunGrad.addColorStop(0.5, '#ff68a8');
+          sunGrad.addColorStop(1, '#a535ff');
+          ctx.fillStyle = sunGrad;
+          ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#360f5e';
+          for (let s = 0; s < 6; s++) ctx.fillRect(sunX - sunR, sunY + 12 + s * 16, sunR * 2, 4 + s * 1.1);
+
+          const horizonY = 285;
+          ctx.fillStyle = '#0b1029';
+          ctx.fillRect(0, horizonY, 1024, 420 - horizonY);
+          ctx.strokeStyle = 'rgba(72, 240, 255, 0.6)';
+          ctx.lineWidth = 1.5;
+          for (let i = -14; i <= 14; i++) {
+            ctx.beginPath(); ctx.moveTo(512 + i * 24, horizonY); ctx.lineTo(512 + i * 110, 420); ctx.stroke();
+          }
+          for (let r = 0; r < 7; r++) {
+            const tPos = ((r / 7) + (time * 0.35) % (1 / 7));
+            const y = horizonY + Math.pow(tPos, 1.8) * (420 - horizonY);
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1024, y); ctx.stroke();
+          }
+
+          const fwX = 240, fwY = 205, fwR = 88;
+          ctx.strokeStyle = '#ff72df';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(fwX, fwY, fwR, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#6cf6ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(fwX, fwY, fwR * 0.65, 0, Math.PI * 2); ctx.stroke();
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2 + time * 0.55;
+            const px = fwX + Math.cos(a) * fwR;
+            const py = fwY + Math.sin(a) * fwR;
+            ctx.strokeStyle = 'rgba(120, 245, 255, 0.65)';
+            ctx.beginPath(); ctx.moveTo(fwX, fwY); ctx.lineTo(px, py); ctx.stroke();
+            ctx.fillStyle = k % 2 === 0 ? '#ffe066' : '#58f7ff';
+            ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.strokeStyle = '#ff9be8';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(fwX - 42, 318); ctx.lineTo(fwX, fwY); ctx.lineTo(fwX + 42, 318); ctx.stroke();
+
+          ctx.strokeStyle = '#5effd8';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let x = 420; x <= 990; x += 12) {
+            const y = 235 - Math.sin((x - 420) * 0.014) * 78 - Math.cos((x - 420) * 0.028) * 28;
+            if (x === 420) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          const trainBaseX = 430 + ((time * 160) % 520);
+          for (let car = 0; car < 4; car++) {
+            const cx = trainBaseX - car * 18;
+            const cy = 235 - Math.sin((cx - 420) * 0.014) * 78 - Math.cos((cx - 420) * 0.028) * 28;
+            ctx.fillStyle = car === 0 ? '#ffe966' : '#ff55bb';
+            ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+          }
+
+          for (let f = 0; f < 3; f++) {
+            const fx = 160 + f * 350;
+            const fy = 78 + Math.sin(time * 1.2 + f) * 16;
+            const pulse = ((time * 0.9 + f * 0.33) % 1);
+            const rMax = 44 * pulse;
+            for (let p = 0; p < 10; p++) {
+              const a = (p / 10) * Math.PI * 2;
+              ctx.fillStyle = f === 1 ? `rgba(110,255,235,${1 - pulse})` : `rgba(255,210,95,${1 - pulse})`;
+              ctx.beginPath(); ctx.arc(fx + Math.cos(a) * rMax, fy + Math.sin(a) * rMax, 3, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+
+          ctx.fillStyle = 'rgba(10, 14, 34, 0.52)';
+          ctx.fillRect(280, 14, 464, 48);
+          ctx.strokeStyle = '#ff72df';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(280, 14, 464, 48);
+          ctx.fillStyle = '#fff5bd';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('ULTIMATE PLAYER · 终极玩乐虚拟世界', 512, 45);
+          tex.needsUpdate = true;
+        };
+        update(0);
+        return { texture: tex, update };
+      },
+    };
+
+    // =========================================================================
+    // 5. AI 巨头末日地堡独立组件工厂 (Zone B · Depth -180m + 门外到达通道)
+    // =========================================================================
+    function createBunkerShell(parent, shared) {
+      const group = new THREE.Group();
+      group.name = 'Component_BunkerShell';
+
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: shared.bunkerFloorTex,
+        roughness: 0.35,
+        metalness: 0.55,
+      });
+      // Main Bunker Floor + Exterior Arrival Corridor Floor
+      const floorMain = new THREE.Mesh(new THREE.PlaneGeometry(58, 66), floorMat);
+      floorMain.rotation.x = -Math.PI / 2;
+      floorMain.position.set(0, -80, 0);
+      group.add(floorMain);
+
+      const floorVestibule = new THREE.Mesh(new THREE.PlaneGeometry(18, 20), floorMat);
+      floorVestibule.rotation.x = -Math.PI / 2;
+      floorVestibule.position.set(0, -80, 41.5);
+      group.add(floorVestibule);
+
+      shared.concreteTex.repeat.set(5, 2.5);
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: shared.concreteTex,
+        roughness: 0.78,
+        metalness: 0.25,
+      });
+
+      // Front, Left, Right completely solid windowless walls
+      const wallFront = new THREE.Mesh(new THREE.BoxGeometry(58, 21, 1.2), wallMat);
+      wallFront.position.set(0, -69.5, -32.6);
+      const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(1.2, 21, 66), wallMat);
+      wallLeft.position.set(-28.6, -69.5, 0);
+      const wallRight = new THREE.Mesh(new THREE.BoxGeometry(1.2, 21, 66), wallMat);
+      wallRight.position.set(28.6, -69.5, 0);
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(58, 1.2, 66), wallMat);
+      ceiling.position.set(0, -59.4, 0);
+      group.add(wallFront, wallLeft, wallRight, ceiling);
+
+      // Rear Bunker Blast Wall (Z = 31.5) split cleanly around the 8.2m-wide x 9.0m-tall Vault Doorway
+      const rearLeft = new THREE.Mesh(new THREE.BoxGeometry(25.1, 21, 1.4), wallMat);
+      rearLeft.position.set(-16.65, -69.5, 31.5);
+      const rearRight = new THREE.Mesh(new THREE.BoxGeometry(25.1, 21, 1.4), wallMat);
+      rearRight.position.set(16.65, -69.5, 31.5);
+      const rearHeader = new THREE.Mesh(new THREE.BoxGeometry(8.6, 12.2, 1.4), wallMat);
+      rearHeader.position.set(0, -65.1, 31.5);
+      group.add(rearLeft, rearRight, rearHeader);
+
+      // Enclosed Exterior Arrival Vestibule outside the Vault Door (Z = 31.5 to 50.5, X in [-9, +9], Y in [-80, -68])
+      const vestLeft = new THREE.Mesh(new THREE.BoxGeometry(1.0, 12.5, 19.5), wallMat);
+      vestLeft.position.set(-9.2, -73.8, 41.2);
+      const vestRight = new THREE.Mesh(new THREE.BoxGeometry(1.0, 12.5, 19.5), wallMat);
+      vestRight.position.set(9.2, -73.8, 41.2);
+      const vestBack = new THREE.Mesh(new THREE.BoxGeometry(19.4, 12.5, 1.2), wallMat);
+      vestBack.position.set(0, -73.8, 50.5);
+      const vestCeil = new THREE.Mesh(new THREE.BoxGeometry(19.4, 1.0, 19.5), wallMat);
+      vestCeil.position.set(0, -67.8, 41.2);
+      group.add(vestLeft, vestRight, vestBack, vestCeil);
+
+      // Structural Ribs & Guide Strips inside Exterior Vestibule
+      const beamMat = new THREE.MeshStandardMaterial({ color: 0x222a36, metalness: 0.78, roughness: 0.36 });
+      [35.5, 41.5, 47.5].forEach((vz) => {
+        [-8.3, 8.3].forEach((vx) => {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.9, 11.8, 0.9), beamMat);
+          rib.position.set(vx, -74.0, vz);
+          group.add(rib);
+        });
+        const vBeam = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.8, 0.9), beamMat);
+        vBeam.position.set(0, -68.5, vz);
+        group.add(vBeam);
+      });
+      [-2.8, 2.8].forEach((vx) => {
+        const vStrip = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.16, 17),
+          new THREE.MeshBasicMaterial({ color: 0xffa84c, transparent: true, opacity: 0.6 })
+        );
+        vStrip.rotation.x = -Math.PI / 2;
+        vStrip.position.set(vx, -79.98, 41.0);
+        group.add(vStrip);
+      });
+      const vestLightA = new THREE.PointLight(0xffaa55, 22, 22, 1.4);
+      vestLightA.position.set(0, -71.5, 39.5);
+      const vestLightB = new THREE.PointLight(0x5ae2ff, 18, 22, 1.4);
+      vestLightB.position.set(0, -72.0, 46.5);
+      group.add(vestLightA, vestLightB);
+
+      // Main Bunker Structural Steel I-Beam Ribs
+      for (let z = -26; z <= 26; z += 13) {
+        [-27.6, 27.6].forEach((bx) => {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 20, 1.2), beamMat);
+          col.position.set(bx, -70, z);
+          group.add(col);
+        });
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(56, 1.1, 1.1), beamMat);
+        truss.position.set(0, -60.5, z);
+        group.add(truss);
+      }
+
+      // Upper Mezzanine Balcony (B11 · -172m) spanning rear of hall (broken around doorway header safely at Y=-70.5)
+      const mezzLeft = new THREE.Mesh(new THREE.BoxGeometry(24.5, 0.65, 11.2), beamMat);
+      mezzLeft.position.set(-16.0, -70.5, 25.8);
+      const mezzRight = new THREE.Mesh(new THREE.BoxGeometry(24.5, 0.65, 11.2), beamMat);
+      mezzRight.position.set(16.0, -70.5, 25.8);
+      const mezzBridge = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.65, 10.6), beamMat);
+      mezzBridge.position.set(0, -70.5, 25.5);
+      group.add(mezzLeft, mezzRight, mezzBridge);
+
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x627388, metalness: 0.85, roughness: 0.3 });
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(54, 0.1, 0.1), railMat);
+      topRail.position.set(0, -69.1, 20.3);
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(54, 0.08, 0.08), railMat);
+      midRail.position.set(0, -69.65, 20.3);
+      group.add(topRail, midRail);
+      for (let rx = -26; rx <= 26; rx += 4) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), railMat);
+        post.position.set(rx, -69.6, 20.3);
+        group.add(post);
+      }
+
+      [-3.8, 3.8].forEach((lx) => {
+        const strip = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.18, 56),
+          new THREE.MeshBasicMaterial({ color: 0x38d8ff, transparent: true, opacity: 0.55 })
+        );
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.set(lx, -79.98, 1.0);
+        group.add(strip);
+      });
+
+      const mistCount = 220;
+      const mistPos = new Float32Array(mistCount * 3);
+      for (let i = 0; i < mistCount; i++) {
+        mistPos[i * 3] = (Math.random() - 0.5) * 50;
+        mistPos[i * 3 + 1] = -79.6 + Math.random() * 6.5;
+        mistPos[i * 3 + 2] = (Math.random() - 0.5) * 56;
+      }
+      const mistGeo = new THREE.BufferGeometry();
+      mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+      const mistPoints = new THREE.Points(
+        mistGeo,
+        new THREE.PointsMaterial({
+          size: 0.45,
+          map: shared.glowTex,
+          color: 0x56c8e8,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      group.add(mistPoints);
+
+      const amb = new THREE.HemisphereLight(0x4c688a, 0x10141c, 0.92);
+      const overheadA = new THREE.PointLight(0x7be0ff, 55, 58, 1.3);
+      overheadA.position.set(0, -62.5, 4);
+      const overheadB = new THREE.PointLight(0x9a7aff, 42, 52, 1.4);
+      overheadB.position.set(-14, -64, -8);
+      const overheadC = new THREE.PointLight(0x52ffd8, 42, 52, 1.4);
+      overheadC.position.set(16, -64, -8);
+      group.add(amb, overheadA, overheadB, overheadC);
+
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_BunkerShell',
+        zone: 'bunker',
+        nameZh: '无窗密闭地堡、门外通道与 B11 夹层',
+        nameEn: 'Windowless Bunker, Exterior Airlock & B11 Mezzanine',
+        group,
+        focusPos: new THREE.Vector3(0, -70.5, 20),
+        focusTarget: new THREE.Vector3(0, -73.8, -18),
+        update(dt, elapsed) {
+          const arr = mistGeo.attributes.position.array;
+          for (let i = 0; i < mistCount; i++) {
+            arr[i * 3] += Math.sin(elapsed * 0.35 + i) * 0.004;
+          }
+          mistGeo.attributes.position.needsUpdate = true;
+        },
+      });
+    }
+
+    function createVaultPasscodeDoor(parent, shared) {
+      // Double-sided Circular Passcode Vault Door at Z = 31.15 separating exterior airlock (Z>31.5) & interior hall (Z<31)
+      const group = new THREE.Group();
+      group.name = 'Component_VaultPasscodeDoor';
+
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x26303d, metalness: 0.86, roughness: 0.32 });
+      const darkRimMat = new THREE.MeshStandardMaterial({ color: 0x131820, metalness: 0.85, roughness: 0.45 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd0a25a, metalness: 0.88, roughness: 0.25 });
+
+      // Heavy bulkhead ring frames on both exterior (+Z) & interior (-Z) sides
+      [30.7, 32.1].forEach((fz) => {
+        const frameRing = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.46, 12, 32), darkRimMat);
+        frameRing.position.set(0, -75.4, fz);
+        group.add(frameRing);
+      });
+
+      const doorDiscGroup = new THREE.Group();
+      doorDiscGroup.position.set(0, -75.4, 31.2);
+      group.add(doorDiscGroup);
+
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.25, 4.25, 0.9, 36), steelMat);
+      disc.rotation.x = Math.PI / 2;
+      doorDiscGroup.add(disc);
+
+      const faceTex = new THREE.MeshStandardMaterial({
+        map: shared.vaultDoorTex,
+        emissiveMap: shared.vaultDoorTex,
+        emissive: 0x3ec8ff,
+        emissiveIntensity: 0.45,
+        metalness: 0.75,
+        roughness: 0.3,
+      });
+      // Interior (-Z) face & Exterior (+Z) face
+      const faceInner = new THREE.Mesh(new THREE.CircleGeometry(4.05, 36), faceTex);
+      faceInner.rotation.y = Math.PI;
+      faceInner.position.z = -0.47;
+      const faceOuter = new THREE.Mesh(new THREE.CircleGeometry(4.05, 36), faceTex);
+      faceOuter.position.z = 0.47;
+      doorDiscGroup.add(faceInner, faceOuter);
+
+      // Rotating Spoke Wheels on both sides
+      const buildWheel = (zPos) => {
+        const wg = new THREE.Group();
+        wg.position.z = zPos;
+        wg.add(new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.09, 10, 24), brassMat));
+        for (let s = 0; s < 6; s++) {
+          const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.2, 8), steelMat);
+          spoke.rotation.z = (s / 6) * Math.PI;
+          wg.add(spoke);
+        }
+        return wg;
+      };
+      const wheelInner = buildWheel(-0.58);
+      const wheelOuter = buildWheel(0.58);
+      doorDiscGroup.add(wheelInner, wheelOuter);
+
+      // 8 Hydraulic Bolts
+      const bolts = [];
+      for (let b = 0; b < 8; b++) {
+        const a = (b / 8) * Math.PI * 2;
+        const bolt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 1.1, 10),
+          new THREE.MeshStandardMaterial({ color: 0x8ea2b8, metalness: 0.9, roughness: 0.22 })
+        );
+        bolt.rotation.z = a - Math.PI / 2;
+        bolt.position.set(Math.cos(a) * 4.15, Math.sin(a) * 4.15, 0);
+        doorDiscGroup.add(bolt);
+        bolts.push({ mesh: bolt, angle: a });
+      }
+
+      // Exterior Passcode Keypad Terminal (Z = 33.4, facing +Z toward arriving hero)
+      const extPad = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.38, 0.5), darkRimMat);
+      extPad.position.set(4.9, -79.31, 33.4);
+      const extScreenMat = new THREE.MeshStandardMaterial({ color: 0x102832, emissive: 0xffb347, emissiveIntensity: 1.25 });
+      const extScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), extScreenMat);
+      extScreen.position.set(4.9, -78.8, 33.66);
+      group.add(extPad, extScreen);
+
+      const doorLightOut = new THREE.PointLight(0xffb454, 20, 16, 1.4);
+      doorLightOut.position.set(0, -74.5, 35.0);
+      const doorLightIn = new THREE.PointLight(0x52e0ff, 16, 16, 1.4);
+      doorLightIn.position.set(0, -74.5, 28.0);
+      group.add(doorLightOut, doorLightIn);
+
+      let isOpen = false;
+      let openProgress = 0;
+
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_VaultPasscodeDoor',
+        zone: 'bunker',
+        nameZh: '双面厚重圆形密码大门',
+        nameEn: 'Double-Sided Circular Vault Door',
+        group,
+        focusPos: new THREE.Vector3(0, -76.5, 44.0),
+        focusTarget: new THREE.Vector3(0, -75.4, 31.2),
+        isOpen: () => isOpen,
+        isPassable: () => openProgress > 0.65,
+        toggleDoor() {
+          isOpen = !isOpen;
+          extScreenMat.emissive.setHex(isOpen ? 0x45ff9e : 0xffb347);
+          return isOpen;
+        },
+        update(dt) {
+          const target = isOpen ? 1 : 0;
+          openProgress = THREE.MathUtils.lerp(openProgress, target, Math.min(1, dt * 2.5));
+          wheelInner.rotation.z = openProgress * Math.PI * 2.5;
+          wheelOuter.rotation.z = -openProgress * Math.PI * 2.5;
+          const boltPull = Math.min(openProgress * 2.5, 1) * 0.65;
+          bolts.forEach((b) => {
+            const r = 4.15 - boltPull;
+            b.mesh.position.x = Math.cos(b.angle) * r;
+            b.mesh.position.y = Math.sin(b.angle) * r;
+          });
+          const slide = Math.max(0, (openProgress - 0.16) / 0.84);
+          doorDiscGroup.position.x = slide * 8.6;
+          doorDiscGroup.position.z = 31.2 + slide * 0.65;
+        },
+      });
+    }
+
+    function createBunkerExpressElevator(parent) {
+      const group = new THREE.Group();
+      group.name = 'Component_BunkerExpressElevator';
+      group.position.set(17.5, 0, 26.5);
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a3442, metalness: 0.85, roughness: 0.35 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x56687e, metalness: 0.9, roughness: 0.22 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x8aeaff, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.2 });
+
+      [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 35, 0.28), railMat);
+        post.position.set(px, -62.5, pz);
+        group.add(post);
+      });
+      for (let y = -79; y <= -47; y += 3.2) {
+        const ring = new THREE.Mesh(
+          new THREE.BoxGeometry(4.4, 0.14, 4.4),
+          new THREE.MeshStandardMaterial({ color: 0x1c2530, emissive: y > -60 ? 0x26c6ff : 0x1c688a, emissiveIntensity: y > -60 ? 0.65 : 0.35 })
+        );
+        ring.position.set(0, y, 0);
+        group.add(ring);
+      }
+      [-80, -70.5].forEach((fy, idx) => {
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 0.55, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0x10202e, emissive: idx === 0 ? 0x45e8ff : 0xffb854, emissiveIntensity: 0.9 })
+        );
+        sign.position.set(0, fy + 3.6, -2.2);
+        group.add(sign);
+      });
+
+      const cabin = new THREE.Group();
+      cabin.position.y = -80;
+      const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 3.8), frameMat);
+      cabFloor.position.y = 0.12;
+      const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 3.8), frameMat);
+      cabRoof.position.y = 3.25;
+      const cabGlassBack = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.9, 0.08), glassMat);
+      cabGlassBack.position.set(0, 1.7, 1.8);
+      const cabGlassL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 3.5), glassMat);
+      cabGlassL.position.set(-1.8, 1.7, 0);
+      const cabGlassR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 3.5), glassMat);
+      cabGlassR.position.set(1.8, 1.7, 0);
+      const cabStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 0.1, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x70f2ff, emissiveIntensity: 1.5 })
+      );
+      cabStrip.position.y = 3.1;
+      const cabLight = new THREE.PointLight(0x70f0ff, 18, 14, 1.4);
+      cabLight.position.set(0, 2.4, 0);
+      cabin.add(cabFloor, cabRoof, cabGlassBack, cabGlassL, cabGlassR, cabStrip, cabLight);
+      group.add(cabin);
+
+      let targetFloor = 'B12';
+      let currentY = -80;
+      let prevY = -80;
+
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_BunkerExpressElevator',
+        zone: 'bunker',
+        nameZh: '双层地下直梯 (B11 ↔ B12)',
+        nameEn: '2-Floor Express Elevator (B11 ↔ B12)',
+        group,
+        focusPos: new THREE.Vector3(11.5, -73.5, 14.5),
+        focusTarget: new THREE.Vector3(17.5, -74.5, 26.5),
+        toggleFloor() {
+          targetFloor = targetFloor === 'B12' ? 'B11' : 'B12';
+          return targetFloor;
+        },
+        getFloor: () => targetFloor,
+        getCabinWorldY: () => currentY,
+        getCabinDeltaY: () => currentY - prevY,
+        update(dt) {
+          prevY = currentY;
+          const destY = targetFloor === 'B11' ? -70.5 : -80;
+          currentY = THREE.MathUtils.lerp(currentY, destY, Math.min(1, dt * 2.8));
+          cabin.position.y = currentY;
+        },
+      });
+    }
+
+    function createSurveillanceDesks(parent, shared) {
+      const group = new THREE.Group();
+      group.name = 'Component_SurveillanceDesks';
+
+      const deskMat = new THREE.MeshStandardMaterial({ color: 0x1c232d, metalness: 0.72, roughness: 0.38 });
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x10151c, metalness: 0.8, roughness: 0.45 });
+      const glowStripMat = new THREE.MeshBasicMaterial({ color: 0x3edcff });
+
+      const rowXPositions = [-22.5, -17.5, -12.5, -7.5];
+      const monitorsPerRow = 13;
+      const deskLen = 28.0;
+
+      for (const rx of rowXPositions) {
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.12, deskLen), deskMat);
+        top.position.set(rx, -78.95, -2.0);
+        const modesty = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, deskLen), legMat);
+        modesty.position.set(rx - 0.55, -79.45, -2.0);
+        const neonEdge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, deskLen), glowStripMat);
+        neonEdge.position.set(rx + 0.74, -78.95, -2.0);
+        group.add(top, modesty, neonEdge);
+      }
+
+      const total = rowXPositions.length * monitorsPerRow;
+      const bezels = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.92, 1.55), new THREE.MeshStandardMaterial({ color: 0x0e131a, metalness: 0.85, roughness: 0.3 }), total);
+      const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.42, 0.8), new THREE.MeshStandardMaterial({ map: shared.monitorAtlasTex, emissiveMap: shared.monitorAtlasTex, emissive: 0xffffff, emissiveIntensity: 1.05, roughness: 0.2 }), total);
+      const keyboards = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.04, 0.75), new THREE.MeshStandardMaterial({ color: 0x203244, emissive: 0x39b8ff, emissiveIntensity: 0.45 }), total);
+      const chairs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.42, 0.95, 10), new THREE.MeshStandardMaterial({ color: 0x181f28, roughness: 0.65 }), total);
+
+      const dummy = new THREE.Object3D();
+      let idx = 0;
+      for (const rx of rowXPositions) {
+        for (let m = 0; m < monitorsPerRow; m++) {
+          const mz = -14.6 + m * 2.1;
+          dummy.position.set(rx - 0.25, -78.32, mz); dummy.rotation.set(0, 0, 0.14); dummy.updateMatrix(); bezels.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(rx - 0.19, -78.32, mz); dummy.rotation.set(0, Math.PI / 2, 0); dummy.updateMatrix(); screens.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(rx + 0.35, -78.87, mz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); keyboards.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(rx + 1.15, -79.48, mz); dummy.rotation.set(0, (idx % 3 - 1) * 0.25, 0); dummy.updateMatrix(); chairs.setMatrixAt(idx, dummy.matrix);
+          idx++;
+        }
+      }
+      group.add(bezels, screens, keyboards, chairs);
+
+      const deskLight = new THREE.PointLight(0x4de6ff, 18, 26, 1.5);
+      deskLight.position.set(-15, -75.5, -2);
+      group.add(deskLight);
+
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_SurveillanceDesks',
+        zone: 'bunker',
+        nameZh: '左侧 4 排长桌与 52 台监控屏幕',
+        nameEn: 'Left 4 Rows of Surveillance Desks & 52 Monitors',
+        group,
+        focusPos: new THREE.Vector3(-4.0, -74.5, 13.0),
+        focusTarget: new THREE.Vector3(-15.5, -78.2, -3.0),
+        update() {},
+      });
+    }
+
+    function createGlassBioCylinders(parent, shared) {
+      const group = new THREE.Group();
+      group.name = 'Component_GlassBioCylinders';
+
+      const collarMat = new THREE.MeshStandardMaterial({ color: 0x242e3b, metalness: 0.88, roughness: 0.28 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xa6f2ff, transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0.15, depthWrite: false });
+      const colsX = [12.0, 21.5];
+      const rowsZ = [-22, -16, -10, -4, 2, 8, 14];
+      const coreColors = [0x39f0ff, 0x45ffbe, 0x7b8cff, 0x4ae8ff];
+      const helices = [];
+
+      let cIdx = 0;
+      for (const cx of colsX) {
+        for (const cz of rowsZ) {
+          const colGroup = new THREE.Group();
+          colGroup.position.set(cx, -80, cz);
+          const botCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 1.3, 20), collarMat);
+          botCollar.position.y = 0.65;
+          const topCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.75, 1.3, 20), collarMat);
+          topCollar.position.y = 19.35;
+          const midRing = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.09, 8, 24), collarMat);
+          midRing.rotation.x = Math.PI / 2;
+          midRing.position.y = 10.0;
+          colGroup.add(botCollar, topCollar, midRing);
+
+          const hueHex = coreColors[cIdx % coreColors.length];
+          const liquidCore = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.62, 0.62, 17.6, 16),
+            new THREE.MeshStandardMaterial({ color: hueHex, emissive: hueHex, emissiveIntensity: 1.15, transparent: true, opacity: 0.42, roughness: 0.2 })
+          );
+          liquidCore.position.y = 10.0;
+          colGroup.add(liquidCore);
+
+          const helixPts = [];
+          for (let p = 0; p <= 24; p++) {
+            const py = 2.0 + (p / 24) * 16.0;
+            const ang = p * 0.65;
+            helixPts.push(new THREE.Vector3(Math.cos(ang) * 0.85, py, Math.sin(ang) * 0.85));
+          }
+          const helixMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPts), 28, 0.07, 6, false),
+            new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.85 })
+          );
+          colGroup.add(helixMesh);
+          helices.push({ mesh: helixMesh, speed: (cIdx % 2 === 0 ? 1 : -1) * (0.45 + (cIdx % 3) * 0.15) });
+
+          const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 18.2, 24, 1, true), glassMat);
+          glassCyl.position.y = 10.0;
+          colGroup.add(glassCyl);
+          group.add(colGroup);
+          cIdx++;
+        }
+      }
+
+      const bubbleCount = 196;
+      const bPos = new Float32Array(bubbleCount * 3);
+      for (let i = 0; i < bubbleCount; i++) {
+        const colIdx = i % 14;
+        const cx = colsX[Math.floor(colIdx / 7)];
+        const cz = rowsZ[colIdx % 7];
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 0.9;
+        bPos[i * 3] = cx + Math.cos(a) * r;
+        bPos[i * 3 + 1] = -78.5 + Math.random() * 17.5;
+        bPos[i * 3 + 2] = cz + Math.sin(a) * r;
+      }
+      const bGeo = new THREE.BufferGeometry();
+      bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+      const bubbles = new THREE.Points(
+        bGeo,
+        new THREE.PointsMaterial({ size: 0.22, map: shared.glowTex, color: 0xb6ffff, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      group.add(bubbles);
+
+      const bioLight1 = new THREE.PointLight(0x44f2ff, 26, 30, 1.4);
+      bioLight1.position.set(16.5, -70, -14);
+      const bioLight2 = new THREE.PointLight(0x56ffc6, 26, 30, 1.4);
+      bioLight2.position.set(16.5, -70, 6);
+      group.add(bioLight1, bioLight2);
+
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_GlassBioCylinders',
+        zone: 'bunker',
+        nameZh: '右侧 14 根顶天立地玻璃柱状容器',
+        nameEn: 'Right 14 Floor-to-Ceiling Glass Containers',
+        group,
+        focusPos: new THREE.Vector3(3.5, -72.0, 15.0),
+        focusTarget: new THREE.Vector3(16.5, -70.0, -5.0),
+        update(dt) {
+          helices.forEach((h) => { h.mesh.rotation.y += dt * h.speed; });
+          const arr = bGeo.attributes.position.array;
+          for (let i = 0; i < bubbleCount; i++) {
+            arr[i * 3 + 1] += dt * (1.2 + (i % 5) * 0.25);
+            if (arr[i * 3 + 1] > -61.5) arr[i * 3 + 1] = -78.5;
+          }
+          bGeo.attributes.position.needsUpdate = true;
+        },
+      });
+    }
+
+    function createGiantVirtualScreen(parent, shared) {
+      const group = new THREE.Group();
+      group.name = 'Component_GiantVirtualScreen';
+
+      const bezelMat = new THREE.MeshStandardMaterial({ color: 0x161c26, metalness: 0.85, roughness: 0.3 });
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(40.5, 16.5, 0.9), bezelMat);
+      frame.position.set(0, -69.5, -31.5);
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(38.6, 14.8),
+        new THREE.MeshStandardMaterial({ map: shared.virtualWorldTex, emissiveMap: shared.virtualWorldTex, emissive: 0xffffff, emissiveIntensity: 1.25, roughness: 0.15 })
+      );
+      screen.position.set(0, -69.5, -30.98);
+      group.add(frame, screen);
+
+      const bounceLight = new THREE.PointLight(0xff66d8, 42, 48, 1.3);
+      bounceLight.position.set(0, -71, -24);
+      const bounceLight2 = new THREE.PointLight(0x4be8ff, 34, 44, 1.3);
+      bounceLight2.position.set(-8, -73, -24);
+      group.add(bounceLight, bounceLight2);
+
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_GiantVirtualScreen',
+        zone: 'bunker',
+        nameZh: '正前方超大娱乐虚拟世界屏幕',
+        nameEn: 'Front Mega Virtual Pleasure World Screen',
+        group,
+        focusPos: new THREE.Vector3(0, -72.0, -4.0),
+        focusTarget: new THREE.Vector3(0, -69.5, -31.0),
+        update(dt, elapsed) {
+          bounceLight.color.setHSL((elapsed * 0.08) % 1, 0.85, 0.62);
+        },
+      });
+    }
+
+    // =========================================================================
+    // 6. 三大 AI 巨头角色构建
+    // =========================================================================
+    function createOligarchDarryAurt(parent, shared) {
+      const group = new THREE.Group();
+      group.name = 'Component_Oligarch_DarryAurt';
+      const actor = new THREE.Group();
+      group.add(actor);
+
+      const robeMat = new THREE.MeshStandardMaterial({ color: 0xdce4ee, metalness: 0.42, roughness: 0.38 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x80f2ff, emissive: 0x3ad8ff, emissiveIntensity: 1.2 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd6, roughness: 0.55 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0xc2cbd6, metalness: 0.3, roughness: 0.45 });
+      const cyberMat = new THREE.MeshStandardMaterial({ color: 0x9aa8b8, metalness: 0.9, roughness: 0.22 });
+
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.72, 1.35, 16), robeMat); skirt.position.y = 0.68;
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 0.78, 14), robeMat); chest.position.y = 1.62;
+      const pauldrons = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.18, 0.58), robeMat); pauldrons.position.y = 1.98;
+      const highCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.36, 14, 1, true), robeMat); highCollar.position.y = 2.15;
+      const circuitV = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.02, 6, 16, Math.PI), trimMat);
+      circuitV.rotation.z = Math.PI; circuitV.position.set(0, 1.85, 0.34);
+      actor.add(skirt, chest, pauldrons, highCollar, circuitV);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), skinMat); head.scale.set(0.9, 1.1, 0.96); head.position.y = 2.3;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hair.position.set(0, 2.34, -0.02); hair.rotation.x = -0.3;
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x7ef5ff });
+      [-0.075, 0.075].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
+        eye.position.set(ex, 2.32, 0.195);
+        actor.add(eye);
+      });
+      actor.add(head, hair);
+
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.78, 10), robeMat); armR.position.set(-0.58, 1.55, 0); armR.rotation.z = 0.18;
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.65, 10), robeMat); armL.position.set(0.58, 1.68, 0.2); armL.rotation.x = -0.75;
+      const mechHand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), cyberMat); mechHand.position.set(0.58, 1.92, 0.56);
+      actor.add(armR, armL, mechHand);
+
+      const haloGroup = new THREE.Group(); haloGroup.position.set(0, 2.3, -0.25);
+      const hRing1 = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.84, 32), new THREE.MeshBasicMaterial({ color: 0x8af6ff, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+      const hRing2 = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.12, 6), new THREE.MeshBasicMaterial({ color: 0xdffbff, side: THREE.DoubleSide, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending }));
+      const codeBand = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.35, 24, 1, true), new THREE.MeshBasicMaterial({ map: shared.holoCodeTex, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      haloGroup.add(hRing1, hRing2, codeBand);
+      actor.add(haloGroup);
+
+      const darryLight = new THREE.PointLight(0x70f0ff, 12, 10, 1.5);
+      darryLight.position.set(0, 2.3, 0.4);
+      actor.add(darryLight);
+
+      const patrolPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -80, -18),
+        new THREE.Vector3(3.2, -80, -6),
+        new THREE.Vector3(0, -80, 12),
+        new THREE.Vector3(-3.2, -80, -4),
+      ], true);
+
+      let tPos = 0.0;
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_Oligarch_DarryAurt',
+        zone: 'bunker',
+        key: 'darry',
+        actor,
+        nameZh: '算力先知 · Darry Aurt',
+        nameEn: 'Compute Prophet · Darry Aurt',
+        group,
+        focusPos: new THREE.Vector3(4.2, -77.2, -11.5),
+        focusTarget: new THREE.Vector3(0, -77.8, -18),
+        update(dt, elapsed) {
+          if (!APP_STATE.oligarchsPaused) tPos = (tPos + dt * 0.045) % 1;
+          const pos = patrolPath.getPointAt(tPos);
+          const next = patrolPath.getPointAt((tPos + 0.01) % 1);
+          actor.position.copy(pos);
+          actor.position.y += Math.sin(elapsed * 2.2) * 0.08;
+          actor.lookAt(next.x, actor.position.y, next.z);
+          hRing1.rotation.z = elapsed * 0.8;
+          hRing2.rotation.z = -elapsed * 1.1;
+          codeBand.rotation.y = elapsed * 0.9;
+        },
+      });
+    }
+
+    function createOligarchMorpheusJin(parent) {
+      const group = new THREE.Group();
+      group.name = 'Component_Oligarch_MorpheusJin';
+      const actor = new THREE.Group();
+      group.add(actor);
+
+      const coatMat = new THREE.MeshStandardMaterial({ color: 0x221436, roughness: 0.65, metalness: 0.25 });
+      const furMat = new THREE.MeshStandardMaterial({ color: 0x6c2bb8, emissive: 0x45128a, emissiveIntensity: 0.75, roughness: 0.9 });
+      const goldTrim = new THREE.MeshStandardMaterial({ color: 0xf0be59, metalness: 0.85, roughness: 0.28 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xd0b0c2, roughness: 0.5 });
+      const visorMat = new THREE.MeshBasicMaterial({ color: 0xd45cff, transparent: true, opacity: 0.8 });
+
+      const coatLower = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.64, 1.25, 14), coatMat); coatLower.position.y = 0.65;
+      const coatChest = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.36, 0.78, 14), coatMat); coatChest.position.y = 1.58;
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.44), goldTrim); lapel.position.set(0, 1.58, 0.05);
+      const furCollar = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.16, 10, 18), furMat); furCollar.rotation.x = Math.PI / 2.3; furCollar.position.y = 1.98;
+      actor.add(coatLower, coatChest, lapel, furCollar);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), skinMat); head.scale.set(0.92, 1.08, 0.96); head.position.y = 2.25;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: 0x201532, emissive: 0x6f2be0, emissiveIntensity: 0.4 }));
+      hair.position.set(0, 2.3, -0.02);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.18), visorMat); visor.position.set(0, 2.27, 0.16);
+      actor.add(head, hair, visor);
+
+      [-1, 1].forEach((side) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.72, 10), coatMat);
+        arm.position.set(side * 0.56, 1.66, 0.25); arm.rotation.z = side * 0.65; arm.rotation.x = -0.65;
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.12, 10), goldTrim);
+        cuff.position.set(side * 0.78, 1.58, 0.45);
+        actor.add(arm, cuff);
+      });
+
+      const ribbonA = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.032, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff5ce6, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+      ribbonA.position.set(0, 1.65, 0.45); ribbonA.rotation.x = 0.8;
+      const ribbonB = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.028, 8, 36), new THREE.MeshBasicMaterial({ color: 0x4ef5ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+      ribbonB.position.set(0, 1.72, 0.45); ribbonB.rotation.x = -0.7;
+      actor.add(ribbonA, ribbonB);
+
+      const morpheusLight = new THREE.PointLight(0xd95aff, 12, 10, 1.5);
+      morpheusLight.position.set(0, 2.0, 0.5);
+      actor.add(morpheusLight);
+
+      const patrolPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-4.8, -80, 14),
+        new THREE.Vector3(-4.8, -80, -14),
+        new THREE.Vector3(-25.2, -80, -18),
+        new THREE.Vector3(-25.2, -80, 14),
+      ], true);
+
+      let tPos = 0.25;
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_Oligarch_MorpheusJin',
+        zone: 'bunker',
+        key: 'morpheus',
+        actor,
+        nameZh: '幻乐造梦主 · Morpheus Jin',
+        nameEn: 'Dream-Weaver · Morpheus Jin',
+        group,
+        focusPos: new THREE.Vector3(-1.5, -77.2, 12.0),
+        focusTarget: new THREE.Vector3(-5.0, -78.0, 4.0),
+        update(dt, elapsed) {
+          if (!APP_STATE.oligarchsPaused) tPos = (tPos + dt * 0.05) % 1;
+          const pos = patrolPath.getPointAt(tPos);
+          const next = patrolPath.getPointAt((tPos + 0.01) % 1);
+          actor.position.copy(pos);
+          actor.lookAt(next.x, actor.position.y, next.z);
+          ribbonA.rotation.y = elapsed * 1.4;
+          ribbonB.rotation.y = -elapsed * 1.2;
+        },
+      });
+    }
+
+    function createOligarchVictorKrall(parent) {
+      const group = new THREE.Group();
+      group.name = 'Component_Oligarch_VictorKrall';
+      const actor = new THREE.Group();
+      group.add(actor);
+
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x353b42, metalness: 0.84, roughness: 0.42 });
+      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xc28a45, metalness: 0.88, roughness: 0.32 });
+      const emberMat = new THREE.MeshStandardMaterial({ color: 0xff8a30, emissive: 0xff6218, emissiveIntensity: 1.5 });
+      const domeMat = new THREE.MeshStandardMaterial({ color: 0xb6e8ff, transparent: true, opacity: 0.34, roughness: 0.08, metalness: 0.2 });
+
+      [-0.26, 0.26].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.05, 10), armorMat);
+        leg.position.set(lx, 0.52, 0);
+        actor.add(leg);
+      });
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.08, 0.86), armorMat); chest.position.y = 1.55;
+      const chestTrim = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.9), bronzeMat); chestTrim.position.y = 1.88;
+      [-0.78, 0.78].forEach((px) => {
+        const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), armorMat);
+        pauldron.scale.set(1, 0.95, 1.15); pauldron.position.set(px, 2.02, 0);
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), emberMat);
+        vent.position.set(px, 1.98, 0.36);
+        actor.add(pauldron, vent);
+      });
+      actor.add(chest, chestTrim);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), new THREE.MeshStandardMaterial({ color: 0x9c8e88, roughness: 0.7 }));
+      head.position.y = 2.32;
+      const redEye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), emberMat); redEye.position.set(0.07, 2.34, 0.19);
+      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.18), armorMat); mask.position.set(0, 2.22, 0.18);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), domeMat); dome.position.y = 2.33;
+      const domeCollar = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.07, 8, 20), bronzeMat); domeCollar.rotation.x = Math.PI / 2; domeCollar.position.y = 2.06;
+      actor.add(head, redEye, mask, dome, domeCollar);
+
+      [-1, 1].forEach((side) => {
+        const tubeCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.09, 2.2, 0.26),
+          new THREE.Vector3(side * 0.28, 1.95, 0.42),
+          new THREE.Vector3(side * 0.34, 1.68, 0.38),
+        ]);
+        actor.add(new THREE.Mesh(new THREE.TubeGeometry(tubeCurve, 12, 0.045, 8, false), armorMat));
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.85, 10), armorMat);
+        arm.position.set(side * 0.78, 1.48, 0.1);
+        actor.add(arm);
+      });
+
+      const krallLight = new THREE.PointLight(0xff7728, 10, 9, 1.6);
+      krallLight.position.set(0, 2.1, 0.5);
+      actor.add(krallLight);
+
+      const patrolPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(6.8, -80, 20),
+        new THREE.Vector3(6.8, -80, -24),
+        new THREE.Vector3(16.8, -80, -25),
+        new THREE.Vector3(16.8, -80, 18),
+      ], true);
+
+      let tPos = 0.5;
+      parent.add(group);
+      return registerComponent({
+        id: 'Component_Oligarch_VictorKrall',
+        zone: 'bunker',
+        key: 'victor',
+        actor,
+        nameZh: '铁壳永生者 · Victor Krall',
+        nameEn: 'Iron-Shell Immortal · Victor Krall',
+        group,
+        focusPos: new THREE.Vector3(3.5, -77.2, 6.0),
+        focusTarget: new THREE.Vector3(7.0, -78.0, -2.0),
+        update(dt, elapsed) {
+          if (!APP_STATE.oligarchsPaused) tPos = (tPos + dt * 0.036) % 1;
+          const pos = patrolPath.getPointAt(tPos);
+          const next = patrolPath.getPointAt((tPos + 0.01) % 1);
+          actor.position.copy(pos);
+          actor.position.y += Math.abs(Math.sin(elapsed * 4.2)) * 0.045;
+          actor.lookAt(next.x, actor.position.y, next.z);
+        },
+      });
+    }
+
+    // =========================================================================
+    // 6. 渲染引擎与场景构建 (Renderer, Bloom, Procedural Textures & Builds)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const progressBar = document.getElementById('progress-bar');
+    const loaderStep = document.getElementById('loader-step');
+    const loaderPercent = document.getElementById('loader-percent');
+    const loadingScreen = document.getElementById('loading-screen');
+
+    async function setProgress(pct, stepKey) {
+      progressBar.style.width = `${pct}%`;
+      loaderPercent.textContent = `${pct}%`;
+      loaderStep.textContent = t(stepKey);
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20)));
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.15, 220);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x0c1420);
+    const envBox1 = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 6), new THREE.MeshBasicMaterial({ color: 0x39b8e6 }));
+    envBox1.position.set(0, 8, 0);
+    const envBox2 = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 4), new THREE.MeshBasicMaterial({ color: 0xff9a44 }));
+    envBox2.position.set(6, -6, 4);
+    envScene.add(envBox1, envBox2);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    pmrem.dispose();
+
+    let composer = null;
+    let bloomPass = null;
+    try {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.34, 0.55, 0.72);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    } catch (_) {
+      composer = null;
+    }
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.maxDistance = 44;
+    controls.minDistance = 0.85;
+    controls.maxPolarAngle = Math.PI * 0.92;
+    controls.minPolarAngle = 0.08;
+
+
+    const bunkerGroup = new THREE.Group();
+    scene.add(bunkerGroup);
+    scene.background = new THREE.Color(0x060a13);
+    scene.fog = new THREE.FogExp2(0x060a13, 0.0155);
+    renderer.toneMappingExposure = 1.12;
+
+    await setProgress(10, 'stepInit');
+    const monitorAtlas = ProceduralTextures.createDynamicMonitorAtlas();
+    const virtualWorld = ProceduralTextures.createDynamicVirtualWorldScreen();
+    const sharedTex = {
+      concreteTex: ProceduralTextures.createConcreteBunkerTexture(),
+      bunkerFloorTex: ProceduralTextures.createBunkerFloorTexture(),
+      vaultDoorTex: ProceduralTextures.createVaultDoorTexture(),
+      holoCodeTex: ProceduralTextures.createHoloCodeTexture(),
+      glowTex: ProceduralTextures.createSoftGlowTexture(),
+      monitorAtlasTex: monitorAtlas.texture,
+      virtualWorldTex: virtualWorld.texture,
+    };
+    await setProgress(30, 'stepTextures');
+
+    createBunkerShell(bunkerGroup, sharedTex);
+    const bunkerElevator = createBunkerExpressElevator(bunkerGroup);
+    await setProgress(52, 'stepBunkerShell');
+    const bunkerVaultDoor = createVaultPasscodeDoor(bunkerGroup, sharedTex);
+    await setProgress(68, 'stepBunkerVault');
+    createSurveillanceDesks(bunkerGroup, sharedTex);
+    createGlassBioCylinders(bunkerGroup, sharedTex);
+    createGiantVirtualScreen(bunkerGroup, sharedTex);
+    await setProgress(86, 'stepBunkerSystems');
+    const oligarchDarry = createOligarchDarryAurt(bunkerGroup, sharedTex);
+    const oligarchMorpheus = createOligarchMorpheusJin(bunkerGroup);
+    const oligarchVictor = createOligarchVictorKrall(bunkerGroup);
+    const bunkerOligarchs = [oligarchDarry, oligarchMorpheus, oligarchVictor];
+    await setProgress(100, 'stepDone');
+
+    // Attach status badges above each oligarch + Maternal AI Aurora sanctuary hologram
+    const createBadgeSprite = (text, borderHex) => {
+      const c = document.createElement('canvas');
+      c.width = 440; c.height = 64;
+      const cx = c.getContext('2d');
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const draw = (txt, bCol) => {
+        cx.clearRect(0, 0, 440, 64);
+        cx.fillStyle = 'rgba(8, 15, 30, 0.9)';
+        cx.beginPath(); cx.roundRect(6, 6, 428, 52, 20); cx.fill();
+        cx.strokeStyle = bCol || '#ffd86b'; cx.lineWidth = 3; cx.stroke();
+        cx.fillStyle = '#f8fafc';
+        cx.font = 'bold 20px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+        cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.fillText(txt, 220, 33);
+        tex.needsUpdate = true;
+      };
+      draw(text, borderHex);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sp.scale.set(4.1, 0.62, 1);
+      return { sprite: sp, draw };
+    };
+
+    bunkerOligarchs.forEach((ol) => {
+      const badge = createBadgeSprite('', '#ffd86b');
+      badge.sprite.position.set(0, 3.35, 0);
+      ol.actor.add(badge.sprite);
+      ol.badge = badge;
+    });
+
+    // Translucent Maternal AI Aurora Core in bunker hall (awakens when all 3 oligarchs are defeated)
+    const auroraBeacon = new THREE.Group();
+    auroraBeacon.position.set(0, -78.2, -16);
+    const auroraOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.95, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffe485, transparent: true, opacity: 0.92 })
+    );
+    const auroraRing1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.06, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0x64f2ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    const auroraRing2 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.25, 0.05, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0xff7aa8, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    const auroraPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.1, 16, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffe896, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    auroraPillar.position.y = 6.5;
+    const auroraBadge = createBadgeSprite('🌌 中央 AI · 曙光 Aurora（按 F 或点击对话）', '#fde047');
+    auroraBadge.sprite.position.set(0, 2.9, 0);
+    auroraBeacon.add(auroraOrb, auroraRing1, auroraRing2, auroraPillar, auroraBadge.sprite);
+    auroraBeacon.visible = false;
+    scene.add(auroraBeacon);
+
+    // =========================================================================
+    // 7. 地堡出生点、高度、密码门碰撞与第三人称英雄系统
+    // =========================================================================
+    const BUNKER_SPAWN = { x: 0, y: -80.0, z: 41.2, yaw: Math.PI };
+    const activeAvatarBounds = { minX: -26.2, maxX: 26.2, minZ: -29.2, maxZ: 48.6, maxY: -61.5 };
+
+    function getBunkerGroundY(x, z, footY = -80) {
+      if (x >= 15.5 && x <= 19.5 && z >= 24.5 && z <= 28.5) {
+        return bunkerElevator.getCabinWorldY();
+      }
+      if (footY >= -72.5 && z >= 20.3 && z <= 30.8 && Math.abs(x) <= 27.0) {
+        return -70.5;
+      }
+      return -80.0;
+    }
+
+    function getBunkerCarrier(x, z, footY) {
+      if (x >= 15.5 && x <= 19.5 && z >= 24.5 && z <= 28.5 && Math.abs(footY - bunkerElevator.getCabinWorldY()) < 1.2) {
+        return { dx: 0, dy: bunkerElevator.getCabinDeltaY(), dz: 0, dYaw: 0 };
+      }
+      return null;
+    }
+
+    let lockNoticeTimer = 0;
+    function showLockedDoorHint() {
+      const now = Date.now();
+      if (now - lockNoticeTimer < 1600) return;
+      lockNoticeTimer = now;
+      const promptEl = document.getElementById('interact-prompt');
+      if (promptEl) {
+        promptEl.textContent = t('promptDoorLocked');
+        promptEl.classList.add('visible');
+      }
+    }
+
+    function resolveBunkerCollision(pos, prevPos) {
+      const wasOutside = prevPos.z >= 31.2;
+      if (wasOutside && pos.z > 32.3) {
+        pos.x = THREE.MathUtils.clamp(pos.x, -7.8, 7.8);
+        pos.z = THREE.MathUtils.clamp(pos.z, 32.3, 48.6);
+      } else {
+        const crossing = (prevPos.z >= 31.2 && pos.z < 32.35) || (prevPos.z < 31.2 && pos.z > 30.05);
+        if (crossing) {
+          const inDoorwayWidth = Math.abs(pos.x) <= 3.15;
+          if (!bunkerVaultDoor.isPassable() || !inDoorwayWidth) {
+            if (inDoorwayWidth && !bunkerVaultDoor.isPassable()) showLockedDoorHint();
+            pos.z = prevPos.z >= 31.2 ? 32.35 : 30.05;
+            if (prevPos.z >= 31.2) pos.x = THREE.MathUtils.clamp(pos.x, -7.8, 7.8);
+          } else {
+            pos.x = THREE.MathUtils.clamp(pos.x, -3.15, 3.15);
+          }
+        }
+        if (pos.z <= 30.05) {
+          pos.x = THREE.MathUtils.clamp(pos.x, -26.2, 26.2);
+          pos.z = THREE.MathUtils.clamp(pos.z, -29.2, 30.05);
+        } else if (pos.z > 32.35) {
+          pos.x = THREE.MathUtils.clamp(pos.x, -7.8, 7.8);
+          pos.z = THREE.MathUtils.clamp(pos.z, 32.35, 48.6);
+        }
+      }
+      return pos;
+    }
+
+    const Store = window.GHIBLI_RPG?.PlayerStore;
+    if (Store) {
+      const st = Store.getState();
+      if (!st.avatarId || st.avatarId === 'none') {
+        Store.setAvatar?.('casual-girl');
+      }
+    }
+
+    let spawnPosUse = [BUNKER_SPAWN.x, BUNKER_SPAWN.y, BUNKER_SPAWN.z];
+    let spawnYawUse = BUNKER_SPAWN.yaw;
+    const NAV = window.GHIBLI_RPG?.NAV;
+    const resumedPos = NAV?.consumeWorldPosition?.('oriental-cyberpunk-underground-bunker.html');
+    if (resumedPos && Number.isFinite(resumedPos.x) && Number.isFinite(resumedPos.z)) {
+      spawnPosUse = [resumedPos.x, Number.isFinite(resumedPos.y) ? resumedPos.y : -80.0, resumedPos.z];
+      if (resumedPos.z < 31.2 && !bunkerVaultDoor.isOpen()) {
+        bunkerVaultDoor.toggleDoor();
+      }
+    }
+
+    let flyAnim = null;
+    const worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+      THREE,
+      scene,
+      camera,
+      controls,
+      renderer,
+      getLang: () => APP_STATE.lang,
+      baseGroundY: (x, z, footY) => getBunkerGroundY(x, z, footY),
+      spawnPos: spawnPosUse,
+      spawnYaw: spawnYawUse,
+      bounds: activeAvatarBounds,
+      surfaceIndex: false,
+      resolveCollision: resolveBunkerCollision,
+      getCarrier: getBunkerCarrier,
+      onUserMove: () => { flyAnim = null; },
+      autoLoop: false,
+    });
+
+    const cyberCompanions = window.GHIBLI_RPG?.CyberStory?.createCompanionsController?.({
+      THREE,
+      scene,
+      getPlayerPos: () => (worldAvatar?.isActive() ? worldAvatar.getPosition() : camera.position),
+      getPlayerYaw: () => (worldAvatar?.isActive() ? worldAvatar.getYaw() : camera.rotation.y),
+      getGroundY: getBunkerGroundY,
+      getLang: () => APP_STATE.lang
+    });
+
+    if (worldAvatar) {
+      setTimeout(() => {
+        if (worldAvatar.isActive()) {
+          worldAvatar.controller.setPosition(spawnPosUse[0], spawnPosUse[1], spawnPosUse[2], spawnYawUse);
+        }
+      }, 450);
+    }
+
+    try {
+      window.GHIBLI_RPG?.BgmManager?.init?.({
+        track: 'oriental-cyberpunk',
+        getLang: () => APP_STATE.lang,
+      });
+      window.GHIBLI_RPG?.NAV?.mountFocusHeroButton?.({
+        getLang: () => APP_STATE.lang,
+        onFocus: () => {
+          flyAnim = null;
+          if (worldAvatar?.isActive()) {
+            worldAvatar.controller.syncCameraBehind(true);
+          } else {
+            applyCameraPreset(CAMERA_PRESETS[0]);
+          }
+        },
+      });
+    } catch (_) {}
+
+    // =========================================================================
+    // 8. 镜头预设与 UI 同步
+    // =========================================================================
+    const CAMERA_PRESETS = [
+      { id: 'bnk_outside',   pos: [0, -77.75, 45.6],  target: [0, -78.6, 35.5] },
+      { id: 'bnk_overview',  pos: [0, -70.0, 20.5],   target: [0, -73.8, -14.0] },
+      { id: 'bnk_elevator',  pos: [9.5, -72.0, 13.5], target: [17.5, -74.5, 26.5] },
+      { id: 'bnk_desks',     pos: [-3.5, -74.5, 11.0],target: [-15.5, -78.2, -4.0] },
+      { id: 'bnk_cylinders', pos: [3.2, -71.5, 14.0], target: [16.5, -70.5, -5.0] },
+      { id: 'bnk_screen',    pos: [0, -73.2, -1.0],   target: [0, -69.5, -31.0] },
+    ];
+
+    function flyCameraTo(posVec, targetVec, duration = 0.85) {
+      if (worldAvatar?.isActive()) worldAvatar.controller.setCameraDetached(true);
+      flyAnim = {
+        startPos: camera.position.clone(),
+        endPos: posVec.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: targetVec.clone(),
+        elapsed: 0,
+        duration,
+      };
+    }
+
+    function applyCameraPreset(preset, instant = false) {
+      APP_STATE.activePresetId = preset.id;
+      const p = new THREE.Vector3(...preset.pos);
+      const tgt = new THREE.Vector3(...preset.target);
+      if (instant) {
+        camera.position.copy(p);
+        controls.target.copy(tgt);
+        flyAnim = null;
+      } else {
+        flyCameraTo(p, tgt);
+      }
+      document.querySelectorAll('[data-cam]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.cam === preset.id);
+      });
+    }
+
+    function refreshStatsPill() {
+      const pill = document.getElementById('rpg-stats-pill');
+      if (!pill || !Store) return;
+      try {
+        const st = Store.getState();
+        const eq = window.GHIBLI_EQUIP?.computeStats?.(st);
+        const maxHp = (eq && eq.effectiveMaxHp) || st.maxHp || 100;
+        pill.textContent = `Lv.${st.level || 1} · ❤️ ${st.hp}/${maxHp} · 💰 ${st.gold || 0}`;
+      } catch (_) {}
+    }
+    refreshStatsPill();
+    Store?.subscribe?.(refreshStatsPill);
+
+    function getCurrentHeroPos() {
+      if (worldAvatar?.isActive()) return worldAvatar.getPosition();
+      return camera.position;
+    }
+
+    function getActiveDepthTag() {
+      const p = getCurrentHeroPos();
+      if (p.z > 31.2) return t('tagBunkerOutside');
+      return APP_STATE.bunkerFloor === 'B11' ? t('tagBunkerB11') : t('tagBunkerB12');
+    }
+
+    function updateHudText() {
+      document.title = t('docTitle');
+      document.documentElement.lang = APP_STATE.lang === 'en' ? 'en' : 'zh-CN';
+      document.getElementById('hud-main-title').textContent = t('hudBunkerTitle');
+      document.getElementById('hud-main-tag').textContent = getActiveDepthTag();
+      document.getElementById('hud-main-sub').textContent = t('hudSub');
+      document.getElementById('hud-hints').textContent = t('hintsHtml');
+
+      const badgeLine = document.getElementById('hud-badge-line');
+      if (badgeLine) {
+        badgeLine.innerHTML = `<strong>${t('badgePrefix')}</strong>${t('badgeSuffix')}`;
+      }
+
+      document.getElementById('btn-equip').textContent = t('equipBtn');
+      document.getElementById('btn-equip').href = `equipment.html?return=oriental-cyberpunk-underground-bunker.html${APP_STATE.lang === 'en' ? '&lang=en' : ''}`;
+      document.getElementById('btn-merchant').textContent = t('merchantBtn');
+      document.getElementById('btn-backpack').textContent = t('bagBtn');
+      document.getElementById('btn-map').textContent = t('mapBtn');
+      document.getElementById('btn-map').href = `index.html${APP_STATE.lang === 'en' ? '?lang=en' : ''}`;
+      document.getElementById('btn-story').textContent = t('storyBtn');
+      document.getElementById('btn-lang').textContent = t('langBtn');
+      document.getElementById('btn-hero-closeup').textContent = t('closeUpBtn');
+
+      document.getElementById('cam-bnk-outside').textContent = t('camBnkOutside');
+      document.getElementById('cam-bnk-overview').textContent = t('camBnkOverview');
+      document.getElementById('cam-bnk-elevator').textContent = t('camBnkElevator');
+      document.getElementById('cam-bnk-desks').textContent = t('camBnkDesks');
+      document.getElementById('cam-bnk-cylinders').textContent = t('camBnkCylinders');
+      document.getElementById('cam-bnk-screen').textContent = t('camBnkScreen');
+
+      document.getElementById('btn-act-vault').textContent = bunkerVaultDoor.isOpen() ? t('actVaultClose') : t('actVaultOpen');
+      document.getElementById('btn-act-elevator').textContent = t('actElevatorRide');
+      document.getElementById('btn-act-oligarchs').textContent = APP_STATE.oligarchsPaused ? t('actOligarchPlay') : t('actOligarchPause');
+      document.getElementById('btn-act-surface').textContent = t('actSurfaceBtn');
+      const auroraBtn = document.getElementById('btn-act-aurora');
+      if (auroraBtn) auroraBtn.textContent = t('actAuroraBtn');
+
+      const CSRef = window.GHIBLI_RPG?.CyberStory;
+      const bProg = CSRef?.syncBunkerProgressFromStore?.() || { darry: false, duo: false, allCleared: false };
+      const isEnLang = APP_STATE.lang === 'en';
+      if (auroraBtn) auroraBtn.style.display = bProg.allCleared ? '' : 'none';
+      if (typeof auroraBeacon !== 'undefined') auroraBeacon.visible = Boolean(bProg.allCleared);
+      if (typeof auroraBadge !== 'undefined') {
+        auroraBadge.draw(isEnLang ? '🌌 Central AI · Aurora (Press F or Click)' : '🌌 中央 AI · 曙光 Aurora（按 F 或点击对话）', '#fde047');
+      }
+      if (typeof bunkerOligarchs !== 'undefined') {
+        const badgeLabels = {
+          darry: bProg.darry
+            ? { txt: isEnLang ? '✅ Darry Aurt · Purified (Talk)' : '✅ 达里·奥尔特 · 已净化（仅对话）', col: '#6ee7b7' }
+            : { txt: isEnLang ? '⚔️ Darry Aurt · Lv.120 (Solo Boss)' : '⚔️ 达里·奥尔特 · Lv.120（单人决战）', col: '#70f0ff' },
+          morpheus: bProg.duo
+            ? { txt: isEnLang ? '✅ Morpheus Jin · Purified (Talk)' : '✅ 莫菲斯·金 · 已净化（仅对话）', col: '#6ee7b7' }
+            : { txt: isEnLang ? '⚔️ Morpheus Jin · Lv.110 (Duo Boss)' : '⚔️ 莫菲斯·金 · Lv.110（双巨头战）', col: '#e879f9' },
+          victor: bProg.duo
+            ? { txt: isEnLang ? '✅ Victor Krall · Purified (Talk)' : '✅ 维克多·克劳 · 已净化（仅对话）', col: '#6ee7b7' }
+            : { txt: isEnLang ? '⚔️ Victor Krall · Lv.110 (Duo Boss)' : '⚔️ 维克多·克劳 · Lv.110（双巨头战）', col: '#fb923c' }
+        };
+        bunkerOligarchs.forEach((ol) => {
+          const info = badgeLabels[ol.key];
+          if (info && ol.badge) ol.badge.draw(info.txt, info.col);
+        });
+      }
+
+      document.getElementById('btn-quality').textContent = APP_STATE.highQuality ? t('qualityHigh') : t('qualitySmooth');
+      document.getElementById('btn-components').textContent = t('componentsBtn');
+      document.getElementById('drawer-title').textContent = t('drawerTitle');
+      document.getElementById('drawer-sub').textContent = t('drawerSub');
+      document.getElementById('lore-badge').textContent = t('loreBadge');
+      document.getElementById('lore-title').textContent = t('loreTitle');
+      document.getElementById('lore-body').textContent = t('loreBody');
+      document.getElementById('btn-close-lore').textContent = t('closeBtn');
+
+      window.GHIBLI_RPG?.WorldHudLayout?.refreshLabels?.();
+      renderComponentDrawer();
+    }
+
+    function renderComponentDrawer() {
+      const list = document.getElementById('component-list');
+      list.innerHTML = '';
+      Object.values(SCENE_COMPONENTS).forEach((comp) => {
+        const row = document.createElement('div');
+        row.className = 'comp-item';
+        const info = document.createElement('div');
+        info.className = 'comp-info';
+        const name = document.createElement('div');
+        name.className = 'comp-name';
+        name.textContent = APP_STATE.lang === 'zh' ? comp.nameZh : comp.nameEn;
+        const cid = document.createElement('div');
+        cid.className = 'comp-id';
+        cid.textContent = comp.id;
+        info.append(name, cid);
+
+        const acts = document.createElement('div');
+        acts.className = 'comp-actions';
+        const eyeBtn = document.createElement('button');
+        eyeBtn.className = 'icon-mini' + (comp.group.visible ? '' : ' off');
+        eyeBtn.textContent = comp.group.visible ? '👁' : '🚫';
+        eyeBtn.addEventListener('click', () => {
+          comp.group.visible = !comp.group.visible;
+          renderComponentDrawer();
+        });
+        const focusBtn = document.createElement('button');
+        focusBtn.className = 'icon-mini';
+        focusBtn.textContent = t('focusBtn');
+        focusBtn.addEventListener('click', () => flyCameraTo(comp.focusPos, comp.focusTarget));
+        acts.append(eyeBtn, focusBtn);
+        row.append(info, acts);
+        list.appendChild(row);
+      });
+    }
+
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      APP_STATE.lang = APP_STATE.lang === 'zh' ? 'en' : 'zh';
+      window.GHIBLI_RPG?.I18N?.setLang?.(APP_STATE.lang);
+      updateHudText();
+    });
+    document.getElementById('btn-merchant').addEventListener('click', () => {
+      window.GHIBLI_RPG?.MarketMerchant?.open?.('oriental-cyberpunk');
+    });
+    document.getElementById('btn-story').addEventListener('click', () => {
+      document.getElementById('lore-modal').classList.add('open');
+    });
+    document.getElementById('btn-hud-toggle').addEventListener('click', () => {
+      document.body.classList.toggle('hud-hidden');
+      window.GHIBLI_RPG?.WorldHudLayout?.refreshLabels?.();
+    });
+    document.getElementById('btn-hero-closeup').addEventListener('click', () => {
+      flyAnim = null;
+      worldAvatar?.controller?.closeUp?.();
+    });
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = CAMERA_PRESETS.find((p) => p.id === btn.dataset.cam);
+        if (found) applyCameraPreset(found);
+      });
+    });
+
+    document.getElementById('btn-act-vault').addEventListener('click', () => {
+      bunkerVaultDoor.toggleDoor();
+      updateHudText();
+    });
+    document.getElementById('btn-act-elevator').addEventListener('click', () => {
+      const nextFloor = bunkerElevator.toggleFloor();
+      APP_STATE.bunkerFloor = nextFloor;
+      if (worldAvatar?.isActive()) {
+        const p = worldAvatar.getPosition();
+        if (Math.hypot(p.x - 17.5, p.z - 26.5) > 2.5) {
+          worldAvatar.controller.setPosition(17.5, bunkerElevator.getCabinWorldY(), 26.5, Math.PI);
+        }
+      } else {
+        flyCameraTo(
+          new THREE.Vector3(10.5, nextFloor === 'B11' ? -68.2 : -77.2, 21.5),
+          new THREE.Vector3(0, -73.2, -10.0),
+          1.15
+        );
+      }
+      updateHudText();
+    });
+    document.getElementById('btn-act-oligarchs').addEventListener('click', () => {
+      APP_STATE.oligarchsPaused = !APP_STATE.oligarchsPaused;
+      updateHudText();
+    });
+    document.getElementById('btn-act-surface').addEventListener('click', () => {
+      window.location.href = APP_STATE.lang === 'en' ? 'oriental-cyberpunk-world.html?lang=en' : 'oriental-cyberpunk-world.html';
+    });
+    document.getElementById('btn-act-aurora')?.addEventListener('click', () => {
+      window.GHIBLI_RPG?.CyberStory?.openAuroraFinaleEndingModal?.({
+        lang: APP_STATE.lang,
+        onComplete: (act) => {
+          updateHudText();
+          if (act === 'surface') {
+            window.location.href = APP_STATE.lang === 'en' ? 'oriental-cyberpunk-world.html?lang=en' : 'oriental-cyberpunk-world.html';
+          }
+        }
+      });
+    });
+
+    document.getElementById('btn-quality').addEventListener('click', () => {
+      APP_STATE.highQuality = !APP_STATE.highQuality;
+      document.getElementById('btn-quality').classList.toggle('active', APP_STATE.highQuality);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, APP_STATE.highQuality ? 1.5 : 1.0));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+      updateHudText();
+    });
+    document.getElementById('btn-components').addEventListener('click', () => {
+      APP_STATE.drawerOpen = !APP_STATE.drawerOpen;
+      document.getElementById('component-drawer').classList.toggle('open', APP_STATE.drawerOpen);
+      document.getElementById('btn-components').classList.toggle('active', APP_STATE.drawerOpen);
+    });
+    document.getElementById('btn-close-drawer').addEventListener('click', () => {
+      APP_STATE.drawerOpen = false;
+      document.getElementById('component-drawer').classList.remove('open');
+      document.getElementById('btn-components').classList.remove('active');
+    });
+    document.getElementById('btn-close-lore').addEventListener('click', () => {
+      document.getElementById('lore-modal').classList.remove('open');
+    });
+    document.getElementById('lore-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'lore-modal') e.target.classList.remove('open');
+    });
+
+    // Proximity Interaction & Oligarch / Aurora Encounters (Dialogue -> Battle)
+    let activeInteraction = null;
+    const promptEl = document.getElementById('interact-prompt');
+    const encounterGraceUntil = Date.now() + 3400;
+    const oligarchCooldownUntil = { darry: 0, morpheus: 0, victor: 0 };
+
+    function isOligarchDefeated(key) {
+      const bProg = window.GHIBLI_RPG?.CyberStory?.syncBunkerProgressFromStore?.() || { darry: false, duo: false };
+      return key === 'darry' ? Boolean(bProg.darry) : Boolean(bProg.duo);
+    }
+
+    function launchBunkerBattle(key) {
+      const pPos = getCurrentHeroPos();
+      if (NAV && typeof NAV.saveWorldPosition === 'function' && pPos) {
+        NAV.saveWorldPosition('oriental-cyberpunk-underground-bunker.html', {
+          x: pPos.x, y: pPos.y, z: pPos.z, tx: pPos.x, ty: pPos.y + 1.4, tz: pPos.z, graceMs: 6000
+        });
+      }
+      const room = (Store?.getState?.()?.roomCode) || 'wind-valley';
+      const isDarry = key === 'darry';
+      const qs = new URLSearchParams({
+        beast: isDarry ? 'cyber_finale_darry' : 'cyber_finale_morpheus',
+        instance: isDarry ? 'boss_bunker_darry' : 'boss_bunker_duo',
+        return: 'oriental-cyberpunk-underground-bunker.html',
+        room,
+        coop: '1',
+        lang: APP_STATE.lang
+      });
+      window.location.href = 'battles/battle-cyberpunk-bunker.html?' + qs.toString();
+    }
+
+    function engageOligarch(key) {
+      const CSRef = window.GHIBLI_RPG?.CyberStory;
+      if (!CSRef || typeof CSRef.openBunkerOligarchDialogue !== 'function') return;
+      if (CSRef.isOpen?.()) return;
+      const defeated = isOligarchDefeated(key);
+      CSRef.openBunkerOligarchDialogue(key, {
+        lang: APP_STATE.lang,
+        defeated,
+        onStartBattle: () => launchBunkerBattle(key),
+        onClose: () => {
+          oligarchCooldownUntil[key] = Date.now() + 8500;
+        }
+      });
+    }
+
+    function engageAurora() {
+      const CSRef = window.GHIBLI_RPG?.CyberStory;
+      if (!CSRef || typeof CSRef.openAuroraFinaleEndingModal !== 'function') return;
+      if (CSRef.isOpen?.()) return;
+      CSRef.openAuroraFinaleEndingModal({
+        lang: APP_STATE.lang,
+        onComplete: (act) => {
+          updateHudText();
+          if (act === 'surface') {
+            window.location.href = APP_STATE.lang === 'en' ? 'oriental-cyberpunk-world.html?lang=en' : 'oriental-cyberpunk-world.html';
+          }
+        }
+      });
+    }
+
+    function triggerCurrentInteraction() {
+      if (!activeInteraction) return;
+      if (activeInteraction.type === 'vault') {
+        bunkerVaultDoor.toggleDoor();
+        updateHudText();
+      } else if (activeInteraction.type === 'elevator') {
+        document.getElementById('btn-act-elevator').click();
+      } else if (activeInteraction.type === 'oligarch') {
+        engageOligarch(activeInteraction.key);
+      } else if (activeInteraction.type === 'aurora') {
+        engageAurora();
+      }
+    }
+    promptEl.addEventListener('click', triggerCurrentInteraction);
+
+    function updateProximityPrompt() {
+      const p = getCurrentHeroPos();
+      const anyModalOpen = Boolean(document.querySelector('#lore-modal.open, #bag-lite-modal.is-open, #ghibli-merchant-modal.is-open, #cs-modal-bg.active'));
+      let next = null;
+      let nearestUndefeated = null;
+      let nearestUndefeatedDist = Infinity;
+
+      if (p.z < 30.8) {
+        for (const ol of bunkerOligarchs) {
+          const op = ol.actor.position;
+          const dXZ = Math.hypot(p.x - op.x, p.z - op.z);
+          const dY = Math.abs(p.y - op.y);
+          if (dY < 4.5 && dXZ < 5.6) {
+            const def = isOligarchDefeated(ol.key);
+            if (!def && dXZ < nearestUndefeatedDist) {
+              nearestUndefeatedDist = dXZ;
+              nearestUndefeated = ol;
+            }
+            if (!next) {
+              next = { type: 'oligarch', key: ol.key, label: def ? t('promptTalkPurified') : t('promptTalkOligarch') };
+            }
+          }
+        }
+        if (!next && auroraBeacon.visible && Math.hypot(p.x - 0, p.z - (-16)) < 5.2 && Math.abs(p.y - (-80)) < 5.5) {
+          next = { type: 'aurora', label: t('promptTalkAurora') };
+        }
+      }
+
+      if (!next && Math.abs(p.x) < 6.8 && Math.abs(p.z - 31.2) < 11.5) {
+        next = { type: 'vault', label: bunkerVaultDoor.isOpen() ? t('promptCloseVault') : t('promptOpenVault') };
+      } else if (!next && Math.hypot(p.x - 17.5, p.z - 26.5) < 4.5) {
+        const targetF = bunkerElevator.getFloor() === 'B12' ? 'B11' : 'B12';
+        next = { type: 'elevator', label: `${t('promptLift')} ${targetF}` };
+      }
+      activeInteraction = next;
+      if (next) {
+        promptEl.textContent = next.label;
+        promptEl.classList.add('visible');
+      } else if (Date.now() - lockNoticeTimer > 1500) {
+        promptEl.classList.remove('visible');
+      }
+
+      // Auto-trigger Dialogue -> Battle when walking up to an undefeated Oligarch inside the bunker
+      if (!anyModalOpen && nearestUndefeated && nearestUndefeatedDist <= 3.6 && Date.now() >= encounterGraceUntil && Date.now() >= (oligarchCooldownUntil[nearestUndefeated.key] || 0)) {
+        engageOligarch(nearestUndefeated.key);
+      }
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0, downY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downX = e.clientX; downY = e.clientY;
+      flyAnim = null;
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      for (const ol of bunkerOligarchs) {
+        if (raycaster.intersectObject(ol.actor, true).length > 0) {
+          engageOligarch(ol.key);
+          return;
+        }
+      }
+      if (auroraBeacon.visible && raycaster.intersectObject(auroraBeacon, true).length > 0) {
+        engageAurora();
+        return;
+      }
+      if (raycaster.intersectObject(bunkerVaultDoor.group, true).length > 0) {
+        bunkerVaultDoor.toggleDoor();
+        updateHudText();
+      } else if (raycaster.intersectObject(bunkerElevator.group, true).length > 0) {
+        document.getElementById('btn-act-elevator').click();
+      }
+    });
+
+    const keysDown = new Set();
+    window.addEventListener('keydown', (e) => {
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+      if (e.code === 'Escape') {
+        document.getElementById('lore-modal').classList.remove('open');
+        return;
+      }
+      if (e.code === 'KeyF' && !e.repeat) {
+        triggerCurrentInteraction();
+        return;
+      }
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Comma', 'Period', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+        if (e.code.startsWith('Arrow')) e.preventDefault();
+        keysDown.add(e.code);
+      }
+    });
+    window.addEventListener('keyup', (e) => keysDown.delete(e.code));
+    window.addEventListener('blur', () => keysDown.clear());
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    applyCameraPreset(CAMERA_PRESETS[0], true);
+    updateHudText();
+    renderComponentDrawer();
+    setTimeout(() => loadingScreen.classList.add('hidden'), 180);
+
+    // Expose bunker test / story controls & auto-launch Maternal AI Aurora Finale once all 3 oligarchs are defeated
+    window.__BUNKER_APP__ = {
+      engageOligarch,
+      engageAurora,
+      launchBunkerBattle,
+      refreshProgress: updateHudText
+    };
+    {
+      const CSInit = window.GHIBLI_RPG?.CyberStory;
+      const bProgInit = CSInit?.syncBunkerProgressFromStore?.() || { allCleared: false };
+      const csInit = Store?.getCyberStory?.() || {};
+      if (bProgInit.allCleared && !csInit.auroraEndingSeen) {
+        setTimeout(() => { engageAurora(); }, 750);
+      }
+    }
+
+    // =========================================================================
+    // 9. 主动画循环
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const moveVel = new THREE.Vector3();
+    const fwdVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const offsetVec = new THREE.Vector3();
+    const UP = new THREE.Vector3(0, 1, 0);
+    let monitorTimer = 0;
+    let virtualTimer = 0;
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    const perfEl = document.getElementById('hud-perf');
+    const closeUpBtn = document.getElementById('btn-hero-closeup');
+    let lastDepthTag = '';
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 0.6) {
+        if (perfEl) perfEl.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+
+      if (flyAnim) {
+        flyAnim.elapsed += dt;
+        const p = Math.min(flyAnim.elapsed / flyAnim.duration, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        camera.position.lerpVectors(flyAnim.startPos, flyAnim.endPos, ease);
+        controls.target.lerpVectors(flyAnim.startTarget, flyAnim.endTarget, ease);
+        if (p >= 1) flyAnim = null;
+      }
+
+      const modalOpen = Boolean(document.querySelector('#lore-modal.open, #bag-lite-modal.is-open, #ghibli-merchant-modal.is-open, #cs-modal-bg.active'));
+      const heroOn = Boolean(worldAvatar && worldAvatar.isActive());
+      if (closeUpBtn) closeUpBtn.style.display = heroOn ? '' : 'none';
+
+      if (heroOn) {
+        worldAvatar.controller.update(dt, elapsed, modalOpen);
+      } else if (!modalOpen) {
+        const turnIn = (keysDown.has('ArrowLeft') || keysDown.has('Comma') ? 1 : 0) -
+                       (keysDown.has('ArrowRight') || keysDown.has('Period') ? 1 : 0);
+        if (turnIn !== 0) {
+          flyAnim = null;
+          offsetVec.copy(controls.target).sub(camera.position);
+          offsetVec.applyAxisAngle(UP, turnIn * 1.95 * dt);
+          controls.target.copy(camera.position).add(offsetVec);
+        }
+
+        const fInput = (keysDown.has('KeyW') || keysDown.has('ArrowUp') ? 1 : 0) - (keysDown.has('KeyS') || keysDown.has('ArrowDown') ? 1 : 0);
+        const sInput = (keysDown.has('KeyD') ? 1 : 0) - (keysDown.has('KeyA') ? 1 : 0);
+        const yInput = (keysDown.has('KeyE') ? 1 : 0) - (keysDown.has('KeyQ') ? 1 : 0);
+        if (fInput !== 0 || sInput !== 0 || yInput !== 0) {
+          flyAnim = null;
+          camera.getWorldDirection(fwdVec);
+          fwdVec.y = 0;
+          if (fwdVec.lengthSq() > 1e-5) fwdVec.normalize();
+          rightVec.crossVectors(fwdVec, UP).normalize();
+          const speed = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 7.5 : 2.5;
+          const targetVel = new THREE.Vector3().addScaledVector(fwdVec, fInput).addScaledVector(rightVec, sInput);
+          if (targetVel.lengthSq() > 1) targetVel.normalize();
+          targetVel.y = yInput * 0.75;
+          targetVel.multiplyScalar(speed);
+          moveVel.lerp(targetVel, Math.min(1, dt * 10));
+        } else {
+          moveVel.lerp(new THREE.Vector3(), Math.min(1, dt * 10));
+        }
+        if (moveVel.lengthSq() > 1e-5) {
+          const prevCam = camera.position.clone();
+          const deltaMove = moveVel.clone().multiplyScalar(dt);
+          camera.position.add(deltaMove);
+          resolveBunkerCollision(camera.position, prevCam);
+          const actualDelta = camera.position.clone().sub(prevCam);
+          controls.target.add(actualDelta);
+        }
+      }
+
+      const inVestibule = camera.position.z > 31.2;
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, inVestibule ? -8.4 : -27.2, inVestibule ? 8.4 : 27.2);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, -79.1, inVestibule ? -68.7 : -60.8);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -30.4, 49.2);
+      controls.update();
+
+      for (const comp of Object.values(SCENE_COMPONENTS)) {
+        if (comp.group.visible && comp.update) comp.update(dt, elapsed);
+      }
+      if (auroraBeacon.visible) {
+        auroraOrb.rotation.y += dt * 0.9;
+        auroraRing1.rotation.x += dt * 0.8;
+        auroraRing2.rotation.y -= dt * 0.7;
+      }
+      cyberCompanions?.update?.(dt, elapsed);
+
+      monitorTimer += dt;
+      if (monitorTimer >= 0.16) { monitorAtlas.update(elapsed); monitorTimer = 0; }
+      virtualTimer += dt;
+      if (virtualTimer >= 0.04) { virtualWorld.update(elapsed); virtualTimer = 0; }
+
+      updateProximityPrompt();
+      const nowDepthTag = getActiveDepthTag();
+      if (nowDepthTag !== lastDepthTag) {
+        lastDepthTag = nowDepthTag;
+        const tagEl = document.getElementById('hud-main-tag');
+        if (tagEl) tagEl.textContent = nowDepthTag;
+      }
+
+      if (APP_STATE.highQuality && composer) composer.render();
+      else renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+
+  <!-- 共享世界系统脚本 (与风之河谷 / 东方赛博一致的装备、背包、集市、第三人称英雄与统一HUD) -->
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script>
+    if (window.GHIBLI_RPG && window.GHIBLI_RPG.NAV && window.GHIBLI_RPG.NAV.WORLD_PAGES) {
+      window.GHIBLI_RPG.NAV.WORLD_PAGES['oriental-cyberpunk-underground-bunker.html'] = {
+        zh: 'AI 巨头末日地堡',
+        en: 'AI Oligarch Doomsday Bunker',
+        sceneId: 'oriental-cyberpunk-world'
+      };
+    }
+  </script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/habit-widgets.js"></script>
+  <script src="game/age-quiz-bank.js"></script>
+  <script src="game/market-merchant.js"></script>
+  <script src="game/backpack-ui.js"></script>
+  <script src="game/story-openings.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="game/cyber-story-system.js"></script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+</body>
+</html>

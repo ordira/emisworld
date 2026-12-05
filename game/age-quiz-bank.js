@@ -74,8 +74,8 @@
           ['从 21:40 数到 24:00 是 2 小时 20 分，再加次日 6 小时 40 分试试！', '答对啦！9 小时睡眠让白天探险更有劲！', '11 小时算多啦，再数一次跨过午夜的小时段。'],
           ['Count 2h20m to midnight plus 6h40m after midnight.', 'Correct! 9 hours powers a full day of exploring.', '11 hours is too high—recount across midnight.'],
           '21:40 到次日 6:40 正好相隔 9 小时，作息规律精神足！', '9:40 PM to 6:40 AM equals 9 hours of steady rest.'),
-        q('从河畔集市走到石拱门口一共 300 米，艾米走了 50 秒，她平均每秒钟走了多少米？',
-          'Walking 300 meters from the Market to the Stone Arch takes Amy 50 seconds. What is her average speed?',
+        q('从河畔集市走到石拱门口一共 300 米，{hero}走了 50 秒，{pronZh}平均每秒钟走了多少米？',
+          'Walking 300 meters from the Market to the Stone Arch takes {hero} 50 seconds. What is {possEn} average speed?',
           ['6 米/秒', '5 米/秒', '10 米/秒'], ['6 m/s', '5 m/s', '10 m/s'], 0,
           ['答对啦！300 ÷ 50 = 6 米/秒！', '5 × 50 等于 250 米，还差 50 米哦。', '10 × 50 就是 500 米啦。'],
           ['Correct! 300 ÷ 50 = 6 m/s!', '5 × 50 is 250 m, short of 300.', '10 × 50 would be 500 m.'],
@@ -95,8 +95,8 @@
           ['15:45 忘了加上第 2 节的 15 分钟休整啦！', '答对啦！每节 60 分钟，2 节整好 120 分钟，14:15 + 2 小时 = 16:15！', '注意起点是 14:15，不是 14:00 哦！'],
           ['15:45 omits the second 15-minute rest break.', 'Correct! Two 60-minute rounds from 14:15 end at 16:15!', 'Check the start time: it is 14:15, not 14:00.'],
           '每节 45 + 15 = 60 分钟，2 节共 2 小时，14:15 出发到 16:15 完成。', 'Two 1-hour rounds after 14:15 finish cleanly at 16:15.'),
-        q('艾米先向东走 90 米过桥，再往回（向西）走 30 米拾取路标，又向北走 80 米到山脚。她离起点东西方向相差几米？',
-          'Amy walks 90 m east, turns back 30 m west, then goes 80 m north. How far east is she from the start?',
+        q('{hero}先向东走 90 米过桥，再往回（向西）走 30 米拾取路标，又向北走 80 米到山脚。{pronZh}离起点东西方向相差几米？',
+          '{hero} walks 90 m east, turns back 30 m west, then goes 80 m north. How far east is {pronEn} from the start?',
           ['120 米', '90 米', '60 米'], ['120 m', '90 m', '60 m'], 2,
           ['往西是往“回”走，要把 30 米减掉而不是加上去哦。', '往回走了 30 米后位置会变化呢。', '答对啦！90 - 30 = 60 米（往北走不改变东西坐标）！'],
           ['Walking west goes backward, so subtract 30 m instead of adding.', 'Backtracking 30 m reduces the eastward distance.', 'Correct! 90 - 30 = 60 m east (northward motion leaves east-west unchanged).'],
@@ -122,7 +122,7 @@
           ['注意上坡耗时更长，不能直接把 (3+6)÷2！先分别算出上坡和下坡的时间。', '正解！上坡 0.8h + 下坡 0.4h = 1.2h，总路程 4.8 ÷ 1.2 = 4 千米/时！', '3.6 千米/时算低了一点，再核对 4.8 ÷ 1.2。'],
           ['Uphill takes longer than downhill, so do not average (3+6)/2 directly!', 'Correct! Total distance 4.8 km ÷ (0.8h + 0.4h) = 4 km/h!', 'Recheck 4.8 ÷ 1.2 carefully.'],
           '调和平均数概念：总路程 4.8 km ÷ 总时间 1.2 h = 4 km/h。', 'Total distance ÷ total time = 4.8 ÷ 1.2 = 4 km/h.'),
-        q('人脑夜间大约每 90 分钟完成一轮记忆整理周期。若艾米想睡足 6 轮并在早 7:00 醒来，最晚昨晚几点关灯入睡最合适？',
+        q('人脑夜间大约每 90 分钟完成一轮记忆整理周期。若{hero}想睡足 6 轮并在早 7:00 醒来，最晚昨晚几点关灯入睡最合适？',
           'Sleep cycles run ~90 minutes each. To get 6 full cycles before waking at 7:00 AM, when should lights go out?',
           ['22:00', '23:00', '21:00'], ['22:00 (10 PM)', '23:00 (11 PM)', '21:00 (9 PM)'], 0,
           ['正解！6 × 90 分钟 = 540 分钟 = 9 小时，早 7:00 往前推 9 小时恰好是 22:00！', '23:00 到 7:00 只有 8 小时，差了 1 小时才满 6 轮。', '21:00 到 7:00 是 10 小时啦。'],
@@ -136,7 +136,7 @@
           ['正解！60² + 80² = 3600 + 6400 = 10000，√10000 = 100 米（3:4:5 直角三角形）！', '140 米是绕直角的两段之和，不是斜边直线！', '70 米是平均数，比单边 80 米还短是不可能的！'],
           ['Correct! √(60² + 80²) = √10,000 = 100 m (a scaled 3-4-5 right triangle)!', '140 m is walking around both legs, not the diagonal.', 'The hypotenuse must be longer than each leg (80 m).'],
           '直角三角形斜边满足 c = √(a² + b²)，60-80-100 是经典勾股组！', 'Pythagorean theorem: √(60² + 80²) = 100 m.'),
-        q('假设规律作息每天能帮艾米额外省下 x 分钟找东西的时间。持续 14 天后累计省下 3.5 小时（210 分钟），平均每天省几分钟？',
+        q('假设规律作息每天能帮{hero}额外省下 x 分钟找东西的时间。持续 14 天后累计省下 3.5 小时（210 分钟），平均每天省几分钟？',
           'Consistent morning habits save x minutes daily. Saving 3.5 hours (210 min) over 14 days means how many minutes per day?',
           ['12 分钟', '15 分钟', '20 分钟'], ['12 min', '15 min', '20 min'], 1,
           ['14 × 12 = 168 分钟，还不到 210 哦。', '正解！14x = 210 ⇒ x = 15 分钟/天！', '14 × 20 = 280 分钟，超过了。'],
@@ -172,8 +172,8 @@
           '张弛有度使大脑在长期任务中维持高信噪比！', 'Structured recovery sustains high cognitive output over time.')
       ],
       15: [
-        q('艾米用匀速走完去程 120 米花了 20 秒，因背负重物回程速度降为 4 米/秒。若将“去程+回程”视作完整周期，平均速率最接近？',
-          'Amy walks 120 m outbound in 20 s (6 m/s) and returns loaded at 4 m/s. What is her round-trip average speed?',
+        q('{hero}用匀速走完去程 120 米花了 20 秒，因背负重物回程速度降为 4 米/秒。若将“去程+回程”视作完整周期，平均速率最接近？',
+          '{hero} walks 120 m outbound in 20 s (6 m/s) and returns loaded at 4 m/s. What is her round-trip average speed?',
           ['5.0 米/秒', '4.8 米/秒', '4.2 米/秒'], ['5.0 m/s', '4.8 m/s', '4.2 m/s'], 1,
           ['算术平均 (6+4)/2 = 5.0 忽略了回程耗时 30 秒比去程 20 秒多！', '正解！总路程 240 米 ÷ 总时间 (20 + 30) = 240 / 50 = 4.8 米/秒！', '再核对 240 ÷ 50 的小数结果哦。'],
           ['Arithmetic mean 5.0 ignores that the slower leg takes longer (30 s vs 20 s)!', 'Correct! 240 m total ÷ (20 s + 30 s) = 4.8 m/s!', 'Recheck 240 ÷ 50 cleanly.'],
@@ -197,8 +197,8 @@
     // 2. 风之河谷 · 采药婆婆（风谷草药配比与背包四象限整理）
     npc_herbalist: {
       10: [
-        q('采药婆婆篮子里，一株「疗伤草」回 35 点气血。艾米受伤少了 70 点气血，最少吃几株疗伤草正好补满？',
-          'One Healing Herb restores 35 HP. If Amy lost 70 HP, how many Healing Herbs fill her back up?',
+        q('采药婆婆篮子里，一株「疗伤草」回 35 点气血。{hero}受伤少了 70 点气血，最少吃几株疗伤草正好补满？',
+          'One Healing Herb restores 35 HP. If {hero} lost 70 HP, how many Healing Herbs fill her back up?',
           ['1 株', '2 株', '3 株'], ['1 herb', '2 herbs', '3 herbs'], 1,
           ['1 株只回 35 点，还差一半呢。', '答对啦！35 + 35 = 70 点，刚好 2 株！', '3 株就变成 105 点啦，浪费了一株。'],
           ['1 herb gives only 35 HP.', 'Correct! 35 × 2 = 70 HP cleanly!', '3 herbs gives 105 HP, wasting one.'],
@@ -217,7 +217,7 @@
           '野外遇到发光草药，近距离按 F 键即可采收！', 'Press F near glowing meadow herbs to gather them.'),
       ],
       11: [
-        q('风铃草能同时恢复 45 HP 和 25 MP，月光薄荷能恢复 30 MP。艾米用了 1 株风铃草加 2 株月光薄荷，一共恢复多少点灵力（MP）？',
+        q('风铃草能同时恢复 45 HP 和 25 MP，月光薄荷能恢复 30 MP。{hero}用了 1 株风铃草加 2 株月光薄荷，一共恢复多少点灵力（MP）？',
           'Windbell restores +25 MP and Mint restores +30 MP. Using 1 Windbell + 2 Mints restores how much total MP?',
           ['55 MP', '85 MP', '100 MP'], ['55 MP', '85 MP', '100 MP'], 1,
           ['55 MP 只算了 1 株风铃草 + 1 株薄荷，别忘了薄荷用了 2 株哦！', '正解！25 + 30 × 2 = 25 + 60 = 85 MP！', '再加上风铃草的 45 HP 才是 130 总和，MP 本身是 85 哦。'],
@@ -238,7 +238,7 @@
           '随手整理新进物资，能省去事后翻箱倒柜的混乱！', 'Filing new items immediately keeps your entire inventory crystal clear.')
       ],
       12: [
-        q('艾米有 2 株疗伤草（每株 35 HP）、2 株风铃草（45 HP, 25 MP）。在全用光前，如果要恢复至少 80 HP 且至少 25 MP，最少耗几株草药？',
+        q('{hero}有 2 株疗伤草（每株 35 HP）、2 株风铃草（45 HP, 25 MP）。在全用光前，如果要恢复至少 80 HP 且至少 25 MP，最少耗几株草药？',
           'You hold Healing Herbs (35 HP) and Windbells (45 HP, 25 MP). What is the FEWEST herbs to restore >= 80 HP and >= 25 MP?',
           ['3 株（2 疗伤 + 1 风铃）', '2 株（1 风铃 + 1 疗伤）', '2 株（2 疗伤）'],
           ['3 herbs (2 Healing + 1 Windbell)', '2 herbs (1 Windbell + 1 Healing)', '2 herbs (2 Healing Herbs)'], 1,
@@ -331,7 +331,7 @@
     // 3. 风之河谷 · 河畔弈棋学者 顾清风（围棋策略与24小时规划）
     npc_scholar: {
       10: [
-        q('一天共有 24 小时。艾米每天安排 9 小时睡觉、6 小时学习，还剩多少小时可以运动、吃饭和自由玩耍？',
+        q('一天共有 24 小时。{hero}每天安排 9 小时睡觉、6 小时学习，还剩多少小时可以运动、吃饭和自由玩耍？',
           'A day has 24 hours. With 9 hours for sleep and 6 hours for study, how many hours remain?',
           ['8 小时', '9 小时', '10 小时'], ['8 hours', '9 hours', '10 hours'], 1,
           ['9 + 6 = 15，再用 24 减去 15 算算看！', '答对啦！24 - 15 = 9 小时，作息非常从容！', '15 + 10 = 25 小时，超过一天总时长啦。'],
@@ -385,7 +385,7 @@
           ['正解！9 × 9 = 81，45 ÷ 81 = 5/9 ≈ 55.6%！', '64 是 8×8，不是 9×9 哦。', '100 是 10×10 呢。'],
           ['Correct! 9×9 = 81 intersections, and 45/81 = 5/9 ≈ 55.6%!', '64 is 8×8, not 9×9.', '100 is 10×10.'],
           '9×9 = 81，45/81 = 5/9 ≈ 55.6%（占过半即胜）。', '9×9 = 81; 45/81 ≈ 55.6%.'),
-        q('艾米精力饱满时专心攻克难题 3 小时（效率 100%，得 3.0 单位成果）；若熬夜到半夜硬坐 5 小时（效率跌至 50%，得 2.5 单位）。说明什么？',
+        q('{hero}精力饱满时专心攻克难题 3 小时（效率 100%，得 3.0 单位成果）；若熬夜到半夜硬坐 5 小时（效率跌至 50%，得 2.5 单位）。说明什么？',
           'Fresh focus for 3h at 100% yields 3.0 units vs drowsy midnight grinding for 5h at 50% (2.5 units). This proves:',
           ['有效产出 = 时长 × 专注度，高质量 3 小时优于低效率疲劳熬 5 小时', '坐得越久得分一定越高', '直接抄答案可以达到 1000 单位'],
           ['Output = Time × Focus: sharp 3h beats exhausted 5h', 'Longer hours always produce more', 'Copying answers gives 1,000 learning units'], 0,
@@ -401,7 +401,7 @@
           ['俗手看似快，却往往留下后续麻烦。', '正解！“本手”是根基，先把每日基本功走扎实，灵感的“妙手”才会自然降临！', '随手不经思考最容易失误。'],
           ['Short-sighted tricks create future weaknesses.', 'Correct! Hon-te fundamentals build the platform where brilliance grows!', 'Hasty moves invite avoidable blunders.'],
           '无论棋局还是学习，稳扎稳打的“本手”决定下限与上限！', 'Sound fundamentals (Hon-te) power every breakthrough.'),
-        q('如果艾米将 24 小时时间表调整为每天提升最大灵力上限，为什么灵力上限提升数值要“按当前经验等级比例计算”而非 Lv.1 和 Lv.20 全加同一个固定小数字？',
+        q('如果{hero}将 24 小时时间表调整为每天提升最大灵力上限，为什么灵力上限提升数值要“按当前经验等级比例计算”而非 Lv.1 和 Lv.20 全加同一个固定小数字？',
           'Why does the 24h Schedule scale its Max MP reward with your explorer level instead of staying a tiny fixed number forever?',
           ['随着实力成长，相同比例的作息自律应匹配等比例的成长回馈，低级不超模、高级仍有收益', '因为等级越高钟表转得越快', '为了凑出很长的小数'],
           ['Proportional scaling keeps rewards balanced early and meaningful at high levels', 'Clocks spin faster at higher levels', 'To generate random decimals'], 0,
@@ -877,7 +877,7 @@
           ['少算了飞天装备或配件哦，再一只手加一加 6 个名字！', '答对啦！武器、上衣、裤装、靴子、飞行器、配件共 6 大部位！', '目前没有 8 个，正好 6 个部位对应 6 件套装！'],
           ['Count all six named slots carefully!', 'Correct! Weapon, Top, Pants, Boots, Flyer & Accessory = 6 total slots!', 'There are 6 gear slots matching 6-piece sets.'],
           '四大神装族群每个都恰好包含全套 6 件，对应 6 个穿戴槽位！', '6 equipment slots match each 6-piece legendary clan set.'),
-        q('艾米穿上原本空着的“仙羽裤装（HP+40, DEF+8）”和“流云靴（SPD+10）”后，她变得更厉害的地方不包括哪一项？',
+        q('{hero}穿上原本空着的“仙羽裤装（HP+40, DEF+8）”和“流云靴（SPD+10）”后，{pronZh}变得更厉害的地方不包括哪一项？',
           'After equipping Empty Slots with Cloud Pants (+40 HP, +8 DEF) and Cloud Boots (+10 SPD), which stat does NOT rise here?',
           ['最高气血上限与防御', '行进与先手速度', '背包自动填满草药'],
           ['Max HP and Defense', 'Movement and Turn Speed', 'Free herbs spawning automatically'], 2,
@@ -900,12 +900,12 @@
           ['答对啦！3 ≥ 2 触发第 1 档，但 3 < 4 还没够到第 2 档！再找任意第 4 件立刻跃升！', '4 件套门槛至少需要穿够 4 个不同部位哦！', '穿够 2 件就有第一重惊喜光环啦，不必等到全部 6 件！'],
           ['Correct! 3 pieces trigger the 2-Piece bonus; 1 more unlocks the 4-Piece tier!', '4-Piece tier strictly requires 4 equipped pieces.', 'Sets already reward you right at 2 pieces!'],
           '2 / 4 / 6 阶梯套装门槛让收集过程每凑 2 件就有正反馈！', '2 / 4 / 6 milestones reward collection every step of the way.'),
-        q('艾米明明已经可以舒舒服服留在锦衣玉食的九霄天宫里，为什么依然坚持披甲重返 2076 年略显冷清与尘雾的地球世界？',
-          'Why does Amy refuse to stay comfortably in Heaven’s clouds and insist on returning to 2076 foggy Earth?',
-          ['真正的守护者从不独自躲在安逸云端，她牵挂着地球的伙伴、自然与失衡原因并愿亲手修复', '因为天宫没有 WiFi 连不上网', '因为天宫楼梯太多走累了'],
-          ['True guardians care for Earth’s people and balance rather than hiding in easy comfort', 'Heaven lacks Wi-Fi', 'Cloud stairs tired her legs'], 0,
-          ['答对啦！看见世界有缺口时选择回去理解与修补，才是超越神装的最强勇气！', '天宫虽然灵力充沛，但真正牵绊她的是那片孕育一切的大地与人间烟火！', '艾米体能好着呢，她是带着使命重新出发！'],
-          ['Correct! True courage means healing a troubled home rather than escaping to paradise!', 'Her mission and loved ones anchor her to Earth.', 'She descends with purpose, not out of fatigue!'],
+        q('{hero}明明已经可以舒舒服服留在锦衣玉食的九霄天宫里，为什么依然坚持披甲重返 2076 年略显冷清与尘雾的地球世界？',
+          'Why does {hero} refuse to stay comfortably in Heaven’s clouds and insist on returning to 2076 foggy Earth?',
+          ['真正的守护者从不独自躲在安逸云端，{pronZh}牵挂着地球的伙伴、自然与失衡原因并愿亲手修复', '因为天宫没有 WiFi 连不上网', '因为天宫楼梯太多走累了'],
+          ['True guardians care for Earth’s people and balance rather than hiding in easy comfort', 'Heaven lacks Wi-Fi', 'Cloud stairs tired {possEn} legs'], 0,
+          ['答对啦！看见世界有缺口时选择回去理解与修补，才是超越神装的最强勇气！', '天宫虽然灵力充沛，但真正牵绊{pronZh}的是那片孕育一切的大地与人间烟火！', '{hero}体能好着呢，{pronZh}是带着使命重新出发！'],
+          ['Correct! True courage means healing a troubled home rather than escaping to paradise!', '{hero}’s mission and loved ones anchor {objEn} to Earth.', '{PronEn} descends with purpose, not out of fatigue!'],
           '神装保护身体，而内心的责任感与牵挂才指引航向！', 'Armor protects your body; care and responsibility set your true course.'),
         q('「精魄五芒星阵」与「核心铸造炉」都在装备栏核心锻造区。若想将一件缺失的天族神器直接用“天界核心”+ 金币定向铸造，至少备齐几颗对应的天界核心？',
           'At the Core Forge, forging 1 missing clan legendary piece directly requires how many matching Boss Cores?',
@@ -964,7 +964,7 @@
           ['55 是直接加法 100 - (20+25) 的算法；乘法减伤先变成 80%，再打 75 折！', '正解！100 × (1 - 0.20) × (1 - 0.25) = 80 × 0.75 = 60 点伤害（总减伤 40%）！', '算式是保留比例相乘：0.8 × 0.75 = 0.60。'],
           ['55 adds 20%+25% linearly; multiplicative reduction scales remaining damage!', 'Correct! 100 × 0.80 × 0.75 = 60 damage (40% total reduction)!', 'Multiply survival fractions: 0.8 × 0.75 = 0.60.'],
           '护甲减伤多用乘法叠加（1 - d₁）(1 - d₂)，完美避免多件叠满直接 100% 无敌崩溃！', 'Multiplicative mitigation (0.8 × 0.75 = 0.6) naturally prevents broken 100% immunity.'),
-        q('如果艾米已经收集到龙族 6 件套中的其中 4 件，但剩最后 2 件一直不掉。此时每次去打大 Boss（假设随机均匀掉落 6 件之一且允许重复），下一把恰好抽中那 2 件缺口之一的概率是？',
+        q('如果{hero}已经收集到龙族 6 件套中的其中 4 件，但剩最后 2 件一直不掉。此时每次去打大 Boss（假设随机均匀掉落 6 件之一且允许重复），下一把恰好抽中那 2 件缺口之一的概率是？',
           'You own 4 of 6 set pieces. If the Boss drops 1 of the 6 equally at random (with duplicates), what is the chance the next kill drops a MISSING piece?',
           ['1/3（33.3%）', '2/3（66.7%）', '1/6（16.7%）'], ['1/3 (33.3%)', '2/3 (66.7%)', '1/6 (16.7%)'], 0,
           ['正解！6 件里还有 2 件没拿到，2 ÷ 6 = 1/3！这也正是“2 核核心铸造保底”解决集齐最后 1-2 件焦虑的原因！', '4/6 是抽中“已有重复件”的概率哦！', '还剩 2 个目标件，2/6 可以约分成 1/3！'],
@@ -994,7 +994,7 @@
           ['Correct! UI checks guide users while model-layer checks guard state invariants against any caller!', 'UI hints and core validation serve distinct safety roles.', 'Tiny checks cost nothing and guarantee rock-solid bounds!'],
           '永远不要只靠 UI 禁用代替核心数据校验——双层把关是可靠软件的铁律！', 'Defense in depth: guide in UI, enforce strictly in core state logic.'),
         q('天界“不恋安逸、重返人间修补失衡”的守望精神，如果映射到科技创造中，最像哪一条伦理原则？',
-          'Amy’s decision to leave heavenly comfort and fix 2076 Earth’s imbalance mirrors which core engineering & AI ethos?',
+          '{hero}’s decision to leave heavenly comfort and fix 2076 Earth’s imbalance mirrors which core engineering & AI ethos?',
           ['走出理想沙盒直面真实世界的复杂性，用技术去修补而非逃避现实痛点', '把所有难题全都推给后代自己去熬', '造一座与世隔绝的数字象牙塔关门锁死'],
           ['Step out of cozy sandboxes to solve real-world complexity with care', 'Push every problem onto future generations', 'Build an isolated ivory tower and lock the door'], 0,
           ['正解！真正值得敬佩的发明与冒险，永远立足于理解真实人类处境并亲手让明天好一点！', '推卸责任无法阻止失衡蔓延，面对问题才有解决起点。', '与现实割裂的完美幻想最终会沦为空壳！'],
@@ -1562,8 +1562,8 @@
           ['答对啦！贴耳夹尾、后退低吼都是小动物发出的“请不要逼近、我很不安”的警告求救信号！', '野生生灵可不会变戏法，看懂它的姿势才能避免惊吓误伤彼此！', '小狐狸毛皮适应山风，这时候重点在于保持安全距离给它安心感！'],
           ['Correct! Flattened ears and tucked tails signal fear and "please give me space!"', 'Reading real body language stops sudden lunges or panic.', 'Calm distance helps a startled creature relax.'],
           '愤怒低吼背后常藏着恐惧与守护——先读懂信号再退后半步，就是温柔的第一步！', 'Ears back & tucked tail mean fear—step back calmly to build trust.'),
-        q('桃林里一只原本爱跳的小猴突然蹲在角落紧紧抱住膝盖不说话，白狐灵使霜华建议艾米走过去先怎么做最能安慰到它？',
-          'A playful monkey sits hugging its knees quietly in a corner. What should Amy do first to help it feel safe?',
+        q('桃林里一只原本爱跳的小猴突然蹲在角落紧紧抱住膝盖不说话，白狐灵使霜华建议{hero}走过去先怎么做最能安慰到它？',
+          'A playful monkey sits hugging its knees quietly in a corner. What should {hero} do first to help it feel safe?',
           ['放轻脚步在旁边隔着合适距离蹲下来，温和问它是不是遇到了烦心事', '冲过去用力晃它肩膀催它快点笑', '指着它大声嘲笑说“胆小鬼”'],
           ['Walk softly, kneel calmly nearby at a respectful distance, and ask gently if something worries it', 'Run over and shake its shoulders shouting "Cheer up!"', 'Laugh and call it a scaredy-cat'], 0,
           ['答对啦！“放低姿态（蹲平视线）+ 轻声安抚 + 不急着逼迫”能让受惊伙伴感到被尊重！', '突然猛摇和催促只会吓到原本就紧绷的小心灵哦！', '嘲笑伤害自尊，换成陪伴与倾听才是好伙伴！'],
@@ -1578,7 +1578,7 @@
           '先抱住“情绪”，再慢慢解决“事情”——这正是霜华传递的共情核心！', 'Validate feelings first before problem-solving together.')
       ],
       11: [
-        q('有些原本温和的溪水小锦鲤遇到漂浮杂物变得焦躁时，直接拿剑砍过去会立刻引发激烈反扑战斗，而艾米用“安抚对话+赠送桃花瓣”居然让小动物立刻点头平息！这说明冲突解决里的哪条规律？',
+        q('有些原本温和的溪水小锦鲤遇到漂浮杂物变得焦躁时，直接拿剑砍过去会立刻引发激烈反扑战斗，而{hero}用“安抚对话+赠送桃花瓣”居然让小动物立刻点头平息！这说明冲突解决里的哪条规律？',
           'Aggressive charging makes startled creek creatures fight back fiercely, while calm dialogue & a peach petal bring instant peace. This shows:',
           ['敌对行为往往源于需求未被满足或受惊防御，找出并安抚源头痛点常常能不战而胜', '因为小怪害怕桃花瓣会爆炸', '因为所有小怪都不喜欢战斗'],
           ['Aggression often stems from fear or unmet needs; addressing root worries resolves conflict peacefully', 'Creatures fear exploding petals', 'Monsters despise fighting inherently'], 0,
@@ -2521,8 +2521,8 @@
     // 19. 东方赛博世界 · 天枢防御骇客 零七（网络安全密码与独立思辨）
     npc_cyb_hacker: {
       10: [
-        q('天枢防御骇客零七巡视 2076 东方赛博都市高楼时，发现地上几乎看不到活生生的小松鼠和桃花溪，头顶只有机械无人机嗡嗡巡逻。这给艾米的警示是？',
-          'Cyber Defender 07 looks across the 2076 neon skyline: zero squirrels or natural streams below, only buzzing patrol drones above. What warning does this send Amy?',
+        q('天枢防御骇客零七巡视 2076 东方赛博都市高楼时，发现地上几乎看不到活生生的小松鼠和桃花溪，头顶只有机械无人机嗡嗡巡逻。这给{hero}的警示是？',
+          'Cyber Defender 07 looks across the 2076 neon skyline: zero squirrels or natural streams below, only buzzing patrol drones above. What warning does this send {hero}?',
           ['失去自然保护、任由水泥和机器填满城市，生态生机就会悄然消失', '因为小动物全搬到火星开夜市了', '因为地面上不再有氧气只留WiFi'],
           ['Replacing all living habitats with concrete and drones quietly erases natural biodiversity', 'Squirrels moved to Mars night markets', 'Ground streets have Wi-Fi instead of air'], 0,
           ['答对啦！如果只顾冰冷效率不给自然留出呼吸绿洲，未来都市就会丢掉真实生机！', '野生动物其实离不开家乡森林溪水，需要我们用心保护绿地才不会消失！', '保留绿树与清流，人和科技才能共融长久！'],
@@ -2550,7 +2550,7 @@
           ['答对啦！每个孩子眼里的天空都不一样，若全让 AI 替你想替你写，十颗活脑袋就退化成了一台冷机器！', '省下的那几秒打字时间，损失的却是自己思考长肌肉的机会！', '真正打动老师和世界的是“你独有角度的笨拙思考”，不是复制品！'],
           ['Correct! Outsourcing expression turns ten unique minds into one dull clone—missing the mental workout!', 'Real growth comes from forming and polishing your own thoughts!', 'Original human insight matters infinitely more than copied fluency.'],
           '工具能帮你检查错字，却永远不能代替你去感受和思考！', 'Tools can assist editing—never let them replace your unique voice.'),
-        q('收到一条陌生的网页弹窗消息写着：“紧急通知！你的游戏金币即将清空，快点击下方奇怪链接输入全部密码！” 零七提醒艾米这最可能是哪种网络陷阱？',
+        q('收到一条陌生的网页弹窗消息写着：“紧急通知！你的游戏金币即将清空，快点击下方奇怪链接输入全部密码！” 零七提醒{hero}这最可能是哪种网络陷阱？',
           'A pop-up warns: "URGENT! Your gold expires in 60 seconds—click this weird link and type your password now!" What threat is this?',
           ['网络钓鱼诈骗（Phishing）：制造恐慌紧迫感诱骗你主动交出账号秘密', '免费派送金币的大好人礼物', '显示器太久没擦自动冒出的灰尘'],
           ['Phishing scam using fake urgency to steal login credentials', 'A generous official prize giveaway', 'Dust on the monitor screen'], 0,
@@ -2668,7 +2668,7 @@
           ['4 + 6 = 10 件，可是每个族群都拥有完整 6 件，要用乘法 4 × 6 哦！', '答对啦！4 族 × 6 件 = 24 件传说神装（都在装备工坊收藏图鉴里哦）！', '30 件需要 5 个族群才够分呢。'],
           ['4 + 6 = 10 forgets EACH clan holds 6 relics—multiply 4 × 6!', 'Correct! 4 clans × 6 slots = 24 total legendary pieces!', '30 would require 5 full clans.'],
           '4 个族群 × 6 个装备槽 = 24 件神装，点开试衣间图鉴慢慢收集吧！', '4 clans × 6 slots = 24 total legendary pieces!'),
-        q('阿岚老工匠告诉艾米：哪怕用全息投影下载了一万本《怎么拧螺丝》教程背得滚瓜烂熟，不如真拿把螺丝刀亲手拧紧一颗真螺丝。这是因为？',
+        q('阿岚老工匠告诉{hero}：哪怕用全息投影下载了一万本《怎么拧螺丝》教程背得滚瓜烂熟，不如真拿把螺丝刀亲手拧紧一颗真螺丝。这是因为？',
           'Veteran Smith Alan says: "Tightening one real bolt with your own hands beats downloading 10,000 virtual how-to guides." Why does hands-on building matter so much?',
           ['真实动手会遇到打滑、角度卡住等屏幕里不会写的物理反馈，手脑一起琢磨才会变成真正属于自己的本事', '因为虚拟教程屏幕看多了铁螺丝自己会飞', '因为拧螺丝就能马上赚一万金币'],
           ['Real-world work reveals physical alignment, torque, and friction quirks screens omit—wiring true hands-on mastery', 'Downloading videos magnetizes real bolts', 'Tightening screws prints 10,000 coins instantly'], 0,
@@ -2803,7 +2803,7 @@
     // 21. 东方赛博世界 · 量子核心研究官 墨玄（AI原理边界与算法试错）
     npc_cyb_director: {
       10: [
-        q('赛博学院里很多小伙伴不敢动笔写题，总怕选错被扣分丢脸。墨玄笑着用艾米做过的小试炼安慰大家：在咱们奇幻世界里，答错 NPC 的问题后为什么不会直接扣光生命或永久封号，只给个“💡思路提示 + 短暂冷静实践期”？',
+        q('赛博学院里很多小伙伴不敢动笔写题，总怕选错被扣分丢脸。墨玄笑着用{hero}做过的小试炼安慰大家：在咱们奇幻世界里，答错 NPC 的问题后为什么不会直接扣光生命或永久封号，只给个“💡思路提示 + 短暂冷静实践期”？',
           'In our adventure, answering an NPC question wrong never deletes your save—it gives a gentle 💡 Hint and brief reflection cooldown. Why did Research Director Moxuan design it this way?',
           ['犯错后对照提示自己换思路重新想通，正是大脑神经悄悄长出新本事的黄金时刻', '因为游戏程序忘了写扣血代码', '为了惩罚大家以后再也别说话'],
           ['Checking clues and retrying errors safely is when your brain actually builds lasting understanding', 'Programmers forgot damage code', 'To scare kids silent forever'], 0,
@@ -2855,7 +2855,7 @@
           ['正解！顺滑的修辞（Fluency）跟客观正确（Truthfulness）是两件完全不同的事！就像考场上一位口才极好却没背课文的同学一样容易顺口溜编出假名言！', '模型没有恶意搞笑意识，它是认真顺着语言概率分布补全最像专家口吻的文风，结果“造出像真的一样的假细节”！', '因此高风险决策（医疗、法律、科学实验引用与作业核心原理）务必独立核对原始文献与实际验证跑测！'],
           ['Correct! Fluency ≠ Factual Truth: token probabilities mimic confident style even when inventing nonexistent citations!', 'AI lacks mischievous intent—it predicts plausible-sounding patterns even when facts are missing.', 'Always verify high-stakes claims, math, and citations independently!'],
           '语气自信顺滑 ≠ 客观事实真实：对付“AI 幻觉”唯靠核对一手证据与亲自验算！', 'Confident fluency ≠ accuracy: verify math, code & facts with real checks!'),
-        q('想理解机器学习里常听到的“过拟合（Overfitting）”灾难：假设艾米背题时把往年 100 道数学卷从第 1 题字母答案顺序连带页码纸张污点死记硬背得一分不差（训练卷考 100 分），第二天换了一张改换数字的新卷却考了 30 分。这与 AI 模型“过拟合”一模一样，说明？',
+        q('想理解机器学习里常听到的“过拟合（Overfitting）”灾难：假设{hero}背题时把往年 100 道数学卷从第 1 题字母答案顺序连带页码纸张污点死记硬背得一分不差（训练卷考 100 分），第二天换了一张改换数字的新卷却考了 30 分。这与 AI 模型“过拟合”一模一样，说明？',
           'Memorizing exact answer letters & coffee stains from 100 practice sheets scores 100% in practice yet fails at 30% on fresh questions! In Machine Learning, "Overfitting" means:',
           ['模型死背了训练集里的表面巧合噪音，根本没学到能举一反三泛化到未知新考题上的核心规律', '模型学习得太努力把内存都累破了', '新考卷印刷字体颜色不一样导致失效'],
           ['The model memorized noisy surface quirks in practice data instead of learning general rules for unseen tests', 'The CPU overheated from working hard', 'New ink color confused the scanner'], 0,
@@ -2957,8 +2957,8 @@
           ['再仔细想想：提示线索是「连续专注才更高效。」中的关键原理哦。', '', '再仔细想想：提示线索是「连续专注才更高效。」中的关键原理哦。'],
           ['Think again! Hint: check the core principle behind "Focus shatters and work takes longer".', '', 'Think again! Hint: check the core principle behind "Focus shatters and work takes longer".'],
           '连续专注才更高效。', '连续专注才更高效。'),
-        q('艾米修成澄明冥想后为什么回到地球？',
-          'Why does Amy return to Earth after mastering meditation?',
+        q('{hero}修成澄明冥想后为什么回到地球？',
+          'Why does {hero} return to Earth after mastering meditation?',
           ['因为走错门了', '因为天庭没有零食', '帮助仍迷失在赛博雾霾中的同胞'],
           ['Took the wrong door', 'No snacks in Heaven', 'To help citizens lost in cyber haze'], 2,
           ['再仔细想想：提示线索是「真正的强大是带着慈悲回馈他人。」中的关键原理哦。', '再仔细想想：提示线索是「真正的强大是带着慈悲回馈他人。」中的关键原理哦。', ''],
@@ -3049,8 +3049,8 @@
           ['再仔细想想：提示线索是「看见情绪，就不容易被情绪控制。」中的关键原理哦。', '', '再仔细想想：提示线索是「看见情绪，就不容易被情绪控制。」中的关键原理哦。'],
           ['Think again! Hint: check the core principle behind "Shifts activity from reactive amygdala to reflective prefrontal cortex".', '', 'Think again! Hint: check the core principle behind "Shifts activity from reactive amygdala to reflective prefrontal cortex".'],
           '看见情绪，就不容易被情绪控制。', '看见情绪，就不容易被情绪控制。'),
-        q('为什么《Amy’s World》把“慈悲与入世担当”放在个人觉醒之后？',
-          'Why does Amy’s journey place compassionate return after personal awakening?',
+        q('为什么《{heroWorldZh}》把“慈悲与入世担当”放在个人觉醒之后？',
+          'Why does {hero}’s journey place compassionate return after personal awakening?',
           ['因为作者忘了写结局', '因为天庭电梯坏了', '先修好自己的定力与判断力，才能真正有能力帮到他人'],
           ['Forgot the ending', 'Heaven’s elevator broke', 'Inner clarity equips you to genuinely uplift others'], 2,
           ['再仔细想想：提示线索是「独善其身之后，兼济人间烟火。」中的关键原理哦。', '再仔细想想：提示线索是「独善其身之后，兼济人间烟火。」中的关键原理哦。', ''],
@@ -4341,8 +4341,8 @@
           ['再仔细想想：提示线索是「扬长避短的结构力学，正是古代大师的智慧！」中的关键原理哦。', '', '再仔细想想：提示线索是「扬长避短的结构力学，正是古代大师的智慧！」中的关键原理哦。'],
           ['Think again! Hint: check the core principle behind "Channels loads into pure axial compression where stone & wood excel".', '', 'Think again! Hint: check the core principle behind "Channels loads into pure axial compression where stone & wood excel".'],
           '扬长避短的结构力学，正是古代大师的智慧！', '扬长避短的结构力学，正是古代大师的智慧！'),
-        q('老船工的“借水行舟”与艾米的“善用 AI 而不被驯化”有何相通之处？',
-          'How does "rowing with the current" echo Amy’s "using AI without surrendering agency"?',
+        q('老船工的“借水行舟”与{hero}的“善用 AI 而不被驯化”有何相通之处？',
+          'How does "rowing with the current" echo {hero}’s "using AI without surrendering agency"?',
           ['把桨扔掉', '完全交给水流漂去哪算哪', '尊重工具与规律的力量，但舵盘与航向永远由清醒的人手握紧'],
           ['Toss oars', 'Drift aimlessly', 'Harness natural & technological power while keeping human hands firmly on the helm'], 2,
           ['再仔细想想：提示线索是「顺风顺水时，别忘了掌好自己的舵！」中的关键原理哦。', '再仔细想想：提示线索是「顺风顺水时，别忘了掌好自己的舵！」中的关键原理哦。', ''],
@@ -5455,8 +5455,8 @@
           '温和而坚定，是最高级的表达力。', '温和而坚定，是最高级的表达力。')
       ],
       15: [
-        q('心理学研究发现，“把自己的失败经历坦诚写下来并从中提炼经验”的人，抗压复原力（Resilience）更强。这与《Amy’s World》哪个核心理念一致？',
-          'Writing honestly about setbacks and extracting lessons builds strong resilience. Which core theme of Amy’s World does this mirror?',
+        q('心理学研究发现，“把自己的失败经历坦诚写下来并从中提炼经验”的人，抗压复原力（Resilience）更强。这与《{heroWorldZh}》哪个核心理念一致？',
+          'Writing honestly about setbacks and extracting lessons builds strong resilience. Which core theme of {heroWorldEn} does this mirror?',
           ['允许不完美与试错勇气——错题和跌倒都是成长的宝贵燃料', '必须隐藏所有失误假装完美', '永远只做有 100% 把握的事'],
           ['Courage to err and grow—mistakes are fuel, never shame', 'Hide flaws', 'Only safe tasks'], 0,
           ['', '再仔细想想：提示线索是「不完美，恰恰是生命鲜活的证明！」中的关键原理哦。', '再仔细想想：提示线索是「不完美，恰恰是生命鲜活的证明！」中的关键原理哦。'],
@@ -5659,8 +5659,8 @@
           ['再仔细想想：提示线索是「自然界永远偏爱既省力又稳固的几何！」中的关键原理哦。', '', '再仔细想想：提示线索是「自然界永远偏爱既省力又稳固的几何！」中的关键原理哦。'],
           ['Think again! Hint: check the core principle behind "Tiles a plane seamlessly with minimum perimeter and maximum strength".', '', 'Think again! Hint: check the core principle behind "Tiles a plane seamlessly with minimum perimeter and maximum strength".'],
           '自然界永远偏爱既省力又稳固的几何！', '自然界永远偏爱既省力又稳固的几何！'),
-        q('七个脉轮其实对应着《Amy’s World》前面走过的哪些成长品质？',
-          'Which earlier qualities from Amy’s World harmonize in the seven chakras?',
+        q('七个脉轮其实对应着《{heroWorldZh}》前面走过的哪些成长品质？',
+          'Which earlier qualities from {heroWorldEn} harmonize in the seven chakras?',
           ['只有飞行速度', '只有攻击力和金币', '行动力、创客活力、自信、共情、真诚表达、专注思辨与澄明智慧'],
           ['Flight only', 'Only ATK/Gold', 'Action, creativity, resilience, empathy, voice, focus & wisdom'], 2,
           ['再仔细想想：提示线索是「一路走来的每一步都没有白费！」中的关键原理哦。', '再仔细想想：提示线索是「一路走来的每一步都没有白费！」中的关键原理哦。', ''],
@@ -5728,8 +5728,8 @@
           ['再仔细想想：提示线索是「愿你尊重自己的天赋光谱，也欣赏同伴的色彩！」中的关键原理哦。', '', '再仔细想想：提示线索是「愿你尊重自己的天赋光谱，也欣赏同伴的色彩！」中的关键原理哦。'],
           ['Think again! Hint: check the core principle behind "Human worth isn’t one narrow score—like a spectrum, diverse gifts all shine".', '', 'Think again! Hint: check the core principle behind "Human worth isn’t one narrow score—like a spectrum, diverse gifts all shine".'],
           '愿你尊重自己的天赋光谱，也欣赏同伴的色彩！', '愿你尊重自己的天赋光谱，也欣赏同伴的色彩！'),
-        q('登上九霄天庭之后，艾米并没有留恋仙界清闲，而是选择重返赛博人间。如果是 14 岁的你，你会如何用所学帮助身边的人？',
-          'After ascending to Celestial Palace, Amy returns to help Earth. How can you share what you learn?',
+        q('登上九霄天庭之后，{hero}并没有留恋仙界清闲，而是选择重返赛博人间。如果是 14 岁的你，你会如何用所学帮助身边的人？',
+          'After ascending to Celestial Palace, {hero} returns to help Earth. How can you share what you learn?',
           ['只顾自己刷题不理人', '嘲笑不懂电脑的人', '耐心教长辈识别网络诈骗、和同伴组队动手做小发明、传递友善倾听'],
           ['Ignore everyone', 'Mock others', 'Help elders spot scams, build real projects with friends & listen kindly'], 2,
           ['再仔细想想：提示线索是「把光带回身边，你就是自己的英雄！」中的关键原理哦。', '再仔细想想：提示线索是「把光带回身边，你就是自己的英雄！」中的关键原理哦。', ''],
@@ -5788,6 +5788,26 @@
     return ((h % 3) + 3) % 3;
   }
 
+  function applyHeroFormatToStage(obj) {
+    const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+    if (!PS || typeof PS.formatHeroText !== 'function' || !obj) return obj;
+    const fmtZh = (s) => (typeof s === 'string' ? PS.formatHeroText(s, 'zh') : s);
+    const fmtEn = (s) => (typeof s === 'string' ? PS.formatHeroText(s, 'en') : s);
+    obj.q = fmtZh(obj.q);
+    obj.qEn = fmtEn(obj.qEn);
+    obj.explain = fmtZh(obj.explain);
+    obj.explainEn = fmtEn(obj.explainEn);
+    if (Array.isArray(obj.wrongHints)) obj.wrongHints = obj.wrongHints.map(fmtZh);
+    if (Array.isArray(obj.wrongHintsEn)) obj.wrongHintsEn = obj.wrongHintsEn.map(fmtEn);
+    if (Array.isArray(obj.options)) {
+      obj.options = obj.options.map((o) => (typeof o === 'string'
+        ? fmtZh(o)
+        : Object.assign({}, o, { text: fmtZh(o.text), textEn: fmtEn(o.textEn) })));
+    }
+    if (Array.isArray(obj.optionsEn)) obj.optionsEn = obj.optionsEn.map(fmtEn);
+    return obj;
+  }
+
   function getStageQuestion(npcId, stageIdx, playerAge, fallbackStage = {}, format = 'wrpg') {
     const baseAge = clampAge(playerAge);
     const targetAge = computeStageTargetAge(baseAge, stageIdx);
@@ -5804,7 +5824,7 @@
       fb.isStretch = false;
       fb.themeZh = theme.themeZh;
       fb.themeEn = theme.themeEn;
-      return fb;
+      return applyHeroFormatToStage(fb);
     }
 
     const len = item.options.length || 3;
@@ -5846,7 +5866,7 @@
         textEn: permOptsEn[i] || txt
       }));
     }
-    return base;
+    return applyHeroFormatToStage(base);
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};

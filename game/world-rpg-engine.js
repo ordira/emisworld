@@ -213,6 +213,12 @@
   }
 
   function formatRemaining(ms, isEn) {
+    if (ms < 3600000) {
+      const totalSec = Math.max(1, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return isEn ? `${m}m ${String(s).padStart(2, '0')}s` : `${m}分${String(s).padStart(2, '0')}秒`;
+    }
     const hrs = Math.max(1, Math.ceil(ms / 3600000));
     const d = Math.floor(hrs / 24);
     const h = hrs % 24;
@@ -241,6 +247,19 @@
     if (Store && typeof Store.markWorldVisited === 'function') {
       Store.markWorldVisited(mapId);
     }
+    // Repair saves (older versions / imported JSON) where a mentor is recorded as complete but the
+    // clue their final stage awards is missing — otherwise the world boss can stay sealed forever.
+    if (Store && typeof Store.addClue === 'function' && typeof Store.getNpcProgress === 'function') {
+      for (const npc of (cfg.npcs || [])) {
+        if (!npc || !npc.id) continue;
+        const stages = (Array.isArray(npc.stages) && npc.stages.length) ? npc.stages : [npc];
+        if (!Store.getNpcProgress(npc.id, stages.length, mapId).done) continue;
+        for (const st of stages.concat([npc])) {
+          const clue = st && st.rewards && st.rewards.clue;
+          if (clue && clue.id) Store.addClue(clue);
+        }
+      }
+    }
     let currentLang = (opts.getLang && opts.getLang()) || (I18N && I18N.getLang()) || 'en';
     const rootGroup = new THREE.Group();
     rootGroup.name = 'WorldRpgEngine_' + mapId;
@@ -251,10 +270,17 @@
       : ((x, z) => 0);
 
     function getPlayerPoint() {
+      // 1st person viewing a camera preset (game/world-view-options.js): the player has not moved.
+      const viewHome = RPG.WorldViewOptions && typeof RPG.WorldViewOptions.getViewHome === 'function'
+        ? RPG.WorldViewOptions.getViewHome() : null;
+      if (viewHome) return viewHome;
       if (typeof opts.getPlayerPos === 'function') {
         const p = opts.getPlayerPos();
         if (p) return p;
       }
+      // Worlds using WorldAvatarController.mountWorldAvatar expose the active character here.
+      const wa = global.GHIBLI_RPG && global.GHIBLI_RPG.WorldAvatar;
+      if (wa && typeof wa.isActive === 'function' && wa.isActive()) return wa.getPosition();
       return camera.position;
     }
 
@@ -269,6 +295,8 @@
       const savedPos = NAV.consumeWorldPosition(curPageFile);
       if (savedPos && Number.isFinite(savedPos.x) && Number.isFinite(savedPos.z)) {
         camera.position.set(savedPos.x, savedPos.y, savedPos.z);
+        // Lets WorldAvatarController.mountWorldAvatar put the character back on this spot.
+        RPG.WorldResumePos = { x: savedPos.x, y: savedPos.y, z: savedPos.z, at: Date.now() };
       }
     }
     let battleGraceUntil = Date.now() + (fromBattle ? 5500 : 2500);
@@ -374,7 +402,15 @@
       let prefix = '💬';
       let bg = 'rgba(20,44,62,0.88)';
       let border = '#7ceeff';
-      if (statusKey === 'done') {
+      if (statusKey === 'quest_eye') {
+        prefix = '👁️✨';
+        bg = 'rgba(66,34,124,0.92)';
+        border = '#a8e6ff';
+      } else if (statusKey === 'quest_secret') {
+        prefix = '🔮';
+        bg = 'rgba(42,36,112,0.92)';
+        border = '#d8b4fe';
+      } else if (statusKey === 'done') {
         prefix = '✅';
         bg = 'rgba(24,68,44,0.88)';
         border = '#8cf5b8';
@@ -400,19 +436,21 @@
         npc.x = Number(npcSpot.x.toFixed(2));
         npc.z = Number(npcSpot.z.toFixed(2));
       }
-      g.position.set(npcSpot.x, npcSpot.y, npcSpot.z);
+      const npcY = Number.isFinite(npc.fixedY) ? npc.fixedY : npcSpot.y;
+      g.position.set(npcSpot.x, npcY, npcSpot.z);
       if (dynamicCollidersOut) {
         dynamicCollidersOut.push({
           shape: 'circle',
           x: npcSpot.x,
           z: npcSpot.z,
           radius: 0.52,
-          minY: npcSpot.y - 0.5,
-          maxY: npcSpot.y + 2.3
+          minY: npcY - 0.5,
+          maxY: npcY + 2.3
         });
       }
 
       const visualRoot = new THREE.Group();
+      if (Number.isFinite(npc.yaw)) visualRoot.rotation.y = npc.yaw;
       g.add(visualRoot);
       let visualCtrl = null;
       if (BeastVisuals && typeof BeastVisuals.buildNpcVisual === 'function') {
@@ -585,11 +623,45 @@
     for (const sp of (cfg.beasts || [])) {
       beastInstances.push(spawnBeastVisual(sp, false));
     }
-    const bossInstance = cfg.boss ? spawnBeastVisual(cfg.boss, true) : null;
+    // The world boss guards the Time Portal it seals: with opts.bossPortal = { x, z, yaw, y?, scale? }
+    // it stands just in front of the arch (on the side you walk up from) instead of a fixed map spot.
+    function bossSpawnAtPortal(bossCfg, portal) {
+      if (!bossCfg || !portal || !Number.isFinite(portal.x) || !Number.isFinite(portal.z)) return bossCfg;
+      const yaw = Number(portal.yaw) || 0;
+      const nx = Math.sin(yaw);
+      const nz = Math.cos(yaw);
+      const maxDist = 4 + 4 * (Number(portal.scale) || 1);
+      const baseY = Number.isFinite(portal.y) ? portal.y : getGroundY(portal.x, portal.z);
+      let best = null;
+      for (const side of [1, -1]) {
+        // Step in from maxDist until the ground is level with the arch, so the boss stands on the
+        // portal's own terrace / plinth rather than down a slope beside it.
+        for (let d = maxDist; d >= 3; d -= 0.5) {
+          const x = portal.x + nx * d * side;
+          const z = portal.z + nz * d * side;
+          const drop = Math.abs(getGroundY(x, z, baseY) - baseY);
+          // Level ground first, then the farther (more visible) spot, then the side facing the map centre.
+          const score = (drop > 0.8 ? 100 + drop * 4 : 0) - d * 0.5 + Math.hypot(x, z) * 0.01;
+          if (!best || score < best.score) best = { x, z, score };
+        }
+      }
+      return Object.assign({}, bossCfg, {
+        x: best.x,
+        z: best.z,
+        fixedY: Number.isFinite(portal.y) ? portal.y : undefined,
+        patrolRadius: Math.min(bossCfg.patrolRadius || 3, 1.4),
+        facePortalYaw: Math.atan2(portal.x - best.x, portal.z - best.z),
+        locationHint: '时空隧道前',
+        locationHintEn: 'In front of the Time Portal'
+      });
+    }
+    const bossCfg = bossSpawnAtPortal(cfg.boss, opts.bossPortal);
+    const bossInstance = bossCfg ? spawnBeastVisual(bossCfg, true) : null;
     if (bossInstance) {
       bossInstance.group.visible = false;
     }
-    const finaleBossInstance = cfg.finaleBoss ? spawnBeastVisual(cfg.finaleBoss, true) : null;
+    const useBunkerFinalePortal = Boolean(cfg.finaleBoss && cfg.finaleBoss.useBunkerPortal);
+    const finaleBossInstance = (cfg.finaleBoss && !useBunkerFinalePortal) ? spawnBeastVisual(cfg.finaleBoss, true) : null;
     if (finaleBossInstance) {
       finaleBossInstance.group.visible = false;
     }
@@ -633,8 +705,17 @@
     modalBg.innerHTML = `<div class="wrpg-modal-card" id="wrpg-modal-card"></div>`;
     document.body.appendChild(modalBg);
 
+    let activeWrpgMiniGame = null;
+    function destroyWrpgMiniGame() {
+      if (activeWrpgMiniGame && typeof activeWrpgMiniGame.destroy === 'function') {
+        try { activeWrpgMiniGame.destroy(); } catch (_) {}
+      }
+      activeWrpgMiniGame = null;
+    }
+
     function closeModal() {
       clearNpcTimer();
+      destroyWrpgMiniGame();
       modalBg.classList.remove('active');
     }
 
@@ -652,15 +733,33 @@
     // 6) Unified Portal Boss-Seal Rules (1 clear = 3 days / 3 clears = permanent, or 1/1 for Van Gogh / Unit Zero)
     function getNpcTrialProgress() {
       const npcList = Array.isArray(cfg.npcs) ? cfg.npcs : [];
+      const extraIds = mapId === 'oriental-cyberpunk-world' ? ['npc_hyd_mo'] : [];
+      const seenIds = new Set();
       let doneCount = 0;
+      let totalCount = 0;
       for (let i = 0; i < npcList.length; i++) {
         const n = npcList[i];
-        const total = (n && Array.isArray(n.stages) && n.stages.length) || 3;
-        if (Store.getNpcStageProgress && Store.getNpcStageProgress(n.id, total).done) {
-          doneCount++;
-        }
+        if (!n || !n.id || seenIds.has(n.id)) continue;
+        seenIds.add(n.id);
+        totalCount++;
+        // Same stage count and store API as the NPC dialog and the bag's mentor list
+        // (this used to call a non-existent Store.getNpcStageProgress, so it always counted 0).
+        const total = getNpcStages(n).length;
+        const prog = typeof Store.getNpcProgress === 'function'
+          ? Store.getNpcProgress(n.id, total, mapId)
+          : { done: Boolean(Store.getState().completedNpcs?.[n.id]) };
+        if (prog.done) doneCount++;
       }
-      return { doneCount, totalCount: npcList.length, allDone: npcList.length === 0 || doneCount >= npcList.length };
+      for (const extraId of extraIds) {
+        if (!extraId || seenIds.has(extraId)) continue;
+        seenIds.add(extraId);
+        totalCount++;
+        const done = typeof Store.isNpcDone === 'function'
+          ? Store.isNpcDone(extraId)
+          : Boolean(Store.getState().completedNpcs?.[extraId]);
+        if (done) doneCount++;
+      }
+      return { doneCount, totalCount, allDone: totalCount === 0 || doneCount >= totalCount, allNpcIds: Array.from(seenIds) };
     }
 
     function getPortalRecord() {
@@ -679,21 +778,37 @@
       const reqClues = cfg.boss.requiresClues !== undefined
         ? Boolean(cfg.boss.requiresClues)
         : (Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0);
-      const reqNpcs = Boolean(cfg.boss.requiresAllNpcs);
+      const reqNpcs = Boolean(cfg.boss.requiresAllNpcs || npcProg.totalCount > 0);
       const base = (typeof Store.getBossClearRecord === 'function')
         ? Store.getBossClearRecord(cfg.boss.instanceId, {
             maxClears: maxC,
             portalPermanentClears: permC,
             requiresClues: reqClues,
-            requiredClueIds: cfg.clueIds || []
+            requiredClueIds: cfg.clueIds || [],
+            requiresNpcs: reqNpcs,
+            requiredNpcIds: npcProg.allNpcIds
           })
         : { count: 0, maxClears: maxC, portalPermanentClears: permC, portalOpen: false, permanentUnlocked: false, remainingMs: 0, cluesReady: !reqClues, clues: { collected: 0, total: (cfg.clueIds || []).length, allCollected: !reqClues }, canChallenge: !reqClues };
       const npcsReady = !reqNpcs || npcProg.allDone;
+      let customReady = true;
+      if (cfg.boss.requiresCustomCheck === 'cyberAlarmTriggered') {
+        const cs = Store.getCyberStory ? Store.getCyberStory() : {};
+        customReady = Boolean(cs.alarmTriggered);
+      } else if (cfg.boss.requiresCustomCheck === 'crystalChakrasLit') {
+        const crs = Store.getCrystalStory ? Store.getCrystalStory() : {};
+        customReady = Boolean(crs.allChakrasLit || (crs.litChakras || 0) >= 7);
+      }
+      const prereqsReady = Boolean(base.cluesReady && npcsReady && customReady);
       return Object.assign({}, base, {
         npcsReady,
+        customReady,
+        prereqsReady,
         doneNpcsCount: npcProg.doneCount,
         totalNpcsCount: npcProg.totalCount,
-        canChallenge: Boolean(base.canChallenge && npcsReady)
+        portalOpen: Boolean(base.portalOpen && prereqsReady),
+        permanentUnlocked: Boolean(base.permanentUnlocked && prereqsReady),
+        remainingMs: prereqsReady ? base.remainingMs : 0,
+        canChallenge: Boolean(base.canChallenge && prereqsReady)
       });
     }
 
@@ -724,6 +839,22 @@
         return isEn ? (openLabelEn || '❀ Click to Enter Time Portal') : (openLabelZh || '❀ 单击穿越时空隧道');
       }
       const permC = rec.portalPermanentClears || 3;
+      const bossName = bossInstance ? (isEn ? bossInstance.def.nameEn : bossInstance.def.name) : 'Boss';
+      if (!rec.cluesReady || !rec.npcsReady) {
+        return isEn
+          ? `🪨 Dormant Arch · Clues ${rec.clues.collected}/${rec.clues.total} · Mentors ${rec.doneNpcsCount}/${rec.totalNpcsCount}`
+          : `🪨 石门未激活 · 情报 ${rec.clues.collected}/${rec.clues.total} · 导师试炼 ${rec.doneNpcsCount}/${rec.totalNpcsCount}`;
+      }
+      if (rec.needCrystalChakras || rec.lockReason === 'need_crystal_chakras') {
+        return isEn
+          ? `💎 Light All 7 Chakras at Central Crystal Pillar (${rec.crystalChakrasLit || 0}/7) to Awaken Boss`
+          : `💎 需点亮中央水晶柱 7 脉轮 (${rec.crystalChakrasLit || 0}/7) 方可唤醒大Boss`;
+      }
+      if (rec.needMarsElder || rec.lockReason === 'need_mars_elder') {
+        return isEn
+          ? '👁️‍🗨️ Speak with Martian Light Elder · Xinglan to open Spirit Sight & the Crystal Portal'
+          : '👁️‍🗨️ 请找「火星光体长老 · 星澜」开启灵视之眼与水晶隧道';
+      }
       if (rec.permanentUnlocked) {
         return isEn
           ? `${openLabelEn || '❀ Enter Time Portal'} (✨ Permanent ${permC}/${permC})`
@@ -734,12 +865,6 @@
         return isEn
           ? `${openLabelEn || '❀ Enter Time Portal'} (${rec.count}/${permC} · ${rem} left)`
           : `${openLabelZh || '❀ 单击穿越时空隧道'}（${rec.count}/${permC} · 剩余${rem}）`;
-      }
-      const bossName = bossInstance ? (isEn ? bossInstance.def.nameEn : bossInstance.def.name) : 'Boss';
-      if (!rec.cluesReady) {
-        return isEn
-          ? `🪨 Dormant Arch · Gather ${rec.clues.collected}/${rec.clues.total} clues to awaken ${bossName}`
-          : `🪨 石门未激活 · 集齐 ${rec.clues.collected}/${rec.clues.total} 条情报唤醒「${bossName}」`;
       }
       return isEn
         ? `🔒 Portal Sealed (${rec.count}/${permC}) · Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `1 clear = 3 days, ${permC} clears = permanent`})`
@@ -759,10 +884,18 @@
         const rec = getPortalRecord();
         const permC = rec.portalPermanentClears || 3;
         const bossName = bossInstance ? (isEn ? bossInstance.def.nameEn : bossInstance.def.name) : 'Boss';
-        if (!rec.cluesReady) {
+        if (!rec.cluesReady || !rec.npcsReady) {
           showToast(isEn
-            ? `🪨 Portal Dormant (${rec.clues.collected}/${rec.clues.total} clues)! Complete all mentor trials first.`
-            : `🪨 时空隧道尚未激活（情报 ${rec.clues.collected}/${rec.clues.total}）！请先找导师完成试炼。`);
+            ? `🪨 Portal Dormant (Clues ${rec.clues.collected}/${rec.clues.total}, Mentors ${rec.doneNpcsCount}/${rec.totalNpcsCount})! Complete all clues & mentor trials first.`
+            : `🪨 时空隧道未激活（情报 ${rec.clues.collected}/${rec.clues.total} · 导师试炼 ${rec.doneNpcsCount}/${rec.totalNpcsCount}）！请先集齐本世界所有情报并完成全部导师试炼。`);
+        } else if (rec.needCrystalChakras || rec.lockReason === 'need_crystal_chakras') {
+          showToast(isEn
+            ? `💎 Light all 7 Chakras at the Central Crystal Pillar (4, 22) first (${rec.crystalChakrasLit || 0}/7 · 1 chakra per day)!`
+            : `💎 请先点击广场中央水晶柱 (4, 22) 用呼吸法点亮全部 7 个脉轮（当前 ${rec.crystalChakrasLit || 0}/7 · 每日 1 轮）！`);
+        } else if (rec.needMarsElder || rec.lockReason === 'need_mars_elder') {
+          showToast(isEn
+            ? '👁️‍🗨️ Speak with Martian Light Elder · Xinglan (-10, 16) to open Spirit Sight & the Crystal Time Portal!'
+            : '👁️‍🗨️ 请先寻找「火星光体长老 · 星澜 (-10, 16)」开启灵视之眼与七彩水晶时空隧道！');
         } else {
           showToast(isEn
             ? `🔒 Portal Sealed (${rec.count}/${permC})! Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `${permC} clears = permanent`}).`
@@ -780,8 +913,8 @@
         if (isFinaleTarget && pRec && !pRec.unlocked) {
           const isEn = currentLang === 'en';
           showToast(isEn
-            ? '☁️ Clear Celestial Palace Guardian (Lv.50) first to unlock the Bunker Trio Finale!'
-            : '☁️ 需先通关「九霄天庭 · 穹霄神使 (Lv.50)」，方可开启重返赛博终局三巨头之战！');
+            ? '☁️ Clear Celestial Palace Guardian (Lv.100) first to unlock the Bunker Trio Finale!'
+            : '☁️ 需先通关「九霄天庭 · 穹霄神使 (Lv.100)」，方可开启重返赛博终局三巨头之战！');
           return;
         }
         if (pRec && !pRec.canChallenge) {
@@ -795,6 +928,10 @@
             showToast(isEn
               ? `✨ All ${pRec.portalPermanentClears}/${pRec.portalPermanentClears} clears achieved! The Time Portal is permanently open.`
               : `✨ 已圆满通关 (${pRec.count}/${pRec.portalPermanentClears})，时空隧道永久开放，无需再次挑战大Boss。`);
+          } else if (pRec.lockReason === 'need_crystal_chakras') {
+            showToast(isEn
+              ? `💎 Central Crystal Pillar Chakras: ${pRec.crystalChakrasLit || 0}/7 lit. Complete 1 chakra per day to summon ${bossName}!`
+              : `💎 广场中央水晶柱七脉轮仅点亮 ${pRec.crystalChakrasLit || 0}/7！需点亮全部 7 轮并完成 4 位导师试炼，大Boss 才会现身！`);
           } else {
             const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: (cfg.clueIds || []).length };
             showToast(isEn
@@ -821,7 +958,10 @@
         qs.set('clues', cfg.clueIds.join(','));
       }
       if (isBoss) qs.set('coop', '1');
-      global.location.href = 'battle-ghibli.html?' + qs.toString();
+      const battlePage = (NAV && typeof NAV.getBattlePage === 'function')
+        ? NAV.getBattlePage(cfg.pageFile || mapId, { beastId, instanceId, isBoss, isFinale: isFinaleTarget })
+        : 'battles/battle-ghibli.html';
+      global.location.href = battlePage + '?' + qs.toString();
     }
 
     function getNpcStages(npc) {
@@ -840,8 +980,26 @@
       }];
     }
 
-    function openNpcModal(npc, practiceModeOpt = false, reviewIdxOpt = 0) {
+    function openNpcModal(npc, practiceModeOpt = false, reviewIdxOpt = 0, optsExtra = {}) {
       clearNpcTimer();
+      destroyWrpgMiniGame();
+      const NPCM = global.GHIBLI_RPG && global.GHIBLI_RPG.NpcManager;
+      if (NPCM && typeof NPCM.isWorldEnabled === 'function' && NPCM.isWorldEnabled(mapId)) {
+        NPCM.openWorldNpcDialogue({
+          mapId,
+          npc,
+          cfg,
+          bossCfg: bossCfg || null,
+          bossInstance,
+          practiceMode: Boolean(practiceModeOpt),
+          reviewIdx: reviewIdxOpt,
+          getLang: () => currentLang,
+          refreshHud,
+          showToast,
+          launchBattle
+        });
+        return;
+      }
       const stagesList = getNpcStages(npc);
       const totalStages = stagesList.length;
       const prog = Store.getNpcProgress
@@ -883,12 +1041,13 @@
       const getNextGuideHtml = (fromNpc) => {
         if (!GUIDE || typeof GUIDE.resolveNextGuide !== 'function') return '';
         const info = GUIDE.resolveNextGuide({
+          mapId,
           npcs: cfg.npcs || [],
           spawnPos: cfg.spawnPos,
           currentNpc: fromNpc,
           fromPos: fromNpc,
           store: Store,
-          boss: cfg.boss || null,
+          boss: bossCfg || null,
           bossDef: bossDefObj
         });
         return GUIDE.renderGuideCardHtml(info, isEn);
@@ -897,6 +1056,12 @@
       // Case 1: Completed and not reviewing
       if (prog.done && !practiceMode) {
         const nextGuideHtml = getNextGuideHtml(npc);
+        const CS = global.GHIBLI_RPG && global.GHIBLI_RPG.CyberStory;
+        const csActionHtml = (CS && typeof CS.renderNpcDoneExtraHtml === 'function')
+          ? CS.renderNpcDoneExtraHtml(npc, currentLang)
+          : '';
+        const MG = global.GHIBLI_RPG && global.GHIBLI_RPG.MiniGames;
+        const npcMgSpec = (MG && typeof MG.getNpcMinigame === 'function') ? MG.getNpcMinigame(npc.id) : null;
         card.innerHTML = `
           ${headerHtml}
           <div style="padding:12px 14px;border-radius:12px;background:#e6f6ec;border:1px solid rgba(46,140,86,0.38);color:#1d643c;font-weight:700;font-size:13.5px;line-height:1.55;">
@@ -904,13 +1069,22 @@
               ? `All ${totalStages} trial stages completed! Your Clue is safely logged in your Backpack.`
               : `已完成全部 ${totalStages} 阶渐进试炼！本位导师的世界情报已收入背包。`}
           </div>
+          ${csActionHtml}
           ${nextGuideHtml}
-          <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;">
+          <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap;">
+            ${npcMgSpec ? `<button type="button" class="wrpg-action-btn" id="wrpg-mg-replay">${npcMgSpec.icon || '🎮'} ${isEn ? 'Play Mini-Game' : '再玩益智挑战'}</button>` : ''}
             <button type="button" class="wrpg-action-btn primary" id="wrpg-review-btn">${isEn ? '🔄 Review Stages' : '🔄 重温试炼'}</button>
           </div>
         `;
         card.querySelector('#wrpg-modal-close').onclick = closeModal;
         card.querySelector('#wrpg-review-btn').onclick = () => openNpcModal(npc, true, 0);
+        const mgReplayBtn = card.querySelector('#wrpg-mg-replay');
+        if (mgReplayBtn && npcMgSpec) {
+          mgReplayBtn.onclick = () => openNpcModal(npc, true, npcMgSpec.stageIndex);
+        }
+        if (CS && typeof CS.bindNpcDoneExtra === 'function') {
+          CS.bindNpcDoneExtra(card, npc, { lang: currentLang, closeModal, showToast, refreshHud, launchBattle });
+        }
         return;
       }
 
@@ -1007,35 +1181,187 @@
         return;
       }
 
-      // Case 3: Active Stage Question (Normal or Review)
+      // Case 3: Active Stage Question or Mini-Game (Normal or Review)
       const stageIdx = practiceMode ? reviewIdx : Math.min(totalStages - 1, prog.stage);
       const rawQObj = stagesList[stageIdx] || stagesList[0];
       const playerAge = Store?.getPlayerAge?.() ?? 11;
       const qObj = (global.GHIBLI_RPG?.AgeQuizBank?.getStageQuestion)
         ? global.GHIBLI_RPG.AgeQuizBank.getStageQuestion(npc.id, stageIdx, playerAge, rawQObj, 'wrpg')
         : rawQObj;
-      const stageTitle = (isEn ? qObj.titleEn : qObj.title) || (isEn ? `Stage ${stageIdx + 1}` : `第 ${stageIdx + 1} 阶`);
-      const ageBadgeHtml = qObj?.targetAge
+      const MG = global.GHIBLI_RPG && global.GHIBLI_RPG.MiniGames;
+      const mgSpec = (MG && typeof MG.getStageMinigame === 'function') ? MG.getStageMinigame(npc.id, stageIdx) : null;
+      const useMinigame = Boolean(mgSpec && !optsExtra.preferTextQuiz);
+      const fmtH = (txt) => (Store && typeof Store.formatHeroText === 'function' ? Store.formatHeroText(txt, currentLang) : txt);
+      const stageTitle = useMinigame
+        ? (isEn ? mgSpec.titleEn : mgSpec.title)
+        : ((isEn ? qObj.titleEn : qObj.title) || (isEn ? `Stage ${stageIdx + 1}` : `第 ${stageIdx + 1} 阶`));
+      const ageBadgeHtml = (!useMinigame && qObj?.targetAge)
         ? `<span style="display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:#1d4ed8;font-size:11px;font-weight:800;vertical-align:middle;">🎓 ${isEn ? `Age ${qObj.targetAge}` : `适配 ${qObj.targetAge}岁`}</span>`
         : '';
-      const qText = isEn ? (qObj.qEn || qObj.q) : qObj.q;
-      const optsList = qObj.options || [];
-      const optsHtml = optsList.map((o, idx) => `
-        <button type="button" class="wrpg-opt-btn" data-wrpg-opt="${idx}">${isEn ? (o.textEn || o.text) : o.text}</button>
-      `).join('');
+      const modeSwitchHtml = mgSpec
+        ? `<button type="button" class="wrpg-action-btn" id="wrpg-mode-switch" style="padding:3px 9px;font-size:11.5px;">${useMinigame ? (isEn ? '📝 Classic Quiz' : '📝 原文字题') : (`${mgSpec.icon || '🎮'} ${isEn ? 'Interactive Game' : '切回小游戏'}`)}</button>`
+        : '';
 
-      card.innerHTML = `
-        ${headerHtml}
-        <div style="font-size:12px;font-weight:800;color:#8a561e;margin-bottom:4px;">${stageTitle}${practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}${ageBadgeHtml}</div>
-        <div style="font-size:14.5px;font-weight:800;line-height:1.5;margin-bottom:10px;">${qText}</div>
-        <div id="wrpg-opts-wrap">${optsHtml}</div>
-        <div id="wrpg-npc-fb" style="margin-top:10px;font-size:13px;line-height:1.55;"></div>
-        <div id="wrpg-next-wrap" style="margin-top:12px;display:none;justify-content:flex-end;">
-          <button type="button" class="wrpg-action-btn primary" id="wrpg-next-btn"></button>
-        </div>
-      `;
+      if (useMinigame) {
+        card.innerHTML = `
+          ${headerHtml}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <div style="font-size:12.5px;font-weight:800;color:#8a561e;">${stageTitle}${practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}</div>
+            ${modeSwitchHtml}
+          </div>
+          <div id="wrpg-mg-mount"></div>
+          <div id="wrpg-npc-fb" style="margin-top:10px;font-size:13px;line-height:1.55;"></div>
+          <div id="wrpg-next-wrap" style="margin-top:12px;display:none;justify-content:flex-end;">
+            <button type="button" class="wrpg-action-btn primary" id="wrpg-next-btn"></button>
+          </div>
+        `;
+      } else {
+        const qText = fmtH(isEn ? (qObj.qEn || qObj.q) : qObj.q);
+        const optsList = qObj.options || [];
+        const optsHtml = optsList.map((o, idx) => `
+          <button type="button" class="wrpg-opt-btn" data-wrpg-opt="${idx}">${fmtH(isEn ? (o.textEn || o.text) : o.text)}</button>
+        `).join('');
+
+        card.innerHTML = `
+          ${headerHtml}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+            <div style="font-size:12px;font-weight:800;color:#8a561e;">${stageTitle}${practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}${ageBadgeHtml}</div>
+            ${modeSwitchHtml}
+          </div>
+          <div style="font-size:14.5px;font-weight:800;line-height:1.5;margin-bottom:10px;">${qText}</div>
+          <div id="wrpg-opts-wrap">${optsHtml}</div>
+          <div id="wrpg-npc-fb" style="margin-top:10px;font-size:13px;line-height:1.55;"></div>
+          <div id="wrpg-next-wrap" style="margin-top:12px;display:none;justify-content:flex-end;">
+            <button type="button" class="wrpg-action-btn primary" id="wrpg-next-btn"></button>
+          </div>
+        `;
+      }
 
       card.querySelector('#wrpg-modal-close').onclick = closeModal;
+      const modeSwitchBtn = card.querySelector('#wrpg-mode-switch');
+      if (modeSwitchBtn) {
+        modeSwitchBtn.onclick = () => openNpcModal(npc, practiceMode, stageIdx, { preferTextQuiz: useMinigame });
+      }
+
+      const completeWrpgStage = (explainOverride) => {
+        const fb = document.getElementById('wrpg-npc-fb');
+        const explainTxt = explainOverride || fmtH(isEn ? (qObj.explainEn || qObj.explain || '') : (qObj.explain || ''));
+        let bonusLine = '';
+        let stageRes = null;
+
+        if (!practiceMode && Store.completeNpcStage) {
+          const prevReady = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds).allCollected : false;
+          const prevNpcsReady = getNpcTrialProgress().allDone;
+          stageRes = Store.completeNpcStage(npc.id, {
+            totalStages,
+            stageIndex: stageIdx,
+            cooldownMs: qObj.cooldownMs !== undefined ? qObj.cooldownMs : 180000,
+            stageReward: qObj.stageReward || { gold: 0, xp: 0 },
+            finalRewards: npc.rewards
+          });
+          const parts = [];
+          if (stageRes.goldEarned > 0) parts.push(`+${stageRes.goldEarned} ${isEn ? 'Gold' : '金币'}`);
+          if (stageRes.xpEarned > 0) parts.push(`+${stageRes.xpEarned} XP`);
+          if (stageRes.courageBonusXp > 0) {
+            parts.push(isEn ? `🌱 Courage +${stageRes.courageBonusXp} XP` : `🌱 试错勇气 +${stageRes.courageBonusXp} XP`);
+          }
+          if (parts.length) {
+            bonusLine = `<div style="margin-top:6px;font-size:12.5px;color:#8a561e;font-weight:800;">🎁 ${parts.join(' · ')}</div>`;
+          }
+          const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 1, total: 3, allCollected: false };
+          const nowNpcProg = getNpcTrialProgress();
+          if (cfg.boss && cfg.boss.requiresAllNpcs) {
+            if (!prevNpcsReady && nowNpcProg.allDone) {
+              showToast(isEn
+                ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
+                : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
+            } else if (stageRes.completedAllStages) {
+              showToast(isEn
+                ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to summon the Boss.`
+                : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将现身大Boss！`);
+            }
+          } else if (!prevReady && clueProg.allCollected) {
+            showToast(isEn
+              ? `👑 All ${clueProg.total}/${clueProg.total} clues gathered! World Boss awakened!`
+              : `👑 ${clueProg.total}/${clueProg.total} 情报全部集齐！本世界大Boss已苏醒，可前往挑战！`);
+          } else if (stageRes.clueAdded) {
+            showToast(isEn
+              ? `🎉 Earned World Clue (${clueProg.collected}/${clueProg.total})!`
+              : `🎉 获得本域世界情报 (${clueProg.collected}/${clueProg.total})！`);
+          }
+        }
+
+        const stageDoneNow = !practiceMode && stageRes && stageRes.progress && stageRes.progress.done;
+        const nextGuideCard = stageDoneNow ? getNextGuideHtml(npc) : '';
+
+        if (fb) {
+          fb.innerHTML = `
+            <div style="padding:9px 11px;border-radius:10px;background:#e6f6ec;border:1px solid rgba(46,140,86,0.36);color:#1e6e42;font-weight:700;">
+              ✨ ${explainTxt}
+              ${bonusLine}
+            </div>
+            ${nextGuideCard}
+          `;
+        }
+
+        const nextWrap = document.getElementById('wrpg-next-wrap');
+        const nextBtn = document.getElementById('wrpg-next-btn');
+        nextWrap.style.display = 'flex';
+        if (practiceMode) {
+          if (reviewIdx + 1 < totalStages) {
+            nextBtn.textContent = isEn ? 'Next Review Stage →' : '重温下一阶 →';
+            nextBtn.onclick = () => openNpcModal(npc, true, reviewIdx + 1);
+          } else {
+            nextBtn.textContent = isEn ? 'Finish Review' : '完成重温';
+            nextBtn.onclick = closeModal;
+          }
+        } else if (stageRes && stageRes.progress && !stageRes.progress.done) {
+          nextBtn.textContent = stageRes.progress.onCooldown
+            ? (isEn ? 'Enter Reflection Pause ⏳' : '进入沉淀时间 ⏳')
+            : (isEn ? 'Next Stage →' : '继续下一阶 →');
+          nextBtn.onclick = () => openNpcModal(npc, false, 0);
+        } else {
+          const CSNow = global.GHIBLI_RPG && global.GHIBLI_RPG.CyberStory;
+          if (!practiceMode && CSNow && typeof CSNow.syncNpcCompletionState === 'function') {
+            CSNow.syncNpcCompletionState(npc);
+          }
+          nextBtn.textContent = isEn ? 'Awesome! Close' : '太棒了！收下奖励';
+          nextBtn.onclick = () => {
+            closeModal();
+            const CS = global.GHIBLI_RPG && global.GHIBLI_RPG.CyberStory;
+            if (CS && typeof CS.onNpcCompleted === 'function') {
+              CS.onNpcCompleted(npc, stageRes, {
+                lang: currentLang,
+                closeModal,
+                showToast,
+                launchBattle,
+                refreshHud
+              });
+            }
+          };
+        }
+        refreshHud();
+      };
+
+      if (useMinigame) {
+        let mgSolved = false;
+        activeWrpgMiniGame = MG.mount(document.getElementById('wrpg-mg-mount'), mgSpec.gameId, {
+          lang: currentLang,
+          theme: 'light',
+          age: playerAge,
+          config: mgSpec.config,
+          npcId: npc.id,
+          npcName,
+          freePlay: false,
+          onToast: showToast,
+          onWin: (res) => {
+            if (mgSolved) return;
+            mgSolved = true;
+            completeWrpgStage(res ? (isEn ? res.summaryEn : res.summaryZh) : '');
+          }
+        });
+        return;
+      }
 
       let stageSolved = false;
       card.querySelectorAll('[data-wrpg-opt]').forEach((btn) => {
@@ -1045,8 +1371,8 @@
           const fb = document.getElementById('wrpg-npc-fb');
           if (picked !== (qObj.correctIndex || 0)) {
             btn.classList.add('wrong');
-            const hintZh = (qObj.wrongHints || [])[picked] || '勇敢试错很棒！先别急着找答案，结合提示换个思路再想想吧！';
-            const hintEn = (qObj.wrongHintsEn || [])[picked] || 'Good try—making guesses is how your brain learns! Check the clue again and try another option.';
+            const hintZh = fmtH((qObj.wrongHints || [])[picked] || '勇敢试错很棒！先别急着找答案，结合提示换个思路再想想吧！');
+            const hintEn = fmtH((qObj.wrongHintsEn || [])[picked] || 'Good try—making guesses is how your brain learns! Check the clue again and try another option.');
             const hintMsg = isEn ? hintEn : hintZh;
             if (!practiceMode) {
               card.querySelectorAll('[data-wrpg-opt]').forEach((b) => { b.disabled = true; });
@@ -1087,85 +1413,7 @@
           stageSolved = true;
           btn.classList.add('correct');
           card.querySelectorAll('[data-wrpg-opt]').forEach((b) => { b.disabled = true; });
-
-          const explainTxt = isEn ? (qObj.explainEn || qObj.explain || '') : (qObj.explain || '');
-          let bonusLine = '';
-          let stageRes = null;
-
-          if (!practiceMode && Store.completeNpcStage) {
-            const prevReady = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds).allCollected : false;
-            const prevNpcsReady = getNpcTrialProgress().allDone;
-            stageRes = Store.completeNpcStage(npc.id, {
-              totalStages,
-              stageIndex: stageIdx,
-              cooldownMs: qObj.cooldownMs !== undefined ? qObj.cooldownMs : 180000,
-              stageReward: qObj.stageReward || { gold: 0, xp: 0 },
-              finalRewards: npc.rewards
-            });
-            const parts = [];
-            if (stageRes.goldEarned > 0) parts.push(`+${stageRes.goldEarned} ${isEn ? 'Gold' : '金币'}`);
-            if (stageRes.xpEarned > 0) parts.push(`+${stageRes.xpEarned} XP`);
-            if (stageRes.courageBonusXp > 0) {
-              parts.push(isEn ? `🌱 Courage +${stageRes.courageBonusXp} XP` : `🌱 试错勇气 +${stageRes.courageBonusXp} XP`);
-            }
-            if (parts.length) {
-              bonusLine = `<div style="margin-top:6px;font-size:12.5px;color:#8a561e;font-weight:800;">🎁 ${parts.join(' · ')}</div>`;
-            }
-            const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 1, total: 3, allCollected: false };
-            const nowNpcProg = getNpcTrialProgress();
-            if (cfg.boss && cfg.boss.requiresAllNpcs) {
-              if (!prevNpcsReady && nowNpcProg.allDone) {
-                showToast(isEn
-                  ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
-                  : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
-              } else if (stageRes.completedAllStages) {
-                showToast(isEn
-                  ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to summon the Boss.`
-                  : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将现身大Boss！`);
-              }
-            } else if (!prevReady && clueProg.allCollected) {
-              showToast(isEn
-                ? `👑 All ${clueProg.total}/${clueProg.total} clues gathered! World Boss awakened!`
-                : `👑 ${clueProg.total}/${clueProg.total} 情报全部集齐！本世界大Boss已苏醒，可前往挑战！`);
-            } else if (stageRes.clueAdded) {
-              showToast(isEn
-                ? `🎉 Earned World Clue (${clueProg.collected}/${clueProg.total})!`
-                : `🎉 获得本域世界情报 (${clueProg.collected}/${clueProg.total})！`);
-            }
-          }
-
-          const stageDoneNow = !practiceMode && stageRes && stageRes.progress && stageRes.progress.done;
-          const nextGuideCard = stageDoneNow ? getNextGuideHtml(npc) : '';
-
-          fb.innerHTML = `
-            <div style="padding:9px 11px;border-radius:10px;background:#e6f6ec;border:1px solid rgba(46,140,86,0.36);color:#1e6e42;font-weight:700;">
-              ✨ ${explainTxt}
-              ${bonusLine}
-            </div>
-            ${nextGuideCard}
-          `;
-
-          const nextWrap = document.getElementById('wrpg-next-wrap');
-          const nextBtn = document.getElementById('wrpg-next-btn');
-          nextWrap.style.display = 'flex';
-          if (practiceMode) {
-            if (reviewIdx + 1 < totalStages) {
-              nextBtn.textContent = isEn ? 'Next Review Stage →' : '重温下一阶 →';
-              nextBtn.onclick = () => openNpcModal(npc, true, reviewIdx + 1);
-            } else {
-              nextBtn.textContent = isEn ? 'Finish Review' : '完成重温';
-              nextBtn.onclick = closeModal;
-            }
-          } else if (stageRes && stageRes.progress && !stageRes.progress.done) {
-            nextBtn.textContent = stageRes.progress.onCooldown
-              ? (isEn ? 'Enter Reflection Pause ⏳' : '进入沉淀时间 ⏳')
-              : (isEn ? 'Next Stage →' : '继续下一阶 →');
-            nextBtn.onclick = () => openNpcModal(npc, false, 0);
-          } else {
-            nextBtn.textContent = isEn ? 'Awesome! Close' : '太棒了！收下奖励';
-            nextBtn.onclick = closeModal;
-          }
-          refreshHud();
+          completeWrpgStage();
         };
       });
     }
@@ -1212,7 +1460,11 @@
       const NAV = global.GHIBLI_RPG && global.GHIBLI_RPG.NAV;
       const curWorld = (NAV && NAV.getCurrentWorldFile()) || (config && config.returnPage) || 'ghibli-valley.html';
       if (eqEl) {
-        eqEl.textContent = `🛡️ ${isEn ? 'Equip' : '装备'} (Lv.${st.level} · ❤️${st.hp}/${eqStats.effectiveMaxHp})`;
+        // The unified world HUD (game/world-hud-layout.js) shows Lv/HP/Gold in its own stats pill.
+        const hasStatsPill = Boolean(global.GHIBLI_RPG && global.GHIBLI_RPG.WorldHudLayout);
+        eqEl.textContent = hasStatsPill
+          ? `🛡️ ${isEn ? 'Equip' : '装备'}`
+          : `🛡️ ${isEn ? 'Equip' : '装备'} (Lv.${st.level} · ❤️${st.hp}/${eqStats.effectiveMaxHp})`;
         eqEl.href = NAV ? NAV.withReturn('equipment.html', curWorld, currentLang) : (I18N ? I18N.withLang('equipment.html', currentLang) : 'equipment.html');
       }
       if (bagEl) {
@@ -1229,10 +1481,15 @@
       for (const n of npcInstances) {
         const total = getNpcStages(n.def).length;
         const prog = Store.getNpcProgress
-          ? Store.getNpcProgress(n.def.id, total)
+          ? Store.getNpcProgress(n.def.id, total, mapId)
           : { stage: 0, totalStages: total, done: Boolean(st.completedNpcs?.[n.def.id]), onCooldown: false };
         let statusKey = 'init';
-        if (prog.done) statusKey = 'done';
+        const msHook = (mapId === 'mars-world' && n.def.id === 'npc_mrs_elder' && global.GHIBLI_RPG?.MarsStory?.shouldInterceptElderTalk)
+          ? global.GHIBLI_RPG.MarsStory.shouldInterceptElderTalk()
+          : null;
+        if (msHook === 'awaken_light_city') statusKey = 'quest_eye';
+        else if (msHook === 'secret_portals_hint') statusKey = 'quest_secret';
+        else if (prog.done) statusKey = 'done';
         else if (prog.onCooldown) statusKey = `cd_${prog.stage}/${prog.totalStages}`;
         else if (prog.stage > 0) statusKey = `st_${prog.stage}/${prog.totalStages}`;
         n.tag.material.map = getNpcBadgeTex(n.def, statusKey, isEn);
@@ -1270,20 +1527,21 @@
       const st = Store.getState();
       const herbCount = (st.inventory && st.inventory.herb_peach_dew) || 0;
       const card = document.getElementById('wrpg-modal-card');
+      const fmtB = (txt) => (Store && typeof Store.formatHeroText === 'function' ? Store.formatHeroText(txt, currentLang) : txt);
       const bName = isEn ? (def.nameEn || def.name) : def.name;
       const habText = isEn ? (sp.habitatEn || 'Valley Creature') : (sp.habitatZh || '桃花谷生灵');
-      const whisper = isEn
+      const whisper = fmtB(isEn
         ? (sp.whisperEn || 'Its breath trembles—not from malice, but from uneasiness in the valley.')
-        : (sp.whisperZh || '它的呼吸有些急促，并不是出于恶意，而是感应到了灵气失衡的不安。');
+        : (sp.whisperZh || '它的呼吸有些急促，并不是出于恶意，而是感应到了灵气失衡的不安。'));
 
       function applyEmpathySuccess(replyMsg) {
         const res = Store.recordEmpathyCalm
           ? Store.recordEmpathyCalm(def.id, sp.instanceId, {
               gold: Math.round((def.gold || 45) * 0.8),
-              xp: Math.round((def.xp || 70) * 0.85),
+              xp: Math.round((def.xp || 105) * 0.85),
               items: def.essenceDrops || { petal_essence: 1 }
             })
-          : { ok: true, goldEarned: 35, xpEarned: 60 };
+          : { ok: true, goldEarned: 35, xpEarned: 90 };
         const empFallback = Store.getReflectionTargetsForWorld ? Store.getReflectionTargetsForWorld(mapId) : { herbs: 3, calms: 2, battles: 1 };
         const empRefRes = Store.recordReflectionProgress
           ? Store.recordReflectionProgress((cfg.npcs || []).map((n) => n.id), 'calm', 1, mapId)
@@ -1353,9 +1611,9 @@
       };
       card.querySelector('#wrpg-btn-soothe-herb').onclick = () => {
         if (herbCount > 0 && Store.removeItem('herb_peach_dew', 1)) {
-          const reply = isEn
+          const reply = fmtB(isEn
             ? (sp.empathyPrompt?.sootheReplyEn || `${bName} sipped the Peach Dew calmly and bowed gently to you.`)
-            : (sp.empathyPrompt?.sootheReply || `「${bName}」接过桃花灵露草，焦躁渐渐平息，朝你温柔地点头致谢！`);
+            : (sp.empathyPrompt?.sootheReply || `「${bName}」接过桃花灵露草，焦躁渐渐平息，朝你温柔地点头致谢！`));
           applyEmpathySuccess(reply);
           return;
         }
@@ -1373,8 +1631,8 @@
         };
         const area = document.getElementById('wrpg-emp-area');
         area.innerHTML = `
-          <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">💗 ${isEn ? (ep.qEn || ep.q) : ep.q}</div>
-          ${(ep.options || []).map((o, idx) => `<button type="button" class="wrpg-opt-btn" data-emp-opt="${idx}">${isEn ? (o.textEn || o.text) : o.text}</button>`).join('')}
+          <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">💗 ${fmtB(isEn ? (ep.qEn || ep.q) : ep.q)}</div>
+          ${(ep.options || []).map((o, idx) => `<button type="button" class="wrpg-opt-btn" data-emp-opt="${idx}">${fmtB(isEn ? (o.textEn || o.text) : o.text)}</button>`).join('')}
           <div id="wrpg-emp-fb" style="font-size:12.5px;margin-top:4px;"></div>
         `;
         area.querySelectorAll('[data-emp-opt]').forEach((btn) => {
@@ -1386,7 +1644,7 @@
               document.getElementById('wrpg-emp-fb').innerHTML = `<span style="color:#913127;font-weight:700;">💡 ${isEn ? 'Think gently from its point of view and try again!' : '试着站在小生灵的立场想一想，再选一次！'}</span>`;
               return;
             }
-            applyEmpathySuccess(isEn ? (ep.sootheReplyEn || ep.sootheReply) : ep.sootheReply);
+            applyEmpathySuccess(fmtB(isEn ? (ep.sootheReplyEn || ep.sootheReply) : ep.sootheReply));
           };
         });
       };
@@ -1437,7 +1695,12 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      const NPCM = global.GHIBLI_RPG && global.GHIBLI_RPG.NpcManager;
+      const npcOpen = Boolean(NPCM && typeof NPCM.isOpen === 'function' && NPCM.isOpen());
+      const CC = global.GHIBLI_RPG && global.GHIBLI_RPG.CrystalChakra;
+      const crystalOpen = Boolean(CC && typeof CC.isOpen === 'function' && CC.isOpen());
       if (e.code === 'KeyF') {
+        if (modalBg.classList.contains('active') || npcOpen || crystalOpen) return;
         const p = getPlayerPoint();
         let best = null;
         let bestD = 7.5;
@@ -1446,9 +1709,28 @@
           const d = Math.hypot(p.x - h.group.position.x, p.z - h.group.position.z);
           if (d < bestD) { bestD = d; best = h; }
         }
-        if (best) gatherHerb(best);
+        let bestNpc = null;
+        let bestNpcD = 9.0;
+        for (const n of npcInstances) {
+          const d = Math.hypot(p.x - n.group.position.x, p.z - n.group.position.z);
+          if (d < bestNpcD) { bestNpcD = d; bestNpc = n; }
+        }
+        const pillarDist = (mapId === 'rainbow-crystal-world' && CC) ? Math.hypot(p.x - 4, p.z - 22) : Infinity;
+        if (pillarDist < 9.2 && (!best || pillarDist <= bestD) && (!bestNpc || pillarDist <= bestNpcD)) {
+          CC.open({ getLang: () => currentLang, refreshHud });
+          return;
+        }
+        if (best) {
+          gatherHerb(best);
+          return;
+        }
+        if (bestNpc) openNpcModal(bestNpc.def);
+      } else if (e.code === 'Escape' && crystalOpen) {
+        CC.close();
       } else if (e.code === 'Escape' && modalBg.classList.contains('active')) {
         closeModal();
+      } else if (e.code === 'Escape' && npcOpen) {
+        NPCM.close();
       }
     });
 
@@ -1459,15 +1741,22 @@
       const fInit = getFinaleRecord();
       finaleBossInstance.group.visible = Boolean(fInit && fInit.canChallenge);
     }
-    Store.subscribe(refreshHud);
+    let radarTimer = 0.35;
+    Store.subscribe(() => {
+      radarTimer = 0.35;
+      refreshHud();
+    });
     refreshHud();
-
-    let radarTimer = 0;
 
     function update(dt, elapsed) {
       const pPos = getPlayerPoint();
       const now = Date.now();
-      const aggroReady = !isEnteringBattle && now >= battleGraceUntil && !modalBg.classList.contains('active');
+      const NPCM = global.GHIBLI_RPG && global.GHIBLI_RPG.NpcManager;
+      const npcDialogOpen = Boolean(NPCM && typeof NPCM.isOpen === 'function' && NPCM.isOpen());
+      const marsStoryOpen = Boolean(global.GHIBLI_RPG?.MarsStory?.isOpen?.());
+      const crystalChakraOpen = Boolean(global.GHIBLI_RPG?.CrystalChakra?.isOpen?.());
+      // RPG.EncounterGraceUntil: set by game/world-view-options.js after a camera-preset jump.
+      const aggroReady = !isEnteringBattle && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !crystalChakraOpen;
       const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: 3, allCollected: false };
 
       // 1) Herb respawn & gentle hover
@@ -1525,7 +1814,7 @@
 
       // 3) Sky Aircraft Collision for Oriental Cyberpunk World
       let nearestCraftD = Infinity;
-      const groundAtPlayer = getGroundY(pPos.x, pPos.z);
+      const groundAtPlayer = getGroundY(pPos.x, pPos.z, pPos.y);
       const altitude = pPos.y - groundAtPlayer;
       if (cfg.skyAircraftEncounter && typeof opts.getSkyAircraft === 'function') {
         const ships = opts.getSkyAircraft() || [];
@@ -1553,9 +1842,13 @@
         instObj.angle += dt * (instObj.spawn.speed || 0.4);
         const bx = instObj.spawn.x + Math.cos(instObj.angle) * (instObj.spawn.patrolRadius || 3.0);
         const bz = instObj.spawn.z + Math.sin(instObj.angle) * (instObj.spawn.patrolRadius || 3.0);
-        const by = getGroundY(bx, bz) + (instObj.spawn.flyOffsetY || 0) + (instObj.spawn.flyOffsetY ? Math.sin(elapsed * 2.0) * 0.6 : 0);
+        const groundY = Number.isFinite(instObj.spawn.fixedY) ? instObj.spawn.fixedY : getGroundY(bx, bz);
+        const by = groundY + (instObj.spawn.flyOffsetY || 0) + (instObj.spawn.flyOffsetY ? Math.sin(elapsed * 2.0) * 0.6 : 0);
         instObj.group.position.set(bx, by, bz);
-        instObj.group.rotation.y = -instObj.angle + Math.PI * 0.5;
+        // A portal guardian faces away from the arch, toward whoever approaches; others circle.
+        instObj.group.rotation.y = Number.isFinite(instObj.spawn.facePortalYaw)
+          ? instObj.spawn.facePortalYaw + Math.PI + Math.sin(instObj.angle) * 0.35
+          : -instObj.angle + Math.PI * 0.5;
         if (instObj.glbCtrl) instObj.glbCtrl.update(dt, elapsed);
         else if (instObj.visualCtrl && typeof instObj.visualCtrl.animate === 'function') instObj.visualCtrl.animate(dt, elapsed);
         const bossD = Math.hypot(pPos.x - bx, pPos.z - bz);
@@ -1571,10 +1864,14 @@
         radarTimer = 0;
         refreshHud();
         const isEn = currentLang === 'en';
-        let nearNpc = null, nearNpcD = Infinity;
+        let nearNpc = null, nearNpcD = Infinity, nearNpcY = 0;
         for (const n of npcInstances) {
-          const d = Math.hypot(pPos.x - n.group.position.x, pPos.z - n.group.position.z);
-          if (d < nearNpcD) { nearNpcD = d; nearNpc = n.def; }
+          const d = Math.hypot(
+            pPos.x - n.group.position.x,
+            pPos.y - n.group.position.y,
+            pPos.z - n.group.position.z
+          );
+          if (d < nearNpcD) { nearNpcD = d; nearNpc = n.def; nearNpcY = n.group.position.y; }
         }
         let nearHerb = null, nearHerbD = Infinity;
         for (const h of herbInstances) {
@@ -1605,7 +1902,19 @@
         let portalLine = '';
         if (cfg.boss) {
           const permC = pRec.portalPermanentClears || 3;
-          if (pRec.permanentUnlocked) {
+          if (!pRec.cluesReady || !pRec.npcsReady) {
+            portalLine = isEn
+              ? `<div style="color:#cfd6e0;">🪨 Portal: <strong>Dormant</strong> (Clues ${pRec.clues.collected}/${pRec.clues.total} · Mentors ${pRec.doneNpcsCount}/${pRec.totalNpcsCount})</div>`
+              : `<div style="color:#cfd6e0;">🪨 时空隧道：<strong>未激活</strong> (情报 ${pRec.clues.collected}/${pRec.clues.total} · 导师 ${pRec.doneNpcsCount}/${pRec.totalNpcsCount})</div>`;
+          } else if (pRec.needCrystalChakras || pRec.lockReason === 'need_crystal_chakras') {
+            portalLine = isEn
+              ? `<div style="color:#f5d0fe;">💎 Central Crystal Pillar: <strong>Chakras ${pRec.crystalChakrasLit || 0}/7</strong></div>`
+              : `<div style="color:#f5d0fe;">💎 中央水晶柱七脉轮：<strong>${pRec.crystalChakrasLit || 0}/7 已点亮</strong></div>`;
+          } else if (pRec.needMarsElder || pRec.lockReason === 'need_mars_elder') {
+            portalLine = isEn
+              ? `<div style="color:#c4b5fd;">👁️‍🗨️ Spirit Sight: <strong>Seek Light Elder Xinglan</strong></div>`
+              : `<div style="color:#c4b5fd;">👁️‍🗨️ 光体觉醒：<strong>请找光体长老开启灵视之眼</strong></div>`;
+          } else if (pRec.permanentUnlocked) {
             portalLine = isEn
               ? `<div style="color:#8cf5b8;">✨ Portal: <strong>Permanently Open (${permC}/${permC})</strong></div>`
               : `<div style="color:#8cf5b8;">✨ 时空隧道：<strong>已永久开放 (${permC}/${permC})</strong></div>`;
@@ -1614,10 +1923,6 @@
             portalLine = isEn
               ? `<div style="color:#9ee8ff;">❀ Portal Open: <strong>${remStr} left</strong> (${pRec.count}/${permC})</div>`
               : `<div style="color:#9ee8ff;">❀ 时空隧道：<strong>开放中 · 剩${remStr}</strong> (${pRec.count}/${permC})</div>`;
-          } else if (!pRec.cluesReady) {
-            portalLine = isEn
-              ? `<div style="color:#cfd6e0;">🪨 Portal: <strong>Dormant</strong> (${pRec.clues.collected}/${pRec.clues.total} Clues)</div>`
-              : `<div style="color:#cfd6e0;">🪨 时空隧道：<strong>未激活</strong> (${pRec.clues.collected}/${pRec.clues.total} 情报)</div>`;
           } else {
             portalLine = isEn
               ? `<div style="color:#ffd85c;">🔒 Portal: <strong>Boss-Sealed</strong> (${pRec.count}/${permC})</div>`
@@ -1629,23 +1934,58 @@
         const bossLv = bossInstance && bossInstance.def ? `Lv.${bossInstance.def.level || 5}` : '';
         const bossIcon = bossInstance && bossInstance.def && bossInstance.def.isBenevolentBoss ? '🌸' : '👑';
         let bossBtnHtml = '';
-        if (bossInstance && !pRec.portalOpen) {
-          const lockedLabel = (cfg.boss && cfg.boss.requiresAllNpcs && !pRec.npcsReady)
-            ? (isEn ? `🔒 Boss Sealed (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} Mentors)` : `🔒 Boss 未苏醒 (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} 导师试炼)`)
-            : (isEn ? `🔒 Boss Sealed (${clueProg.collected}/${clueProg.total} Clues)` : `🔒 Boss 未苏醒 (${clueProg.collected}/${clueProg.total} 情报)`);
+        if (pRec.needMarsElder || pRec.lockReason === 'need_mars_elder') {
+          bossBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-mars-elder-guide" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);">${isEn ? '👁️‍🗨️ Guide: Light Elder Xinglan (-10, 16)' : '👁️‍🗨️ 指引：火星光体长老 · 星澜 (-10, 16)'}</button>`;
+        } else if (bossInstance && !pRec.portalOpen) {
+          const lockedLabel = (pRec.needCrystalChakras || pRec.lockReason === 'need_crystal_chakras')
+            ? (isEn
+              ? `💎 Locked (Mentors ${pRec.doneNpcsCount}/${pRec.totalNpcsCount} · Chakras ${pRec.crystalChakrasLit || 0}/7)`
+              : `💎 Boss 未苏醒 (导师 ${pRec.doneNpcsCount}/${pRec.totalNpcsCount} · 七脉轮 ${pRec.crystalChakrasLit || 0}/7)`)
+            : ((cfg.boss && cfg.boss.requiresAllNpcs && !pRec.npcsReady)
+              ? (isEn ? `🔒 Boss Sealed (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} Mentors)` : `🔒 Boss 未苏醒 (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} 导师试炼)`)
+              : (!pRec.cluesReady
+                ? (isEn ? `🔒 Boss Sealed (${clueProg.collected}/${clueProg.total} Clues)` : `🔒 Boss 未苏醒 (${clueProg.collected}/${clueProg.total} 情报)`)
+                : (isEn ? '🔒 Unlock Underground Library & HH Vault First' : '🔒 需先开启密盒并破译 U of T 地下图书馆')));
           bossBtnHtml = `<button type="button" class="wrpg-boss-btn ${pRec.canChallenge ? '' : 'locked'}" id="wrpg-boss-trigger">${pRec.canChallenge ? (isEn ? `${bossIcon} Challenge ${bossName} (${bossLv})` : `${bossIcon} 挑战 ${bossName} (${bossLv})`) : lockedLabel}</button>`;
         }
 
         let finaleLine = '';
         let finaleBtnHtml = '';
-        if (finaleBossInstance && fRec && fRec.unlocked) {
+        if (useBunkerFinalePortal && cfg.finaleBoss) {
+          const csFinale = (Store.getCyberStory ? Store.getCyberStory() : {});
+          const prereqId = cfg.finaleBoss.requiresBossClear;
+          const prereqDone = !prereqId || (typeof Store.getBossClearRecord === 'function' && (Store.getBossClearRecord(prereqId, { maxClears: 99, portalPermanentClears: 3, requiresClues: false }).count || 0) >= 1);
+          if (prereqDone) {
+            const CSNow = global.GHIBLI_RPG && global.GHIBLI_RPG.CyberStory;
+            CSNow?.syncBunkerProgressFromStore?.();
+            const csLatest = (Store.getCyberStory ? Store.getCyberStory() : csFinale);
+            if (csLatest.auroraEndingSeen) {
+              finaleLine = isEn
+                ? '<div style="color:#ffe28a;">🌟 Finale Harmony: <strong>Dawn Era Open (3/3 Oligarchs + Aurora)</strong></div>'
+                : '<div style="color:#ffe28a;">🌟 终局已圆满：<strong>曙光纪元开启（三巨头 & 曙光 AI）</strong></div>';
+              finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-bunker-btn" style="background:linear-gradient(135deg,#0ea5e9,#eab308);color:#0f172a;">${isEn ? '🕳️ Revisit Ark Bunker (0, 22)' : '🕳️ 前往云顶塔前地堡入口 (0, 22)'}</button>`;
+            } else if (csLatest.finaleIntroSeen) {
+              const dTag = csLatest.bunkerDarryDefeated ? '✅' : '⚔️';
+              const duoTag = csLatest.bunkerDuoDefeated ? '✅' : '⚔️';
+              finaleLine = isEn
+                ? `<div style="color:#ffe28a;">🕳️ Bunker Portal: <strong>Cloudtop Plaza (0, 22)</strong> · Darry ${dTag} · Duo ${duoTag}</div>`
+                : `<div style="color:#ffe28a;">🕳️ 地堡入口：<strong>云顶宝塔正前方 (0, 22)</strong> · 达里 ${dTag} · 双巨头 ${duoTag}</div>`;
+              finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-bunker-btn" style="background:linear-gradient(135deg,#b5334a,#e29b29);">${isEn ? '🕳️ Locate Dawn Convergence & Bunker (0, 22)' : '🕳️ 查看三曙光交汇与地堡入口 (0, 22)'}</button>`;
+            } else {
+              finaleLine = isEn
+                ? '<div style="color:#ffe28a;">📡 Return Finale Unlocked: <strong>Tolito Awakening Broadcast</strong></div>'
+                : '<div style="color:#ffe28a;">📡 重返赛博终局已开启：<strong>托利托觉醒播报</strong></div>';
+              finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-intro-btn" style="background:linear-gradient(135deg,#2563eb,#ec4899);">${isEn ? '📡 Start Tolito Awakening Finale Story' : '📡 开启重返赛博终局觉醒剧情'}</button>`;
+            }
+          }
+        } else if (finaleBossInstance && fRec && fRec.unlocked) {
           if (fRec.portalOpen) {
             const fRem = formatRemaining(fRec.remainingMs, isEn);
             finaleLine = fRec.permanentUnlocked
               ? (isEn ? `<div style="color:#ffe28a;">🌟 Finale Trio: <strong>Cleared (${fRec.count}/3)</strong></div>` : `<div style="color:#ffe28a;">🌟 终局三巨头：<strong>已圆满 (${fRec.count}/3)</strong></div>`)
               : (isEn ? `<div style="color:#ffe28a;">🌟 Finale Harmony: <strong>${fRem} left</strong> (${fRec.count}/3)</div>` : `<div style="color:#ffe28a;">🌟 终局共鸣期：<strong>剩${fRem}</strong> (${fRec.count}/3)</div>`);
           } else {
-            finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-trigger" style="background:linear-gradient(135deg,#b5334a,#e29b29);">${isEn ? '⚡ Challenge Finale Trio · Darry Aurt (Lv.55 ×3)' : '⚡ 决战终局三巨头 · 达里·奥尔特等 (Lv.55 ×3)'}</button>`;
+            finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-trigger" style="background:linear-gradient(135deg,#b5334a,#e29b29);">${isEn ? '⚡ Challenge Finale Trio · Darry Aurt (Lv.110 ×3)' : '⚡ 决战终局三巨头 · 达里·奥尔特等 (Lv.110 ×3)'}</button>`;
           }
         }
 
@@ -1659,11 +1999,12 @@
         const GUIDE = global.GHIBLI_RPG && global.GHIBLI_RPG.GUIDE;
         const nextGuideInfo = (npcInstances.length > 0 && GUIDE && typeof GUIDE.resolveNextGuide === 'function')
           ? GUIDE.resolveNextGuide({
+              mapId,
               npcs: cfg.npcs || [],
               spawnPos: cfg.spawnPos,
               fromPos: pPos,
               store: Store,
-              boss: cfg.boss || null,
+              boss: bossCfg || null,
               bossDef: bossInstance ? bossInstance.def : null
             })
           : null;
@@ -1675,17 +2016,35 @@
         const cluesLine = hasClues
           ? (isEn ? `<div>📜 World Clues: <strong>${clueProg.collected}/${clueProg.total}</strong></div>` : `<div>📜 本域情报：<strong>${clueProg.collected}/${clueProg.total}</strong></div>`)
           : '';
+        const npcElevHint = (nearNpc && Math.abs(nearNpcY - pPos.y) >= 4.0)
+          ? (isEn
+            ? (nearNpcY > pPos.y ? ` · ↑${Math.round(nearNpcY)}m` : ` · ↓${Math.round(nearNpcY)}m`)
+            : (nearNpcY > pPos.y ? ` · ↑高处 ${Math.round(nearNpcY)}m` : ` · ↓低处 ${Math.round(nearNpcY)}m`))
+          : '';
         const npcLine = npcInstances.length > 0
-          ? (isEn ? `<div>💬 Nearest NPC: <strong>${nearNpc ? nearNpc.nameEn : '-'}</strong> (${nearNpc ? Math.round(nearNpcD) + 'm' : '-'})</div>` : `<div>💬 最近NPC：<strong>${nearNpc ? nearNpc.name : '-'}</strong> (${nearNpc ? Math.round(nearNpcD) + 'm' : '-'})</div>`)
+          ? (isEn ? `<div>💬 Nearest NPC (F/Click): <strong>${nearNpc ? nearNpc.nameEn : '-'}</strong> (${nearNpc ? Math.round(nearNpcD) + 'm' + npcElevHint : '-'})</div>` : `<div>💬 最近NPC(F/点击)：<strong>${nearNpc ? nearNpc.name : '-'}</strong> (${nearNpc ? Math.round(nearNpcD) + 'm' + npcElevHint : '-'})</div>`)
           : '';
         const herbLine = herbInstances.length > 0
           ? (isEn ? `<div>🌿 Nearest Herb (F): <strong>${nearHerb ? nearHerb.nameEn : 'Respawning'}</strong> (${nearHerb ? Math.round(nearHerbD) + 'm' : '-'})</div>` : `<div>🌿 最近草药(F)：<strong>${nearHerb ? nearHerb.name : '再生中'}</strong> (${nearHerb ? Math.round(nearHerbD) + 'm' : '-'})</div>`)
           : '';
 
+        const CC = global.GHIBLI_RPG && global.GHIBLI_RPG.CrystalChakra;
+        const crystalLine = (mapId === 'rainbow-crystal-world' && CC && typeof CC.getPillarStatus === 'function')
+          ? (() => {
+              const stC = CC.getPillarStatus(currentLang);
+              const dP = Math.round(Math.hypot(pPos.x - 4, pPos.z - 22));
+              const colHex = stC.chakra ? stC.chakra.glow : '#9cf8ff';
+              return isEn
+                ? `<div style="color:${colHex};">💎 Central Pillar (4, 22 · ${dP}m): <strong>${stC.shortText}</strong></div>`
+                : `<div style="color:${colHex};">💎 中央水晶柱 (4, 22 · ${dP}m)：<strong>${stC.shortText}</strong></div>`;
+            })()
+          : '';
+
+        const isEscapeOrderWorld = mapId === 'oriental-cyberpunk-world' || mapId === 'hongyadong';
         radarEl.innerHTML =
           cluesLine +
-          npcLine +
-          nextTrialLine +
+          crystalLine +
+          (isEscapeOrderWorld ? (nextTrialLine + npcLine) : (npcLine + nextTrialLine)) +
           herbLine +
           enemyLine +
           empLine +
@@ -1698,9 +2057,33 @@
         if (bBtn && bossInstance) {
           bBtn.onclick = () => launchBattle(bossInstance.spawn.beastId, bossInstance.spawn.instanceId, true);
         }
+        const mElderBtn = document.getElementById('wrpg-mars-elder-guide');
+        if (mElderBtn) {
+          mElderBtn.onclick = () => {
+            global.MARS_WORLD?.focusLightElder?.();
+            showToast(isEn
+              ? '✨ Walk to Martian Light Elder · Xinglan (-10, 16) and press F or click to open Spirit Sight!'
+              : '✨ 请走近「火星光体长老 · 星澜 (-10, 16)」，按 F 或点击对话开启灵视之眼！');
+          };
+        }
         const fBtn = document.getElementById('wrpg-finale-trigger');
         if (fBtn && finaleBossInstance) {
           fBtn.onclick = () => launchBattle(finaleBossInstance.spawn.beastId, finaleBossInstance.spawn.instanceId, true);
+        }
+        const fBunkerBtn = document.getElementById('wrpg-finale-bunker-btn');
+        if (fBunkerBtn) {
+          fBunkerBtn.onclick = () => {
+            global.__CYBER_WORLD__?.focusBunkerEntrance?.();
+            showToast(isEn
+              ? '🕳️ Walk onto or click the glowing ground tunnel in front of Cloudtop Pagoda (0, 22) to enter the Bunker!'
+              : '🕳️ 走近或点击云顶宝塔正前方空地 (0, 22) 的发光地面隧道，即可进入末日地堡！');
+          };
+        }
+        const fIntroBtn = document.getElementById('wrpg-finale-intro-btn');
+        if (fIntroBtn) {
+          fIntroBtn.onclick = () => {
+            global.GHIBLI_RPG?.CyberStory?.openReturnFinaleIntro?.(currentLang);
+          };
         }
       }
     }
@@ -1709,18 +2092,29 @@
       currentLang = String(lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
       refreshHud();
       if (modalBg.classList.contains('active')) closeModal();
+      global.GHIBLI_RPG?.NpcManager?.setLang?.(currentLang);
     }
 
-    return {
+    const api = {
       group: rootGroup,
+      // Where this world's boss stands (in front of its Time Portal when opts.bossPortal is given).
+      getBossSpawn: () => (bossCfg ? {
+        x: bossCfg.x, z: bossCfg.z, y: bossCfg.fixedY, groundY: getGroundY(bossCfg.x, bossCfg.z),
+        portal: opts.bossPortal ? { x: opts.bossPortal.x, z: opts.bossPortal.z, groundY: Number.isFinite(opts.bossPortal.y) ? opts.bossPortal.y : getGroundY(opts.bossPortal.x, opts.bossPortal.z) } : null
+      } : null),
       update,
       setLang,
       refreshHud,
       getPortalRecord,
       isPortalUnlocked,
       getPortalTooltipText,
-      tryWarpPortal
+      tryWarpPortal,
+      launchBattle,
+      showToast,
+      openNpcModal
     };
+    RPG.WorldRpgActive = api; // debug / tooling handle for the mounted world
+    return api;
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};

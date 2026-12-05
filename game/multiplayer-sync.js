@@ -91,6 +91,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             playerId: meta.playerId,
+            publicHandle: meta.publicHandle,
             nickname: meta.nickname,
             roomCode: meta.roomCode || 'wind-valley',
             x: Number(pose.x.toFixed(2)),
@@ -113,13 +114,14 @@
         const activeIds = new Set();
 
         for (const p of list) {
-          if (!p.playerId || p.playerId === meta.playerId) continue;
-          activeIds.add(p.playerId);
-          let entry = peers.get(p.playerId);
+          const peerId = p.peerKey || p.playerId;
+          if (!peerId || peerId === meta.playerId || peerId === meta.publicHandle) continue;
+          activeIds.add(peerId);
+          let entry = peers.get(peerId);
           if (!entry) {
             entry = createPeerAvatar(p);
             entry.root.position.set(p.x, p.y, p.z);
-            peers.set(p.playerId, entry);
+            peers.set(peerId, entry);
           }
           entry.targetPos.set(p.x, p.y, p.z);
           entry.targetYaw = p.yaw || 0;

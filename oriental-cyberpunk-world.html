@@ -592,7 +592,7 @@
       <button class="hud-btn" data-mood="day" id="btn-day">☁ 云雾白昼</button>
       <button class="hud-btn" data-mood="night" id="btn-night">🌃 霓虹雨夜</button>
       <div class="hud-divider"></div>
-      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
     </div>
 
     <div class="hud-row glass-panel">
@@ -604,7 +604,7 @@
       <span class="fps-badge" id="fps-badge">-- FPS</span>
     </div>
 
-    <div class="hud-row glass-panel" id="avatar-control-row">
+    <div class="hud-row glass-panel" id="avatar-control-row" style="display:none;">
       <span class="hud-label" id="lbl-avatar">出生角色</span>
       <select class="hud-select" id="avatar-select" aria-label="Spawn Avatar">
         <option value="none" id="opt-avatar-none">无 (第一人称)</option>
@@ -628,7 +628,7 @@
       <button class="hud-btn" data-cam="imperial" id="cam-imperial">天枢紫禁殿</button>
       <button class="hud-btn" data-cam="trains" id="cam-trains">云轨高架</button>
       <button class="hud-btn" data-cam="skybridge" id="cam-skybridge">悬空栈桥</button>
-      <button class="hud-btn" data-cam="street" id="cam-street">霓虹长街</button>
+      <button class="hud-btn" data-cam="street" id="cam-street">大学街</button>
       <button class="hud-btn" data-cam="portal" id="cam-portal">时空隧道</button>
     </div>
     <div class="hud-hints glass-panel" id="hud-hints">
@@ -668,7 +668,9 @@
       function update() {
         if (triggered) return;
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
-        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
+        const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
@@ -765,14 +767,15 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         getSupport = null,
         getCarrier = null,
         resolveCollision = null,
@@ -780,6 +783,8 @@
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -997,6 +1002,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (!enabled) return;
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
@@ -1026,6 +1035,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (!enabled) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -1038,6 +1051,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         if (!enabled) return;
         enforceGroundAndBounds();
       }
@@ -1048,6 +1062,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         if (!enabled) return;
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
@@ -1496,7 +1516,7 @@
         imperial:  { pos: [20, 32, -8],   target: [0, 23, -44] },
         trains:    { pos: [28, 48, 22],   target: [4, 34, -14] },
         skybridge: { pos: [24, 24.5, 24], target: [24, 18.5, 4] },
-        street:    { pos: [0, 5.8, 105],  target: [0, 10.5, 20] },
+        street:    { pos: [-11.5, 4.2, 18.0], target: [-25.0, 3.0, 18.0] },
         portal:    { pos: [0, 19.2, -19.5], target: [0, 16.8, -33.4] },
         elevator:  { pos: [20, 26, 26],   target: [33.8, 22, 10.6] },
         skyDock:   { pos: [24, 58, 4],    target: [34.4, 52.5, -5.2] }
@@ -1591,7 +1611,7 @@
         { key: 'techKeep',  cam: 'trains',    pos: [-46, 56, -6],  cyber: true  },
         { key: 'spire',     cam: 'panorama',  pos: [48, 96, -56],  cyber: true  },
         { key: 'bridge',    cam: 'skybridge', pos: [26, 22, 4],    cyber: false },
-        { key: 'street',    cam: 'street',    pos: [0, 7, 28],     cyber: true  },
+        { key: 'street',    cam: 'street',    pos: [-21, 9.5, 18], cyber: true  },
         { key: 'drumSouth', cam: 'street',    pos: [0, 22, 62],    cyber: false },
         { key: 'baihuAve',  cam: 'panorama',  pos: [-66, 21, 18],  cyber: true  },
         { key: 'east2St',   cam: 'panorama',  pos: [64, 21, 18],   cyber: true  },
@@ -1607,8 +1627,8 @@
         pageTitle: '东方赛博世界 3D · 云顶古塔与未来天际线',
         loaderTitle: '东方赛博世界 3D',
         loaderSubtitle: '云顶五重塔 · 天枢紫禁殿 · 多层云轨高铁 · 空中花园与霓虹栈桥',
-        hudTitle: '东方赛博都市 · Oriental Cyber',
-        hudSubtitle: '亭台楼阁 · 多层磁悬浮轨道 · 飞船梭艇 · 空中花木平台',
+        hudTitle: '托利托 · 东方赛博都市',
+        hudSubtitle: 'Tolito 市 · 觉醒青年 · 空中花园玄微子 · 大学街与前 U of T 地下图书馆',
         statTrainsLbl: '高速云轨列车',
         statTrainsVal: '3层 · 6列往返',
         statShipsLbl: '低空科技飞船',
@@ -1618,7 +1638,7 @@
         btnTwilight: '🌆 暮霭雾境',
         btnDay: '☁ 云雾白昼',
         btnNight: '🌃 霓虹雨夜',
-        btnLang: 'EN',
+        btnLang: 'En',
         btnLabels: '地标',
         btnBloom: '霓虹泛光',
         btnQualityHigh: '画质: 高',
@@ -1632,7 +1652,7 @@
         camImperial: '天枢紫禁殿',
         camTrains: '云轨高架',
         camSkybridge: '悬空栈桥',
-        camStreet: '霓虹长街',
+        camStreet: '大学街',
         camPortal: '时空隧道',
         lblAvatar: '出生角色',
         optAvatarNone: '无 (第一人称)',
@@ -1654,7 +1674,7 @@
           techKeep:  '霓虹天守阁',
           spire:     '东方星塔 2099',
           bridge:    '朱漆悬空虹桥',
-          street:    '青龙霓虹长街',
+          street:    '大学街 · 原U of T旧址',
           drumSouth: '南三鼓楼 · 南三街',
           baihuAve:  '白虎长街 · 西鼓楼',
           east2St:   '东二街 · 东鼓楼',
@@ -1683,8 +1703,8 @@
         pageTitle: 'Oriental Cyber World 3D · Pagodas & Maglev Skyline',
         loaderTitle: 'ORIENTAL CYBER WORLD 3D',
         loaderSubtitle: 'Sky-Deck Grand Pagoda · Imperial Cyber Hall · Multi-Tier Maglev · Sky Gardens',
-        hudTitle: 'ORIENTAL CYBER METROPOLIS',
-        hudSubtitle: 'Pagodas & Tech Towers · Bullet Trains · Aero-Shuttles · Sky Gardens',
+        hudTitle: 'TOLITO · ORIENTAL CYBERPUNK',
+        hudSubtitle: 'University St · Sky Gardens · Bullet Trains · Hidden U of T Vault',
         statTrainsLbl: 'Maglev Bullet Trains',
         statTrainsVal: '3 Tiers · 6 Trains',
         statShipsLbl: 'Aero-Ships Cruise',
@@ -1694,7 +1714,7 @@
         btnTwilight: '🌆 Twilight Mist',
         btnDay: '☁ Misty Day',
         btnNight: '🌃 Neon Rain',
-        btnLang: '中文',
+        btnLang: '中',
         btnLabels: 'Labels',
         btnBloom: 'Neon Glow',
         btnQualityHigh: 'Quality: High',
@@ -1708,7 +1728,7 @@
         camImperial: 'Imperial Hall',
         camTrains: 'Maglev Rails',
         camSkybridge: 'Skybridges',
-        camStreet: 'Neon Avenue',
+        camStreet: 'University Avenue',
         camPortal: 'Time Portal',
         lblAvatar: 'Avatar',
         optAvatarNone: 'None (1st Person)',
@@ -1730,7 +1750,7 @@
           techKeep:  'Neon Castle Keep',
           spire:     'Eastern Spire 2099',
           bridge:    'Vermilion Torii Bridge',
-          street:    'Qinglong Neon Ave',
+          street:    'University Ave (Former U of T)',
           drumSouth: 'South 3rd Drum Tower',
           baihuAve:  'Baihu Ave · West Drum Gate',
           east2St:   'East 2nd St · East Drum Gate',
@@ -3233,12 +3253,14 @@
       setMood(mood) {
         if (!WORLD_CONFIG.MOODS[mood]) return;
         this.targetMood = mood;
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(mood);
       }
 
       applyImmediate(mood) {
         const m = WORLD_CONFIG.MOODS[mood];
         this.currentMood = mood;
         this.targetMood = mood;
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(mood);
         this.skyUniforms.uZenith.value.set(m.skyZenith);
         this.skyUniforms.uHorizon.value.set(m.skyHorizon);
         this.skyUniforms.uGlow.value.set(m.skyGlow);
@@ -3891,8 +3913,8 @@
 
         // 3 座标志性跨街鼓楼（南三鼓楼 / 白虎西鼓楼 / 东二东鼓楼）
         createDrumTowerGate(0, 62, 18.6, 12.6, 10.6, '南三鼓楼 · 青龙长街', 'SOUTH 3RD DRUM TOWER', '南三街 · SOUTH 3RD ST', '#4cf2ff', true);
-        createDrumTowerGate(-66, 18, 12.6, 9.0, 9.2, '白虎鼓楼 · 白虎长街', 'BAIHU AVE DRUM GATE', '朱雀西街 · ZHUQUE AVE', '#ff5ea8', false);
-        createDrumTowerGate(64, 18, 12.6, 9.0, 9.2, '东二鼓楼 · 东二街', 'EAST 2ND DRUM GATE', '朱雀东街 · ZHUQUE AVE', '#58ffa8', false);
+        createDrumTowerGate(-66, 18, 12.6, 9.0, 9.2, '白虎鼓楼 · 白虎长街', 'BAIHU AVE DRUM GATE', '大学西街 · UNIVERSITY AVE', '#ff5ea8', false);
+        createDrumTowerGate(64, 18, 12.6, 9.0, 9.2, '东二鼓楼 · 东二街', 'EAST 2ND DRUM GATE', '大学东街 · UNIVERSITY AVE', '#58ffa8', false);
 
         // 其余主要街口安装赛博悬空路牌龙门架（玄武长街 / 白虎南三口 / 东二南三口 / 白虎玄武口 / 东二玄武口）
         const gantries = [
@@ -3901,8 +3923,8 @@
           { x: 64,  z: 62,  span: 12.6, rotY: 0, zh: '东二街 · 南三街', en: 'EAST 2ND × S.3RD ST', acc: '#4cf2ff' },
           { x: -66, z: -72, span: 12.6, rotY: 0, zh: '白虎 · 玄武街口', en: 'BAIHU × XUANWU', acc: '#ff5ea8' },
           { x: 64,  z: -72, span: 12.6, rotY: 0, zh: '东二 · 玄武街口', en: 'EAST 2ND × XUANWU', acc: '#ffd166' },
-          { x: -21, z: 18,  span: 9.0,  rotY: Math.PI / 2, zh: '朱雀长街 · ZHUQUE', en: 'ZHUQUE WEST AVE', acc: '#ff9e4a' },
-          { x: 21,  z: 18,  span: 9.0,  rotY: Math.PI / 2, zh: '朱雀长街 · ZHUQUE', en: 'ZHUQUE EAST AVE', acc: '#4cf2ff' }
+          { x: -21, z: 18,  span: 9.0,  rotY: Math.PI / 2, zh: '大学街 · UNIVERSITY', en: 'UNIVERSITY WEST AVE · FORMER U OF T', acc: '#ff9e4a' },
+          { x: 21,  z: 18,  span: 9.0,  rotY: Math.PI / 2, zh: '大学街 · UNIVERSITY', en: 'UNIVERSITY EAST AVE', acc: '#4cf2ff' }
         ];
         for (const gt of gantries) {
           const gg = new THREE.Group();
@@ -7893,13 +7915,38 @@
         const bodyMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
         const darkMat = new THREE.MeshLambertMaterial({ color: '#1b2230' });
         const visorMat = new THREE.MeshBasicMaterial({ color: '#5cf2ff' });
+        const helmetGlassMat = new THREE.MeshStandardMaterial({
+          color: 0xbfe6ff,
+          transparent: true,
+          opacity: 0.34,
+          roughness: 0.05,
+          metalness: 0.22,
+          depthWrite: false
+        });
+        const helmetRingMat = new THREE.MeshStandardMaterial({
+          color: 0xe9e9ee,
+          roughness: 0.35,
+          metalness: 0.5
+        });
         const wheelGlowMat = new THREE.MeshBasicMaterial({ color: '#4cf0ff' });
         const flameMat = new THREE.MeshBasicMaterial({ color: '#ff9642' });
 
-        // 人体部件池 (所有 112 人共用)
+        // 人体部件池 (所有 146 名户外行人都佩戴与火星同款的半透明玻璃气泡头盔)
         this.torsoMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.56, 0.24), bodyMat, total);
-        this.headMesh  = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), darkMat, total);
+        // 手绘脸头部：共享一张脸材质（白色底，实例色提供不同肤色），脸朝 +Z（行进方向）
+        const BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+        const faceMat = (BV && BV.makeFaceMaterial) ? BV.makeFaceMaterial(THREE, { variant: 'villager', skin: 0xffffff }) : null;
+        const headGeo = new THREE.SphereGeometry(0.16, faceMat ? 12 : 8, faceMat ? 10 : 6);
+        if (faceMat) headGeo.rotateY(-Math.PI / 2); // 与 applyFace 的 '+z' 规则一致
+        this.headMesh  = new THREE.InstancedMesh(headGeo, faceMat || darkMat, total);
+        this._hasFaces = !!faceMat;
         this.visorMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.08, 0.14), visorMat, total);
+        const helmetGlassGeo = new THREE.SphereGeometry(0.245, 14, 10);
+        const helmetRingGeo = new THREE.TorusGeometry(0.205, 0.03, 8, 18);
+        helmetRingGeo.rotateX(Math.PI / 2);
+        this.helmetGlassMesh = new THREE.InstancedMesh(helmetGlassGeo, helmetGlassMat, total);
+        this.helmetGlassMesh.renderOrder = 2;
+        this.helmetRingMesh = new THREE.InstancedMesh(helmetRingGeo, helmetRingMat, total);
         this.legLMesh  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.52, 0.14), darkMat, total);
         this.legRMesh  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.52, 0.14), darkMat, total);
         this.armLMesh  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.46, 0.12), bodyMat, total);
@@ -7918,7 +7965,8 @@
         this.jpFlameRMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.10, 0.62, 6), flameMat, jetCount);
 
         const allPools = [
-          this.torsoMesh, this.headMesh, this.visorMesh, this.legLMesh, this.legRMesh, this.armLMesh, this.armRMesh,
+          this.torsoMesh, this.headMesh, this.visorMesh, this.helmetGlassMesh, this.helmetRingMesh,
+          this.legLMesh, this.legRMesh, this.armLMesh, this.armRMesh,
           this.scDeckMesh, this.scStemMesh, this.scBarMesh, this.scWheelFMesh, this.scWheelBMesh,
           this.jpPackMesh, this.jpFlameLMesh, this.jpFlameRMesh
         ];
@@ -7932,6 +7980,14 @@
         if (this.torsoMesh.instanceColor) this.torsoMesh.instanceColor.needsUpdate = true;
         if (this.armLMesh.instanceColor) this.armLMesh.instanceColor.needsUpdate = true;
         if (this.armRMesh.instanceColor) this.armRMesh.instanceColor.needsUpdate = true;
+        if (this._hasFaces) {
+          const skinTones = [0xf6d4bb, 0xe9bb96, 0xfde3cf, 0xc99270, 0xa06c4c, 0xf1c9a5];
+          this.citizens.forEach((c, idx) => {
+            col.setHex(skinTones[(idx * 5 + 3) % skinTones.length]);
+            this.headMesh.setColorAt(idx, col);
+          });
+          if (this.headMesh.instanceColor) this.headMesh.instanceColor.needsUpdate = true;
+        }
 
         for (const m of allPools) {
           m.frustumCulled = false;
@@ -8046,13 +8102,37 @@
           d.updateMatrix();
           this.headMesh.setMatrixAt(i, d.matrix);
 
-          d.position.set(
-            px + Math.sin(yaw) * (headOff + 0.11),
-            py + 1.29,
-            pz + Math.cos(yaw) * (headOff + 0.11)
-          );
+          if (this._hasFaces) {
+            // 护目镜推到额头上，露出手绘脸
+            d.position.set(
+              px + Math.sin(yaw) * (headOff + 0.07),
+              py + 1.38,
+              pz + Math.cos(yaw) * (headOff + 0.07)
+            );
+            d.scale.set(0.92, 0.72, 1);
+          } else {
+            d.position.set(
+              px + Math.sin(yaw) * (headOff + 0.11),
+              py + 1.29,
+              pz + Math.cos(yaw) * (headOff + 0.11)
+            );
+          }
           d.updateMatrix();
           this.visorMesh.setMatrixAt(i, d.matrix);
+          d.scale.set(1, 1, 1);
+
+          // 户外市民佩戴与火星NPC同款的半透明玻璃头盔 + 银色领圈
+          d.position.set(px + Math.sin(yaw) * headOff, py + 1.31, pz + Math.cos(yaw) * headOff);
+          d.rotation.set(leanX * 0.4, yaw, 0);
+          d.scale.set(1, 1, 1);
+          d.updateMatrix();
+          this.helmetGlassMesh.setMatrixAt(i, d.matrix);
+
+          d.position.set(px + Math.sin(yaw) * (headOff * 0.72), py + 1.14, pz + Math.cos(yaw) * (headOff * 0.72));
+          d.rotation.set(leanX * 0.4, yaw, 0);
+          d.scale.set(1, 1, 1);
+          d.updateMatrix();
+          this.helmetRingMesh.setMatrixAt(i, d.matrix);
 
           // 2. 四肢动作
           const sideX = Math.cos(yaw);
@@ -8171,7 +8251,8 @@
         }
 
         const dirty = [
-          this.torsoMesh, this.headMesh, this.visorMesh, this.legLMesh, this.legRMesh, this.armLMesh, this.armRMesh,
+          this.torsoMesh, this.headMesh, this.visorMesh, this.helmetGlassMesh, this.helmetRingMesh,
+          this.legLMesh, this.legRMesh, this.armLMesh, this.armRMesh,
           this.scDeckMesh, this.scStemMesh, this.scBarMesh, this.scWheelFMesh, this.scWheelBMesh,
           this.jpPackMesh, this.jpFlameLMesh, this.jpFlameRMesh
         ];
@@ -9499,24 +9580,492 @@
             document.getElementById('loading-screen')?.classList.add('hidden');
           }, 320);
 
-          const urlAvatar = new URLSearchParams(window.location.search).get('avatar');
-          if (urlAvatar && AVATAR_CATALOG[urlAvatar]) {
-            const sel = document.getElementById('avatar-select');
-            if (sel) sel.value = urlAvatar;
-            this.avatarCtrl?.selectAvatar(urlAvatar);
-          }
 
           this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
             THREE,
             mapId: 'oriental-cyberpunk-world',
+            // The boss stands guard in front of the Time Portal it seals.
+            bossPortal: WORLD_CONFIG.PORTAL,
             scene: this.scene,
             camera: this.camera,
             renderer: this.renderer,
-            getGroundY: (x, z) => this.getWalkableGroundY(x, z, 1.8),
-            getPlayerPos: () => (this.avatarCtrl?.activeAvatar ? this.avatarCtrl.playerPos : this.camera.position),
+            getGroundY: (x, z, footY) => this.cameraCtrl.getWalkableGroundY(x, z, Number.isFinite(footY) ? footY : 0),
+            getPlayerPos: () => (this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position),
             getSkyAircraft: () => (this.ships && this.ships.ships) || [],
             getLang: () => this.lang
           });
+
+          // Build Conditional Hidden Portals: (A) Hongyadong Secret Tunnel (B) U of T Underground Library Door
+          const makeStoryGate = (cfgGate) => {
+            const grp = new THREE.Group();
+            grp.position.set(cfgGate.x, cfgGate.y, cfgGate.z);
+            grp.rotation.y = cfgGate.yaw || 0;
+            grp.visible = false;
+            const archMat = new THREE.MeshStandardMaterial({ color: cfgGate.color, emissive: cfgGate.color, emissiveIntensity: 1.4 });
+            const arch = new THREE.Mesh(
+              new THREE.TorusGeometry(2.15, 0.22, 12, 32),
+              archMat
+            );
+            arch.position.y = 2.45;
+            const veilMat = new THREE.MeshBasicMaterial({ color: cfgGate.veilColor, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+            const veil = new THREE.Mesh(
+              new THREE.CircleGeometry(2.0, 28),
+              veilMat
+            );
+            veil.position.y = 2.45;
+            const c = document.createElement('canvas');
+            c.width = 480; c.height = 68;
+            const ctx = c.getContext('2d');
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            let gateReady = false;
+            const drawLabel = (lang) => {
+              const labelTxt = gateReady
+                ? (lang === 'en' ? (cfgGate.readyLabelEn || cfgGate.labelEn) : (cfgGate.readyLabelZh || cfgGate.labelZh))
+                : (lang === 'en' ? cfgGate.labelEn : cfgGate.labelZh);
+              const borderCol = (gateReady && cfgGate.readyBorderHex) ? cfgGate.readyBorderHex : cfgGate.borderHex;
+              ctx.clearRect(0, 0, 480, 68);
+              ctx.fillStyle = 'rgba(10, 20, 38, 0.9)';
+              ctx.beginPath(); ctx.roundRect(6, 6, 468, 56, 22); ctx.fill();
+              ctx.strokeStyle = borderCol; ctx.lineWidth = 3; ctx.stroke();
+              ctx.fillStyle = '#f8fafc';
+              ctx.font = 'bold 19px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(labelTxt, 240, 35);
+              tex.needsUpdate = true;
+            };
+            drawLabel(this.lang);
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+            sp.position.y = 5.15;
+            sp.scale.set(5.6, 0.82, 1);
+            const hit = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 5.0, 12), new THREE.MeshBasicMaterial({ visible: false }));
+            hit.position.y = 2.45;
+            grp.add(arch, veil, sp, hit);
+            this.scene.add(grp);
+            return {
+              group: grp,
+              hitTarget: hit,
+              targetUrl: cfgGate.targetUrl || null,
+              isGateReady: () => gateReady,
+              setGateReady: (ready, lang) => {
+                const next = Boolean(ready);
+                if (next === gateReady) return;
+                gateReady = next;
+                const aCol = (gateReady && cfgGate.readyColor !== undefined) ? cfgGate.readyColor : cfgGate.color;
+                const vCol = (gateReady && cfgGate.readyVeilColor !== undefined) ? cfgGate.readyVeilColor : cfgGate.veilColor;
+                archMat.color.setHex(aCol);
+                archMat.emissive.setHex(aCol);
+                veilMat.color.setHex(vCol);
+                drawLabel(lang || 'zh');
+              },
+              setLang: drawLabel,
+              setHovered: (h) => { archMat.emissiveIntensity = h ? 2.4 : 1.4; veilMat.opacity = h ? 0.72 : 0.42; }
+            };
+          };
+          this.hongyadongGate = makeStoryGate({
+            x: 51.8, y: 38.0, z: -8.6, yaw: -Math.PI * 0.22,
+            color: 0xff9f43, veilColor: 0xffb86b, borderHex: '#ffb86b',
+            labelZh: '🏮 洪崖洞时空通道 · 墨匠工坊', labelEn: '🏮 Hongyadong Time Portal · Master Mo',
+            targetUrl: 'hongyadong.html'
+          });
+          this.libraryGate = makeStoryGate({
+            x: -28, y: 0.04, z: 18, yaw: Math.PI / 2,
+            color: 0x38bdf8, veilColor: 0x67e8f9, borderHex: '#38bdf8',
+            readyColor: 0x2dd4bf, readyVeilColor: 0x5eead4, readyBorderHex: '#5eead4',
+            labelZh: '🔐 前 U of T 地下图书馆 · 密码门', labelEn: '🔐 Former U of T Library · Passcode Lock',
+            readyLabelZh: '📚 前 U of T 地下图书馆 · 点击或走入', readyLabelEn: '📚 Former U of T Library · Click or Walk In',
+            targetUrl: 'oriental-cyberpunk-underground-library.html'
+          });
+
+          // Build Return-to-Cyberpunk Three Dawn Light Beams + Convergence Circle + Horizontal Ground Bunker Tunnel
+          const createSoftStarTex = () => {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const cx = c.getContext('2d');
+            const g = cx.createRadialGradient(64, 64, 2, 64, 64, 62);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.28, 'rgba(255,250,220,0.82)');
+            g.addColorStop(0.65, 'rgba(180,235,255,0.22)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            cx.fillStyle = g;
+            cx.fillRect(0, 0, 128, 128);
+            const tx = new THREE.CanvasTexture(c);
+            tx.colorSpace = THREE.SRGBColorSpace;
+            return tx;
+          };
+          const createHorizontalVortexTex = () => {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const cx = c.getContext('2d');
+            const g = cx.createRadialGradient(256, 256, 12, 256, 256, 248);
+            g.addColorStop(0, '#040814');
+            g.addColorStop(0.32, '#0c1c3a');
+            g.addColorStop(0.62, 'rgba(56, 198, 255, 0.72)');
+            g.addColorStop(0.82, 'rgba(255, 210, 76, 0.76)');
+            g.addColorStop(0.95, 'rgba(255, 77, 109, 0.65)');
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            cx.fillStyle = g;
+            cx.fillRect(0, 0, 512, 512);
+            // Spiral starlight arms inside the horizontal tunnel
+            for (let arm = 0; arm < 3; arm++) {
+              const armCols = ['#ff5e7e', '#ffe066', '#4ce2ff'];
+              cx.strokeStyle = armCols[arm];
+              cx.lineWidth = 5;
+              cx.beginPath();
+              for (let s = 0; s <= 48; s++) {
+                const frac = s / 48;
+                const ang = arm * ((Math.PI * 2) / 3) + frac * Math.PI * 2.6;
+                const rad = 22 + frac * 208;
+                const px = 256 + Math.cos(ang) * rad;
+                const py = 256 + Math.sin(ang) * rad;
+                if (s === 0) cx.moveTo(px, py);
+                else cx.lineTo(px, py);
+              }
+              cx.stroke();
+            }
+            const tx = new THREE.CanvasTexture(c);
+            tx.colorSpace = THREE.SRGBColorSpace;
+            return tx;
+          };
+
+          const buildDawnBunkerSystem = () => {
+            const starTex = createSoftStarTex();
+            const vortexTex = createHorizontalVortexTex();
+            const root = new THREE.Group();
+            root.name = 'CyberDawnBunkerPortal';
+            this.scene.add(root);
+
+            const targetSpot = new THREE.Vector3(0, 0.08, 22.0);
+            const origins = [
+              { id: 'youth', x: -6.2, y: 0.04, z: 48.0, topY: 74, color: 0xff4b6e, coreColor: 0xffb3c1 },
+              { id: 'xuan',  x: 45.5, y: 38.0, z: -4.0, topY: 78, color: 0xffd24c, coreColor: 0xfff3b0 },
+              { id: 'ahzhe', x: -20.0, y: 0.04, z: 18.0, topY: 74, color: 0x38c6ff, coreColor: 0xc2f0ff }
+            ];
+
+            const beams = [];
+            const convBeams = [];
+            const starGroups = [];
+
+            for (const o of origins) {
+              const height = o.topY - o.y;
+              const pillarGrp = new THREE.Group();
+              pillarGrp.position.set(o.x, o.y, o.z);
+
+              // Outer translucent pillar covering the NPC (diameter = 4.4 m => radius 2.2 m)
+              const outerMat = new THREE.MeshBasicMaterial({
+                color: o.color, transparent: true, opacity: 0.22,
+                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+              });
+              const outerCyl = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, height, 24, 1, true), outerMat);
+              outerCyl.position.y = height * 0.5;
+
+              const innerMat = new THREE.MeshBasicMaterial({
+                color: o.coreColor, transparent: true, opacity: 0.28,
+                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+              });
+              const innerCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, height, 18, 1, true), innerMat);
+              innerCyl.position.y = height * 0.5;
+
+              const ringMat = new THREE.MeshBasicMaterial({
+                color: o.color, transparent: true, opacity: 0.62,
+                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+              });
+              const baseRing = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.55, 36), ringMat);
+              baseRing.rotation.x = -Math.PI / 2;
+              baseRing.position.y = 0.06;
+
+              // Drifting starlight motes rising through the beam
+              const sCount = 72;
+              const sPos = new Float32Array(sCount * 3);
+              for (let i = 0; i < sCount; i++) {
+                const ang = (i * 2.39996) % (Math.PI * 2);
+                const rad = 0.35 + ((i * 17) % 19) * 0.1;
+                sPos[i * 3] = Math.cos(ang) * rad;
+                sPos[i * 3 + 1] = ((i / sCount) * height);
+                sPos[i * 3 + 2] = Math.sin(ang) * rad;
+              }
+              const sGeo = new THREE.BufferGeometry();
+              sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+              const sMat = new THREE.PointsMaterial({
+                size: 0.72, map: starTex, color: o.coreColor,
+                transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending
+              });
+              const sPts = new THREE.Points(sGeo, sMat);
+              pillarGrp.add(outerCyl, innerCyl, baseRing, sPts);
+              root.add(pillarGrp);
+              beams.push({ grp: pillarGrp, outerMat, innerMat, ringMat, height });
+              starGroups.push({ geo: sGeo, count: sCount, height, speed: 5.5 + starGroups.length * 0.7 });
+
+              // Converging beam angled from sky top (o.x, o.topY-4, o.z) down to (0, 0.08, 22)
+              const pTop = new THREE.Vector3(o.x, o.topY - 4, o.z);
+              const diff = new THREE.Vector3().subVectors(targetSpot, pTop);
+              const convLen = diff.length();
+              const convMat = new THREE.MeshBasicMaterial({
+                color: o.color, transparent: true, opacity: 0.20,
+                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+              });
+              const convMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.72, convLen, 18, 1, true), convMat);
+              convMesh.position.copy(pTop).addScaledVector(diff, 0.5);
+              convMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.clone().normalize());
+              root.add(convMesh);
+              convBeams.push({ mesh: convMesh, mat: convMat });
+            }
+
+            // Ground Convergence Circle + Horizontal Ground Bunker Tunnel at (0, 0.08, 22)
+            const convGrp = new THREE.Group();
+            convGrp.position.copy(targetSpot);
+            root.add(convGrp);
+
+            const ringSpecs = [
+              { rIn: 4.9, rOut: 5.35, color: 0xff4b6e },
+              { rIn: 4.1, rOut: 4.5,  color: 0xffd24c },
+              { rIn: 3.3, rOut: 3.7,  color: 0x38c6ff }
+            ];
+            const convRings = ringSpecs.map((rs, idx) => {
+              const mat = new THREE.MeshBasicMaterial({
+                color: rs.color, transparent: true, opacity: 0.65,
+                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+              });
+              const m = new THREE.Mesh(new THREE.RingGeometry(rs.rIn, rs.rOut, 48), mat);
+              m.rotation.x = -Math.PI / 2;
+              m.position.y = 0.02 + idx * 0.01;
+              convGrp.add(m);
+              return m;
+            });
+
+            const auraFloorMat = new THREE.MeshBasicMaterial({
+              map: starTex, color: 0xdaf6ff, transparent: true, opacity: 0.45,
+              blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+            });
+            const auraFloor = new THREE.Mesh(new THREE.CircleGeometry(6.4, 48), auraFloorMat);
+            auraFloor.rotation.x = -Math.PI / 2;
+            auraFloor.position.y = 0.015;
+            convGrp.add(auraFloor);
+
+            // Horizontal Bunker Ground Tunnel (flat on the plaza!)
+            const tunnelGrp = new THREE.Group();
+            convGrp.add(tunnelGrp);
+
+            const hatchRim = new THREE.Mesh(
+              new THREE.TorusGeometry(2.65, 0.16, 12, 48),
+              new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.5, roughness: 0.3, metalness: 0.7 })
+            );
+            hatchRim.rotation.x = Math.PI / 2;
+            hatchRim.position.y = 0.06;
+
+            const vortexMat = new THREE.MeshBasicMaterial({
+              map: vortexTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false
+            });
+            const vortexDisc = new THREE.Mesh(new THREE.CircleGeometry(2.58, 48), vortexMat);
+            vortexDisc.rotation.x = -Math.PI / 2;
+            vortexDisc.position.y = 0.04;
+
+            const depthRings = [];
+            for (let k = 0; k < 3; k++) {
+              const drMat = new THREE.MeshBasicMaterial({
+                color: k === 0 ? 0xff4b6e : (k === 1 ? 0xffd24c : 0x38c6ff),
+                transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+              });
+              const dr = new THREE.Mesh(new THREE.RingGeometry(1.75 - k * 0.35, 1.92 - k * 0.35, 36), drMat);
+              dr.rotation.x = -Math.PI / 2;
+              dr.position.y = 0.05 + k * 0.05;
+              tunnelGrp.add(dr);
+              depthRings.push({ mesh: dr, phase: k * 0.33 });
+            }
+
+            const hitTarget = new THREE.Mesh(
+              new THREE.CylinderGeometry(3.0, 3.0, 1.5, 20),
+              new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitTarget.position.y = 0.75;
+
+            const lblCanvas = document.createElement('canvas');
+            lblCanvas.width = 512; lblCanvas.height = 72;
+            const lctx = lblCanvas.getContext('2d');
+            const lblTex = new THREE.CanvasTexture(lblCanvas);
+            lblTex.colorSpace = THREE.SRGBColorSpace;
+            const drawBunkerLabel = (lang) => {
+              lctx.clearRect(0, 0, 512, 72);
+              lctx.fillStyle = 'rgba(8, 16, 34, 0.92)';
+              lctx.beginPath(); lctx.roundRect(6, 6, 500, 60, 22); lctx.fill();
+              lctx.strokeStyle = '#ffd24c'; lctx.lineWidth = 3; lctx.stroke();
+              lctx.fillStyle = '#fff9db';
+              lctx.font = 'bold 20px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+              lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+              lctx.fillText(lang === 'en' ? '🕳️ Doomsday Ark Bunker · Click or Walk In (-180m)' : '🕳️ 末日方舟地堡隧道 · 走入或点击潜入 (-180m)', 256, 36);
+              lblTex.needsUpdate = true;
+            };
+            drawBunkerLabel(this.lang);
+            const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true }));
+            lblSprite.position.set(0, 2.35, 0);
+            lblSprite.scale.set(6.2, 0.9, 1);
+
+            tunnelGrp.add(hatchRim, vortexDisc, hitTarget, lblSprite);
+
+            let revealStart = -1;
+            let revealed = false;
+            let wasInsideAtSpawn = false;
+            let mountStamp = performance.now();
+
+            const syncInitialVisibility = () => {
+              const csMod = window.GHIBLI_RPG?.CyberStory;
+              const csState = window.GHIBLI_RPG?.PlayerStore?.getCyberStory?.() || {};
+              const unlocked = Boolean(csMod?.hasBeatenCelestialBoss?.() && csState.finaleIntroSeen);
+              root.visible = unlocked;
+              revealed = unlocked;
+              tunnelGrp.visible = unlocked;
+              tunnelGrp.scale.setScalar(unlocked ? 1 : 0.01);
+            };
+            syncInitialVisibility();
+
+            return {
+              group: root,
+              tunnelGroup: tunnelGrp,
+              hitTarget,
+              targetPos: targetSpot,
+              isReady: () => Boolean(root.visible && tunnelGrp.visible),
+              setLang: drawBunkerLabel,
+              setHovered: (h) => {
+                hatchRim.material.emissiveIntensity = h ? 2.8 : 1.5;
+                vortexMat.opacity = h ? 1.0 : 0.92;
+              },
+              reveal: () => {
+                revealed = true;
+                root.visible = true;
+                tunnelGrp.visible = true;
+                tunnelGrp.scale.setScalar(0.01);
+                revealStart = performance.now();
+                mountStamp = performance.now();
+              },
+              update: (dt, elapsed, playerPos) => {
+                if (!root.visible) return;
+                let tProg = 1;
+                if (revealStart >= 0) {
+                  tProg = Math.min(1, (performance.now() - revealStart) / 2600);
+                  if (tProg >= 1) revealStart = -1;
+                }
+                const beamProg = Math.min(1, tProg / 0.55);
+                const convProg = Math.max(0, Math.min(1, (tProg - 0.35) / 0.45));
+                const tunProg = Math.max(0, Math.min(1, (tProg - 0.65) / 0.35));
+
+                for (let i = 0; i < beams.length; i++) {
+                  const b = beams[i];
+                  b.grp.scale.y = Math.max(0.02, beamProg);
+                  const pulse = 0.85 + Math.sin(elapsed * 2.4 + i) * 0.15;
+                  b.outerMat.opacity = 0.22 * pulse * beamProg;
+                  b.innerMat.opacity = 0.28 * pulse * beamProg;
+                  b.ringMat.opacity = 0.62 * pulse * beamProg;
+                }
+                for (let i = 0; i < starGroups.length; i++) {
+                  const sg = starGroups[i];
+                  const arr = sg.geo.attributes.position.array;
+                  for (let k = 0; k < sg.count; k++) {
+                    arr[k * 3 + 1] = (arr[k * 3 + 1] + dt * sg.speed) % sg.height;
+                  }
+                  sg.geo.attributes.position.needsUpdate = true;
+                }
+                for (let i = 0; i < convBeams.length; i++) {
+                  convBeams[i].mesh.visible = convProg > 0.02;
+                  convBeams[i].mat.opacity = 0.20 * convProg * (0.85 + Math.sin(elapsed * 2.0 + i) * 0.15);
+                }
+                convGrp.scale.setScalar(Math.max(0.05, convProg));
+                convRings.forEach((r, idx) => { r.rotation.z = elapsed * (idx % 2 === 0 ? 0.45 : -0.55); });
+                auraFloorMat.opacity = 0.45 * convProg * (0.85 + Math.sin(elapsed * 2.6) * 0.15);
+
+                tunnelGrp.visible = revealed && tunProg > 0.02;
+                if (tunnelGrp.visible) {
+                  tunnelGrp.scale.setScalar(0.15 + 0.85 * tunProg);
+                  vortexDisc.rotation.z = elapsed * 0.65;
+                  depthRings.forEach((dr) => {
+                    const cycle = (elapsed * 0.55 + dr.phase) % 1;
+                    dr.mesh.scale.setScalar(1.05 - cycle * 0.65);
+                    dr.mesh.position.y = 0.03 + (1 - cycle) * 0.28;
+                    dr.mesh.material.opacity = 0.72 * Math.sin(cycle * Math.PI);
+                  });
+                }
+
+                // Walk-in trigger for the horizontal ground bunker tunnel
+                if (playerPos && revealed && tProg >= 1 && performance.now() - mountStamp >= 1500) {
+                  const distXZ = Math.hypot(playerPos.x - targetSpot.x, playerPos.z - targetSpot.z);
+                  if (distXZ <= 2.7 && Math.abs(playerPos.y - targetSpot.y) <= 3.2) {
+                    if (!wasInsideAtSpawn && !this.cameraCtrl?.fly && !this.cameraCtrl?.autoTour) {
+                      this._triggerBunkerWarp?.();
+                    }
+                  } else {
+                    wasInsideAtSpawn = false;
+                  }
+                }
+              }
+            };
+          };
+          this.bunkerPortalCtrl = buildDawnBunkerSystem();
+          this.focusBunkerEntrance = () => {
+            this.bunkerPortalCtrl?.reveal?.();
+            this.worldAvatar?.controller?.setCameraDetached?.(true);
+            if (this.cameraCtrl) {
+              this.cameraCtrl.fly = {
+                startPos: this.camera.position.clone(),
+                startTgt: this.cameraCtrl.controls.target.clone(),
+                endPos: new THREE.Vector3(12, 34, 62),
+                endTgt: new THREE.Vector3(0, 12, 18),
+                t: 0,
+                duration: 1.15
+              };
+            }
+          };
+          const cam = this.cameraCtrl;
+          const urlFromParam = new URLSearchParams(window.location.search).get('from') || '';
+          const spawnOverride = urlFromParam === 'hongyadong'
+            ? [43.2, 38.0, -4.2]
+            : (urlFromParam === 'library'
+              ? [-23.2, cam.getWalkableGroundY(-23.2, 18, 0.1), 18]
+              : [0, cam.getWalkableGroundY(0, 58, 0.1), 58]);
+
+          // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls,
+          // sky bridges, elevators and moving platforms. Replaces this world's older spawn-avatar row.
+          this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+            THREE,
+            scene: this.scene,
+            camera: this.camera,
+            controls: cam.controls,
+            renderer: this.renderer,
+            getLang: () => this.lang,
+            baseGroundY: (x, z, footY) => cam.getWalkableGroundY(x, z, footY),
+            getCarrier: (x, z, footY) => (cam.walkableSurfaces ? cam.walkableSurfaces.findCarrier(x, z, footY) : null),
+            spawnPos: spawnOverride,
+            spawnYaw: Math.atan2(0 - spawnOverride[0], 0 - spawnOverride[2]),
+            bounds: { minX: -128, maxX: 128, minZ: -128, maxZ: 128, maxY: 110 },
+            isBusy: () => Boolean(cam.fly || cam.autoTour),
+            onUserMove: () => {
+              cam.fly = null;
+              cam.autoTour = false;
+              document.getElementById('btn-tour')?.classList.remove('active');
+            }
+          });
+          this.cyberStoryCtrl = window.GHIBLI_RPG?.CyberStory?.mountCyberWorld({
+            THREE,
+            scene: this.scene,
+            getPlayerPos: () => (this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position),
+            getPlayerYaw: () => (this.worldAvatar?.isActive() ? this.worldAvatar.getYaw() : this.camera.rotation.y),
+            getGroundY: (x, z, footY) => cam.getWalkableGroundY(x, z, footY),
+            getLang: () => this.lang,
+            onEnterLibrary: () => this._triggerLibraryWarp?.(),
+            onRevealBunkerBeams: () => {
+              this.focusBunkerEntrance?.();
+              this.worldRpg?.refreshHud?.();
+            },
+            onLaunchBoss: () => this.worldRpg?.launchBattle('cyber_overlord', 'boss_cyber_overlord', true),
+            onToast: (msg) => this.worldRpg?.showToast(msg)
+          });
+          // Presets put the character at the landmark directly (game/world-view-options.js).
+          window.GHIBLI_RPG?.WorldViewOptions?.setPresets(WORLD_CONFIG.CAMERA_PRESETS);
+          // ?avatar=<id> deep links now pick the shared character.
+          const urlAvatar = new URLSearchParams(window.location.search).get('avatar');
+          const avatarSel = document.getElementById('avatar-mode-select');
+          if (urlAvatar && avatarSel && Array.from(avatarSel.options).some((o) => o.value === urlAvatar)) {
+            avatarSel.value = urlAvatar;
+            avatarSel.dispatchEvent(new Event('change'));
+          }
 
           this._animate();
         } catch (err) {
@@ -9682,6 +10231,8 @@
             isWarping = true;
             portalTooltip.classList.remove('visible');
             portalTransition.classList.add('active');
+            window.GHIBLI_RPG?.PlayerStore?.confirmBossPortalEscape?.('boss_cyber_overlord', { maxClears: 3, portalPermanentClears: 3 });
+            window.GHIBLI_RPG?.PlayerStore?.updateCyberStory?.({ escapedToEgypt: true });
             setTimeout(() => {
               const target = this.portal.targetUrl;
               window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
@@ -9693,37 +10244,140 @@
           }
           doWarp();
         };
+        this._triggerHongyadongWarp = () => {
+          if (isWarping) return;
+          isWarping = true;
+          portalTooltip.classList.remove('visible');
+          portalTransition.classList.add('active');
+          setTimeout(() => {
+            window.location.href = this.lang === 'en' ? 'hongyadong.html?from=cyber&lang=en' : 'hongyadong.html?from=cyber';
+          }, 680);
+        };
+        this._triggerLibraryWarp = () => {
+          if (isWarping) return;
+          isWarping = true;
+          portalTooltip.classList.remove('visible');
+          const warpTitleEl = document.getElementById('portal-warp-text');
+          const warpSubEl = document.getElementById('portal-warp-sub');
+          if (warpTitleEl) {
+            warpTitleEl.textContent = this.lang === 'en'
+              ? '📚 ENTERING U OF T UNDERGROUND LIBRARY'
+              : '📚 正在潜入前 U of T 地下图书馆';
+          }
+          if (warpSubEl) {
+            warpSubEl.textContent = this.lang === 'en'
+              ? 'Passing University St vault · Prof. Harry Hinton awaits below'
+              : '穿过大学街蓝色通道 · 前往聆听 Harry Hinton 教授 AI 全息影像';
+          }
+          portalTransition.classList.add('active');
+          setTimeout(() => {
+            window.location.href = this.lang === 'en'
+              ? 'oriental-cyberpunk-underground-library.html?lang=en'
+              : 'oriental-cyberpunk-underground-library.html';
+          }, 680);
+        };
+        this._triggerBunkerWarp = () => {
+          if (isWarping) return;
+          isWarping = true;
+          portalTooltip.classList.remove('visible');
+          const warpTitleEl = document.getElementById('portal-warp-text');
+          const warpSubEl = document.getElementById('portal-warp-sub');
+          if (warpTitleEl) {
+            warpTitleEl.textContent = this.lang === 'en'
+              ? '🕳️ DESCENDING TO DOOMSDAY ARK BUNKER (-180m)'
+              : '🕳️ 正在潜入末日方舟地堡 (-180m)';
+          }
+          if (warpSubEl) {
+            warpSubEl.textContent = this.lang === 'en'
+              ? 'Entering beneath Cloudtop Pagoda · Confront the Three Oligarchs'
+              : '沿着三束曙光投影进入云顶宝塔地底 · 直面末日地堡三巨头';
+          }
+          portalTransition.classList.add('active');
+          setTimeout(() => {
+            window.location.href = `oriental-cyberpunk-underground-bunker.html?lang=${this.lang === 'en' ? 'en' : 'zh'}`;
+          }, 680);
+        };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.portal && (!this.worldRpg || this.worldRpg.isPortalUnlocked()) ? [this.portal] : []),
+          getPortals: () => {
+            const list = [];
+            if (this.portal && (!this.worldRpg || this.worldRpg.isPortalUnlocked())) list.push(this.portal);
+            if (this.hongyadongGate && this.hongyadongGate.group.visible) list.push(this.hongyadongGate);
+            if (this.libraryGate && this.libraryGate.group.visible && window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.()) {
+              list.push(this.libraryGate);
+            }
+            return list;
+          },
           getCheckPoints: () => {
             if (this.avatarCtrl?.activeAvatar) {
               const p = this.avatarCtrl.playerPos;
               avatarPt.set(p.x, p.y + 1.15, p.z);
               return [avatarPt, this.camera.position];
             }
+            if (this.worldAvatar?.isActive()) {
+              const p = this.worldAvatar.getPosition();
+              avatarPt.set(p.x, p.y + 1.15, p.z);
+              return [avatarPt, this.camera.position];
+            }
             return [this.camera.position];
           },
           isBusy: () => Boolean(this.cameraCtrl?.fly || this.cameraCtrl?.autoTour),
-          onTrigger: () => this._triggerPortalWarp()
+          graceMs: ['hongyadong', 'library'].includes(new URLSearchParams(window.location.search).get('from') || '') ? 2500 : 1000,
+          onTrigger: (p) => {
+            if (p === this.hongyadongGate) this._triggerHongyadongWarp();
+            else if (p === this.libraryGate) this._triggerLibraryWarp();
+            else this._triggerPortalWarp();
+          }
         });
 
-        const hitTestPortal = (clientX, clientY) => {
-          if (!this.portal || !this.portal.group.visible) return false;
+        const hitTestStoryGate = (clientX, clientY) => {
           const rect = dom.getBoundingClientRect();
           pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
           pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNDC, this.camera);
-          return raycaster.intersectObject(this.portal.hitTarget, false).length > 0;
+          const targets = [
+            { gate: this.portal, kind: 'egypt' },
+            { gate: this.hongyadongGate, kind: 'hongyadong' },
+            { gate: this.libraryGate, kind: 'library' },
+            ...(this.bunkerPortalCtrl?.isReady?.() ? [{ gate: { group: this.bunkerPortalCtrl.tunnelGroup, hitTarget: this.bunkerPortalCtrl.hitTarget }, kind: 'bunker' }] : [])
+          ];
+          for (const entry of targets) {
+            if (entry.gate && entry.gate.group.visible && raycaster.intersectObject(entry.gate.hitTarget, false).length > 0) {
+              return entry;
+            }
+          }
+          return null;
         };
 
         dom.addEventListener('pointermove', (e) => {
-          if (isWarping || !this.portal) return;
-          const hit = hitTestPortal(e.clientX, e.clientY);
-          this.portal.setHovered(hit);
+          if (isWarping) return;
+          const hit = hitTestStoryGate(e.clientX, e.clientY);
+          this.portal?.setHovered(hit && hit.kind === 'egypt');
+          this.hongyadongGate?.setHovered(hit && hit.kind === 'hongyadong');
+          this.libraryGate?.setHovered(hit && hit.kind === 'library');
+          this.bunkerPortalCtrl?.setHovered?.(hit && hit.kind === 'bunker');
           dom.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
-              portalTooltip.textContent = this.worldRpg.getPortalTooltipText('🔺 单击穿越时空隧道 · 进入埃及吉萨金字塔 3D', '🔺 Click to Enter Time Portal · Giza Pyramids 3D');
+            if (hit.kind === 'bunker') {
+              portalTooltip.textContent = this.lang === 'en'
+                ? '🕳️ Click or Walk In · Enter Doomsday Ark Bunker (-180m)'
+                : '🕳️ 单击或走进地面隧道 · 潜入末日方舟地堡 (-180m)';
+            } else if (hit.kind === 'egypt') {
+              if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
+                portalTooltip.textContent = this.worldRpg.getPortalTooltipText('🔺 单击穿越时空隧道 · 进入埃及吉萨金字塔 3D', '🔺 Click to Enter Time Portal · Giza Pyramids 3D');
+              }
+            } else if (hit.kind === 'hongyadong') {
+              portalTooltip.textContent = this.lang === 'en'
+                ? '🏮 Click to Enter Hidden Hongyadong Tunnel (Seek Master Mo)'
+                : '🏮 单击穿越洪崖洞秘道（桥洞下找老工匠墨匠）';
+            } else if (hit.kind === 'library') {
+              const libReady = Boolean(window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.());
+              portalTooltip.textContent = libReady
+                ? (this.lang === 'en'
+                  ? '📚 Click or Walk In · Enter Former U of T Underground Library'
+                  : '📚 单击或走进通道 · 进入前 U of T 地下图书馆')
+                : (this.lang === 'en'
+                  ? '🔐 Click to Enter Passcode for Former U of T Underground Library'
+                  : '🔐 单击开启「前 U of T 地下图书馆」管理室密码门');
             }
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
@@ -9738,11 +10392,22 @@
         });
 
         dom.addEventListener('pointerup', (e) => {
-          if (e.button !== 0 || !pointerDownPos || isWarping || !this.portal) return;
+          if (e.button !== 0 || !pointerDownPos || isWarping) return;
           const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
           pointerDownPos = null;
-          if (moved < 6 && hitTestPortal(e.clientX, e.clientY)) {
-            this._triggerPortalWarp();
+          if (moved < 6) {
+            const hit = hitTestStoryGate(e.clientX, e.clientY);
+            if (!hit) return;
+            if (hit.kind === 'egypt') this._triggerPortalWarp();
+            else if (hit.kind === 'hongyadong') this._triggerHongyadongWarp();
+            else if (hit.kind === 'bunker') this._triggerBunkerWarp();
+            else if (hit.kind === 'library') {
+              if (window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.()) {
+                this._triggerLibraryWarp();
+              } else {
+                this.cyberStoryCtrl?.openUndergroundLibrary(this.lang);
+              }
+            }
           }
         });
       }
@@ -9751,6 +10416,9 @@
         const t = I18N[this.lang];
         document.documentElement.lang = this.lang === 'zh' ? 'zh-CN' : 'en';
         document.title = t.pageTitle;
+        this.hongyadongGate?.setLang?.(this.lang);
+        this.libraryGate?.setLang?.(this.lang);
+        this.bunkerPortalCtrl?.setLang?.(this.lang);
 
         const map = {
           'loader-title': t.loaderTitle,
@@ -9842,6 +10510,25 @@
         this.crowd.update(dt, elapsed, this.ground.trafficState);
         this.portal?.update(dt, elapsed);
         this.portalAutoEntry?.update();
+        const curPlayerPos = this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position;
+        this.bunkerPortalCtrl?.update?.(dt, elapsed, curPlayerPos);
+        const storeRef = window.GHIBLI_RPG?.PlayerStore;
+        const csNow = storeRef?.getCyberStory?.() || {};
+        if (this.hongyadongGate) {
+          this.hongyadongGate.group.visible = Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
+          if (this.hongyadongGate.group.visible) {
+            this.hongyadongGate.group.rotation.y = Math.sin(elapsed * 0.45) * 0.04;
+          }
+        }
+        if (this.libraryGate) {
+          this.libraryGate.group.visible = Boolean(csNow.libraryUnlocked);
+          if (this.libraryGate.group.visible) {
+            const libReady = Boolean(window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.());
+            this.libraryGate.setGateReady(libReady, this.lang);
+            this.libraryGate.group.rotation.y = Math.sin(elapsed * 0.65) * 0.05;
+          }
+        }
+        this.cyberStoryCtrl?.update(dt, elapsed);
         this.worldRpg?.update(dt, elapsed);
         this.fx.update(dt, elapsed, this.atmosphere.targetMood);
         this._updateFloatingLabels();
@@ -9880,12 +10567,22 @@
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
   <script src="game/player-store.js"></script>
+  <script src="game/habit-widgets.js"></script>
   <script src="game/age-quiz-bank.js"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/npc-manager.js"></script>
   <script src="game/world-rpg-engine.js"></script>
+  <script src="game/cyber-story-system.js"></script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

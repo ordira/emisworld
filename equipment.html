@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wardrobe · Amy's World</title>
+  <title>Wardrobe · Emi’s World</title>
   <!-- UI themes: sets data-ui-theme + loads theme CSS/fonts (see ui-themes/README.md) -->
   <link rel="stylesheet" id="ui-base-css" href="ui-themes/ui-base.css" />
   <script src="ui-themes/theme-manager.js"></script>
@@ -260,7 +260,7 @@
     /* ---------------- All page words (short on purpose) ---------------- */
     const STR = {
       en: {
-        docTitle: 'Wardrobe · Amy\'s World', title: '🛡️ Wardrobe',
+        docTitle: 'Wardrobe · {heroWorldEn}', title: '🛡️ Wardrobe',
         market: '🏮 Market', bag: '🎒 Bag', hint: '↻ Drag to spin · scroll to zoom', character: 'Character', glb: 'Preview a local .glb file',
         modes: { wardrobe: '🛡️ Gear', refine: '⭐ Refine', skills: '✨ Skills', alchemy: '🧪 Alchemy' },
         poses: { idle: ['🧍', 'Idle'], walk: ['🚶', 'Walk'], run: ['🏃', 'Run'], fly: ['🪽', 'Fly'], attack: ['⚔️', 'Attack'] },
@@ -284,12 +284,15 @@
         tCrystal: (a, b) => `✨ ${a} → ${b}`, tRelic: (n) => `👑 Forged ${n}!`,
         tRefine: (r) => `${r.isCrit ? '💥 Crit! ' : '⭐ '}+${r.level}  (+${r.rollPct}%, total +${r.totalBonusPct}%)`,
         tSkill: (lv) => `✨ Level ${lv}!`, tAvatar: (n) => `Now playing as ${n}`, tGlb: (n) => `Loaded ${n}`,
-        alchemyTip: '🧪 Combine lower-tier herbs, monster materials & Gold to brew higher-tier healing herbs!',
+        alchemyTip: '🧪 Combine lower-tier herbs, monster materials & Gold to brew higher-tier healing & cleansing herbs!',
         owned: (n) => `Owned: ${n}`, brewBtn: '🧪 Brew Herb', tBrew: (n) => `🧪 Brewed ${n}!`,
+        cleanseAll: '✨ Cure All', cleanseList: (s) => `✨ Cure ${s}`, speedBoost: (p) => `⚡ SPD +${p}%`,
+        immortalLock: '🔒 Defeat Celestial Guardian in Celestial Palace & complete the enlightenment dialogue to unlock Supreme Alchemy.',
+        immortalLockBtn: '🔒 Enlightenment Required',
         fileGlb: 'Built-in .glb needs a local server (start.bat) — or use 📂 to pick a file'
       },
       zh: {
-        docTitle: '装备试衣间 · 艾米的奇幻世界', title: '🛡️ 装备试衣间',
+        docTitle: '装备试衣间 · {heroWorldZh}', title: '🛡️ 装备试衣间',
         market: '🏮 集市', bag: '🎒 背包', hint: '↻ 拖动旋转 · 滚轮缩放', character: '角色', glb: '预览本地 .glb 模型',
         modes: { wardrobe: '🛡️ 装备', refine: '⭐ 炼化', skills: '✨ 技能', alchemy: '🧪 炼药' },
         poses: { idle: ['🧍', '待机'], walk: ['🚶', '行走'], run: ['🏃', '快跑'], fly: ['🪽', '飞行'], attack: ['⚔️', '攻击'] },
@@ -313,8 +316,11 @@
         tCrystal: (a, b) => `✨ ${a} → ${b}`, tRelic: (n) => `👑 锻造出「${n}」！`,
         tRefine: (r) => `${r.isCrit ? '💥 暴击！' : '⭐ '}+${r.level}（本次 +${r.rollPct}%，累计 +${r.totalBonusPct}%）`,
         tSkill: (lv) => `✨ 升到 Lv.${lv}！`, tAvatar: (n) => `已切换：${n}`, tGlb: (n) => `已加载 ${n}`,
-        alchemyTip: '🧪 使用低阶草药 + 怪物战利品 + 金币，即可炼制更高阶的恢复草药！',
+        alchemyTip: '🧪 使用低阶草药 + 怪物战利品 + 金币，即可炼制更高阶的治愈/解控灵草！',
         owned: (n) => `背包已有 ${n}`, brewBtn: '🧪 开始炼制', tBrew: (n) => `🧪 成功炼出「${n}」！`,
+        cleanseAll: '✨ 解全法术特效', cleanseList: (s) => `✨ 解${s}`, speedBoost: (p) => `⚡ 加速+${p}%`,
+        immortalLock: '🔒 需在九霄天宫击败「穹霄神使」并完成启迪对话，习得最高炼药心法后解锁',
+        immortalLockBtn: '🔒 未习得最高炼药心法',
         fileGlb: '内置 .glb 需本地服务器（运行 start.bat），或点 📂 选择文件'
       }
     };
@@ -482,7 +488,7 @@
       const isEn = lang === 'en';
       const T = isEn ? STR.en : STR.zh;
       document.documentElement.lang = isEn ? 'en' : 'zh-CN';
-      document.title = T.docTitle;
+      document.title = Store.formatHeroText ? Store.formatHeroText(T.docTitle, lang) : T.docTitle;
 
       /* ---------- Top bar ---------- */
       const langBtn = document.getElementById('btn-lang');
@@ -1098,19 +1104,33 @@
             ${recipes.map((rec) => {
               const outItem = DATA.ITEMS[rec.outputId];
               if (!outItem) return '';
+              const isLocked = rec.requiresUnlock === 'immortalHerb' && !(Store.isImmortalHerbUnlocked && Store.isImmortalHerbUnlocked());
               const ownedQty = inv[rec.outputId] || 0;
               const hpPart = outItem.hpRestore > 0 ? `<span class="ui-chip is-good">❤️ +${outItem.hpRestore}</span>` : '';
               const mpPart = outItem.mpRestore > 0 ? `<span class="ui-chip is-relic">💧 +${outItem.mpRestore}</span>` : '';
               const bossPart = outItem.bossLevel ? `<span class="ui-chip">👑 Lv.${outItem.bossLevel}</span>` : '';
+              let cleansePart = '';
+              if (outItem.cleanseAll) {
+                cleansePart = `<span class="ui-chip is-good">${T.cleanseAll}</span>`;
+              } else if (Array.isArray(outItem.cleanses) && outItem.cleanses.length > 0) {
+                const cNames = outItem.cleanses
+                  .map((cId) => {
+                    const def = DATA.STATUS_EFFECTS && DATA.STATUS_EFFECTS[cId];
+                    return def ? esc(I18N.pick(def, 'name', lang)) : esc(cId);
+                  })
+                  .join('/');
+                cleansePart = `<span class="ui-chip is-good">${T.cleanseList(cNames)}</span>`;
+              }
+              const speedPart = Number(outItem.speedBoostPct) > 0 ? `<span class="ui-chip is-gold">${T.speedBoost(outItem.speedBoostPct)}</span>` : '';
               const ingChips = (rec.inputs || []).map((inp) => {
                 const it = DATA.ITEMS[inp.itemId];
                 const have = inv[inp.itemId] || 0;
                 const label = it ? esc(I18N.pick(it, 'name', lang)) : inp.itemId;
                 return `<span class="ui-chip ${have >= inp.qty ? 'is-good' : 'is-bad'}" title="${label}">${it ? it.icon : '🌿'} ${label} ${have}/${inp.qty}</span>`;
               }).join('') + `<span class="ui-chip ${st.gold >= rec.goldCost ? 'is-gold' : 'is-bad'}">💰 ${rec.goldCost}</span>`;
-              const canBrew = st.gold >= rec.goldCost && (rec.inputs || []).every((inp) => (inv[inp.itemId] || 0) >= inp.qty);
+              const canBrew = !isLocked && st.gold >= rec.goldCost && (rec.inputs || []).every((inp) => (inv[inp.itemId] || 0) >= inp.qty);
               return `
-                <div class="ui-card eq-skill">
+                <div class="ui-card eq-skill ${isLocked ? 'is-off' : ''}">
                   <div class="eq-card-top">
                     <div class="ui-icon">${outItem.icon || '🌿'}</div>
                     <div class="eq-card-info">
@@ -1118,13 +1138,15 @@
                       <div class="ui-chips">
                         ${hpPart}
                         ${mpPart}
+                        ${cleansePart}
+                        ${speedPart}
                         ${bossPart}
                         <span class="ui-chip">${T.owned(ownedQty)}</span>
                       </div>
                     </div>
                   </div>
-                  <div class="ui-chips">${ingChips}</div>
-                  <button type="button" class="ui-btn is-primary is-block" data-brew="${rec.id}" ${canBrew ? '' : 'disabled'}>${T.brewBtn}</button>
+                  ${isLocked ? `<div class="eq-lock-line">${T.immortalLock}</div>` : `<div class="ui-chips">${ingChips}</div>`}
+                  <button type="button" class="ui-btn is-primary is-block" data-brew="${rec.id}" ${canBrew ? '' : 'disabled'}>${isLocked ? T.immortalLockBtn : T.brewBtn}</button>
                 </div>
               `;
             }).join('')}

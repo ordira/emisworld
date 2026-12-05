@@ -97,6 +97,8 @@
     'candy-clay-world.html': { zh: '糖果粘土世界', en: 'Candy Clay World', sceneId: 'candy-clay-world' },
     'chocolate-world.html': { zh: '巧克力王国', en: 'Chocolate Kingdom', sceneId: 'chocolate-world' },
     'oriental-cyberpunk-world.html': { zh: '东方赛博城', en: 'Oriental Cyberpunk', sceneId: 'oriental-cyberpunk-world' },
+    'oriental-cyberpunk-underground-library.html': { zh: 'U of T 地下图书馆', en: 'U of T Underground Library', sceneId: 'oriental-cyberpunk-world' },
+    'oriental-cyberpunk-underground-bunker.html': { zh: 'AI 巨头末日地堡', en: 'AI Oligarch Doomsday Bunker', sceneId: 'oriental-cyberpunk-world' },
     'hongyadong.html': { zh: '洪崖洞古坊', en: 'Hongyadong', sceneId: 'hongyadong' },
     'egypt-giza-world.html': { zh: '埃及吉萨', en: 'Egypt Giza', sceneId: 'egypt-giza-world' },
     'mars-world.html': { zh: '火星红岩', en: 'Mars Frontier', sceneId: 'mars-world' },
@@ -106,6 +108,81 @@
     'celestial-palace.html': { zh: '九霄天庭', en: 'Celestial Palace', sceneId: 'celestial-palace' },
     'index.html': { zh: '首页世界地图', en: 'World Atlas', sceneId: 'ghibli-valley' }
   };
+
+  const BATTLE_PAGES = {
+    'ghibli-valley': 'battles/battle-ghibli.html',
+    'ghibli-valley.html': 'battles/battle-ghibli.html',
+    'taohuagu': 'battles/battle-taohuagu.html',
+    'taohuagu.html': 'battles/battle-taohuagu.html',
+    'dragon-masters-world': 'battles/battle-dragon-masters.html',
+    'dragon-masters-world.html': 'battles/battle-dragon-masters.html',
+    'van-gogh-world': 'battles/battle-van-gogh.html',
+    'van-gogh-world.html': 'battles/battle-van-gogh.html',
+    'qingming-shanghe-tu': 'battles/battle-qingming.html',
+    'qingming-shanghe-tu.html': 'battles/battle-qingming.html',
+    'candy-clay-world': 'battles/battle-candy-clay.html',
+    'candy-clay-world.html': 'battles/battle-candy-clay.html',
+    'chocolate-world': 'battles/battle-chocolate.html',
+    'chocolate-world.html': 'battles/battle-chocolate.html',
+    'oriental-cyberpunk-world': 'battles/battle-cyberpunk.html',
+    'oriental-cyberpunk-world.html': 'battles/battle-cyberpunk.html',
+    'oriental-cyberpunk-underground-library': 'battles/battle-cyberpunk.html',
+    'oriental-cyberpunk-underground-library.html': 'battles/battle-cyberpunk.html',
+    'oriental-cyberpunk-underground-bunker': 'battles/battle-cyberpunk-bunker.html',
+    'oriental-cyberpunk-underground-bunker.html': 'battles/battle-cyberpunk-bunker.html',
+    'hongyadong': 'battles/battle-hongyadong.html',
+    'hongyadong.html': 'battles/battle-hongyadong.html',
+    'egypt-giza-world': 'battles/battle-egypt-giza.html',
+    'egypt-giza-world.html': 'battles/battle-egypt-giza.html',
+    'mars-world': 'battles/battle-mars.html',
+    'mars-world.html': 'battles/battle-mars.html',
+    'fairy-cloud-castle': 'battles/battle-fairy-cloud-castle.html',
+    'fairy-cloud-castle.html': 'battles/battle-fairy-cloud-castle.html',
+    'forest-magic-cottage': 'battles/battle-forest-magic-cottage.html',
+    'forest-magic-cottage.html': 'battles/battle-forest-magic-cottage.html',
+    'rainbow-crystal-world': 'battles/battle-rainbow-crystal.html',
+    'rainbow-crystal-world.html': 'battles/battle-rainbow-crystal.html',
+    'celestial-palace': 'battles/battle-celestial-palace.html',
+    'celestial-palace.html': 'battles/battle-celestial-palace.html',
+    'index.html': 'battles/battle-ghibli.html'
+  };
+
+  function getBattlePage(worldKey, opts = {}) {
+    if (
+      opts && (
+        opts.isFinale
+        || opts.instanceId === 'boss_cyber_finale_trio'
+        || opts.instanceId === 'boss_bunker_darry'
+        || opts.instanceId === 'boss_bunker_duo'
+        || String(opts.beastId || '').startsWith('cyber_finale_')
+      )
+    ) {
+      return 'battles/battle-cyberpunk-bunker.html';
+    }
+    const normalizeKey = (raw) => {
+      if (!raw) return '';
+      let s = String(raw).trim().split('#')[0].split('?')[0];
+      if (s.includes('/')) s = s.split('/').filter(Boolean).pop() || '';
+      return s.toLowerCase();
+    };
+    const key = normalizeKey(worldKey);
+    if (key && Object.prototype.hasOwnProperty.call(BATTLE_PAGES, key)) {
+      return BATTLE_PAGES[key];
+    }
+    const bId = opts && opts.beastId ? String(opts.beastId) : '';
+    const beastDef = bId && typeof BEASTS === 'object' ? BEASTS[bId] : null;
+    if (beastDef && beastDef.returnPage) {
+      const beastKey = normalizeKey(beastDef.returnPage);
+      if (beastKey && Object.prototype.hasOwnProperty.call(BATTLE_PAGES, beastKey)) {
+        return BATTLE_PAGES[beastKey];
+      }
+    }
+    const curFile = getCurrentWorldFile();
+    if (curFile && Object.prototype.hasOwnProperty.call(BATTLE_PAGES, curFile)) {
+      return BATTLE_PAGES[curFile];
+    }
+    return 'battles/battle-ghibli.html';
+  }
 
   function sanitizeWorldFile(raw) {
     if (!raw) return null;
@@ -435,7 +512,7 @@
         if (e.code !== 'KeyC' || e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-        if (doc.querySelector('.rpg-modal-backdrop.active, .wrpg-modal-bg.active, .amys-story-backdrop, #npc-modal.active, #backpack-modal.active, #bag-lite-modal.is-open, #ghibli-merchant-modal.is-open')) return;
+        if (doc.querySelector('.rpg-modal-backdrop.active, .wrpg-modal-bg.active, .amys-story-backdrop, #crystal-chakra-overlay.active, #npc-modal.active, #backpack-modal.active, #bag-lite-modal.is-open, #ghibli-merchant-modal.is-open')) return;
         e.preventDefault();
         state.triggerFocus();
       });
@@ -463,14 +540,14 @@
       category: 'herb',
       worldId: 'ghibli-valley',
       tier: 1,
-      bossLevel: 5,
+      bossLevel: 10,
       usable: true,
       buyPrice: 20,
       hpRestore: 40,
       mpRestore: 0,
       rarity: 'common',
-      desc: '【一阶草药 · 河谷Lv.5】风之河谷常见药草，可恢复 40 点气血。',
-      descEn: '[Tier 1 · Valley Lv.5] Common valley medicinal herb. Restores 40 HP.'
+      desc: '【一阶草药 · 河谷Lv.10】风之河谷常见药草，可恢复 40 点气血。',
+      descEn: '[Tier 1 · Valley Lv.10] Common valley medicinal herb. Restores 40 HP.'
     },
     herb_mint: {
       id: 'herb_mint',
@@ -480,14 +557,14 @@
       category: 'herb',
       worldId: 'ghibli-valley',
       tier: 1,
-      bossLevel: 5,
+      bossLevel: 10,
       usable: true,
       buyPrice: 22,
       hpRestore: 0,
       mpRestore: 35,
       rarity: 'common',
-      desc: '【一阶草药 · 河谷Lv.5】带着凉意与清香的银叶草，可恢复 35 点灵力。',
-      descEn: '[Tier 1 · Valley Lv.5] Cool silver-leaf mint that restores 35 MP.'
+      desc: '【一阶草药 · 河谷Lv.10】带着凉意与清香的银叶草，可恢复 35 点灵力。',
+      descEn: '[Tier 1 · Valley Lv.10] Cool silver-leaf mint that restores 35 MP.'
     },
     herb_bell: {
       id: 'herb_bell',
@@ -497,14 +574,14 @@
       category: 'herb',
       worldId: 'ghibli-valley',
       tier: 1,
-      bossLevel: 5,
+      bossLevel: 10,
       usable: true,
       buyPrice: 38,
       hpRestore: 45,
       mpRestore: 25,
       rarity: 'rare',
-      desc: '【一阶灵草 · 河谷Lv.5】迎风轻响的稀有灵草，可同时恢复 45 点气血与 25 点灵力。',
-      descEn: '[Tier 1 · Valley Lv.5] Rare humming blossom. Restores 45 HP and 25 MP.'
+      desc: '【一阶灵草 · 河谷Lv.10】迎风轻响的稀有灵草，可同时恢复 45 点气血与 25 点灵力。',
+      descEn: '[Tier 1 · Valley Lv.10] Rare humming blossom. Restores 45 HP and 25 MP.'
     },
     herb_peach_dew: {
       id: 'herb_peach_dew',
@@ -514,14 +591,14 @@
       category: 'herb',
       worldId: 'taohuagu',
       tier: 2,
-      bossLevel: 10,
+      bossLevel: 20,
       usable: true,
       buyPrice: 58,
       hpRestore: 65,
       mpRestore: 40,
       rarity: 'rare',
-      desc: '【二阶灵草 · 桃花谷Lv.10】十里桃花山涧凝聚花露的灵草，可恢复 65 点气血与 40 点灵力。',
-      descEn: '[Tier 2 · Peach Valley Lv.10] Dewy blossom herb. Restores 65 HP and 40 MP.'
+      desc: '【二阶灵草 · 桃花谷Lv.20】十里桃花山涧凝聚花露的灵草，可恢复 65 点气血与 40 点灵力。',
+      descEn: '[Tier 2 · Peach Valley Lv.20] Dewy blossom herb. Restores 65 HP and 40 MP.'
     },
     herb_dragon_grass: {
       id: 'herb_dragon_grass',
@@ -531,14 +608,14 @@
       category: 'herb',
       worldId: 'dragon-masters-world',
       tier: 3,
-      bossLevel: 15,
+      bossLevel: 30,
       usable: true,
       buyPrice: 82,
       hpRestore: 95,
       mpRestore: 50,
       rarity: 'rare',
-      desc: '【三阶灵草 · 驯龙原野Lv.15】蕴含龙元灵气的赤金牧草，可恢复 95 点气血与 50 点灵力。',
-      descEn: '[Tier 3 · Dragon Plains Lv.15] Vitality-rich dragon grass. Restores 95 HP and 50 MP.'
+      desc: '【三阶灵草 · 驯龙原野Lv.30】蕴含龙元灵气的赤金牧草，可恢复 95 点气血与 50 点灵力。',
+      descEn: '[Tier 3 · Dragon Plains Lv.30] Vitality-rich dragon grass. Restores 95 HP and 50 MP.'
     },
     herb_star_sunflower: {
       id: 'herb_star_sunflower',
@@ -548,14 +625,14 @@
       category: 'herb',
       worldId: 'van-gogh-world',
       tier: 4,
-      bossLevel: 20,
+      bossLevel: 40,
       usable: true,
       buyPrice: 112,
       hpRestore: 125,
       mpRestore: 70,
       rarity: 'rare',
-      desc: '【四阶灵草 · 梵高小镇Lv.20】吸纳星夜旋转星辉的向日葵花露，可恢复 125 点气血与 70 点灵力。',
-      descEn: '[Tier 4 · Van Gogh Lv.20] Sunflower nectar infused with starry swirl light. Restores 125 HP and 70 MP.'
+      desc: '【四阶灵草 · 梵高小镇Lv.40】吸纳星夜旋转星辉的向日葵花露，可恢复 125 点气血与 70 点灵力。',
+      descEn: '[Tier 4 · Van Gogh Lv.40] Sunflower nectar infused with starry swirl light. Restores 125 HP and 70 MP.'
     },
     herb_bianhe_tea: {
       id: 'herb_bianhe_tea',
@@ -565,14 +642,15 @@
       category: 'herb',
       worldId: 'qingming-shanghe-tu',
       tier: 5,
-      bossLevel: 25,
+      bossLevel: 50,
       usable: true,
       buyPrice: 148,
       hpRestore: 160,
       mpRestore: 90,
+      cleanses: ['slow'],
       rarity: 'rare',
-      desc: '【五阶灵草 · 清明上河图Lv.25】清明汴河岸边百年茶坊精焙春芽，可恢复 160 点气血与 90 点灵力。',
-      descEn: '[Tier 5 · Qingming Lv.25] Fine spring tea buds along Bianhe River. Restores 160 HP and 90 MP.'
+      desc: '【五阶灵草 · 清明上河图Lv.50】清明汴河岸边百年茶坊精焙春芽，可恢复 160 点气血与 90 点灵力，并解除「减速」状态。',
+      descEn: '[Tier 5 · Qingming Lv.50] Fine spring tea buds along Bianhe River. Restores 160 HP & 90 MP, and cleanses Slow.'
     },
     herb_cyber_cell: {
       id: 'herb_cyber_cell',
@@ -582,14 +660,15 @@
       category: 'herb',
       worldId: 'oriental-cyberpunk-world',
       tier: 6,
-      bossLevel: 30,
+      bossLevel: 60,
       usable: true,
       buyPrice: 190,
       hpRestore: 200,
       mpRestore: 115,
+      cleanses: ['root'],
       rarity: 'epic',
-      desc: '【六阶灵剂 · 赛博世界Lv.30】东方赛博高能纳米修复药剂，可恢复 200 点气血与 115 点灵力。',
-      descEn: '[Tier 6 · Cyber Lv.30] High-tech cybernetic repair serum. Restores 200 HP and 115 MP.'
+      desc: '【六阶灵剂 · 赛博世界Lv.60】东方赛博高能纳米修复药剂，可恢复 200 点气血与 115 点灵力，并解除「定身」状态。',
+      descEn: '[Tier 6 · Cyber Lv.60] High-tech cybernetic repair serum. Restores 200 HP & 115 MP, and cleanses Root.'
     },
     herb_giza_lotus: {
       id: 'herb_giza_lotus',
@@ -599,14 +678,15 @@
       category: 'herb',
       worldId: 'egypt-giza-world',
       tier: 7,
-      bossLevel: 35,
+      bossLevel: 70,
       usable: true,
       buyPrice: 240,
       hpRestore: 250,
       mpRestore: 145,
+      cleanses: ['stun'],
       rarity: 'epic',
-      desc: '【七阶灵草 · 埃及吉萨Lv.35】绽放于尼罗河与金字塔星阵间的黄金圣莲，可恢复 250 点气血与 145 点灵力。',
-      descEn: '[Tier 7 · Giza Lv.35] Sacred golden lotus blooming near the pyramids. Restores 250 HP and 145 MP.'
+      desc: '【七阶灵草 · 埃及吉萨Lv.70】绽放于尼罗河与金字塔星阵间的黄金圣莲，可恢复 250 点气血与 145 点灵力，并解除「眩晕」状态。',
+      descEn: '[Tier 7 · Giza Lv.70] Sacred golden lotus blooming near the pyramids. Restores 250 HP & 145 MP, and cleanses Stun.'
     },
     herb_magma_flower: {
       id: 'herb_magma_flower',
@@ -616,14 +696,15 @@
       category: 'herb',
       worldId: 'mars-world',
       tier: 8,
-      bossLevel: 40,
+      bossLevel: 80,
       usable: true,
       buyPrice: 300,
       hpRestore: 310,
       mpRestore: 180,
+      cleanses: ['slow', 'root'],
       rarity: 'epic',
-      desc: '【八阶灵草 · 火星基地Lv.40】火星红岩火山裂隙旁绽放的耐热炎花，可恢复 310 点气血与 180 点灵力。',
-      descEn: '[Tier 8 · Mars Lv.40] Heat-forged Martian ridge blossom. Restores 310 HP and 180 MP.'
+      desc: '【八阶灵草 · 火星基地Lv.80】火星红岩火山裂隙旁绽放的耐热炎花，可恢复 310 点气血与 180 点灵力，并解除「减速 / 定身」双效果。',
+      descEn: '[Tier 8 · Mars Lv.80] Heat-forged Martian ridge blossom. Restores 310 HP & 180 MP, and cleanses Slow & Root.'
     },
     herb_prism_dew: {
       id: 'herb_prism_dew',
@@ -633,14 +714,15 @@
       category: 'herb',
       worldId: 'rainbow-crystal-world',
       tier: 9,
-      bossLevel: 45,
+      bossLevel: 90,
       usable: true,
       buyPrice: 370,
       hpRestore: 380,
       mpRestore: 225,
+      cleanses: ['root', 'silence'],
       rarity: 'legendary',
-      desc: '【九阶仙草 · 水晶世界Lv.45】七彩水晶共振凝结的纯净圣露，可恢复 380 点气血与 225 点灵力。',
-      descEn: '[Tier 9 · Crystal Lv.45] Pure resonant dew condensed by rainbow crystals. Restores 380 HP and 225 MP.'
+      desc: '【九阶仙草 · 水晶世界Lv.90】七彩水晶共振凝结的纯净圣露，可恢复 380 点气血与 225 点灵力，并解除「定身 / 沉默」双效果。',
+      descEn: '[Tier 9 · Crystal Lv.90] Pure resonant dew condensed by rainbow crystals. Restores 380 HP & 225 MP, and cleanses Root & Silence.'
     },
     herb_cloud_lotus: {
       id: 'herb_cloud_lotus',
@@ -650,14 +732,36 @@
       category: 'herb',
       worldId: 'celestial-palace',
       tier: 10,
-      bossLevel: 50,
+      bossLevel: 100,
       usable: true,
       buyPrice: 460,
       hpRestore: 480,
       mpRestore: 280,
+      cleanses: ['stun', 'silence'],
       rarity: 'legendary',
-      desc: '【十阶仙草 · 九霄天宫Lv.50】九霄瑶池之畔采撷的至尊仙雾白莲，可恢复 480 点气血与 280 点灵力。',
-      descEn: '[Tier 10 · Celestial Lv.50] Supreme celestial lotus from the Cloud Sea. Restores 480 HP and 280 MP.'
+      desc: '【十阶仙草 · 九霄天宫Lv.100】九霄瑶池之畔采撷的至尊仙雾白莲，可恢复 480 点气血与 280 点灵力，并解除「眩晕 / 沉默」双效果。',
+      descEn: '[Tier 10 · Celestial Lv.100] Supreme celestial lotus from the Cloud Sea. Restores 480 HP & 280 MP, and cleanses Stun & Silence.'
+    },
+    herb_immortal_blossom: {
+      id: 'herb_immortal_blossom',
+      name: '十一阶 · 永生花',
+      nameEn: 'T11 · Immortal Blossom',
+      icon: '🌺',
+      category: 'herb',
+      worldId: 'celestial-palace',
+      tier: 11,
+      bossLevel: 120,
+      usable: true,
+      buyPrice: 680,
+      hpRestore: 720,
+      mpRestore: 420,
+      cleanses: ['slow', 'root', 'stun', 'silence'],
+      cleanseAll: true,
+      speedBoostPct: 20,
+      speedBoostSec: 30,
+      rarity: 'legendary',
+      desc: '【十一阶神草 · 穹霄最高炼药心法】天上一日、人间一年之境凝炼的永恒神花，可恢复 720 点气血与 420 点灵力，解除全部法术/控制特效，并令自身战斗速度提升 20%（持续 30 秒）。',
+      descEn: '[Tier 11 · Supreme Celestial Alchemy] Eternal blossom forged beyond mortal time: restores 720 HP & 420 MP, cleanses ALL spell/debuff effects, and boosts battle speed by +20% (30s).'
     },
     cyber_core: {
       id: 'cyber_core',
@@ -669,8 +773,8 @@
       usable: false,
       buyPrice: 280,
       rarity: 'epic',
-      desc: '击败东方赛博「零号机皇」或每在赛博世界累计击败 10 只巡逻机有 40% 几率掉落（集市不售卖）：可用于升级「电子机心」或半价出售(140G)。',
-      descEn: 'Dropped by Cyber Overlord or 40% chance every 10 Cyber Sky patrols defeated (not sold in Market): upgrades Cyber Mind or sells (140G).'
+      desc: '击败东方赛博「零号机皇」或每在赛博世界累计击败 8 只巡逻机有 70% 几率掉落（集市不售卖）：可用于升级「电子机心」或半价出售(140G)。',
+      descEn: 'Dropped by Cyber Overlord or 70% chance every 8 Cyber Sky patrols defeated (not sold in Market): upgrades Cyber Mind or sells (140G).'
     },
     cloud_feather: {
       id: 'cloud_feather',
@@ -773,6 +877,54 @@
       desc: '携带此卷轴时，「烈焰火球」技能伤害永久提升 35%！',
       descEn: 'While held, permanently boosts Fire Orb skill damage by +35%!'
     },
+    item_hh_key: {
+      id: 'item_hh_key',
+      name: '墨匠的古铜钥匙',
+      nameEn: 'Master Mo’s Brass Key',
+      icon: '🔑',
+      category: 'key',
+      usable: false,
+      sellable: false,
+      rarity: 'epic',
+      desc: '洪崖洞桥洞榫卯老匠「墨匠」托付的精巧黄铜钥匙，可开启托利托大学街祖传机器人密盒。',
+      descEn: 'Intricate brass key entrusted by Tinker Mo under Hongyadong Bridge; unlocks the Heritage Box on University St.'
+    },
+    item_hh_box: {
+      id: 'item_hh_box',
+      name: '祖传机器人密盒',
+      nameEn: 'Grandfather’s Locked Box',
+      icon: '📦',
+      category: 'key',
+      usable: false,
+      sellable: false,
+      rarity: 'epic',
+      desc: '托利托大学街机器人店主祖父留下的密封机械盒，里面藏着寻找前 U of T 地下图书馆的笔记与地图。',
+      descEn: 'Sealed heritage box from a robotics pioneer containing notes and a map to the Former U of T Underground Library.'
+    },
+    item_spark_emblem: {
+      id: 'item_spark_emblem',
+      name: '独立思辨星火徽章',
+      nameEn: 'Spark of Critical Inquiry',
+      icon: '🏅',
+      category: 'relic',
+      usable: false,
+      sellable: false,
+      rarity: 'legendary',
+      desc: 'Harry Hinton 全息影像授予未来少年的星火信物：善用 AI 作望远镜，永远亲自提问、怀疑与选择。',
+      descEn: 'Bestowed by Harry Hinton’s hologram: use AI as a telescope, while always questioning, verifying, and choosing yourself.'
+    },
+    item_giza_key: {
+      id: 'item_giza_key',
+      name: '埃及金字塔坐标密钥',
+      nameEn: 'Giza Coordinates Key',
+      icon: '🧭',
+      category: 'key',
+      usable: false,
+      sellable: false,
+      rarity: 'legendary',
+      desc: '指向埃及吉萨大金字塔群「0.618 黄金分割点」与外星精神力之门的加密星历密钥。',
+      descEn: 'Encrypted star-calendar coordinates pointing to Giza’s 0.618 Golden Ratio plaza and Alien Spirit Gate.'
+    },
     beast_crystal: {
       id: 'beast_crystal',
       name: '野兽灵晶',
@@ -835,8 +987,8 @@
       usable: false,
       buyPrice: 234,
       rarity: 'epic',
-      desc: '苍岚魔龙掉落，或每在风之河谷/驯龙世界累计击败 10 只小怪有 40% 几率掉落（集市不售卖）：可用于提炼龙族晶石、锻造龙族神器或半价出售(117G)。',
-      descEn: 'Dropped by Bosses or 40% chance every 10 wild monsters defeated in Wind/Dragon Worlds (not sold in Market): transmute to Dragon Crystal, forge a Dragon Relic, or sell (117G).'
+      desc: '苍岚魔龙掉落，或每在风之河谷/驯龙世界累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可用于提炼龙族晶石、锻造龙族神器或半价出售(117G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters defeated in Wind/Dragon Worlds (not sold in Market): transmute to Dragon Crystal, forge a Dragon Relic, or sell (117G).'
     },
     celestial_core: {
       id: 'celestial_core',
@@ -848,8 +1000,8 @@
       usable: false,
       buyPrice: 247,
       rarity: 'epic',
-      desc: '天界/水晶 Boss 掉落，或每在该域累计击败 10 只小怪有 40% 几率掉落（集市不售卖）：可提炼天族晶石、锻造天族神器或半价出售(123G)。',
-      descEn: 'Dropped by Bosses or 40% chance every 10 wild monsters in Celestial/Crystal Worlds (not sold in Market): transmute to Celestial Crystal, forge a Celestial Relic, or sell (123G).'
+      desc: '天界/水晶 Boss 掉落，或每在该域累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可提炼天族晶石、锻造天族神器或半价出售(123G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Celestial/Crystal Worlds (not sold in Market): transmute to Celestial Crystal, forge a Celestial Relic, or sell (123G).'
     },
     sylvan_core: {
       id: 'sylvan_core',
@@ -861,8 +1013,8 @@
       usable: false,
       buyPrice: 247,
       rarity: 'epic',
-      desc: '古林圣灵守卫掉落，或每在桃花谷累计击败 10 只小怪有 40% 几率掉落（集市不售卖）：可提炼精灵族晶石、锻造精灵神器或半价出售(123G)。',
-      descEn: 'Dropped by Bosses or 40% chance every 10 wild monsters in Peach Blossom Valley (not sold in Market): transmute to Sylvan Crystal, forge a Sylvan Relic, or sell (123G).'
+      desc: '古林圣灵守卫掉落，或每在桃花谷累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可提炼精灵族晶石、锻造精灵神器或半价出售(123G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Peach Blossom Valley (not sold in Market): transmute to Sylvan Crystal, forge a Sylvan Relic, or sell (123G).'
     },
     pyro_core: {
       id: 'pyro_core',
@@ -874,8 +1026,8 @@
       usable: false,
       buyPrice: 260,
       rarity: 'epic',
-      desc: '地心炽焰魔君掉落，或每在火星/埃及累计击败 10 只小怪有 40% 几率掉落（集市不售卖）：可提炼炽焰族晶石、锻造炽焰神器或半价出售(130G)。',
-      descEn: 'Dropped by Bosses or 40% chance every 10 wild monsters in Mars/Egypt (not sold in Market): transmute to Pyro Crystal, forge a Pyro Relic, or sell (130G).'
+      desc: '地心炽焰魔君掉落，或每在火星/埃及累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可提炼炽焰族晶石、锻造炽焰神器或半价出售(130G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Mars/Egypt (not sold in Market): transmute to Pyro Crystal, forge a Pyro Relic, or sell (130G).'
     },
     vangogh_brush_relic: {
       id: 'vangogh_brush_relic',
@@ -1086,7 +1238,7 @@
       nameEn: 'Celestial Clan Crystal',
       icon: '🪽',
       category: 'crystal',
-      worldId: 'celestial-palace',
+      worldId: 'rainbow-crystal-world',
       crystalTier: 'clan',
       clanId: 'celestial',
       setId: 'celestial_ward',
@@ -1120,7 +1272,7 @@
       nameEn: 'Pyro Clan Crystal',
       icon: '🔥',
       category: 'crystal',
-      worldId: 'mars-world',
+      worldId: 'egypt-giza-world',
       crystalTier: 'clan',
       clanId: 'pyro',
       setId: 'pyro_abyss',
@@ -1208,8 +1360,8 @@
           reflectionPrompt: '合上算术草稿歇口气吧——采几株草药或记录今日作息后，即可进入终阶全局考验！',
           reflectionPromptEn: 'Pause to let the math settle, or commit your Rest Rhythm below to unlock the final stage!',
           reward: { gold: 20, xp: 15 },
-          q: '脑科学研究发现，人脑约每 90 分钟完成一个「深睡巩固周期」，把白天算过的数理与见闻存入长期记忆。如果 13 岁的艾米想睡足 6 个完整周期、且早上 06:30 起床，昨晚最晚几点应该熄灯？',
-          qEn: 'Human brains consolidate daytime math and memories in ~90-minute deep-sleep cycles. If 13-year-old Amy wants 6 full cycles and wakes at 06:30 AM, when should lights go out?',
+          q: '脑科学研究发现，人脑约每 90 分钟完成一个「深睡巩固周期」，把白天算过的数理与见闻存入长期记忆。如果 13 岁的{hero}想睡足 6 个完整周期、且早上 06:30 起床，昨晚最晚几点应该熄灯？',
+          qEn: 'Human brains consolidate daytime math and memories in ~90-minute deep-sleep cycles. If 13-year-old {hero} wants 6 full cycles and wakes at 06:30 AM, when should lights go out?',
           options: [
             'A. 23:00（只睡 7.5 小时就够啦）',
             'B. 21:30（共 9 小时 = 6 × 90 分钟）',
@@ -1333,8 +1485,8 @@
           reflectionPrompt: '喝杯薄荷茶歇一会，或用下方「背包四象限整理术」把物品分门别类，即可直接解锁第二阶！',
           reflectionPromptEn: 'Sip some mint tea or run the 4-Pouch Backpack Organizer below to unlock Stage 2 immediately!',
           reward: { gold: 15, xp: 10 },
-          q: '艾米在探险后需要至少补回 110 点气血（HP）与 50 点灵力（MP）。已知 🌿 疗伤草(+35 HP)、🍃 月光薄荷(+30 MP)、🔔 风铃草(+45 HP, +25 MP)。最少需要用几株草药就能同时达到 110 HP 和 50 MP 以上？',
-          qEn: 'Amy needs at least 110 HP and 50 MP restored. Given Healing Herb (+35 HP), Moonlight Mint (+30 MP), and Windbell (+45 HP, +25 MP), what is the FEWEST total herbs needed?',
+          q: '{hero}在探险后需要至少补回 110 点气血（HP）与 50 点灵力（MP）。已知 🌿 疗伤草(+35 HP)、🍃 月光薄荷(+30 MP)、🔔 风铃草(+45 HP, +25 MP)。最少需要用几株草药就能同时达到 110 HP 和 50 MP 以上？',
+          qEn: '{hero} needs at least 110 HP and 50 MP restored. Given Healing Herb (+35 HP), Moonlight Mint (+30 MP), and Windbell (+45 HP, +25 MP), what is the FEWEST total herbs needed?',
           options: [
             'A. 2 株（2 株风铃草就够了）',
             'B. 3 株（2 株风铃草 + 1 株疗伤草）',
@@ -1473,8 +1625,8 @@
       locationHint: '西岸河畔林间石亭棋桌旁',
       locationHintEn: 'At the lakeside stone Go chess pavilion',
       yaw: 1.45,
-      cloakColor: 0x67589c,
-      hatColor: 0xd9c698,
+      cloakColor: 0x2f7f8c,
+      hatColor: 0xe6c87a,
       greeting: '我正对河弈棋、推演时光的分布。下棋看全局，一天 24 小时也是一盘棋！闯过我的三阶时间数理与弈棋试炼，这套秘卷与野兽情报便属于你。',
       greetingEn: 'I study chess beside the river. A good Go board balances open space and thick stones—just like planning a 24-hour day! Pass my 3 trials for the beast notes and wind scroll.',
       stages: [
@@ -1520,7 +1672,7 @@
           reflectionPrompt: '再微调一下下方「24 小时时间表」，或去岸边看会儿木船，片刻后开启终阶弈棋抉择！',
           reflectionPromptEn: 'Fine-tune your 24h Schedule below or watch the riverboats briefly to unlock the final stage!',
           reward: { gold: 22, xp: 15 },
-          q: '围棋切忌“愚形挤死一块”。假设艾米精神饱满时学习 4 小时（效率 100%，得 4.0 有效成果）就去散步休息；而小凯熬夜硬撑 6 小时但昏昏沉沉（效率跌至 60%，仅得 3.6 有效成果）。谁的收获更大？顺便问问，郊外一共有几处野兽巡游领地？',
+          q: '围棋切忌“愚形挤死一块”。假设{hero}精神饱满时学习 4 小时（效率 100%，得 4.0 有效成果）就去散步休息；而小凯熬夜硬撑 6 小时但昏昏沉沉（效率跌至 60%，仅得 3.6 有效成果）。谁的收获更大？顺便问问，郊外一共有几处野兽巡游领地？',
           qEn: 'In Go, overcrowded stones lose vitality. Fresh focus for 4h at 100% efficiency yields 4.0 units; exhausted cramming for 6h at 60% yields 3.6 units. Which achieves more—and how many beast territories patrol the valley?',
           options: [
             'A. 硬撑 6 小时收获更大；郊区仅 1 处',
@@ -1792,9 +1944,9 @@
       id: 'boar',
       name: '林间野猪',
       nameEn: 'Wild Boar',
-      level: 2,
-      maxHp: 95,
-      atk: 14,
+      level: 4,
+      maxHp: 170,
+      atk: 20,
       speed: 0.95,
       isBoss: false,
       bodyColor: 0x6e4a35,
@@ -1802,8 +1954,8 @@
       scale: 1.0,
       lootItemId: 'beast_crystal',
       essenceDrops: { essence_earth: 1, essence_wood: 1 },
-      gold: 26,
-      xp: 38,
+      gold: 39,
+      xp: 114,
       desc: '性格暴躁的林间壮硕野猪，一对弯牙闪着寒光。',
       descEn: 'A burly forest boar with gleaming tusks guarding the northeastern meadows.'
     },
@@ -1811,9 +1963,9 @@
       id: 'wolf',
       name: '苍风狼王',
       nameEn: 'Alpha Gale Wolf',
-      level: 2,
-      maxHp: 115,
-      atk: 16,
+      level: 4,
+      maxHp: 200,
+      atk: 22,
       speed: 1.15,
       isBoss: false,
       bodyColor: 0x6b7c93,
@@ -1821,8 +1973,8 @@
       scale: 1.12,
       lootItemId: 'wolf_pelt',
       essenceDrops: { essence_metal: 1, essence_wood: 1 },
-      gold: 37,
-      xp: 48,
+      gold: 55,
+      xp: 144,
       desc: '率领苍风狼群在东南郊野奔袭的头狼。',
       descEn: 'Alpha silver-coated wolf leading a fast southeastern pack.'
     },
@@ -1830,9 +1982,9 @@
       id: 'bear',
       name: '溪谷岩熊王',
       nameEn: 'Rock Bear Boss',
-      level: 3,
-      maxHp: 165,
-      atk: 20,
+      level: 6,
+      maxHp: 300,
+      atk: 29,
       speed: 0.78,
       isBoss: true,
       bodyColor: 0x5a4636,
@@ -1840,8 +1992,8 @@
       scale: 1.32,
       lootItemId: 'bear_amber',
       essenceDrops: { essence_earth: 1, essence_fire: 1 },
-      gold: 57,
-      xp: 72,
+      gold: 85,
+      xp: 216,
       desc: '西南荒野的厚甲首领巨熊，常带着林间小鬼一同巡山。',
       descEn: 'Armored boss bear guarding ancient amber with forest imp minions.'
     },
@@ -1849,9 +2001,9 @@
       id: 'stag',
       name: '迷雾角鹿王',
       nameEn: 'Mist Stag Lord',
-      level: 3,
-      maxHp: 145,
-      atk: 18,
+      level: 6,
+      maxHp: 260,
+      atk: 26,
       speed: 1.05,
       isBoss: true,
       bodyColor: 0xa8845c,
@@ -1859,8 +2011,8 @@
       scale: 1.16,
       lootItemId: 'stag_antler',
       essenceDrops: { essence_water: 1, essence_wood: 1 },
-      gold: 45,
-      xp: 60,
+      gold: 68,
+      xp: 180,
       desc: '北林幽谷的灵鹿首领，有迷雾灵鬼环绕护卫。',
       descEn: 'Mystical stag lord of the northern haze accompanied by mist sprites.'
     },
@@ -1868,13 +2020,13 @@
       id: 'portal_warden',
       name: '时空守卫 · 苍岚魔龙',
       nameEn: 'Portal Warden · Zephyr Wyrm',
-      level: 5,
+      level: 10,
       tier: 'mid_boss',
       clanId: 'dragon',
       setId: 'dragon_rift',
       stageTier: 1,
-      maxHp: 1500,
-      atk: 34,
+      maxHp: 2800,
+      atk: 62,
       speed: 1.05,
       isBoss: true,
       isMidBoss: true,
@@ -1889,8 +2041,8 @@
       essenceDrops: { essence_metal: 1, essence_wood: 1, essence_water: 1, essence_fire: 1, essence_earth: 1, crystal_dragon: 1 },
       bossEquipDrops: ['wp_rift_blade', 'top_chrono_aegis', 'pants_rift_greaves', 'boot_rift_treads', 'fly_rift_wings', 'acc_chrono_halo'],
       herbDrops: { herb_bell: 3, herb_heal: 3, herb_mint: 3 },
-      gold: 253,
-      xp: 650,
+      gold: 380,
+      xp: 1950,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -1898,19 +2050,19 @@
       locationHint: '风之河谷西北山麓时空石拱前',
       locationHintEn: 'Before the northwest Time Stone Arch',
       desc: '盘踞在风之河谷时空隧道前的中级大Boss，拥有逾 10 倍常规怪兽血量与 2 倍攻击力，擅长减速、眩晕与定身特技！',
-      descEn: 'Mid-tier guardian dragon before the Time Portal (1500 HP, 2x ATK). Inflicts Slow, Stun, and Root—team up to defeat it for legendary gear!'
+      descEn: 'Mid-tier guardian dragon before the Time Portal (2800 HP, 2x ATK). Inflicts Slow, Stun, and Root—team up to defeat it for legendary gear!'
     },
     celestial_guardian: {
       id: 'celestial_guardian',
       name: '天界圣殿守卫 · 穹霄神使',
       nameEn: 'Celestial Gate Guardian',
-      level: 50,
+      level: 100,
       tier: 'mid_boss',
       clanId: 'celestial',
       setId: 'celestial_ward',
       stageTier: 2,
-      maxHp: 26500,
-      atk: 244,
+      maxHp: 54000,
+      atk: 460,
       speed: 1.24,
       isBoss: true,
       isMidBoss: true,
@@ -1926,8 +2078,8 @@
       essenceDrops: { essence_metal: 2, essence_water: 2, crystal_celestial: 1 },
       bossEquipDrops: ['wp_celestial_halberd', 'top_celestial_aegis', 'pants_celestial_greaves', 'boot_celestial_treads', 'fly_celestial_wings', 'acc_celestial_halo'],
       herbDrops: { herb_bell: 3, herb_mint: 4 },
-      gold: 1050,
-      xp: 6500,
+      gold: 1575,
+      xp: 19500,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -1941,13 +2093,13 @@
       id: 'sylvan_guardian',
       name: '古林圣灵守卫 · 翠影妖精王',
       nameEn: 'Sylvan Elder Guardian',
-      level: 10,
+      level: 20,
       tier: 'mid_boss',
       clanId: 'elf',
       setId: 'elf_sylvan',
       stageTier: 2,
-      maxHp: 3200,
-      atk: 58,
+      maxHp: 6200,
+      atk: 105,
       speed: 1.2,
       isBoss: true,
       isMidBoss: true,
@@ -1963,8 +2115,8 @@
       essenceDrops: { essence_wood: 2, essence_water: 2, crystal_elf: 1 },
       bossEquipDrops: ['wp_sylvan_staff', 'top_sylvan_vestment', 'pants_sylvan_leggings', 'boot_sylvan_striders', 'fly_sylvan_wings', 'acc_sylvan_circlet'],
       herbDrops: { herb_bell: 4, herb_heal: 3 },
-      gold: 320,
-      xp: 1050,
+      gold: 480,
+      xp: 3150,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -1978,13 +2130,13 @@
       id: 'pyro_overlord',
       name: '地心炽焰魔君 · 炎狱霸主',
       nameEn: 'Abyssal Magma Overlord',
-      level: 40,
+      level: 80,
       tier: 'mid_boss',
       clanId: 'pyro',
       setId: 'pyro_abyss',
       stageTier: 2,
-      maxHp: 18000,
-      atk: 186,
+      maxHp: 35500,
+      atk: 355,
       speed: 1.16,
       isBoss: true,
       isMidBoss: true,
@@ -2000,8 +2152,8 @@
       essenceDrops: { essence_fire: 2, essence_earth: 2, crystal_pyro: 1 },
       bossEquipDrops: ['wp_pyro_greatsword', 'top_pyro_plate', 'pants_pyro_greaves', 'boot_pyro_treads', 'fly_pyro_wings', 'acc_pyro_crown'],
       herbDrops: { herb_bell: 4, herb_heal: 4 },
-      gold: 820,
-      xp: 4800,
+      gold: 1230,
+      xp: 14400,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -2015,13 +2167,13 @@
       id: 'dragon_master_boss',
       name: '驯龙大统领 · 苍穹古龙',
       nameEn: 'Grand Dragon Overlord',
-      level: 15,
+      level: 30,
       tier: 'mid_boss',
       clanId: 'dragon',
       setId: 'dragon_rift',
       stageTier: 2,
-      maxHp: 4800,
-      atk: 76,
+      maxHp: 9400,
+      atk: 145,
       speed: 1.12,
       isBoss: true,
       isMidBoss: true,
@@ -2037,8 +2189,8 @@
       essenceDrops: { essence_metal: 2, essence_fire: 2, crystal_dragon: 1 },
       bossEquipDrops: ['wp_rift_blade', 'top_chrono_aegis', 'pants_rift_greaves', 'boot_rift_treads', 'fly_rift_wings', 'acc_chrono_halo'],
       herbDrops: { herb_dragon_grass: 3, herb_bell: 3 },
-      gold: 390,
-      xp: 1500,
+      gold: 585,
+      xp: 4500,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -2052,13 +2204,13 @@
       id: 'cyber_overlord',
       name: '天枢赛博统帅 · 零号机皇',
       nameEn: 'Cyber Overlord · Unit Zero',
-      level: 30,
+      level: 60,
       tier: 'mid_boss',
       clanId: 'cyber',
       setId: null,
       stageTier: 2,
-      maxHp: 11500,
-      atk: 136,
+      maxHp: 22500,
+      atk: 262,
       speed: 1.24,
       isBoss: true,
       isMidBoss: true,
@@ -2076,28 +2228,29 @@
       essenceDrops: { essence_metal: 2, essence_wood: 2, essence_water: 2, essence_fire: 2, essence_earth: 2, crystal_star: 1 },
       bossEquipDrops: ['fly_ai_teleport'],
       herbDrops: { herb_cyber_cell: 3, herb_bell: 3 },
-      gold: 640,
-      xp: 3400,
-      maxClears: 1,
-      portalPermanentClears: 1,
-      portalUnlockDays: 3,
+      gold: 960,
+      xp: 10200,
+      maxClears: 3,
+      portalPermanentClears: 3,
+      portalUnlockMinutes: 5,
+      requirePortalEscapeToCount: true,
       returnPage: 'oriental-cyberpunk-world.html',
       returnLabel: '返回东方赛博世界',
       returnLabelEn: 'Return to Cyber World',
-      desc: '盘踞东方赛博高空的原始 AI 机械统帅！仅需 1 次击败即可永久通关，必掉传奇飞行器「瞬移」、开启「电子机心」秘技（单体暴击 + 100% 致「疯魔」），并解锁全装备/技能 +2 上限突破！',
-      descEn: 'Original-AI Unit Zero commanding Cyberpunk skies. 1 clear = Permanent Pass! Drops Teleport flyer, unlocks Cyber Mind skill (Crit + 100% Frenzy), & grants +2 Upgrade Cap!'
+      desc: '三位 AI 寡头暗中安置在前 U of T 地下图书馆拦截 HH 继承者的终极智脑！首次（1/3）击败将开启 5 分钟逃生隧道前往埃及，过门即计入 1/3、解锁 +2 上限并开放 3 天（机皇隐匿）；若 5 分钟内未过门则不计次并重新现身（期间重战不重复涨经验）。3 天后可再战 2/3、3/3（仍可获经验），满 3/3 永久开放！',
+      descEn: 'Stationed in the U of T Underground Library by the three oligarchs to intercept HH seekers! Your 1st clear opens a 5-minute escape portal to Egypt—crossing in time scores 1/3, unlocks +2 Caps, and keeps the portal open (boss hidden) for 3 days; timing out respawns Unit Zero without counting (and retries award no duplicate XP). Return after the 3-day pass to clear 2/3 & 3/3 (XP granted, permanent open at 3/3)!'
     },
     vangogh_sunflower_spirit: {
       id: 'vangogh_sunflower_spirit',
       name: '星月画灵 · 金色向日葵守望者',
       nameEn: 'Starry Brush Spirit · Sunflower Warden',
-      level: 20,
+      level: 40,
       tier: 'mid_boss',
       clanId: 'art',
       setId: null,
       stageTier: 2,
-      maxHp: 6600,
-      atk: 94,
+      maxHp: 13000,
+      atk: 182,
       speed: 1.18,
       isBoss: true,
       isMidBoss: true,
@@ -2115,8 +2268,8 @@
       essenceDrops: { essence_fire: 2, essence_wood: 2, crystal_arcane: 1 },
       bossEquipDrops: ['acc_vangogh_brush'],
       herbDrops: { herb_bell: 3, herb_mint: 3 },
-      gold: 460,
-      xp: 2100,
+      gold: 690,
+      xp: 6300,
       maxClears: 1,
       portalPermanentClears: 1,
       portalUnlockDays: 3,
@@ -2130,13 +2283,13 @@
       id: 'qingming_qilin_guardian',
       name: '画卷瑞兽 · 汴水青麟',
       nameEn: 'Scroll Qilin · Bianhe Serenity',
-      level: 25,
+      level: 50,
       tier: 'mid_boss',
       clanId: 'elf',
       setId: 'elf_sylvan',
       stageTier: 2,
-      maxHp: 8800,
-      atk: 114,
+      maxHp: 17200,
+      atk: 220,
       speed: 1.15,
       isBoss: true,
       isMidBoss: true,
@@ -2153,8 +2306,8 @@
       essenceDrops: { essence_water: 2, essence_earth: 2, crystal_elf: 1 },
       bossEquipDrops: ['wp_sylvan_staff', 'top_sylvan_vestment', 'pants_sylvan_leggings', 'boot_sylvan_striders', 'fly_sylvan_wings', 'acc_sylvan_circlet'],
       herbDrops: { herb_bell: 3, herb_heal: 3 },
-      gold: 540,
-      xp: 2700,
+      gold: 810,
+      xp: 8100,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -2168,13 +2321,13 @@
       id: 'egypt_spirit_guardian',
       name: '外星精神门守卫 · 黄金星碑守护者',
       nameEn: 'Astral Gate Guardian · Giza Star-Stele',
-      level: 35,
+      level: 70,
       tier: 'mid_boss',
       clanId: 'pyro',
       setId: 'pyro_abyss',
       stageTier: 2,
-      maxHp: 14500,
-      atk: 160,
+      maxHp: 28500,
+      atk: 308,
       speed: 1.18,
       isBoss: true,
       isMidBoss: true,
@@ -2190,8 +2343,8 @@
       essenceDrops: { essence_metal: 2, essence_earth: 2, crystal_pyro: 1 },
       bossEquipDrops: ['wp_pyro_greatsword', 'top_pyro_plate', 'pants_pyro_greaves', 'boot_pyro_treads', 'fly_pyro_wings', 'acc_pyro_crown'],
       herbDrops: { herb_bell: 4, herb_mint: 4 },
-      gold: 730,
-      xp: 4100,
+      gold: 1095,
+      xp: 12300,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -2205,13 +2358,13 @@
       id: 'crystal_chakra_guardian',
       name: '七彩晶灵 · 虹光心流守望者',
       nameEn: 'Rainbow Crystal Spirit · Flow Guardian',
-      level: 45,
+      level: 90,
       tier: 'mid_boss',
       clanId: 'celestial',
       setId: 'celestial_ward',
       stageTier: 2,
-      maxHp: 22000,
-      atk: 214,
+      maxHp: 44000,
+      atk: 405,
       speed: 1.22,
       isBoss: true,
       isMidBoss: true,
@@ -2228,8 +2381,8 @@
       essenceDrops: { essence_water: 2, essence_wood: 2, essence_metal: 2, crystal_celestial: 1 },
       bossEquipDrops: ['wp_celestial_halberd', 'top_celestial_aegis', 'pants_celestial_greaves', 'boot_celestial_treads', 'fly_celestial_wings', 'acc_celestial_halo'],
       herbDrops: { herb_bell: 4, herb_heal: 4 },
-      gold: 930,
-      xp: 5600,
+      gold: 1395,
+      xp: 16800,
       maxClears: 3,
       portalPermanentClears: 3,
       portalUnlockDays: 3,
@@ -2243,13 +2396,13 @@
       id: 'cyber_finale_darry',
       name: '算力先知 · 达里·奥尔特',
       nameEn: 'Compute Prophet · Darry Aurt',
-      level: 55,
+      level: 120,
       tier: 'ultimate_boss',
       clanId: 'cyber',
       setId: null,
       stageTier: 2,
-      maxHp: 14500,
-      atk: 275,
+      maxHp: 38000,
+      atk: 560,
       speed: 1.28,
       isBoss: true,
       isMidBoss: true,
@@ -2265,13 +2418,13 @@
       lootItemId: 'aurora_spark_core',
       essenceDrops: { essence_metal: 3, essence_fire: 3, crystal_star: 2 },
       herbDrops: { herb_cyber_cell: 4, herb_cloud_lotus: 3 },
-      gold: 600,
-      xp: 3500,
+      gold: 1100,
+      xp: 12000,
       maxClears: 99,
       portalUnlockDays: 3,
-      returnPage: 'oriental-cyberpunk-world.html',
-      returnLabel: '重返东方赛博终局广场',
-      returnLabelEn: 'Return to Cyberpunk Finale Plaza',
+      returnPage: 'oriental-cyberpunk-underground-bunker.html',
+      returnLabel: '返回末日地堡',
+      returnLabelEn: 'Return to Doomsday Bunker',
       desc: '终局三巨头主帅！半机械闭源母机操控者，施放「思维代管」，需以独立思考与七境灵光净化。',
       descEn: 'Lead Bunker Oligarch fusing body and closed-source compute; unleash independent thought to purify his core!'
     },
@@ -2279,13 +2432,13 @@
       id: 'cyber_finale_morpheus',
       name: '幻乐造梦主 · 莫菲斯·金',
       nameEn: 'Dream Weaver · Morpheus Jin',
-      level: 55,
+      level: 110,
       tier: 'ultimate_boss',
       clanId: 'cyber',
       setId: null,
       stageTier: 2,
-      maxHp: 12500,
-      atk: 260,
+      maxHp: 26000,
+      atk: 485,
       speed: 1.26,
       isBoss: true,
       isMidBoss: true,
@@ -2299,13 +2452,13 @@
       bossSkills: ['dopamine_daze', 'rift_slow'],
       enrageHpPct: 0.5,
       lootItemId: 'dream_shatter_core',
-      gold: 550,
-      xp: 3200,
+      gold: 825,
+      xp: 9600,
       maxClears: 99,
       portalUnlockDays: 3,
-      returnPage: 'oriental-cyberpunk-world.html',
-      returnLabel: '重返东方赛博终局广场',
-      returnLabelEn: 'Return to Cyberpunk Finale Plaza',
+      returnPage: 'oriental-cyberpunk-underground-bunker.html',
+      returnLabel: '返回末日地堡',
+      returnLabelEn: 'Return to Doomsday Bunker',
       desc: '终局三巨头之一！操纵虚拟胶囊多巴胺幻象的寡头，施放「多巴胺眩晕」扰乱心神。',
       descEn: 'Bunker Oligarch commanding addictive dopamine dream-pods.'
     },
@@ -2313,13 +2466,13 @@
       id: 'cyber_finale_victor',
       name: '铁壳永生者 · 维克多·克劳',
       nameEn: 'Iron-Shell Immortal · Victor Krall',
-      level: 55,
+      level: 110,
       tier: 'ultimate_boss',
       clanId: 'cyber',
       setId: null,
       stageTier: 2,
-      maxHp: 12500,
-      atk: 265,
+      maxHp: 26000,
+      atk: 495,
       speed: 1.22,
       isBoss: true,
       isMidBoss: true,
@@ -2333,13 +2486,13 @@
       bossSkills: ['iron_curtain_root', 'thunder_stun'],
       enrageHpPct: 0.5,
       lootItemId: 'iron_freedom_core',
-      gold: 550,
-      xp: 3200,
+      gold: 825,
+      xp: 9600,
       maxClears: 99,
       portalUnlockDays: 3,
-      returnPage: 'oriental-cyberpunk-world.html',
-      returnLabel: '重返东方赛博终局广场',
-      returnLabelEn: 'Return to Cyberpunk Finale Plaza',
+      returnPage: 'oriental-cyberpunk-underground-bunker.html',
+      returnLabel: '返回末日地堡',
+      returnLabelEn: 'Return to Doomsday Bunker',
       desc: '终局三巨头之一！垄断封闭外骨骼与防化胶囊舱的寡头，施放「隔离铁幕定身」。',
       descEn: 'Bunker Oligarch monopolizing sealed exoskeletons and fear-based quarantine shells.'
     },
@@ -2347,9 +2500,9 @@
       id: 'cloud_guard',
       name: '云海巡天兵',
       nameEn: 'Cloud Sea Guard',
-      level: 47,
-      maxHp: 2950,
-      atk: 152,
+      level: 94,
+      maxHp: 5850,
+      atk: 294,
       speed: 1.05,
       isBoss: false,
       bodyColor: 0x4b7fc2,
@@ -2358,8 +2511,8 @@
       lootItemId: 'cloud_feather',
       essenceDrops: { essence_metal: 1, essence_water: 1 },
       herbDrops: { herb_cloud_lotus: 1 },
-      gold: 480,
-      xp: 1180,
+      gold: 720,
+      xp: 3540,
       returnPage: 'celestial-palace.html',
       returnLabel: '返回九霄天宫',
       returnLabelEn: 'Return to Celestial Palace',
@@ -2370,9 +2523,9 @@
       id: 'jade_crane',
       name: '碧霄灵鹤妖',
       nameEn: 'Astral Crane Fiend',
-      level: 48,
-      maxHp: 3200,
-      atk: 160,
+      level: 96,
+      maxHp: 6350,
+      atk: 310,
       speed: 1.24,
       isBoss: false,
       bodyColor: 0xd8f0ff,
@@ -2381,8 +2534,8 @@
       lootItemId: 'cloud_feather',
       essenceDrops: { essence_wood: 1, essence_metal: 1 },
       herbDrops: { herb_cloud_lotus: 1 },
-      gold: 520,
-      xp: 1280,
+      gold: 780,
+      xp: 3840,
       returnPage: 'celestial-palace.html',
       returnLabel: '返回九霄天宫',
       returnLabelEn: 'Return to Celestial Palace',
@@ -2393,9 +2546,9 @@
       id: 'peach_mountain_ape',
       name: '桃山灵猿',
       nameEn: 'Peach Ridge Ape',
-      level: 7,
-      maxHp: 290,
-      atk: 27,
+      level: 14,
+      maxHp: 560,
+      atk: 48,
       speed: 1.08,
       isBoss: false,
       bodyColor: 0x7c5442,
@@ -2404,8 +2557,8 @@
       lootItemId: 'petal_essence',
       essenceDrops: { essence_earth: 1, essence_wood: 1 },
       herbDrops: { herb_peach_dew: 1 },
-      gold: 68,
-      xp: 140,
+      gold: 102,
+      xp: 420,
       returnPage: 'taohuagu.html',
       returnLabel: '返回十里桃花谷',
       returnLabelEn: 'Return to Peach Valley',
@@ -2416,9 +2569,9 @@
       id: 'petal_fox',
       name: '花影妖狐',
       nameEn: 'Petal Illusion Fox',
-      level: 7,
-      maxHp: 305,
-      atk: 29,
+      level: 14,
+      maxHp: 590,
+      atk: 52,
       speed: 1.26,
       isBoss: false,
       bodyColor: 0xc95e82,
@@ -2427,8 +2580,8 @@
       lootItemId: 'petal_essence',
       essenceDrops: { essence_fire: 1, essence_wood: 1 },
       herbDrops: { herb_peach_dew: 1 },
-      gold: 74,
-      xp: 150,
+      gold: 111,
+      xp: 450,
       returnPage: 'taohuagu.html',
       returnLabel: '返回十里桃花谷',
       returnLabelEn: 'Return to Peach Valley',
@@ -2439,9 +2592,9 @@
       id: 'stream_water_spirit',
       name: '桃溪水魅',
       nameEn: 'Stream Water Wraith',
-      level: 8,
-      maxHp: 340,
-      atk: 30,
+      level: 16,
+      maxHp: 660,
+      atk: 55,
       speed: 1.15,
       isBoss: false,
       bodyColor: 0x2e8cb8,
@@ -2450,8 +2603,8 @@
       lootItemId: 'petal_essence',
       essenceDrops: { essence_water: 2 },
       herbDrops: { herb_peach_dew: 1 },
-      gold: 82,
-      xp: 165,
+      gold: 123,
+      xp: 495,
       returnPage: 'taohuagu.html',
       returnLabel: '返回十里桃花谷',
       returnLabelEn: 'Return to Peach Valley',
@@ -2462,9 +2615,9 @@
       id: 'lotus_koi_fiend',
       name: '红莲锦鲤妖',
       nameEn: 'Crimson Koi Fiend',
-      level: 8,
-      maxHp: 370,
-      atk: 32,
+      level: 16,
+      maxHp: 720,
+      atk: 59,
       speed: 1.18,
       isBoss: false,
       bodyColor: 0xd94b5a,
@@ -2473,8 +2626,8 @@
       lootItemId: 'petal_essence',
       essenceDrops: { essence_water: 1, essence_fire: 1 },
       herbDrops: { herb_peach_dew: 1 },
-      gold: 88,
-      xp: 180,
+      gold: 132,
+      xp: 540,
       returnPage: 'taohuagu.html',
       returnLabel: '返回十里桃花谷',
       returnLabelEn: 'Return to Peach Valley',
@@ -2485,9 +2638,9 @@
       id: 'plain_drake',
       name: '原野幼地龙',
       nameEn: 'Meadow Plains Drake',
-      level: 12,
-      maxHp: 560,
-      atk: 42,
+      level: 24,
+      maxHp: 1100,
+      atk: 78,
       speed: 1.1,
       isBoss: false,
       bodyColor: 0x3b7a57,
@@ -2496,8 +2649,8 @@
       lootItemId: 'drake_scale',
       essenceDrops: { essence_earth: 1, essence_wood: 1 },
       herbDrops: { herb_dragon_grass: 1 },
-      gold: 118,
-      xp: 260,
+      gold: 177,
+      xp: 780,
       returnPage: 'dragon-masters-world.html',
       returnLabel: '返回驯龙大师世界',
       returnLabelEn: 'Return to Dragon World',
@@ -2508,9 +2661,9 @@
       id: 'wyvern_stalker',
       name: '旷野棘翼龙',
       nameEn: 'Plains Spine Wyvern',
-      level: 13,
-      maxHp: 640,
-      atk: 46,
+      level: 26,
+      maxHp: 1260,
+      atk: 86,
       speed: 1.22,
       isBoss: false,
       bodyColor: 0x6a4388,
@@ -2519,8 +2672,8 @@
       lootItemId: 'drake_scale',
       essenceDrops: { essence_metal: 1, essence_fire: 1 },
       herbDrops: { herb_dragon_grass: 1 },
-      gold: 134,
-      xp: 300,
+      gold: 201,
+      xp: 900,
       returnPage: 'dragon-masters-world.html',
       returnLabel: '返回驯龙大师世界',
       returnLabelEn: 'Return to Dragon World',
@@ -2531,9 +2684,9 @@
       id: 'mars_rock_crawler',
       name: '赤岩铁蝎',
       nameEn: 'Red Ridge Crawler',
-      level: 37,
-      maxHp: 2150,
-      atk: 118,
+      level: 74,
+      maxHp: 4250,
+      atk: 226,
       speed: 1.08,
       isBoss: false,
       bodyColor: 0x8f3320,
@@ -2542,8 +2695,8 @@
       lootItemId: 'mars_shard',
       essenceDrops: { essence_fire: 1, essence_earth: 1 },
       herbDrops: { herb_magma_flower: 1 },
-      gold: 360,
-      xp: 880,
+      gold: 540,
+      xp: 2640,
       returnPage: 'mars-world.html',
       returnLabel: '返回火星红岩基地',
       returnLabelEn: 'Return to Mars Base',
@@ -2554,9 +2707,9 @@
       id: 'canyon_golem',
       name: '峡谷熔岩傀儡',
       nameEn: 'Canyon Magma Golem',
-      level: 38,
-      maxHp: 2450,
-      atk: 126,
+      level: 76,
+      maxHp: 4850,
+      atk: 242,
       speed: 0.92,
       isBoss: false,
       bodyColor: 0x5c2418,
@@ -2565,8 +2718,8 @@
       lootItemId: 'mars_shard',
       essenceDrops: { essence_fire: 2, essence_metal: 1 },
       herbDrops: { herb_magma_flower: 1 },
-      gold: 395,
-      xp: 960,
+      gold: 593,
+      xp: 2880,
       returnPage: 'mars-world.html',
       returnLabel: '返回火星红岩基地',
       returnLabelEn: 'Return to Mars Base',
@@ -2577,9 +2730,9 @@
       id: 'cyber_drone_interceptor',
       name: '天枢巡航战机',
       nameEn: 'Cyber Interceptor Craft',
-      level: 27,
-      maxHp: 1480,
-      atk: 86,
+      level: 54,
+      maxHp: 2900,
+      atk: 164,
       speed: 1.3,
       isBoss: false,
       meshKind: 'aircraft',
@@ -2589,8 +2742,8 @@
       lootItemId: 'cyber_chip',
       essenceDrops: { essence_metal: 2, essence_fire: 1 },
       herbDrops: { herb_cyber_cell: 1 },
-      gold: 255,
-      xp: 620,
+      gold: 383,
+      xp: 1860,
       returnPage: 'oriental-cyberpunk-world.html',
       returnLabel: '返回东方赛博世界',
       returnLabelEn: 'Return to Cyber World',
@@ -2601,9 +2754,9 @@
       id: 'cyber_gunship',
       name: '霓虹浮空炮艇',
       nameEn: 'Neon Sky Gunship',
-      level: 28,
-      maxHp: 1660,
-      atk: 92,
+      level: 56,
+      maxHp: 3260,
+      atk: 176,
       speed: 1.24,
       isBoss: false,
       meshKind: 'aircraft',
@@ -2613,8 +2766,8 @@
       lootItemId: 'cyber_chip',
       essenceDrops: { essence_metal: 1, essence_water: 1, essence_earth: 1 },
       herbDrops: { herb_cyber_cell: 1 },
-      gold: 285,
-      xp: 690,
+      gold: 428,
+      xp: 2070,
       returnPage: 'oriental-cyberpunk-world.html',
       returnLabel: '返回东方赛博世界',
       returnLabelEn: 'Return to Cyber World',
@@ -2625,9 +2778,9 @@
       id: 'cypress_field_stalker',
       name: '丝柏麦田魅影',
       nameEn: 'Cypress Wheat Stalker',
-      level: 17,
-      maxHp: 840,
-      atk: 58,
+      level: 34,
+      maxHp: 1650,
+      atk: 108,
       speed: 1.12,
       isBoss: false,
       meshKind: 'wolf',
@@ -2637,8 +2790,8 @@
       lootItemId: 'drake_scale',
       essenceDrops: { essence_wood: 1, essence_earth: 1 },
       herbDrops: { herb_star_sunflower: 1 },
-      gold: 135,
-      xp: 310,
+      gold: 203,
+      xp: 930,
       returnPage: 'van-gogh-world.html',
       returnLabel: '返回梵高星空小镇',
       returnLabelEn: 'Return to Van Gogh Town',
@@ -2649,9 +2802,9 @@
       id: 'rhone_water_sprite',
       name: '星夜罗讷河灵',
       nameEn: 'Rhône Starlight Sprite',
-      level: 18,
-      maxHp: 940,
-      atk: 62,
+      level: 36,
+      maxHp: 1850,
+      atk: 116,
       speed: 1.16,
       isBoss: false,
       meshKind: 'spirit',
@@ -2661,8 +2814,8 @@
       lootItemId: 'drake_scale',
       essenceDrops: { essence_water: 1, essence_wood: 1 },
       herbDrops: { herb_star_sunflower: 1 },
-      gold: 150,
-      xp: 345,
+      gold: 225,
+      xp: 1035,
       returnPage: 'van-gogh-world.html',
       returnLabel: '返回梵高星空小镇',
       returnLabelEn: 'Return to Van Gogh Town',
@@ -2673,9 +2826,9 @@
       id: 'suburb_ink_fox',
       name: '汴京郊野墨狐',
       nameEn: 'Bianjing Suburb Ink Fox',
-      level: 22,
-      maxHp: 1160,
-      atk: 71,
+      level: 44,
+      maxHp: 2280,
+      atk: 134,
       speed: 1.18,
       isBoss: false,
       meshKind: 'wolf',
@@ -2685,8 +2838,8 @@
       lootItemId: 'bear_amber',
       essenceDrops: { essence_wood: 1, essence_earth: 1 },
       herbDrops: { herb_bianhe_tea: 1 },
-      gold: 185,
-      xp: 430,
+      gold: 278,
+      xp: 1290,
       returnPage: 'qingming-shanghe-tu.html',
       returnLabel: '返回清明上河图',
       returnLabelEn: 'Return to Qingming Scroll',
@@ -2697,9 +2850,9 @@
       id: 'bianhe_water_spirit',
       name: '汴河水魅',
       nameEn: 'Bianhe River Spirit',
-      level: 23,
-      maxHp: 1280,
-      atk: 76,
+      level: 46,
+      maxHp: 2520,
+      atk: 144,
       speed: 1.2,
       isBoss: false,
       meshKind: 'spirit',
@@ -2709,8 +2862,8 @@
       lootItemId: 'bear_amber',
       essenceDrops: { essence_water: 1, essence_metal: 1 },
       herbDrops: { herb_bianhe_tea: 1 },
-      gold: 205,
-      xp: 475,
+      gold: 308,
+      xp: 1425,
       returnPage: 'qingming-shanghe-tu.html',
       returnLabel: '返回清明上河图',
       returnLabelEn: 'Return to Qingming Scroll',
@@ -2721,9 +2874,9 @@
       id: 'sahara_dune_scorpion',
       name: '撒哈拉金沙蝎',
       nameEn: 'Sahara Dune Scorpion',
-      level: 32,
-      maxHp: 1890,
-      atk: 102,
+      level: 64,
+      maxHp: 3720,
+      atk: 196,
       speed: 1.2,
       isBoss: false,
       meshKind: 'crawler',
@@ -2733,8 +2886,8 @@
       lootItemId: 'beast_crystal',
       essenceDrops: { essence_earth: 1, essence_fire: 1 },
       herbDrops: { herb_giza_lotus: 1 },
-      gold: 310,
-      xp: 760,
+      gold: 465,
+      xp: 2280,
       returnPage: 'egypt-giza-world.html',
       returnLabel: '返回埃及吉萨世界',
       returnLabelEn: 'Return to Giza Pyramids',
@@ -2745,9 +2898,9 @@
       id: 'giza_sand_guardian',
       name: '吉萨外域沙傀儡',
       nameEn: 'Outer Giza Sand Golem',
-      level: 33,
-      maxHp: 2050,
-      atk: 108,
+      level: 66,
+      maxHp: 4050,
+      atk: 208,
       speed: 1.15,
       isBoss: false,
       meshKind: 'golem',
@@ -2757,8 +2910,8 @@
       lootItemId: 'beast_crystal',
       essenceDrops: { essence_earth: 1, essence_metal: 1 },
       herbDrops: { herb_giza_lotus: 1 },
-      gold: 335,
-      xp: 820,
+      gold: 503,
+      xp: 2460,
       returnPage: 'egypt-giza-world.html',
       returnLabel: '返回埃及吉萨世界',
       returnLabelEn: 'Return to Giza Pyramids',
@@ -2769,9 +2922,9 @@
       id: 'crystal_shore_lynx',
       name: '外滩棱镜妖',
       nameEn: 'Outer Crystal Lynx',
-      level: 42,
-      maxHp: 2560,
-      atk: 136,
+      level: 84,
+      maxHp: 5050,
+      atk: 262,
       speed: 1.26,
       isBoss: false,
       meshKind: 'wolf',
@@ -2781,8 +2934,8 @@
       lootItemId: 'crystal_prism_core',
       essenceDrops: { essence_metal: 1, essence_wood: 1 },
       herbDrops: { herb_prism_dew: 1 },
-      gold: 420,
-      xp: 1050,
+      gold: 630,
+      xp: 3150,
       returnPage: 'rainbow-crystal-world.html',
       returnLabel: '返回七彩水晶世界',
       returnLabelEn: 'Return to Crystal World',
@@ -2793,9 +2946,9 @@
       id: 'prism_sea_serpent',
       name: '虹海晶蛟',
       nameEn: 'Prismatic Sea Serpent',
-      level: 43,
-      maxHp: 2780,
-      atk: 144,
+      level: 86,
+      maxHp: 5500,
+      atk: 278,
       speed: 1.28,
       isBoss: false,
       meshKind: 'spirit',
@@ -2805,8 +2958,8 @@
       lootItemId: 'crystal_prism_core',
       essenceDrops: { essence_water: 1, essence_fire: 1 },
       herbDrops: { herb_prism_dew: 1 },
-      gold: 460,
-      xp: 1140,
+      gold: 690,
+      xp: 3420,
       returnPage: 'rainbow-crystal-world.html',
       returnLabel: '返回七彩水晶世界',
       returnLabelEn: 'Return to Crystal World',
@@ -3104,256 +3257,256 @@
       id: 'boarlet',
       name: '林间小野猪',
       nameEn: 'Forest Boarlet',
-      level: 1,
-      maxHp: 38,
-      atk: 7,
+      level: 3,
+      maxHp: 65,
+      atk: 11,
       speed: 1.15,
       meshKind: 'beast',
       bodyColor: 0x7c573f,
       accentColor: 0xebd8b8,
       scale: 0.68,
-      gold: 9,
-      xp: 12
+      gold: 14,
+      xp: 36
     },
     wolf_packmate: {
       id: 'wolf_packmate',
       name: '苍风野狼',
       nameEn: 'Gale Wolf',
-      level: 1,
-      maxHp: 48,
-      atk: 10,
+      level: 3,
+      maxHp: 80,
+      atk: 14,
       speed: 1.28,
       meshKind: 'beast',
       bodyColor: 0x788aa3,
       accentColor: 0xe6f0fc,
       scale: 0.84,
-      gold: 13,
-      xp: 16
+      gold: 20,
+      xp: 48
     },
     forest_imp: {
       id: 'forest_imp',
       name: '林间小鬼',
       nameEn: 'Forest Imp',
-      level: 2,
-      maxHp: 46,
-      atk: 10,
+      level: 5,
+      maxHp: 90,
+      atk: 15,
       speed: 1.22,
       meshKind: 'imp',
       bodyColor: 0x5c4785,
       accentColor: 0xffd25a,
       scale: 0.82,
-      gold: 16,
-      xp: 20
+      gold: 24,
+      xp: 60
     },
     mist_wisp: {
       id: 'mist_wisp',
       name: '迷雾灵鬼',
       nameEn: 'Mist Sprite',
-      level: 1,
-      maxHp: 42,
-      atk: 9,
+      level: 4,
+      maxHp: 75,
+      atk: 13,
       speed: 1.24,
       meshKind: 'imp',
       bodyColor: 0x3b8a9c,
       accentColor: 0x9ef8ff,
       scale: 0.78,
-      gold: 13,
-      xp: 18
+      gold: 20,
+      xp: 54
     },
     rift_wisp: {
       id: 'rift_wisp',
       name: '裂隙灵影',
       nameEn: 'Rift Wisp',
-      level: 3,
-      maxHp: 95,
-      atk: 13,
+      level: 6,
+      maxHp: 220,
+      atk: 24,
       speed: 1.1,
       meshKind: 'imp',
       bodyColor: 0x56398f,
       accentColor: 0xffd268,
       scale: 0.9,
-      gold: 23,
-      xp: 50
+      gold: 35,
+      xp: 150
     },
     celestial_wisp: {
       id: 'celestial_wisp',
       name: '星辉天侍',
       nameEn: 'Astral Sentinel',
-      level: 47,
-      maxHp: 1750,
-      atk: 115,
+      level: 94,
+      maxHp: 3500,
+      atk: 212,
       speed: 1.15,
       meshKind: 'imp',
       bodyColor: 0x4580c2,
       accentColor: 0xffe484,
       scale: 0.92,
-      gold: 185,
-      xp: 500
+      gold: 278,
+      xp: 1500
     },
     sylvan_sprite: {
       id: 'sylvan_sprite',
       name: '桃林花灵',
       nameEn: 'Blossom Sprite',
-      level: 7,
-      maxHp: 185,
-      atk: 22,
+      level: 14,
+      maxHp: 350,
+      atk: 38,
       speed: 1.22,
       meshKind: 'imp',
       bodyColor: 0x389c66,
       accentColor: 0xffb8db,
       scale: 0.88,
-      gold: 36,
-      xp: 85
+      gold: 54,
+      xp: 255
     },
     magma_imp: {
       id: 'magma_imp',
       name: '熔岩火魔',
       nameEn: 'Magma Fiend',
-      level: 37,
-      maxHp: 1280,
-      atk: 88,
+      level: 74,
+      maxHp: 2500,
+      atk: 162,
       speed: 1.12,
       meshKind: 'imp',
       bodyColor: 0x70261a,
       accentColor: 0xff7b29,
       scale: 0.96,
-      gold: 145,
-      xp: 380
+      gold: 218,
+      xp: 1140
     },
     sylvan_elder_wisp: {
       id: 'sylvan_elder_wisp',
       name: '桃林圣花侍',
       nameEn: 'Sylvan Blossom Guard',
-      level: 8,
-      maxHp: 260,
-      atk: 26,
+      level: 16,
+      maxHp: 520,
+      atk: 48,
       speed: 1.22,
       meshKind: 'imp',
       bodyColor: 0x389c66,
       accentColor: 0xffb8db,
       scale: 0.94,
-      gold: 32,
-      xp: 85
+      gold: 48,
+      xp: 255
     },
     wyrm_guard_wisp: {
       id: 'wyrm_guard_wisp',
       name: '苍穹龙卫灵',
       nameEn: 'Wyrm Guard Wisp',
-      level: 12,
-      maxHp: 380,
-      atk: 34,
+      level: 24,
+      maxHp: 760,
+      atk: 64,
       speed: 1.15,
       meshKind: 'imp',
       bodyColor: 0x56398f,
       accentColor: 0xffd268,
       scale: 0.96,
-      gold: 40,
-      xp: 120
+      gold: 60,
+      xp: 360
     },
     cyber_overlord_drone: {
       id: 'cyber_overlord_drone',
       name: '天枢护航重机',
       nameEn: 'Overlord Escort Drone',
-      level: 24,
-      maxHp: 820,
-      atk: 60,
+      level: 54,
+      maxHp: 1650,
+      atk: 114,
       speed: 1.24,
       meshKind: 'imp',
       bodyColor: 0x1a3458,
       accentColor: 0x00f5d4,
       scale: 0.98,
-      gold: 48,
-      xp: 165
+      gold: 72,
+      xp: 495
     },
     pyro_overlord_fiend: {
       id: 'pyro_overlord_fiend',
       name: '炎狱近卫魔',
       nameEn: 'Abyssal Guard Fiend',
-      level: 32,
-      maxHp: 1120,
-      atk: 78,
+      level: 74,
+      maxHp: 2280,
+      atk: 150,
       speed: 1.16,
       meshKind: 'imp',
       bodyColor: 0x70261a,
       accentColor: 0xff7b29,
       scale: 1.0,
-      gold: 56,
-      xp: 215
+      gold: 84,
+      xp: 645
     },
     celestial_arch_wisp: {
       id: 'celestial_arch_wisp',
       name: '九霄金甲天侍',
       nameEn: 'Arch-Astral Sentinel',
-      level: 40,
-      maxHp: 1500,
-      atk: 100,
+      level: 94,
+      maxHp: 3100,
+      atk: 192,
       speed: 1.2,
       meshKind: 'imp',
       bodyColor: 0x4580c2,
       accentColor: 0xffe484,
       scale: 1.02,
-      gold: 66,
-      xp: 280
+      gold: 99,
+      xp: 840
     },
     starry_brush_wisp: {
       id: 'starry_brush_wisp',
       name: '星夜彩羽小灵',
       nameEn: 'Starry Brush Wisp',
-      level: 16,
-      maxHp: 520,
-      atk: 42,
+      level: 34,
+      maxHp: 1040,
+      atk: 80,
       speed: 1.2,
       meshKind: 'imp',
       bodyColor: 0x26489c,
       accentColor: 0xffd24c,
       scale: 0.94,
-      gold: 42,
-      xp: 140
+      gold: 63,
+      xp: 420
     },
     ink_scroll_sprite: {
       id: 'ink_scroll_sprite',
       name: '丹青墨韵灵侍',
       nameEn: 'Ink Scroll Sprite',
-      level: 20,
-      maxHp: 660,
-      atk: 50,
+      level: 44,
+      maxHp: 1320,
+      atk: 96,
       speed: 1.18,
       meshKind: 'imp',
       bodyColor: 0x2b6e60,
       accentColor: 0x9cf0c8,
       scale: 0.96,
-      gold: 46,
-      xp: 170
+      gold: 69,
+      xp: 510
     },
     sand_cipher_wisp: {
       id: 'sand_cipher_wisp',
       name: '星沙密码守卫灵',
       nameEn: 'Sand Cipher Wisp',
-      level: 28,
-      maxHp: 960,
-      atk: 68,
+      level: 64,
+      maxHp: 1950,
+      atk: 130,
       speed: 1.18,
       meshKind: 'imp',
       bodyColor: 0x7c581e,
       accentColor: 0x62e2ff,
       scale: 0.98,
-      gold: 54,
-      xp: 210
+      gold: 81,
+      xp: 630
     },
     prism_focus_wisp: {
       id: 'prism_focus_wisp',
       name: '虹光棱镜小灵',
       nameEn: 'Prism Focus Wisp',
-      level: 36,
-      maxHp: 1300,
-      atk: 88,
+      level: 84,
+      maxHp: 2650,
+      atk: 170,
       speed: 1.22,
       meshKind: 'imp',
       bodyColor: 0x5248b8,
       accentColor: 0x7df9ff,
       scale: 1.0,
-      gold: 62,
-      xp: 250
+      gold: 93,
+      xp: 750
     }
   };
 
@@ -3449,11 +3602,18 @@
       members: ['crystal_chakra_guardian', 'prism_focus_wisp', 'prism_focus_wisp']
     },
     cyber_finale_darry: {
-      name: '重返赛博 · 末日地堡三巨头终极战',
-      nameEn: 'Cyber Finale · Bunker Oligarch Trio',
+      name: '末日地堡 · 算力先知 达里·奥尔特 (Lv.120)',
+      nameEn: 'Doomsday Bunker · Darry Aurt (Lv.120)',
       isMidBossPack: true,
       stageTier: 2,
-      members: ['cyber_finale_darry', 'cyber_finale_morpheus', 'cyber_finale_victor']
+      members: ['cyber_finale_darry']
+    },
+    cyber_finale_duo: {
+      name: '末日地堡 · 幻乐造梦主 & 铁壳永生者 (Lv.110 ×2)',
+      nameEn: 'Doomsday Bunker · Morpheus Jin & Victor Krall (Lv.110 ×2)',
+      isMidBossPack: true,
+      stageTier: 2,
+      members: ['cyber_finale_morpheus', 'cyber_finale_victor']
     },
     cyber_finale_trio: {
       name: '重返赛博 · 末日地堡三巨头终极战',
@@ -3463,18 +3623,18 @@
       members: ['cyber_finale_darry', 'cyber_finale_morpheus', 'cyber_finale_victor']
     },
     cyber_finale_morpheus: {
-      name: '末日地堡 · 幻乐造梦主',
-      nameEn: 'Bunker Finale · Morpheus Jin',
+      name: '末日地堡 · 幻乐造梦主 & 铁壳永生者 (Lv.110 ×2)',
+      nameEn: 'Doomsday Bunker · Morpheus Jin & Victor Krall (Lv.110 ×2)',
       isMidBossPack: true,
       stageTier: 2,
-      members: ['cyber_finale_morpheus', 'cyber_overlord_drone', 'cyber_overlord_drone']
+      members: ['cyber_finale_morpheus', 'cyber_finale_victor']
     },
     cyber_finale_victor: {
-      name: '末日地堡 · 铁壳永生者',
-      nameEn: 'Bunker Finale · Victor Krall',
+      name: '末日地堡 · 铁壳永生者 & 幻乐造梦主 (Lv.110 ×2)',
+      nameEn: 'Doomsday Bunker · Victor Krall & Morpheus Jin (Lv.110 ×2)',
       isMidBossPack: true,
       stageTier: 2,
-      members: ['cyber_finale_victor', 'cyber_overlord_drone', 'cyber_overlord_drone']
+      members: ['cyber_finale_morpheus', 'cyber_finale_victor']
     },
     cloud_guard: {
       name: '云海天兵巡逻队',
@@ -3822,6 +3982,8 @@
   };
   global.GHIBLI_RPG.NAV = {
     WORLD_PAGES,
+    BATTLE_PAGES,
+    getBattlePage,
     sanitizeWorldFile,
     getCurrentWorldFile,
     resolveReturnWorld,
@@ -3875,8 +4037,192 @@
     return Boolean(st && st.completedNpcs && st.completedNpcs[npc.id]);
   }
 
-  function resolveNextGuide({ npcs, spawnPos, currentNpc, fromPos, store, boss, bossDef }) {
-    const ordered = sortNpcsBySpawn(npcs, spawnPos);
+  function buildGuideVector(target, origin) {
+    const o = origin || { x: 0, z: 0 };
+    const dx = (Number(target.x) || 0) - (Number(o.x) || 0);
+    const dz = (Number(target.z) || 0) - (Number(o.z) || 0);
+    return {
+      dx,
+      dz,
+      dist: Math.round(Math.hypot(dx, dz)),
+      dirZh: getCompassDirection(dx, dz, false),
+      dirEn: getCompassDirection(dx, dz, true)
+    };
+  }
+
+  function resolveCyberEscapeGuide({ mapId, npcs, fromPos, currentNpc, store, boss, bossDef }) {
+    const origin = fromPos || currentNpc || { x: 0, z: 58 };
+    const list = Array.isArray(npcs) ? npcs : [];
+    const byId = Object.fromEntries(list.filter((n) => n && n.id).map((n) => [n.id, n]));
+    const isDone = (id) => {
+      if (!store) return false;
+      const matched = byId[id];
+      if (matched) return isNpcTrialDone(matched, store);
+      if (typeof store.isNpcDone === 'function') return Boolean(store.isNpcDone(id));
+      const st = typeof store.getState === 'function' ? store.getState() : null;
+      return Boolean(st && st.completedNpcs && st.completedNpcs[id]);
+    };
+    const cs = (store && typeof store.getCyberStory === 'function') ? (store.getCyberStory() || {}) : {};
+
+    // Escape-room progression order: 觉醒社 -> 玄微子 -> 墨匠 -> 阿哲 -> 密盒/图书馆 -> 零号机皇
+    if (mapId === 'hongyadong' || Boolean(byId.npc_hyd_mo)) {
+      if (!isDone('npc_hyd_mo') && byId.npc_hyd_mo) {
+        const vec = buildGuideVector(byId.npc_hyd_mo, origin);
+        return Object.assign({
+          kind: 'npc',
+          npc: byId.npc_hyd_mo,
+          orderNum: 3,
+          totalNpcs: 4,
+          isEscapeOrder: true
+        }, vec);
+      }
+      const retPortalTarget = {
+        x: 106,
+        z: -11.5,
+        name: '回城隧道 → 托利托大学街「阿哲」',
+        nameEn: 'Return Portal → Ah-Zhe on University Ave',
+        role: '第四站 · 大学街机器人商店',
+        roleEn: 'Stop 4 · University Ave Robot Shop',
+        locationHint: '沿滨江路一直往正东走到尽头 (106, -11.5) 穿过回城隧道返回托利托，前往大学街 (-20, 18) 找阿哲',
+        locationHintEn: 'Follow Riverside Road all the way east to (106, -11.5) for the return portal, then visit Ah-Zhe at (-20, 18)'
+      };
+      return Object.assign({
+        kind: 'story_step',
+        target: retPortalTarget,
+        orderNum: 4,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(retPortalTarget, origin));
+    }
+
+    if (!isDone('npc_cyb_youth_duo') && byId.npc_cyb_youth_duo) {
+      return Object.assign({
+        kind: 'npc',
+        npc: byId.npc_cyb_youth_duo,
+        orderNum: 1,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(byId.npc_cyb_youth_duo, origin));
+    }
+    if (!isDone('npc_cyb_xuanweizi') && byId.npc_cyb_xuanweizi) {
+      return Object.assign({
+        kind: 'npc',
+        npc: byId.npc_cyb_xuanweizi,
+        orderNum: 2,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(byId.npc_cyb_xuanweizi, origin));
+    }
+    if (!isDone('npc_hyd_mo') && !cs.hasMoKey) {
+      const moTarget = {
+        x: 51.8,
+        z: -8.6,
+        fixedY: 38.0,
+        name: '洪崖洞通道 · 桥洞匠师「墨匠」',
+        nameEn: 'Hongyadong Portal → Master Mo',
+        role: '第三站 · 取回 HH 古铜钥匙',
+        roleEn: 'Stop 3 · Retrieve HH Brass Key',
+        locationHint: '乘东侧观光电梯至 Y=38m 空中花园，前往玄微子右后方 (51.8, -8.6) 的洪崖洞时空通道拜访墨匠',
+        locationHintEn: 'Take East Elevator to Y=38m Sky Garden & enter the Hongyadong Portal behind-right of Xuanweizi (51.8, -8.6)'
+      };
+      return Object.assign({
+        kind: 'story_step',
+        target: moTarget,
+        orderNum: 3,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(moTarget, origin));
+    }
+    if (!isDone('npc_cyb_roboshop') && byId.npc_cyb_roboshop) {
+      return Object.assign({
+        kind: 'npc',
+        npc: byId.npc_cyb_roboshop,
+        orderNum: 4,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(byId.npc_cyb_roboshop, origin));
+    }
+    if (!cs.libraryUnlocked && byId.npc_cyb_roboshop) {
+      const boxTarget = {
+        x: byId.npc_cyb_roboshop.x,
+        z: byId.npc_cyb_roboshop.z,
+        name: '找阿哲用古铜钥匙开启「祖传密盒」',
+        nameEn: 'Unlock Heritage Box with Ah-Zhe',
+        role: '密室解密 · 开启大学街密盒',
+        roleEn: 'Escape Clue · Open Heritage Box',
+        locationHint: '点击阿哲并用墨匠的古铜钥匙开启祖传机器人密盒',
+        locationHintEn: 'Speak to Ah-Zhe to open Grandfather’s Heritage Box with Master Mo’s Key'
+      };
+      return Object.assign({
+        kind: 'story_step',
+        target: boxTarget,
+        orderNum: 4,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(boxTarget, origin));
+    }
+    if (!cs.libraryDecrypted) {
+      const libTarget = {
+        x: -28,
+        z: 18,
+        name: '前 U of T 地下图书馆密码门',
+        nameEn: 'Former U of T Underground Library',
+        role: '密室解密 · 破解管理员密码',
+        roleEn: 'Escape Clue · Library Passcode',
+        locationHint: '前往大学街西侧 (-28, 18) 阿哲身旁的蓝色通道破译 4 位管理员密码',
+        locationHintEn: 'Head to the glowing blue portal beside Ah-Zhe (-28, 18) to crack the 4-digit passcode'
+      };
+      return Object.assign({
+        kind: 'story_step',
+        target: libTarget,
+        orderNum: 4,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(libTarget, origin));
+    }
+    if (!cs.hintonMet || !cs.alarmTriggered) {
+      const enterLibTarget = {
+        x: -28,
+        z: 18,
+        name: '进入前 U of T 地下图书馆 · 对话教授 AI 影像',
+        nameEn: 'Enter Former U of T Library · Prof. Hinton AI',
+        role: '密室解密 · 点击或走入阿哲身旁蓝色通道',
+        roleEn: 'Escape Clue · Click or Walk Into Portal',
+        locationHint: '点击或直接走进阿哲身旁 (-28, 18) 已开启的地下图书馆通道，与 Harry Hinton 教授 AI 影像对话',
+        locationHintEn: 'Click or walk into the open portal beside Ah-Zhe (-28, 18) to speak with Prof. Hinton’s AI hologram'
+      };
+      return Object.assign({
+        kind: 'story_step',
+        target: enterLibTarget,
+        orderNum: 4,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(enterLibTarget, origin));
+    }
+
+    if (boss) {
+      return Object.assign({
+        kind: 'boss',
+        boss,
+        bossDef: bossDef || null,
+        totalNpcs: 4,
+        isEscapeOrder: true
+      }, buildGuideVector(boss, origin));
+    }
+    return null;
+  }
+
+  function resolveNextGuide({ mapId, npcs, spawnPos, currentNpc, fromPos, store, boss, bossDef }) {
+    const list = Array.isArray(npcs) ? npcs : [];
+    if (
+      mapId === 'oriental-cyberpunk-world' ||
+      mapId === 'hongyadong' ||
+      list.some((n) => n && (n.id === 'npc_cyb_youth_duo' || n.id === 'npc_hyd_mo'))
+    ) {
+      return resolveCyberEscapeGuide({ mapId, npcs: list, fromPos, currentNpc, store, boss, bossDef });
+    }
+
+    const ordered = sortNpcsBySpawn(list, spawnPos);
     const origin = fromPos || currentNpc || spawnPos || { x: 0, z: 0 };
     const curIdx = currentNpc ? ordered.findIndex((n) => n.id === currentNpc.id) : -1;
     let targetNpc = null;
@@ -3916,6 +4262,36 @@
       };
     }
 
+    if (mapId === 'rainbow-crystal-world' && store && typeof store.getCrystalStory === 'function') {
+      const crs = store.getCrystalStory();
+      if (!crs.allChakrasLit) {
+        const px = 4, pz = 22;
+        const dx = px - (Number(origin.x) || 0);
+        const dz = pz - (Number(origin.z) || 0);
+        return {
+          kind: 'story_step',
+          orderNum: crs.litChakras,
+          totalNpcs: 7,
+          target: {
+            id: 'crystal_pillar_npc',
+            name: `中央水晶柱 · 第 ${crs.litChakras + 1} 脉轮`,
+            nameEn: `Central Crystal Pillar · Chakra ${crs.litChakras + 1}`,
+            role: '每日点亮一脉轮（呼吸静观）',
+            roleEn: 'Daily Breath & Chakra Focus (1/day)',
+            locationHint: '七彩晶市广场正中央',
+            locationHintEn: 'Center of the Seven-Hue Crystal Bazaar',
+            x: px,
+            z: pz
+          },
+          dx,
+          dz,
+          dist: Math.round(Math.hypot(dx, dz)),
+          dirZh: getCompassDirection(dx, dz, false),
+          dirEn: getCompassDirection(dx, dz, true)
+        };
+      }
+    }
+
     if (boss) {
       const dx = (Number(boss.x) || 0) - (Number(origin.x) || 0);
       const dz = (Number(boss.z) || 0) - (Number(origin.z) || 0);
@@ -3936,21 +4312,29 @@
 
   function renderGuideCardHtml(guideInfo, isEn) {
     if (!guideInfo) return '';
-    if (guideInfo.kind === 'npc' && guideInfo.npc) {
-      const t = guideInfo.npc;
+    if ((guideInfo.kind === 'npc' && guideInfo.npc) || (guideInfo.kind === 'story_step' && guideInfo.target)) {
+      const t = guideInfo.kind === 'story_step' ? guideInfo.target : guideInfo.npc;
       const tName = isEn ? (t.nameEn || t.name) : t.name;
       const tRole = isEn ? (t.roleEn || t.role || '') : (t.role || '');
       const tHint = isEn ? (t.locationHintEn || t.locationHint || '') : (t.locationHint || '');
       const dir = isEn ? guideInfo.dirEn : guideInfo.dirZh;
-      const orderTag = isEn
-        ? `Mentor ${guideInfo.orderNum}/${guideInfo.totalNpcs}`
-        : `第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 位导师`;
+      const isCrystalPillar = Boolean(guideInfo.kind === 'story_step' && t && t.id === 'crystal_pillar_npc');
+      const orderTag = isCrystalPillar
+        ? (isEn ? `Chakra ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `七脉轮 · ${guideInfo.orderNum}/${guideInfo.totalNpcs}`)
+        : (guideInfo.isEscapeOrder
+          ? (isEn ? `Escape Order ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `密室解密顺序 · 第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 步`)
+          : (isEn ? `Mentor ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 位导师`));
+      const heading = isCrystalPillar
+        ? (isEn ? 'Next Crystal Pillar Awakening' : '下一阶段 · 广场中央水晶柱')
+        : (guideInfo.isEscapeOrder
+          ? (isEn ? 'Next Escape-Room Objective' : '下一解密关键目标')
+          : (isEn ? 'Next Mentor Location Guidance' : '下一位导师指引'));
       return `
         <div class="npc-next-guide-card" style="margin-top:10px;padding:11px 13px;border-radius:12px;background:linear-gradient(135deg,#fff8e6,#f4ebd1);border:1.5px solid rgba(201,134,34,0.45);color:#3a2812;font-size:13px;line-height:1.6;">
-          <div style="font-weight:900;color:#8a5210;margin-bottom:4px;">🧭 ${isEn ? 'Next Mentor Location Guidance' : '下一位导师指引'} · ${orderTag}</div>
+          <div style="font-weight:900;color:#8a5210;margin-bottom:4px;">🧭 ${heading} · ${orderTag}</div>
           <div>${isEn
-            ? `Head <strong>${dir}</strong> (~<strong>${guideInfo.dist}m</strong>) to find <strong>${tName}</strong>${tRole ? ` (${tRole})` : ''}.`
-            : `请向<strong>${dir}</strong>方向前行约 <strong>${guideInfo.dist} 米</strong>，寻找 <strong>${tName}</strong>${tRole ? `（${tRole}）` : ''}。`}</div>
+            ? `Head <strong>${dir}</strong> (~<strong>${guideInfo.dist}m</strong>) to <strong>${tName}</strong>${tRole ? ` (${tRole})` : ''}.`
+            : `请向<strong>${dir}</strong>方向前行约 <strong>${guideInfo.dist} 米</strong>，前往 <strong>${tName}</strong>${tRole ? `（${tRole}）` : ''}。`}</div>
           ${tHint ? `<div style="margin-top:3px;font-weight:700;color:#2b6f4a;">📍 ${tHint} <span style="opacity:0.78;font-weight:600;">(${t.x}, ${t.z})</span></div>` : `<div style="margin-top:3px;opacity:0.8;">📍 (${t.x}, ${t.z})</div>`}
         </div>
       `;
@@ -3977,14 +4361,36 @@
   }
 
   function renderRadarNextHtml(guideInfo, isEn) {
-    if (!guideInfo || guideInfo.kind !== 'npc' || !guideInfo.npc) return '';
-    const t = guideInfo.npc;
-    const tName = isEn ? (t.nameEn || t.name) : t.name;
-    const tHint = isEn ? (t.locationHintEn || t.locationHint || '') : (t.locationHint || '');
-    const dir = isEn ? guideInfo.dirEn : guideInfo.dirZh;
-    return isEn
-      ? `<div style="color:#ffd875;">🧭 Next Trial (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
-      : `<div style="color:#ffd875;">🧭 下一位试炼 (${guideInfo.orderNum}/${guideInfo.totalNpcs})：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
+    if (!guideInfo) return '';
+    if (guideInfo.kind === 'story_step' && guideInfo.target) {
+      const t = guideInfo.target;
+      const tName = isEn ? (t.nameEn || t.name) : t.name;
+      const tHint = isEn ? (t.locationHintEn || t.locationHint || '') : (t.locationHint || '');
+      const dir = isEn ? guideInfo.dirEn : guideInfo.dirZh;
+      if (t.id === 'crystal_pillar_npc') {
+        return isEn
+          ? `<div style="color:#f5d0fe;">💎 Next Step (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
+          : `<div style="color:#f5d0fe;">💎 脉轮指引 (${guideInfo.orderNum}/${guideInfo.totalNpcs})：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
+      }
+      return isEn
+        ? `<div style="color:#ffd875;">🔐 Escape Step (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
+        : `<div style="color:#ffd875;">🔐 解密线索 (${guideInfo.orderNum}/${guideInfo.totalNpcs})：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
+    }
+    if (guideInfo.kind === 'npc' && guideInfo.npc) {
+      const t = guideInfo.npc;
+      const tName = isEn ? (t.nameEn || t.name) : t.name;
+      const tHint = isEn ? (t.locationHintEn || t.locationHint || '') : (t.locationHint || '');
+      const dir = isEn ? guideInfo.dirEn : guideInfo.dirZh;
+      if (guideInfo.isEscapeOrder) {
+        return isEn
+          ? `<div style="color:#ffd875;">🔐 Escape Step (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
+          : `<div style="color:#ffd875;">🔐 解密顺序 (${guideInfo.orderNum}/${guideInfo.totalNpcs})：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
+      }
+      return isEn
+        ? `<div style="color:#ffd875;">🧭 Next Trial (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
+        : `<div style="color:#ffd875;">🧭 下一位试炼 (${guideInfo.orderNum}/${guideInfo.totalNpcs})：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
+    }
+    return '';
   }
 
   function overlapsY(c, y, height = 1.85) {
@@ -4147,21 +4553,21 @@
   };
 
   const BOSS_LADDER = [
-    { tier: 1, worldId: 'ghibli-valley', instanceId: 'boss_portal_warden', beastIds: ['portal_warden'], level: 5 },
-    { tier: 2, worldId: 'taohuagu', instanceId: 'boss_sylvan_guardian', beastIds: ['sylvan_guardian'], level: 10 },
-    { tier: 3, worldId: 'dragon-masters-world', instanceId: 'boss_dragon_master', beastIds: ['dragon_master_boss'], level: 15 },
-    { tier: 4, worldId: 'van-gogh-world', instanceId: 'boss_vangogh_spirit', beastIds: ['vangogh_sunflower_spirit'], level: 20, isBenevolentBoss: true },
-    { tier: 5, worldId: 'qingming-shanghe-tu', instanceId: 'boss_qingming_qilin', beastIds: ['qingming_qilin_guardian'], level: 25, isBenevolentBoss: true },
-    { tier: 6, worldId: 'oriental-cyberpunk-world', instanceId: 'boss_cyber_overlord', beastIds: ['cyber_overlord'], level: 30 },
-    { tier: 7, worldId: 'egypt-giza-world', instanceId: 'boss_egypt_guardian', beastIds: ['egypt_spirit_guardian'], level: 35 },
-    { tier: 8, worldId: 'mars-world', instanceId: 'boss_pyro_overlord', beastIds: ['pyro_overlord'], level: 40 },
-    { tier: 9, worldId: 'rainbow-crystal-world', instanceId: 'boss_crystal_guardian', beastIds: ['crystal_chakra_guardian'], level: 45, isBenevolentBoss: true },
-    { tier: 10, worldId: 'celestial-palace', instanceId: 'boss_celestial_guardian', beastIds: ['celestial_guardian'], level: 50 },
-    { tier: 11, worldId: 'oriental-cyberpunk-world', instanceId: 'boss_cyber_finale_trio', beastIds: ['cyber_finale_darry', 'cyber_finale_morpheus', 'cyber_finale_victor'], level: 55, isFinalBoss: true }
+    { tier: 1, worldId: 'ghibli-valley', instanceId: 'boss_portal_warden', beastIds: ['portal_warden'], level: 10 },
+    { tier: 2, worldId: 'taohuagu', instanceId: 'boss_sylvan_guardian', beastIds: ['sylvan_guardian'], level: 20 },
+    { tier: 3, worldId: 'dragon-masters-world', instanceId: 'boss_dragon_master', beastIds: ['dragon_master_boss'], level: 30 },
+    { tier: 4, worldId: 'van-gogh-world', instanceId: 'boss_vangogh_spirit', beastIds: ['vangogh_sunflower_spirit'], level: 40, isBenevolentBoss: true },
+    { tier: 5, worldId: 'qingming-shanghe-tu', instanceId: 'boss_qingming_qilin', beastIds: ['qingming_qilin_guardian'], level: 50, isBenevolentBoss: true },
+    { tier: 6, worldId: 'oriental-cyberpunk-world', instanceId: 'boss_cyber_overlord', beastIds: ['cyber_overlord'], level: 60 },
+    { tier: 7, worldId: 'egypt-giza-world', instanceId: 'boss_egypt_guardian', beastIds: ['egypt_spirit_guardian'], level: 70 },
+    { tier: 8, worldId: 'mars-world', instanceId: 'boss_pyro_overlord', beastIds: ['pyro_overlord'], level: 80 },
+    { tier: 9, worldId: 'rainbow-crystal-world', instanceId: 'boss_crystal_guardian', beastIds: ['crystal_chakra_guardian'], level: 90, isBenevolentBoss: true },
+    { tier: 10, worldId: 'celestial-palace', instanceId: 'boss_celestial_guardian', beastIds: ['celestial_guardian'], level: 100 },
+    { tier: 11, worldId: 'oriental-cyberpunk-world', instanceId: 'boss_cyber_finale_trio', beastIds: ['cyber_finale_darry', 'cyber_finale_morpheus', 'cyber_finale_victor'], level: 120, isFinalBoss: true }
   ];
 
-  const WILD_CORE_MILESTONE = 10;
-  const WILD_CORE_DROP_CHANCE = 0.40;
+  const WILD_CORE_MILESTONE = 8;
+  const WILD_CORE_DROP_CHANCE = 0.70;
   const WORLD_CORE_DROPS = {
     'ghibli-valley': 'rift_core',
     'dragon-masters-world': 'rift_core',
@@ -4283,6 +4689,18 @@
       goldCost: 190,
       inputs: [
         { itemId: 'herb_prism_dew', qty: 2 },
+        { itemId: 'cloud_feather', qty: 1 }
+      ]
+    },
+    {
+      id: 'alchemy_t11_immortal',
+      tier: 11,
+      outputId: 'herb_immortal_blossom',
+      outputQty: 1,
+      goldCost: 260,
+      requiresUnlock: 'immortalHerb',
+      inputs: [
+        { itemId: 'herb_cloud_lotus', qty: 2 },
         { itemId: 'cloud_feather', qty: 1 }
       ]
     }

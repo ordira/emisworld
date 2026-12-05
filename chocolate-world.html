@@ -362,7 +362,7 @@
 
   <!-- 右上角语言切换与隐藏界面按钮 -->
   <div class="hud-top-actions">
-    <button class="hud-top-btn" id="btn-lang" title="Switch to English">English</button>
+    <button class="hud-top-btn" id="btn-lang" title="Switch to English">En</button>
     <button class="hud-top-btn" id="btn-hud-toggle" title="快捷键 H">隐藏界面</button>
   </div>
 
@@ -386,6 +386,11 @@
     <button class="hud-btn" data-preset="castle">巧克力城堡</button>
     <button class="hud-btn" data-preset="river">热巧游船</button>
     <button class="hud-btn" data-preset="portal">时空隧道</button>
+    <button class="hud-btn" data-preset="bazaarPlaza">可可集市广场</button>
+    <button class="hud-btn" data-preset="crystalGarden">晶石园</button>
+    <button class="hud-btn" data-preset="herbGarden">草药园</button>
+    <button class="hud-btn" data-preset="fishPond">可可鱼塘</button>
+    <button class="hud-btn" data-preset="myCottage">我的小屋</button>
     <span class="hud-divider"></span>
     <button class="hud-btn" id="btn-mood">色调: 可可金昼</button>
     <button class="hud-btn" id="btn-fog">巧雾: 醇香</button>
@@ -425,7 +430,9 @@
       function update() {
         if (triggered) return;
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
-        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
+        const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
@@ -522,19 +529,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -749,6 +759,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -777,6 +791,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -788,6 +806,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -797,6 +816,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1203,6 +1228,18 @@
       if (dPortal < 13) {
         const m = 1.0 - smoothstep(6.0, 12.6, dPortal);
         h = lerp(h, 4.2, m);
+      }
+
+      // 5b. 后花园集市小广场 (26, 30) 与热巧鱼塘 (30, 52) 平整台地
+      const dBazaar = Math.hypot(x - 26, z - 30);
+      if (dBazaar < 11.5) {
+        const m = 1.0 - smoothstep(6.0, 11.5, dBazaar);
+        h = lerp(h, 3.3, m);
+      }
+      const dPond = Math.hypot(x - 30, z - 52);
+      if (dPond < 11.5) {
+        const m = 1.0 - smoothstep(6.2, 11.5, dPond);
+        h = lerp(h, 3.1, m);
       }
 
       // 6. 沿河东岸高速公路平滑路基通道 (-124 <= z <= 124)：放在各台地土堆之后按法向距离平滑修坡，确保路面与护栏完全不被山体掩埋
@@ -3707,6 +3744,353 @@
     }
 
     /* ========================================================================
+       6.5 独立组件 5.5：醇香巧克力小男孩们 (ChocolateBoysComponent)
+       ======================================================================== */
+    class ChocolateBoysComponent {
+      constructor(scene, textures) {
+        this.scene = scene;
+        this.textures = textures;
+        this.group = new THREE.Group();
+        this.group.name = 'ChocolateBoysComponent';
+        this.actors = [];
+        this.tossBalls = [];
+        this._tmpPos = new THREE.Vector3();
+        this._tmpTan = new THREE.Vector3();
+        this._faceMatCache = new Map();
+
+        this._buildAll();
+        this.scene.add(this.group);
+      }
+
+      _applyBoyFace(head, skinHex) {
+        const BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+        if (!head || !BV || !BV.makeFaceMaterial) return false;
+        let mat = this._faceMatCache.get(skinHex);
+        if (!mat) {
+          mat = BV.makeFaceMaterial(THREE, { variant: 'child', skin: skinHex, roughness: 0.72 });
+          this._faceMatCache.set(skinHex, mat);
+        }
+        head.material = mat;
+        head.rotation.y = -Math.PI / 2;
+        return true;
+      }
+
+      _buildChocolateBoy({ jacketColor, shortsColor = 0x2b3a55, skinColor = 0xf3d1b0, hatType = 'hair', accessory = 'none' }) {
+        const g = new THREE.Group();
+        const jacketMat = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.48 });
+        const shortsMat = new THREE.MeshStandardMaterial({ color: shortsColor, roughness: 0.65 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x3b1e0e, roughness: 0.45 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.62 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x2c160b, roughness: 0.52 });
+
+        // Articulated legs + sneakers
+        const legL = new THREE.Group();
+        legL.position.set(-0.13, 0.44, 0);
+        const legR = new THREE.Group();
+        legR.position.set(0.13, 0.44, 0);
+        const legMeshGeo = new THREE.CapsuleGeometry(0.075, 0.24, 4, 8);
+        const shoeGeo = new THREE.BoxGeometry(0.16, 0.11, 0.24);
+        for (const leg of [legL, legR]) {
+          const lm = new THREE.Mesh(legMeshGeo, shortsMat);
+          lm.position.y = -0.18;
+          lm.castShadow = true;
+          const sm = new THREE.Mesh(shoeGeo, shoeMat);
+          sm.position.set(0, -0.37, 0.04);
+          leg.add(lm, sm);
+        }
+        g.add(legL, legR);
+
+        // Hoodie torso + collar
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.56, 12), jacketMat);
+        torso.position.y = 0.72;
+        torso.castShadow = true;
+        g.add(torso);
+
+        const collar = new THREE.Mesh(
+          new THREE.TorusGeometry(0.18, 0.055, 6, 12),
+          new THREE.MeshStandardMaterial({ color: 0xf6dfc2, roughness: 0.55 })
+        );
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 0.99;
+        g.add(collar);
+
+        // Arms
+        const armL = new THREE.Group();
+        armL.position.set(-0.29, 0.92, 0);
+        const armR = new THREE.Group();
+        armR.position.set(0.29, 0.92, 0);
+        const armGeo = new THREE.CapsuleGeometry(0.065, 0.24, 4, 8);
+        const handGeo = new THREE.SphereGeometry(0.068, 8, 6);
+        for (const arm of [armL, armR]) {
+          const am = new THREE.Mesh(armGeo, jacketMat);
+          am.position.y = -0.15;
+          am.castShadow = true;
+          const hm = new THREE.Mesh(handGeo, skinMat);
+          hm.position.y = -0.3;
+          arm.add(am, hm);
+        }
+        g.add(armL, armR);
+
+        // Head + hand-drawn child face (+Z forward)
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.245, 14, 12), skinMat);
+        head.position.y = 1.24;
+        head.castShadow = true;
+        g.add(head);
+        if (!this._applyBoyFace(head, skinColor)) {
+          const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e110a, roughness: 0.35 });
+          for (const ex of [-0.085, 0.085]) {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), eyeMat);
+            eye.position.set(ex, 1.26, 0.21);
+            g.add(eye);
+          }
+        }
+
+        // Boyish hair & caps
+        const hairCrown = new THREE.Mesh(
+          new THREE.SphereGeometry(0.252, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54),
+          hairMat
+        );
+        hairCrown.position.set(0, 1.26, -0.02);
+        hairCrown.rotation.x = -0.16;
+        g.add(hairCrown);
+
+        if (hatType === 'cap') {
+          const capMat = new THREE.MeshStandardMaterial({ color: 0xd94e34, roughness: 0.42 });
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.255, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+          cap.position.set(0, 1.29, -0.01);
+          const brim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.18), capMat);
+          brim.position.set(0, 1.32, 0.21);
+          g.add(cap, brim);
+        } else if (hatType === 'aviator') {
+          const avMat = new THREE.MeshStandardMaterial({ color: 0x6b3b1e, roughness: 0.45 });
+          const goggleMat = new THREE.MeshStandardMaterial({ color: 0x56d8ff, emissive: 0x1a78b5, emissiveIntensity: 0.35, roughness: 0.2 });
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.258, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54), avMat);
+          cap.position.set(0, 1.28, -0.02);
+          g.add(cap);
+          for (const gx of [-0.09, 0.09]) {
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), goggleMat);
+            lens.rotation.x = Math.PI / 2;
+            lens.position.set(gx, 1.39, 0.21);
+            g.add(lens);
+          }
+        } else if (hatType === 'beanie') {
+          const bMat = new THREE.MeshStandardMaterial({ color: 0xf4b642, roughness: 0.5 });
+          const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.255, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), bMat);
+          beanie.position.set(0, 1.3, -0.02);
+          const pom = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff0d4, roughness: 0.5 }));
+          pom.position.set(0, 1.56, -0.02);
+          g.add(beanie, pom);
+        } else {
+          // Spiky cocoa boy hair tufts
+          for (let s = -1; s <= 1; s++) {
+            const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 6), hairMat);
+            tuft.position.set(s * 0.09, 1.5, 0.04);
+            tuft.rotation.set(0.32, 0, -s * 0.25);
+            g.add(tuft);
+          }
+        }
+
+        // Accessories
+        if (accessory === 'backpack') {
+          const pack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.3, 0.34, 0.16),
+            new THREE.MeshStandardMaterial({ color: 0xd98c3a, roughness: 0.55 })
+          );
+          pack.position.set(0, 0.74, -0.26);
+          g.add(pack);
+        } else if (accessory === 'chocobar') {
+          const bar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, 0.22, 0.05),
+            new THREE.MeshStandardMaterial({ color: 0x4b2210, roughness: 0.38 })
+          );
+          bar.position.set(0, -0.31, 0.08);
+          armR.add(bar);
+        } else if (accessory === 'rocket') {
+          const rkt = new THREE.Mesh(
+            new THREE.ConeGeometry(0.07, 0.26, 8),
+            new THREE.MeshStandardMaterial({ color: 0xff6247, roughness: 0.35 })
+          );
+          rkt.position.set(0, -0.28, 0.1);
+          rkt.rotation.x = Math.PI * 0.35;
+          armR.add(rkt);
+        } else if (accessory === 'balloon') {
+          const str = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.01, 0.01, 1.0, 4),
+            new THREE.MeshBasicMaterial({ color: 0xf6e7d0 })
+          );
+          str.position.set(0.04, 0.22, 0.08);
+          const bal = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 10, 8),
+            new THREE.MeshStandardMaterial({ color: 0xffa83c, roughness: 0.22, metalness: 0.15 })
+          );
+          bal.scale.set(1, 1.15, 1);
+          bal.position.set(0.04, 0.82, 0.08);
+          armR.add(str, bal);
+        }
+
+        g.userData = { legL, legR, armL, armR };
+        return g;
+      }
+
+      _addBoy(opts, x, z, behavior) {
+        const y = getChocoTerrainHeight(x, z);
+        const mesh = this._buildChocolateBoy(opts);
+        mesh.position.set(x, y, z);
+        this.group.add(mesh);
+        this.actors.push({ mesh, basePos: new THREE.Vector3(x, y, z), ...behavior });
+      }
+
+      _buildAll() {
+        const jackets = [0x7b4424, 0x462212, 0xd48a3b, 0x3b8ea5, 0x5cc8a1, 0xc8553d, 0x9b6434];
+        const skins = [0xf7dcc4, 0xe8c29e, 0xd49e72, 0xc68a5c];
+        const hats = ['hair', 'cap', 'aviator', 'beanie'];
+
+        // 1) Near Spawn (38, 42) & Truffle Tea House (46, 48) — safely east of highway (x >= 36.5)
+        const spawnBoys = [
+          { x: 36.5, z: 38.5, lookAt: new THREE.Vector3(38, 3, 42), type: 'wave', acc: 'chocobar' },
+          { x: 40.5, z: 35.5, lookAt: new THREE.Vector3(38, 3, 42), type: 'bounce', acc: 'balloon' },
+          { x: 41.5, z: 45.5, lookAt: new THREE.Vector3(46, 4, 48), type: 'wave', acc: 'backpack' },
+          { x: 51.5, z: 44.5, lookAt: new THREE.Vector3(46, 4, 48), type: 'cheer', acc: 'chocobar' }
+        ];
+        spawnBoys.forEach((b, i) => {
+          this._addBoy({
+            jacketColor: jackets[i % jackets.length],
+            skinColor: skins[i % skins.length],
+            hatType: hats[i % hats.length],
+            accessory: b.acc
+          }, b.x, b.z, { type: b.type, lookAt: b.lookAt, phase: i * 1.1, height: 0.25 });
+        });
+
+        // 2) Aerospace Museum Perimeter (-36, -22)
+        const aeroTarget = new THREE.Vector3(-36, 5.4, -22);
+        [[-24, -10], [-28, -7], [-44, -8], [-49, -14], [-22, -26]].forEach(([x, z], i) => {
+          this._addBoy({
+            jacketColor: jackets[(i + 2) % jackets.length],
+            skinColor: skins[(i + 1) % skins.length],
+            hatType: i % 2 === 0 ? 'aviator' : 'cap',
+            accessory: i % 2 === 0 ? 'rocket' : 'backpack'
+          }, x, z, { type: i % 2 === 0 ? 'cheer' : 'wave', lookAt: aeroTarget, phase: i * 0.9 });
+        });
+
+        // 3) Tech Museum Perimeter (55, 16) + Caramel Truffle Ball-Toss Pair
+        const techTarget = new THREE.Vector3(55, 4.6, 16);
+        [[42, 23], [47, 29], [56, 32], [40, 12]].forEach(([x, z], i) => {
+          this._addBoy({
+            jacketColor: jackets[(i + 3) % jackets.length],
+            skinColor: skins[(i + 2) % skins.length],
+            hatType: hats[(i + 1) % hats.length],
+            accessory: i === 1 ? 'balloon' : 'backpack'
+          }, x, z, { type: 'wave', lookAt: techTarget, phase: i * 1.3 });
+        });
+        const pA = new THREE.Vector3(45, getChocoTerrainHeight(45, 25), 25);
+        const pB = new THREE.Vector3(50, getChocoTerrainHeight(50, 27), 27);
+        this._addBoy({ jacketColor: 0x3b8ea5, skinColor: skins[0], hatType: 'cap', accessory: 'none' }, pA.x, pA.z, { type: 'wave', lookAt: pB, phase: 0.2 });
+        this._addBoy({ jacketColor: 0xd48a3b, skinColor: skins[2], hatType: 'hair', accessory: 'none' }, pB.x, pB.z, { type: 'wave', lookAt: pA, phase: 1.7 });
+        const truffleBall = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xe69f45, roughness: 0.25, metalness: 0.1 })
+        );
+        truffleBall.castShadow = true;
+        this.group.add(truffleBall);
+        this.tossBalls.push({ mesh: truffleBall, a: pA, b: pB, phase: 0.4 });
+
+        // 4) Chocolate Castle Courtyard (48, -38)
+        const castleTarget = new THREE.Vector3(48, 12, -32);
+        [[42, -16], [54, -16], [45, -13], [51, -13]].forEach(([x, z], i) => {
+          this._addBoy({
+            jacketColor: jackets[(i + 4) % jackets.length],
+            skinColor: skins[(i + 3) % skins.length],
+            hatType: hats[(i + 2) % hats.length],
+            accessory: i % 2 === 0 ? 'chocobar' : 'balloon'
+          }, x, z, { type: i % 2 === 0 ? 'bounce' : 'cheer', lookAt: castleTarget, phase: i * 0.85, height: 0.28 });
+        });
+
+        // 5) Dark Cocoa Workshop (-42, 30) & Portal Plaza (-26, 16)
+        [
+          { x: -36, z: 33, look: new THREE.Vector3(-42, 4.2, 30) },
+          { x: -46, z: 35, look: new THREE.Vector3(-42, 4.2, 30) },
+          { x: -20, z: 19, look: new THREE.Vector3(-26, 4.2, 16) },
+          { x: -30, z: 21, look: new THREE.Vector3(-26, 4.2, 16) }
+        ].forEach((b, i) => {
+          this._addBoy({
+            jacketColor: jackets[(i + 1) % jackets.length],
+            skinColor: skins[i % skins.length],
+            hatType: hats[i % hats.length],
+            accessory: i === 2 ? 'balloon' : 'chocobar'
+          }, b.x, b.z, { type: 'wave', lookAt: b.look, phase: i * 1.4 });
+        });
+
+        // 6) Strolling Boy Groups on Safe West & East Cocoa Meadows
+        const strollLoops = [
+          { pts: [[-21, 6], [-26, 21], [-33, 23], [-34, 4], [-25, -2]], count: 4, speed: 0.055 },
+          { pts: [[36.5, 28], [38, 38], [44.5, 38], [43, 24], [37.5, 22]], count: 4, speed: 0.06 }
+        ];
+        strollLoops.forEach((loop, lIdx) => {
+          const curve = new THREE.CatmullRomCurve3(
+            loop.pts.map(([px, pz]) => new THREE.Vector3(px, getChocoTerrainHeight(px, pz), pz)),
+            true
+          );
+          for (let k = 0; k < loop.count; k++) {
+            const p0 = curve.getPointAt(k / loop.count);
+            this._addBoy({
+              jacketColor: jackets[(lIdx * 3 + k) % jackets.length],
+              skinColor: skins[(lIdx + k) % skins.length],
+              hatType: hats[(lIdx + k) % hats.length],
+              accessory: k % 2 === 0 ? 'backpack' : 'chocobar'
+            }, p0.x, p0.z, {
+              type: 'stroll',
+              curve,
+              speed: loop.speed * (0.88 + (k % 3) * 0.11),
+              phase: k / loop.count
+            });
+          }
+        });
+      }
+
+      update(elapsed) {
+        for (const a of this.actors) {
+          const m = a.mesh;
+          const { legL, legR, armL, armR } = m.userData;
+          if (a.type === 'wave') {
+            m.lookAt(a.lookAt.x, a.basePos.y, a.lookAt.z);
+            armR.rotation.z = -2.2 + Math.sin(elapsed * 4.8 + a.phase) * 0.45;
+            armL.rotation.z = 0.25;
+            m.position.y = a.basePos.y + Math.abs(Math.sin(elapsed * 2.2 + a.phase)) * 0.06;
+          } else if (a.type === 'cheer') {
+            m.lookAt(a.lookAt.x, a.basePos.y, a.lookAt.z);
+            const s = Math.sin(elapsed * 4.2 + a.phase);
+            m.position.y = a.basePos.y + Math.max(0, s) * 0.28;
+            armL.rotation.z = 2.0 + s * 0.35;
+            armR.rotation.z = -2.0 - s * 0.35;
+          } else if (a.type === 'bounce') {
+            m.lookAt(a.lookAt.x, a.basePos.y, a.lookAt.z);
+            m.position.y = a.basePos.y + Math.abs(Math.sin(elapsed * 3.8 + a.phase)) * (a.height || 0.25);
+            armL.rotation.z = 1.6;
+            armR.rotation.z = -1.6;
+          } else if (a.type === 'stroll') {
+            const u = (elapsed * a.speed + a.phase) % 1;
+            a.curve.getPointAt(u, this._tmpPos);
+            a.curve.getTangentAt(u, this._tmpTan);
+            const gy = getChocoTerrainHeight(this._tmpPos.x, this._tmpPos.z);
+            const stride = Math.sin(elapsed * 7.5 + a.phase * 14);
+            m.position.set(this._tmpPos.x, gy + Math.abs(stride) * 0.08, this._tmpPos.z);
+            m.rotation.y = Math.atan2(this._tmpTan.x, this._tmpTan.z);
+            legL.rotation.x = stride * 0.55;
+            legR.rotation.x = -stride * 0.55;
+            armL.rotation.x = -stride * 0.48;
+            armR.rotation.x = stride * 0.48;
+          }
+        }
+        for (const tb of this.tossBalls) {
+          const arc = (Math.sin(elapsed * 2.4 + tb.phase) + 1) * 0.5;
+          tb.mesh.position.lerpVectors(tb.a, tb.b, arc);
+          tb.mesh.position.y += 1.05 + Math.sin(arc * Math.PI) * 2.1;
+          tb.mesh.rotation.y = elapsed * 2.5;
+        }
+      }
+    }
+
+    /* ========================================================================
        7. 独立组件六：「时空隧道」传送门 (TimePortalComponent)
        黑巧鎏金石台 + Ghibli 同款 GLSL 漩涡，点击可传送回十里桃花仙谷 (index.html)
        ======================================================================== */
@@ -3943,7 +4327,12 @@
           tech: '露天科技馆',
           castle: '巧克力城堡',
           river: '热巧游船',
-          portal: '时空隧道'
+          portal: '时空隧道',
+          bazaarPlaza: '可可集市广场',
+          crystalGarden: '晶石园',
+          herbGarden: '草药园',
+          fishPond: '可可鱼塘',
+          myCottage: '我的小屋'
         },
         moods: {
           daylight: '色调: 可可金昼',
@@ -3952,7 +4341,7 @@
         fogs: ['巧雾: 轻醇', '巧雾: 醇香', '巧雾: 浓醇'],
         bloom: '柔光辉映',
         orbit: '自动环绕',
-        langBtn: 'English',
+        langBtn: 'En',
         langBtnTitle: 'Switch to English',
         hideHud: '隐藏界面',
         showHud: '显示界面',
@@ -3976,7 +4365,12 @@
           tech: 'Tech Museum',
           castle: 'Grand Castle',
           river: 'Choco Highway & River',
-          portal: 'Time Portal'
+          portal: 'Time Portal',
+          bazaarPlaza: 'Cocoa Bazaar Plaza',
+          crystalGarden: 'Crystal Garden',
+          herbGarden: 'Herb Garden',
+          fishPond: 'Cocoa Pond',
+          myCottage: 'My Cottage'
         },
         moods: {
           daylight: 'Mood: Golden Cocoa',
@@ -3985,7 +4379,7 @@
         fogs: ['Mist: Light Cocoa', 'Mist: Velvet Mist', 'Mist: Rich Fog'],
         bloom: 'Soft Bloom',
         orbit: 'Auto Orbit',
-        langBtn: '中文',
+        langBtn: '中',
         langBtnTitle: '切换为中文',
         hideHud: 'Hide UI',
         showHud: 'Show UI',
@@ -4074,6 +4468,26 @@
           portal: {
             pos: new THREE.Vector3(-8, 12, 32),
             target: new THREE.Vector3(-26, 9, 16)
+          },
+          bazaarPlaza: {
+            pos: new THREE.Vector3(36, 12, 41),
+            target: new THREE.Vector3(26, 4, 30)
+          },
+          crystalGarden: {
+            pos: new THREE.Vector3(41, 12, 26),
+            target: new THREE.Vector3(32, 4, 16)
+          },
+          herbGarden: {
+            pos: new THREE.Vector3(57, 12, 43),
+            target: new THREE.Vector3(49, 4, 34)
+          },
+          fishPond: {
+            pos: new THREE.Vector3(41, 12, 62),
+            target: new THREE.Vector3(30, 4, 52)
+          },
+          myCottage: {
+            pos: new THREE.Vector3(47, 11, 35),
+            target: new THREE.Vector3(40, 5, 26)
           }
         };
 
@@ -4086,7 +4500,8 @@
           spawnLookAt: [0, 12, -14],
           eyeHeight: 2.0,
           bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.5, maxY: 115 },
-          getGroundY: (x, z, footY) => {
+          // Kept on this.walkGroundY so the 3D character walks the same surfaces.
+          getGroundY: this.walkGroundY = (x, z, footY) => {
             const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
             let bridgeY = -Infinity;
             for (const bz of [15, -24]) {
@@ -4191,13 +4606,41 @@
         await this._setProgress(82, '正在建造露天巧克力科技馆（跑车、皮卡与无人机编队）');
         this.components.tech = new ChocolateTechMuseumComponent(this.scene, textures);
 
-        await this._setProgress(94, '正在落成宏大巧克力城堡、松露树林与彩泥时空隧道');
+        await this._setProgress(94, '正在落成宏大巧克力城堡、松露树林、巧克力小男孩们与彩泥时空隧道');
         this.components.castle = new ChocolateCastleAndForestComponent(this.scene, textures);
+        this.components.boys = new ChocolateBoysComponent(this.scene, textures);
         this.components.portal = new TimePortalComponent(this.scene, textures);
         this._applyLanguage();
 
         this.renderer.compile(this.scene, this.camera);
         await this._setProgress(100, '巧克力狂想世界已就绪，欢迎步入奇幻可可乐园');
+
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, cocoa bridges & castle paths.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z, footY) => this.walkGroundY(x, z, footY),
+          spawnPos: [38, this.walkGroundY(38, 42, 4.0), 42],
+          spawnYaw: Math.atan2(0 - 38, -14 - 42),
+          bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, maxY: 115 },
+          isBusy: () => Boolean(this.cameraTween),
+          onUserMove: () => { this.cameraTween = null; }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(this.presets);
+        this.backyardScene = window.GHIBLI_RPG?.BackyardWorldScene?.mount({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          renderer: this.renderer,
+          worldId: 'chocolate-world',
+          getGroundY: (x, z, footY) => this.walkGroundY(x, z, footY),
+          getLang: () => this.lang
+        });
 
         setTimeout(() => {
           this.renderer.shadowMap.needsUpdate = true;
@@ -4453,7 +4896,9 @@
         this.components.aerospace?.update(elapsed);
         this.components.tech?.update(elapsed);
         this.components.castle?.update(elapsed);
+        this.components.boys?.update(elapsed);
         this.components.portal?.update(delta, elapsed);
+        this.backyardScene?.update(elapsed, delta);
 
         const nowMs = performance.now();
         if (this.perfGov) {
@@ -4493,11 +4938,22 @@
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
   <script src="game/player-store.js"></script>
+  <script src="game/backyard-data.js"></script>
+  <script src="game/backyard-ui.js"></script>
+  <script src="game/bazaar-ui.js"></script>
+  <script src="game/npc-manager.js"></script>
+  <script src="game/backyard-world-scene.js"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'chocolate-world' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

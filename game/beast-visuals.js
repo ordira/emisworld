@@ -18,11 +18,12 @@
     // Soft cheek blush
     const blushColor = key === 'fox_envoy'
       ? 'rgba(248, 134, 178, 0.72)'
-      : 'rgba(255, 148, 142, 0.68)';
+      : (key === 'light_elder' ? 'rgba(176, 196, 255, 0.52)' : 'rgba(255, 148, 142, 0.68)');
+    const blushEdge = key === 'light_elder' ? 'rgba(176, 196, 255, 0)' : 'rgba(255, 148, 142, 0)';
     for (const cx of [102, 154]) {
       const blush = ctx.createRadialGradient(cx, 138, 1, cx, 138, 14);
       blush.addColorStop(0, blushColor);
-      blush.addColorStop(1, 'rgba(255, 148, 142, 0)');
+      blush.addColorStop(1, blushEdge);
       ctx.fillStyle = blush;
       ctx.beginPath();
       ctx.arc(cx, 138, 14, 0, Math.PI * 2);
@@ -59,7 +60,9 @@
       // Eyes
       const eyeW = key === 'child' || key === 'fairy' ? 6.0 : (key === 'fox_envoy' ? 6.4 : 5.3);
       const eyeH = key === 'child' || key === 'fairy' ? 7.6 : (key === 'fox_envoy' ? 5.6 : 6.7);
-      const eyeFill = key === 'fox_envoy' ? '#b86814' : (key === 'fairy' ? '#2c1f2e' : '#261b17');
+      const eyeFill = key === 'fox_envoy'
+        ? '#b86814'
+        : (key === 'fairy' ? '#2c1f2e' : (key === 'light_elder' ? '#3b3f8c' : '#261b17'));
 
       for (const idx of [0, 1]) {
         const ex = idx === 0 ? 111 : 145;
@@ -88,8 +91,10 @@
         ctx.fill();
 
         // Eyebrows
-        ctx.strokeStyle = key === 'elder' ? '#e2e6ea' : (key === 'fox_envoy' ? '#9e7c8c' : '#4a3226');
-        ctx.lineWidth = key === 'elder' ? 3.2 : 2.4;
+        ctx.strokeStyle = key === 'light_elder'
+          ? '#eef4ff'
+          : (key === 'elder' ? '#e2e6ea' : (key === 'fox_envoy' ? '#9e7c8c' : '#4a3226'));
+        ctx.lineWidth = key === 'elder' || key === 'light_elder' ? 3.2 : 2.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(ex - 6.5, 110);
@@ -98,7 +103,7 @@
       }
     }
 
-    // Fairy forehead blossom mark (huadian)
+    // Fairy forehead blossom mark (huadian) or Light Elder 4-point star mark
     if (key === 'fairy') {
       ctx.fillStyle = '#e64d84';
       ctx.beginPath();
@@ -110,17 +115,30 @@
         ctx.arc(128 + Math.cos(a) * 3.8, 103 + Math.sin(a) * 3.8, 1.5, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (key === 'light_elder') {
+      ctx.fillStyle = '#dbeafe';
+      ctx.beginPath();
+      ctx.moveTo(128, 96);
+      ctx.lineTo(130.2, 100.2);
+      ctx.lineTo(134.5, 102);
+      ctx.lineTo(130.2, 103.8);
+      ctx.lineTo(128, 108);
+      ctx.lineTo(125.8, 103.8);
+      ctx.lineTo(121.5, 102);
+      ctx.lineTo(125.8, 100.2);
+      ctx.closePath();
+      ctx.fill();
     }
 
     // Subtle nose
-    ctx.strokeStyle = 'rgba(165, 102, 86, 0.5)';
+    ctx.strokeStyle = key === 'light_elder' ? 'rgba(124, 132, 200, 0.45)' : 'rgba(165, 102, 86, 0.5)';
     ctx.lineWidth = 1.9;
     ctx.beginPath();
     ctx.moveTo(128, 130);
     ctx.lineTo(126, 135.5);
     ctx.stroke();
 
-    // Mouth / Elder mustache & beard
+    // Mouth / Elder mustache & beard (light_elder keeps a serene beardless smile)
     if (key === 'elder') {
       ctx.fillStyle = '#eef1f4';
       ctx.beginPath();
@@ -134,7 +152,9 @@
       ctx.closePath();
       ctx.fill();
     } else {
-      ctx.strokeStyle = key === 'fairy' || key === 'fox_envoy' ? '#c94c72' : '#9c4e46';
+      ctx.strokeStyle = key === 'fairy' || key === 'fox_envoy'
+        ? '#c94c72'
+        : (key === 'light_elder' ? '#7c84c8' : '#9c4e46');
       ctx.lineWidth = key === 'child' ? 2.8 : 2.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -147,6 +167,358 @@
     tex.needsUpdate = true;
     faceTextureCache.set(key, tex);
     return tex;
+  }
+
+  /* ------------------------------------------------------------------------
+   * Shared faces for every world's figures (NPCs, pedestrians, villagers…)
+   *
+   * makeFaceMaterial(THREE, { variant, skin, emissive, roughness })
+   *   -> a material carrying the hand-drawn face, tinted by the skin colour.
+   * applyFace(THREE, headMesh, { variant, skin, facing, emissive })
+   *   -> puts the face on an existing head. Sphere-like heads get the face
+   *      turned toward `facing` ('+z' default, '-z', '+x', '-x'); box heads get
+   *      it on that side only. Variants: villager, child, elder, fairy,
+   *      fox_envoy, blindfold.
+   * ---------------------------------------------------------------------- */
+  const FACE_FACING_YAW = { '+x': 0, '+z': -Math.PI / 2, '-x': Math.PI, '-z': Math.PI / 2 };
+
+  function makeFaceMaterial(THREE, opts = {}) {
+    const skin = opts.skin !== undefined ? opts.skin : 0xfee4ce;
+    const mat = new THREE.MeshStandardMaterial({
+      color: skin,
+      map: getStylizedFaceTexture(THREE, opts.variant || 'villager'),
+      roughness: opts.roughness !== undefined ? opts.roughness : 0.55
+    });
+    if (opts.emissive !== undefined) {
+      mat.emissive = new THREE.Color(opts.emissive);
+      mat.emissiveIntensity = opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0.25;
+    }
+    if (opts.transparent) {
+      mat.transparent = true;
+      mat.opacity = opts.opacity !== undefined ? opts.opacity : 0.85;
+    }
+    return mat;
+  }
+
+  function applyFace(THREE, head, opts = {}) {
+    if (!head || !head.isMesh) return head;
+    const prev = Array.isArray(head.material) ? head.material[0] : head.material;
+    const skin = opts.skin !== undefined ? opts.skin : (prev && prev.color ? prev.color.getHex() : 0xfee4ce);
+    const faceMat = makeFaceMaterial(THREE, Object.assign({}, opts, { skin }));
+    const facing = opts.facing || '+z';
+    const geo = head.geometry;
+    if (geo && geo.type === 'BoxGeometry') {
+      // Box faces are ordered +x, -x, +y, -y, +z, -z: only the facing side gets the drawing.
+      const plain = prev && prev.clone ? prev.clone() : new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 });
+      const sides = ['+x', '-x', '+y', '-y', '+z', '-z'].map((k) => (k === facing ? faceMat : plain));
+      head.material = sides;
+    } else {
+      head.material = faceMat;
+      head.rotation.y += FACE_FACING_YAW[facing] !== undefined ? FACE_FACING_YAW[facing] : FACE_FACING_YAW['+z'];
+    }
+    return head;
+  }
+
+  /* ------------------------------------------------------------------------
+   * Role outfits for world mentors (NPC_OUTFITS below picks one per NPC id)
+   * A small kit of hats, held props and extras placed on buildHumanoidBase().
+   * Figure faces +z; right hand ≈ (+0.46, 1.0, 0.2), left hand ≈ (-0.46, 1.0, 0.2).
+   * ---------------------------------------------------------------------- */
+  const std = (THREE, color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6 }, extra));
+  const glow = (THREE, color, intensity = 0.6, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.35 }, extra));
+  const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE_REF.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; return m; };
+  let THREE_REF = null;
+
+  const HATS = {
+    beret(T, c) { const g = new T.Group(); const top = mesh(new T.SphereGeometry(0.36, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), std(T, c)); top.scale.set(1.15, 0.5, 1.15); top.position.set(-0.05, 2.02, 0); top.rotation.z = 0.25; g.add(top, mesh(new T.SphereGeometry(0.035, 8, 6), std(T, c), -0.05, 2.2, 0)); return g; },
+    straw(T, c = 0xe8c66a) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.62, 0.62, 0.03, 20), std(T, c), 0, 2.02, 0), mesh(new T.CylinderGeometry(0.26, 0.3, 0.24, 16), std(T, c), 0, 2.14, 0), mesh(new T.CylinderGeometry(0.305, 0.305, 0.05, 16), std(T, 0x5a3a24), 0, 2.06, 0)); return g; },
+    conical(T, c = 0xcfae6a) { const h = mesh(new T.ConeGeometry(0.66, 0.36, 18, 1, true), std(T, c, { side: T.DoubleSide }), 0, 2.12, 0); return h; },
+    futou(T, c = 0x1d1d22) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.3, 0.32, 0.3, 14), std(T, c), 0, 2.08, 0)); for (const s of [-1, 1]) { const wing = mesh(new T.BoxGeometry(0.62, 0.035, 0.07), std(T, c), s * 0.56, 2.12, -0.04); g.add(wing); } return g; },
+    scholar(T, c = 0x2a2a30) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.28, 0.31, 0.22, 14), std(T, c), 0, 2.06, 0), mesh(new T.BoxGeometry(0.46, 0.05, 0.46), std(T, c), 0, 2.2, 0)); return g; },
+    cap(T, c = 0x213a66, band = 0xe8c15a) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.3, 0.33, 0.22, 16), std(T, c), 0, 2.05, 0), mesh(new T.CylinderGeometry(0.335, 0.335, 0.05, 16), std(T, band, { metalness: 0.5 }), 0, 1.98, 0)); const brim = mesh(new T.BoxGeometry(0.34, 0.03, 0.2), std(T, 0x111318), 0, 1.95, 0.3); g.add(brim); return g; },
+    pith(T, c = 0xd8c08a) { const g = new T.Group(); const dome = mesh(new T.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(T, c)); dome.position.y = 1.96; g.add(dome, mesh(new T.CylinderGeometry(0.52, 0.52, 0.03, 20), std(T, c), 0, 1.97, 0), mesh(new T.CylinderGeometry(0.365, 0.365, 0.05, 16), std(T, 0x6a4a2a), 0, 2.0, 0)); return g; },
+    nemes(T, c = 0x2a62b8, stripe = 0xe9c35a) { const g = new T.Group(); const hood = mesh(new T.SphereGeometry(0.37, 16, 12, Math.PI / 2 + 1.13, Math.PI * 2 - 2.26, 0, Math.PI * 0.62), std(T, c, { side: T.DoubleSide })); hood.position.y = 1.82; g.add(hood); for (const s of [-1, 1]) { const flap = mesh(new T.BoxGeometry(0.16, 0.6, 0.08), std(T, stripe), s * 0.3, 1.5, 0.1); g.add(flap); } g.add(mesh(new T.CylinderGeometry(0.375, 0.375, 0.06, 16), std(T, stripe, { metalness: 0.6 }), 0, 1.98, 0)); return g; },
+    headscarf(T, c = 0xf3ead8) { const g = new T.Group(); const s = mesh(new T.SphereGeometry(0.355, 16, 12, Math.PI / 2 + 1.13, Math.PI * 2 - 2.26, 0, Math.PI * 0.6), std(T, c, { side: T.DoubleSide })); s.position.set(0, 1.81, -0.02); s.scale.set(1.04, 1.06, 1.06); const knot = mesh(new T.SphereGeometry(0.07, 8, 6), std(T, c), 0, 1.66, -0.33); g.add(s, knot); return g; },
+    hood(T, c = 0x3a2a5c) { const h = mesh(new T.SphereGeometry(0.4, 16, 12, Math.PI / 2 + 1.13, Math.PI * 2 - 2.26, 0, Math.PI * 0.7), std(T, c, { side: T.DoubleSide })); h.position.set(0, 1.79, -0.03); h.scale.set(1.02, 1.1, 1.06); return h; },
+    helmetHorned(T, c = 0x8a8f99) { const g = new T.Group(); const dome = mesh(new T.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(T, c, { metalness: 0.6, roughness: 0.35 })); dome.position.y = 1.86; g.add(dome); for (const s of [-1, 1]) { const horn = mesh(new T.ConeGeometry(0.07, 0.42, 8), std(T, 0xf2e6c8), s * 0.36, 2.12, 0); horn.rotation.z = -s * 0.7; g.add(horn); } return g; },
+    spaceHelmet(T) { const g = new T.Group(); const glass = mesh(new T.SphereGeometry(0.46, 18, 14), new T.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.2, depthWrite: false })); glass.position.y = 1.8; glass.castShadow = false; g.add(glass, mesh(new T.TorusGeometry(0.4, 0.06, 8, 20), std(T, 0xe9e9ee, { metalness: 0.5 }), 0, 1.42, 0)); g.children[1].rotation.x = Math.PI / 2; return g; },
+    visor(T, c = 0x31e6ff) { const g = new T.Group(); const band = mesh(new T.TorusGeometry(0.335, 0.035, 8, 28), glow(T, c, 1.1)); band.position.set(0, 1.84, 0); band.rotation.x = Math.PI / 2; g.add(band, mesh(new T.BoxGeometry(0.44, 0.09, 0.05), glow(T, c, 1.3, { transparent: true, opacity: 0.85 }), 0, 1.84, 0.31)); return g; },
+    goggles(T) { const g = new T.Group(); for (const s of [-1, 1]) { const lens = mesh(new T.CylinderGeometry(0.075, 0.075, 0.06, 12), std(T, 0xc7a46a, { metalness: 0.7, roughness: 0.3 }), s * 0.12, 2.02, 0.22); lens.rotation.x = Math.PI / 2; g.add(lens); } g.add(mesh(new T.TorusGeometry(0.34, 0.025, 6, 20), std(T, 0x3a2a20), 0, 2.0, 0)); g.children[2].rotation.x = Math.PI / 2; return g; },
+    halo(T, c = 0xffe9a8) { const h = mesh(new T.TorusGeometry(0.3, 0.035, 8, 28), glow(T, c, 1.2), 0, 2.32, -0.05); h.rotation.x = Math.PI / 2 - 0.2; return h; },
+    crown(T, c = 0xe9c35a) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.26, 0.28, 0.14, 12, 1, true), std(T, c, { metalness: 0.75, roughness: 0.3, side: T.DoubleSide }), 0, 2.08, 0)); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(mesh(new T.ConeGeometry(0.05, 0.16, 6), std(T, c, { metalness: 0.75, roughness: 0.3 }), Math.cos(a) * 0.26, 2.22, Math.sin(a) * 0.26)); } return g; },
+    tiara(T, c = 0xe0b0ff) { const g = new T.Group(); const band = mesh(new T.TorusGeometry(0.32, 0.025, 6, 24, Math.PI), std(T, 0xf4f0ff, { metalness: 0.6, roughness: 0.25 }), 0, 1.98, 0); band.rotation.y = Math.PI; band.rotation.x = -0.25; g.add(band); const gem = mesh(new T.OctahedronGeometry(0.09, 0), glow(T, c, 0.9), 0, 2.12, 0.28); g.add(gem); return g; },
+    bun(T, c = 0x261d24, pin = 0xe9c35a) { const g = new T.Group(); g.add(mesh(new T.SphereGeometry(0.15, 12, 10), std(T, c), 0, 2.15, -0.08)); const p = mesh(new T.CylinderGeometry(0.015, 0.015, 0.4, 6), std(T, pin, { metalness: 0.6 }), 0, 2.17, -0.08); p.rotation.z = 1.3; g.add(p); return g; },
+    beanie(T, c = 0x6a4a3a) { const b = mesh(new T.SphereGeometry(0.35, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(T, c)); b.position.y = 1.9; return b; },
+    wizard(T, c = 0x3a2a6c) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.5, 0.5, 0.03, 20), std(T, c), 0, 2.0, 0), mesh(new T.ConeGeometry(0.3, 0.7, 16), std(T, c), 0, 2.36, 0)); return g; }
+  };
+
+  const PROPS = {
+    paletteBrush(T) { const g = new T.Group(); const pal = mesh(new T.CylinderGeometry(0.22, 0.22, 0.03, 18), std(T, 0xc89a62), -0.46, 1.08, 0.24); pal.rotation.x = Math.PI / 2 - 0.4; g.add(pal); [0xe23b3b, 0xf0c63a, 0x2f6fd8, 0x3cb371].forEach((c, i) => { const dab = mesh(new T.SphereGeometry(0.035, 6, 5), std(T, c), -0.46 + Math.cos(i * 1.3) * 0.12, 1.1 + Math.sin(i * 1.3) * 0.1, 0.27); g.add(dab); }); const brush = mesh(new T.CylinderGeometry(0.015, 0.02, 0.5, 6), std(T, 0x6e4736), 0.46, 1.1, 0.24); brush.rotation.z = -0.5; g.add(brush, mesh(new T.ConeGeometry(0.03, 0.08, 6), std(T, 0x2f6fd8), 0.58, 1.31, 0.24)); return g; },
+    wheat(T) { const g = new T.Group(); for (let i = 0; i < 7; i++) { const s = mesh(new T.CylinderGeometry(0.01, 0.01, 0.7, 4), std(T, 0xd9b44a), 0.44 + (i - 3) * 0.02, 1.15, 0.22); s.rotation.z = (i - 3) * 0.08; g.add(s, mesh(new T.SphereGeometry(0.035, 6, 4), std(T, 0xe8c45a), 0.44 + (i - 3) * 0.05, 1.5, 0.22)); } return g; },
+    satchel(T, c = 0x6a4428) { const g = new T.Group(); g.add(mesh(new T.BoxGeometry(0.34, 0.26, 0.12), std(T, c), 0.38, 0.9, 0.12)); const strap = mesh(new T.TorusGeometry(0.5, 0.02, 4, 24, Math.PI), std(T, c), 0.05, 1.3, 0.05); strap.rotation.z = -0.7; g.add(strap); const letter = mesh(new T.BoxGeometry(0.2, 0.13, 0.01), std(T, 0xfbf4e2), 0.38, 1.08, 0.2); letter.rotation.z = 0.2; g.add(letter); return g; },
+    teapot(T, c = 0x6f9a8a) { const g = new T.Group(); g.add(mesh(new T.SphereGeometry(0.14, 12, 10), std(T, c, { roughness: 0.3 }), 0.46, 1.0, 0.24)); const spout = mesh(new T.CylinderGeometry(0.02, 0.035, 0.16, 6), std(T, c), 0.6, 1.02, 0.24); spout.rotation.z = -1.0; g.add(spout, mesh(new T.SphereGeometry(0.035, 6, 5), std(T, c), 0.46, 1.15, 0.24)); return g; },
+    oar(T) { const g = new T.Group(); const pole = mesh(new T.CylinderGeometry(0.03, 0.03, 2.0, 8), std(T, 0x8a6a46), 0.48, 1.0, 0.18); pole.rotation.z = 0.12; const blade = mesh(new T.BoxGeometry(0.16, 0.5, 0.03), std(T, 0x8a6a46), 0.36, 0.05, 0.18); g.add(pole, blade); return g; },
+    scroll(T) { const g = new T.Group(); const paper = mesh(new T.CylinderGeometry(0.06, 0.06, 0.46, 10), std(T, 0xf6ecd2), 0.44, 1.02, 0.24); paper.rotation.z = Math.PI / 2; g.add(paper); for (const s of [-1, 1]) { const end = mesh(new T.CylinderGeometry(0.075, 0.075, 0.04, 10), std(T, 0x8a3a2a), 0.44 + s * 0.25, 1.02, 0.24); end.rotation.z = Math.PI / 2; g.add(end); } return g; },
+    basket(T) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.2, 0.15, 0.18, 12, 1, true), std(T, 0xb08a4a, { side: T.DoubleSide }), -0.46, 0.92, 0.22)); for (let i = 0; i < 4; i++) g.add(mesh(new T.SphereGeometry(0.06, 6, 5), std(T, [0x4eb87d, 0x7fd06a, 0xe88aa8, 0x5ca86a][i]), -0.46 + (i - 1.5) * 0.08, 1.02, 0.22)); const handle = mesh(new T.TorusGeometry(0.16, 0.015, 4, 14, Math.PI), std(T, 0xb08a4a), -0.46, 1.0, 0.22); g.add(handle); return g; },
+    trowel(T) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.02, 0.025, 0.2, 6), std(T, 0x6e4736), 0.46, 1.0, 0.24)); const blade = mesh(new T.ConeGeometry(0.07, 0.2, 4), std(T, 0xb6bcc4, { metalness: 0.8, roughness: 0.3 }), 0.46, 0.82, 0.24); blade.rotation.x = Math.PI; g.add(blade); return g; },
+    astrolabe(T) { const g = new T.Group(); const r1 = mesh(new T.TorusGeometry(0.18, 0.02, 6, 24), std(T, 0xe9c35a, { metalness: 0.8, roughness: 0.25 }), 0.46, 1.12, 0.26); const r2 = r1.clone(); r2.rotation.y = Math.PI / 2; const core = mesh(new T.SphereGeometry(0.05, 8, 6), glow(T, 0x9fd8ff, 0.8), 0.46, 1.12, 0.26); g.add(r1, r2, core); return g; },
+    setSquare(T) { const g = new T.Group(); g.add(mesh(new T.BoxGeometry(0.04, 0.42, 0.03), std(T, 0xc9a46a), 0.46, 1.08, 0.24), mesh(new T.BoxGeometry(0.3, 0.04, 0.03), std(T, 0xc9a46a), 0.59, 0.89, 0.24)); return g; },
+    tablet(T, c = 0x31e6ff) { const g = new T.Group(); const slab = mesh(new T.BoxGeometry(0.3, 0.4, 0.03), std(T, 0x1c2330), -0.44, 1.08, 0.26); slab.rotation.x = -0.4; const screen = mesh(new T.BoxGeometry(0.26, 0.34, 0.005), glow(T, c, 0.9), -0.44, 1.085, 0.282); screen.rotation.x = -0.4; g.add(slab, screen); return g; },
+    stoneTablet(T) { const g = new T.Group(); const slab = mesh(new T.BoxGeometry(0.32, 0.42, 0.06), std(T, 0xd8c8a0), -0.44, 1.06, 0.26); slab.rotation.x = -0.3; g.add(slab); for (let i = 0; i < 5; i++) g.add(mesh(i % 2 ? new T.BoxGeometry(0.08, 0.025, 0.01) : new T.SphereGeometry(0.02, 6, 4), std(T, 0x6a4a2a), -0.52 + i * 0.04, 1.12 - (i % 3) * 0.07, 0.3)); return g; },
+    wrench(T) { const g = new T.Group(); const handle = mesh(new T.BoxGeometry(0.05, 0.42, 0.03), std(T, 0xb6bcc4, { metalness: 0.8, roughness: 0.3 }), 0.46, 1.0, 0.24); handle.rotation.z = -0.3; const head = mesh(new T.TorusGeometry(0.06, 0.025, 6, 12, Math.PI * 1.5), std(T, 0xb6bcc4, { metalness: 0.8, roughness: 0.3 }), 0.53, 1.22, 0.24); g.add(handle, head); return g; },
+    gear(T) { const g = new T.Group(); const ring = mesh(new T.TorusGeometry(0.1, 0.035, 6, 16), std(T, 0xc9a04a, { metalness: 0.8, roughness: 0.3 }), -0.46, 1.06, 0.26); g.add(ring); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.add(mesh(new T.BoxGeometry(0.04, 0.04, 0.04), std(T, 0xc9a04a, { metalness: 0.8 }), -0.46 + Math.cos(a) * 0.14, 1.06 + Math.sin(a) * 0.14, 0.26)); } return g; },
+    staffOrb(T, c = 0xbfe9ff) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.028, 0.035, 1.8, 8), std(T, 0x6e4736), 0.48, 0.95, 0.22), mesh(new T.SphereGeometry(0.12, 12, 10), glow(T, c, 0.9), 0.48, 1.92, 0.22)); return g; },
+    crystalStaff(T, c = 0xe0b0ff) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.025, 0.032, 1.8, 8), std(T, 0xf4f0ff, { metalness: 0.5, roughness: 0.3 }), 0.48, 0.95, 0.22)); const gem = mesh(new T.OctahedronGeometry(0.15, 0), glow(T, c, 0.8, { transparent: true, opacity: 0.9 }), 0.48, 1.96, 0.22); gem.scale.y = 1.5; g.add(gem); return g; },
+    crystalOrb(T, c = 0x8f8cff) { return mesh(new T.IcosahedronGeometry(0.15, 1), glow(T, c, 0.9, { transparent: true, opacity: 0.85 }), -0.44, 1.12, 0.3); },
+    lantern(T, c = 0xff8a3a) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.11, 0.11, 0.2, 8), glow(T, c, 1.0), -0.46, 0.95, 0.24), mesh(new T.ConeGeometry(0.13, 0.08, 8), std(T, 0x3a2a20), -0.46, 1.09, 0.24)); return g; },
+    flute(T) { const f = mesh(new T.CylinderGeometry(0.02, 0.02, 0.62, 8), std(T, 0x9a6a3a), 0.2, 1.62, 0.36); f.rotation.z = Math.PI / 2 - 0.15; return f; },
+    book(T, c = 0x4a2a6c) { const g = new T.Group(); g.add(mesh(new T.BoxGeometry(0.3, 0.06, 0.24), std(T, c), -0.44, 1.06, 0.28), mesh(new T.BoxGeometry(0.26, 0.065, 0.2), glow(T, 0xb48cff, 0.6), -0.44, 1.065, 0.28)); return g; },
+    plant(T) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.1, 0.08, 0.14, 10), std(T, 0xb46a3a), -0.46, 0.95, 0.24)); for (let i = 0; i < 4; i++) { const leaf = mesh(new T.SphereGeometry(0.07, 6, 5), std(T, 0x4fbf6a), -0.46 + Math.cos(i * 1.6) * 0.06, 1.08 + i * 0.02, 0.24 + Math.sin(i * 1.6) * 0.06); leaf.scale.y = 1.6; g.add(leaf); } return g; },
+    egg(T) { const e = mesh(new T.SphereGeometry(0.15, 14, 12), std(T, 0x9fd88a, { roughness: 0.4 }), -0.46, 1.04, 0.26); e.scale.y = 1.3; return e; },
+    lance(T) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(0.025, 0.025, 2.1, 8), std(T, 0x6e4736), 0.48, 1.05, 0.2), mesh(new T.ConeGeometry(0.06, 0.24, 8), std(T, 0xc9ccd4, { metalness: 0.85, roughness: 0.25 }), 0.48, 2.2, 0.2)); return g; },
+    sword(T) { const g = new T.Group(); const blade = mesh(new T.BoxGeometry(0.05, 0.8, 0.02), std(T, 0xe6ecf2, { metalness: 0.9, roughness: 0.2 }), 0.46, 1.25, 0.24); g.add(blade, mesh(new T.BoxGeometry(0.22, 0.04, 0.05), std(T, 0xe9c35a, { metalness: 0.7 }), 0.46, 0.85, 0.24)); return g; },
+    gourd(T) { const g = new T.Group(); g.add(mesh(new T.SphereGeometry(0.11, 10, 8), std(T, 0xd9a84a), 0.44, 0.9, 0.22), mesh(new T.SphereGeometry(0.075, 10, 8), std(T, 0xd9a84a), 0.44, 1.05, 0.22)); return g; },
+    beads(T) { const g = new T.Group(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; g.add(mesh(new T.SphereGeometry(0.03, 6, 5), std(T, 0x8a4a2a), Math.cos(a) * 0.3, 1.42 + Math.sin(a) * 0.05 - 0.05, Math.sin(a) * 0.3 + 0.05)); } return g; },
+    holoOrb(T, c = 0xffd76a) { return mesh(new T.SphereGeometry(0.13, 12, 10), glow(T, c, 1.2, { transparent: true, opacity: 0.8 }), -0.44, 1.16, 0.32); }
+  };
+
+  const EXTRAS = {
+    cape(T, c) { const cp = mesh(new T.CylinderGeometry(0.34, 0.62, 1.4, 16, 1, true, Math.PI * 0.6, Math.PI * 0.8), std(T, c, { side: T.DoubleSide }), 0, 0.86, -0.04); return cp; },
+    apron(T, c = 0xf2ead8) { const a = mesh(new T.BoxGeometry(0.44, 0.7, 0.03), std(T, c), 0, 0.82, 0.28); a.rotation.x = -0.32; return a; },
+    beard(T, c = 0xeef1f4) { const b = mesh(new T.ConeGeometry(0.16, 0.34, 10), std(T, c), 0, 1.52, 0.24); b.rotation.x = Math.PI + 0.25; return b; },
+    shoulderPads(T, c = 0xc9a04a) { const g = new T.Group(); for (const s of [-1, 1]) g.add(mesh(new T.SphereGeometry(0.16, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), std(T, c, { metalness: 0.6, roughness: 0.35 }), s * 0.3, 1.5, 0)); return g; },
+    backpack(T, c = 0xd8dde4) { const g = new T.Group(); g.add(mesh(new T.BoxGeometry(0.44, 0.5, 0.22), std(T, c, { metalness: 0.3 }), 0, 1.25, -0.34), mesh(new T.CylinderGeometry(0.05, 0.05, 0.4, 8), glow(T, 0x7fe0ff, 0.6), 0.15, 1.3, -0.47)); return g; },
+    necklace(T, c = 0xe9c35a) { const n = mesh(new T.TorusGeometry(0.27, 0.04, 6, 24), std(T, c, { metalness: 0.7, roughness: 0.3 }), 0, 1.5, 0.02); n.rotation.x = Math.PI / 2 - 0.35; return n; },
+    collar(T, c = 0xe9c35a) { const n = mesh(new T.CylinderGeometry(0.3, 0.38, 0.1, 18, 1, true), std(T, c, { metalness: 0.6, roughness: 0.3, side: T.DoubleSide }), 0, 1.54, 0); return n; },
+    chakraGem(T, c) { return mesh(new T.OctahedronGeometry(0.08, 0), glow(T, c, 1.0), 0, 1.3, 0.3); },
+    thirdEye(T, c = 0x8f8cff) { return mesh(new T.OctahedronGeometry(0.045, 0), glow(T, c, 1.2), 0, 1.92, 0.31); },
+    scarf(T, c) { const s = mesh(new T.TorusGeometry(0.25, 0.07, 8, 18), std(T, c), 0, 1.55, 0.02); s.rotation.x = Math.PI / 2; return s; },
+    belt(T, c = 0x6a4428) { return mesh(new T.CylinderGeometry(0.33, 0.35, 0.08, 16), std(T, c), 0, 0.98, 0); },
+    headphones(T, c = 0x31e6ff) { const g = new T.Group(); const arc = mesh(new T.TorusGeometry(0.34, 0.025, 6, 18, Math.PI), std(T, 0x1c2330), 0, 1.82, 0); g.add(arc); for (const s of [-1, 1]) g.add(mesh(new T.CylinderGeometry(0.09, 0.09, 0.07, 12), glow(T, c, 0.8), s * 0.34, 1.8, 0)); g.children.slice(1).forEach((m) => { m.rotation.z = Math.PI / 2; }); return g; },
+    starPatches(T, c = 0xffe9a8) { const g = new T.Group(); for (let i = 0; i < 6; i++) { const a = i * 1.1; g.add(mesh(new T.OctahedronGeometry(0.035, 0), glow(T, c, 1.0), Math.cos(a) * 0.4, 0.4 + i * 0.12, Math.sin(a) * 0.4 + 0.1)); } return g; },
+    glowRobe(T, c) { const r = mesh(new T.ConeGeometry(0.6, 1.5, 16, 1, true), glow(T, c, 0.55, { transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false }), 0, 0.78, 0); r.castShadow = false; return r; }
+  };
+
+  /*
+   * Mentor outfits by NPC id, chosen from each mentor's role in world-rpg-data.js.
+   * coat / trim: robe colours · skin · face variant · hat: [kind, ...args] · props / extras: [[kind, ...args]]
+   */
+  const NPC_OUTFITS = {
+    // Celestial Palace
+    npc_cel_envoy: { coat: 0x4580c2, trim: 0xe9c35a, hat: ['crown'], props: [['staffOrb', 0xe8f6ff]], extras: [['shoulderPads'], ['cape', 0xe8eef8]] },
+    npc_cel_alchemy: { coat: 0x55b8a8, trim: 0xf2e6c8, hat: ['bun', 0x261d24, 0x55b8a8], props: [['gourd']], extras: [['apron', 0xeaf6f2]] },
+    npc_cel_vault: { coat: 0x7c62b8, trim: 0xe9c35a, hat: ['crown', 0xd8d0ff], props: [['sword']], extras: [['cape', 0x4a3a7c], ['shoulderPads']] },
+    npc_cel_meditator: { coat: 0xf3efe2, trim: 0x8fc8b8, face: 'elder', hat: ['halo'], props: [], extras: [['beads'], ['beard']] },
+    // Dragon Masters
+    npc_drg_trainer: { coat: 0xb84c28, trim: 0x4a2a18, hat: ['helmetHorned'], props: [['lance']], extras: [['shoulderPads', 0x8a8f99], ['cape', 0x7a2a18]] },
+    npc_drg_keeper: { coat: 0x3b8c62, trim: 0xf2e6c8, hat: ['straw', 0xd8b86a], props: [['egg']], extras: [['apron', 0xf2ead8]] },
+    npc_drg_scholar: { coat: 0x5c3e94, trim: 0xe9c35a, face: 'elder', hat: ['hood', 0x3a2a5c], props: [['book']], extras: [['beard']] },
+    npc_drg_flute: { coat: 0x2f6f8f, trim: 0xf2e6c8, hat: ['beret', 0x1f4f6f], props: [['flute']], extras: [['cape', 0x1f4f6f]] },
+    // Mars
+    npc_mrs_captain: { coat: 0xd96238, trim: 0xe9e9ee, hat: ['spaceHelmet'], props: [['tablet', 0x7fe0ff]], extras: [['backpack'], ['belt', 0x3a3f48]] },
+    npc_mrs_botanist: { coat: 0x4b9c7a, trim: 0xe9e9ee, hat: ['spaceHelmet'], props: [['plant']], extras: [['backpack']] },
+    npc_mrs_observer: { coat: 0x8c2e20, trim: 0x3a2a20, hat: ['spaceHelmet'], props: [['lantern', 0xff6a2a]], extras: [['cape', 0x5a1e14]] },
+    npc_mrs_elder: {
+      coat: 0xd8d0ff,
+      trim: 0xf4f6ff,
+      face: 'light_elder',
+      skin: 0xece8ff,
+      faceGlow: 0xaab8ff,
+      hairColor: 0xeaf0ff,
+      lightBody: {
+        bodyGlow: 0x9faeff,
+        trimGlow: 0xdbeafe,
+        auraColor: 0xb9ccff,
+        starColors: [0xffffff, 0xc7e8ff, 0xd8ccff, 0x9fd8ff]
+      },
+      hat: ['tiara', 0x9fd8ff],
+      props: [['crystalStaff', 0x9fd8ff]],
+      extras: [['halo-extra'], ['glowRobe', 0xb9ccff]]
+    },
+    // Oriental Cyberpunk
+    npc_cyb_hacker: { coat: 0x19426e, trim: 0x31e6ff, hat: ['visor', 0x31e6ff], props: [['tablet', 0x31e6ff]], extras: [['headphones', 0xff3fbf]] },
+    npc_cyb_tech: { coat: 0x6b2868, trim: 0xffb03a, hat: ['goggles'], props: [['wrench']], extras: [['apron', 0x3a3f48], ['belt', 0x2a2a30]] },
+    npc_cyb_director: { coat: 0x224c58, trim: 0xffd76a, hat: ['visor', 0xffd76a], props: [['holoOrb', 0xffd76a]], extras: [['cape', 0x14303a]] },
+    npc_cyb_tinker: { coat: 0x7a5236, trim: 0xc9a04a, face: 'elder', hat: ['beanie', 0x4a3a2a], props: [['wrench'], ['gear']], extras: [['apron', 0x5a3a24], ['beard', 0xdcdcdc]] },
+    // Van Gogh
+    npc_vg_vincent: { coat: 0x2f5ea8, trim: 0xf0c63a, hat: ['straw', 0xe8c66a], props: [['paletteBrush']], extras: [['beard', 0xc2622a]] },
+    npc_vg_gleaner: { coat: 0xc99a3a, trim: 0x6a4a2a, hat: ['headscarf', 0xf3ead8], props: [['wheat']], extras: [['apron', 0xf2ead8]] },
+    npc_vg_colorist: { coat: 0xd4586c, trim: 0x2f8f8a, hat: ['beret', 0x2f8f8a], props: [['paletteBrush']], extras: [['apron', 0xf6efe0]] },
+    npc_vg_postman: { coat: 0x24427e, trim: 0xe8c15a, hat: ['cap', 0x24427e, 0xe8c15a], props: [['satchel']], extras: [['beard', 0x7a4a2a]] },
+    // Qingming
+    npc_qm_teamaster: { coat: 0x6c8a5a, trim: 0xf2e6c8, face: 'elder', hat: ['scholar', 0x2a2a30], props: [['teapot']], extras: [['beard']] },
+    npc_qm_boatman: { coat: 0x5c6e7a, trim: 0xc9b08a, face: 'elder', hat: ['conical'], props: [['oar']], extras: [['belt', 0x8a6a46]] },
+    npc_qm_painter: { coat: 0x8a6b4a, trim: 0xf2e6c8, hat: ['futou'], props: [['scroll']], extras: [] },
+    npc_qm_apothecary: { coat: 0x3f8a7a, trim: 0xf2e6c8, hat: ['bun', 0x261d24, 0x3f8a7a], props: [['basket']], extras: [['apron', 0xf2ead8]] },
+    // Egypt · Giza
+    npc_egy_archaeologist: { coat: 0xc8a46a, trim: 0x6a4a2a, skin: 0xe0b48a, hat: ['pith'], props: [['trowel']], extras: [['satchel', 0x7a5a36], ['belt']] },
+    npc_egy_astronomer: { coat: 0x2c3f78, trim: 0xe9c35a, skin: 0xc8956a, hat: ['nemes', 0x2a62b8, 0xe9c35a], props: [['astrolabe']], extras: [['starPatches'], ['collar']] },
+    npc_egy_mason: { coat: 0xe8dcc0, trim: 0x8a6a46, skin: 0xc8956a, hat: ['headscarf', 0xf3ead8], props: [['setSquare']], extras: [['belt', 0x8a6a46]] },
+    npc_egy_cipher: { coat: 0xf2ecd8, trim: 0x2f8f8a, skin: 0xd8a47a, hat: ['nemes', 0x2f8f8a, 0xe9c35a], props: [['stoneTablet']], extras: [['collar']] },
+    // Rainbow Crystal (chakras)
+    npc_rc_root: { coat: 0xc0392b, trim: 0xf4f0ff, face: 'elder', hat: ['tiara', 0xff5a5a], props: [['crystalStaff', 0xff5a5a]], extras: [['chakraGem', 0xff3a3a], ['beard']] },
+    npc_rc_heart: { coat: 0x2ecc71, trim: 0x4aa8ff, hat: ['tiara', 0x5aff9a], props: [['crystalOrb', 0x5aff9a]], extras: [['chakraGem', 0x3aff8a], ['scarf', 0x4aa8ff]] },
+    npc_rc_focus: { coat: 0x3f3d9c, trim: 0xb8b4ff, hat: ['hood', 0x2a2870], props: [['crystalOrb', 0x8f8cff]], extras: [['thirdEye', 0x8f8cff], ['chakraGem', 0x6a68ff]] },
+    npc_rc_crown: { coat: 0xe8dcff, trim: 0xb48cff, hat: ['crown', 0xd8c8ff], props: [['crystalStaff', 0xf4eaff]], extras: [['halo-extra'], ['cape', 0xb48cff], ['chakraGem', 0xd8b4ff]] }
+  };
+
+  let starlightAuraTexture = null;
+  function getStarlightAuraTexture(THREE) {
+    if (starlightAuraTexture) return starlightAuraTexture;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(232, 244, 255, 0.56)');
+    grad.addColorStop(0.35, 'rgba(185, 206, 255, 0.28)');
+    grad.addColorStop(0.7, 'rgba(160, 178, 255, 0.08)');
+    grad.addColorStop(1, 'rgba(160, 175, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    starlightAuraTexture = tex;
+    return tex;
+  }
+
+  function buildOutfitNpc(THREE, npcDef, outfit) {
+    THREE_REF = THREE;
+    const base = buildHumanoidBase(THREE, npcDef.coatColor || outfit.coat || 0x4b9c6e, outfit.trim || 0xf2e6c8, outfit.face || 'villager', outfit.skin || 0xfee4ce);
+    if (outfit.faceGlow !== undefined && base.head && base.head.material) {
+      base.head.material.emissive = new THREE.Color(outfit.faceGlow);
+      base.head.material.emissiveIntensity = outfit.lightBody ? 0.42 : 0.35;
+      if (outfit.lightBody) base.head.material.roughness = 0.28;
+    }
+    if (outfit.hairColor !== undefined && base.hairMat) {
+      base.hairMat.color.setHex(outfit.hairColor);
+    }
+    const g = base.g;
+    const add = (lib, spec) => {
+      if (!spec) return;
+      const [kind, ...args] = spec;
+      if (kind === 'halo-extra') { g.add(HATS.halo(THREE)); return; }
+      const fn = lib[kind];
+      if (typeof fn === 'function') {
+        const part = fn(THREE, ...args);
+        if (part) g.add(part);
+      }
+    };
+    add(HATS, outfit.hat);
+    (outfit.props || []).forEach((p) => add(PROPS, p));
+    (outfit.extras || []).forEach((e) => add(EXTRAS, e));
+
+    if (outfit.lightBody) {
+      const lb = outfit.lightBody;
+      const bodyGlow = lb.bodyGlow || 0x9faeff;
+      const trimGlow = lb.trimGlow || 0xdbeafe;
+      const auraColor = lb.auraColor || 0xb9ccff;
+      const starColors = Array.isArray(lb.starColors) && lb.starColors.length ? lb.starColors : [0xffffff, 0xc7e8ff];
+
+      // Luminous translucent starlight body
+      base.coatMat.emissive = new THREE.Color(bodyGlow);
+      base.coatMat.emissiveIntensity = 0.62;
+      base.coatMat.roughness = 0.24;
+      base.coatMat.transparent = true;
+      base.coatMat.opacity = 0.88;
+
+      base.trimMat.emissive = new THREE.Color(trimGlow);
+      base.trimMat.emissiveIntensity = 0.7;
+      base.trimMat.roughness = 0.22;
+      base.trimMat.transparent = true;
+      base.trimMat.opacity = 0.92;
+
+      base.hairMat.emissive = new THREE.Color(trimGlow);
+      base.hairMat.emissiveIntensity = 0.56;
+      base.hairMat.roughness = 0.25;
+
+      base.robe.castShadow = false;
+      base.head.castShadow = false;
+
+      const auraSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: getStarlightAuraTexture(THREE),
+        color: auraColor,
+        transparent: true,
+        opacity: 0.84,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      auraSprite.position.set(0, 1.18, 0);
+      auraSprite.scale.set(2.4, 3.1, 1);
+      g.add(auraSprite);
+
+      const groundRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.42, 0.92, 28),
+        new THREE.MeshBasicMaterial({
+          color: auraColor,
+          transparent: true,
+          opacity: 0.24,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      groundRing.rotation.x = -Math.PI / 2;
+      groundRing.position.y = 0.05;
+      g.add(groundRing);
+
+      const starGeo = new THREE.OctahedronGeometry(0.036, 0);
+      const starMotes = [];
+      for (let i = 0; i < 18; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: starColors[i % starColors.length],
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const m = new THREE.Mesh(starGeo, mat);
+        const angle = (i / 18) * Math.PI * 2;
+        const radius = 0.48 + (i % 4) * 0.14;
+        const baseY = 0.25 + ((i * 0.19) % 2.1);
+        m.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
+        g.add(m);
+        starMotes.push({
+          mesh: m,
+          mat,
+          angle,
+          radius,
+          baseY,
+          speed: 0.42 + (i % 5) * 0.12,
+          phase: i * 0.77
+        });
+      }
+
+      const starLight = new THREE.PointLight(0xc7dcff, 3.0, 8.5, 1.8);
+      starLight.position.set(0, 1.35, 0);
+      g.add(starLight);
+
+      return {
+        group: g,
+        animate(_dt, elapsed) {
+          const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.0);
+          base.coatMat.emissiveIntensity = 0.56 + pulse * 0.16;
+          base.trimMat.emissiveIntensity = 0.64 + pulse * 0.16;
+          auraSprite.material.opacity = 0.72 + pulse * 0.22;
+          auraSprite.scale.set(2.3 + pulse * 0.22, 3.0 + pulse * 0.25, 1);
+          groundRing.material.opacity = 0.18 + pulse * 0.12;
+          starLight.intensity = 2.6 + pulse * 0.9;
+
+          for (const s of starMotes) {
+            const a = s.angle + elapsed * s.speed;
+            const yDrift = Math.sin(elapsed * 1.6 + s.phase) * 0.12;
+            const tw = 0.55 + 0.45 * Math.sin(elapsed * 3.8 + s.phase * 1.7);
+            s.mesh.position.set(Math.cos(a) * s.radius, s.baseY + yDrift, Math.sin(a) * s.radius);
+            s.mesh.rotation.y = a * 2.0;
+            s.mesh.scale.setScalar(0.65 + tw * 0.7);
+            s.mat.opacity = 0.35 + tw * 0.65;
+          }
+        }
+      };
+    }
+
+    return { group: g, animate() {} };
   }
 
   const CUSTOM_BEAST_IDS = new Set([
@@ -1003,6 +1375,11 @@
       return { group: g, animate() {} };
     }
 
+    // Mentors in the other worlds dress for their role (see NPC_OUTFITS).
+    if (npcDef.id && NPC_OUTFITS[npcDef.id]) {
+      return buildOutfitNpc(THREE, npcDef, NPC_OUTFITS[npcDef.id]);
+    }
+
     // Default stylized villager upgrade for other worlds
     const base = buildHumanoidBase(THREE, npcDef.coatColor || 0x4b9c6e, npcDef.hatColor || 0xffe484, 'villager');
     const hat = new THREE.Mesh(
@@ -1017,6 +1394,9 @@
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
   global.GHIBLI_RPG.BeastVisuals = {
     getStylizedFaceTexture,
+    makeFaceMaterial,
+    applyFace,
+    NPC_OUTFITS,
     hasCustomBeast,
     buildBeastVisual,
     buildNpcVisual

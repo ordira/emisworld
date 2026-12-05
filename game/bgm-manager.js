@@ -17,11 +17,24 @@
   }
 
   // Five distinct, handcrafted procedural multi-voice loops:
+  // audioSrc = daylight music; optional moodAudioSrc[mood] uses canonical mood keys ('sunset', 'night'), falling back to audioSrc (daylight music).
   // - atlas: Magical Storybook Waltz (3/4, D Major, celesta + harp + warm strings)
   // - ghibli-valley: Pastoral Wind Breeze (4/4, F Major, wooden flute + harp/piano + soft bass)
   // - taohuagu: Xianxia Pentatonic Elegance (4/4, G Pentatonic, guzheng + dizi flute + airy pad)
   // - battle-normal: Adventurer Clash (4/4, 136 BPM, A Minor/Dorian, rhythmic bass + heroic lead + groove drums)
   // - battle-boss: Epic Boss Crusade (4/4, 148 BPM, D Minor/Phrygian, taiko drums + dark strings + heroic horn lead)
+
+  // Canonical BGM moods: 'daylight' | 'sunset' | 'night'. Scene-specific mood keys map here.
+  const MOOD_ALIASES = {
+    daylight: 'daylight', day: 'daylight', summer: 'daylight', morning: 'daylight', sunflower: 'daylight', dawn: 'daylight',
+    noon: 'daylight', sunset: 'sunset', golden: 'sunset', twilight: 'sunset', dusk: 'sunset',
+    night: 'night', starry: 'night'
+  };
+  function normalizeMood(m) {
+    const k = typeof m === 'string' ? m.trim().toLowerCase() : '';
+    return MOOD_ALIASES[k] || (k || 'daylight');
+  }
+
   const TRACKS = {
     atlas: {
       id: 'atlas',
@@ -114,6 +127,7 @@
       nameZh: '十里桃花 · 古筝笛韵',
       nameEn: 'Peach Valley · Guzheng & Dizi',
       audioSrc: 'assets/bgm/Peach Blossom Valley.mp3',
+      moodAudioSrc: { sunset: 'assets/bgm/Peach Valley-sunset.mp3' },
       bpm: 86,
       subdiv: 2, // 8th notes -> 32 steps = 4 bars of 4/4 in G Major Pentatonic (G A B D E)
       steps: 32,
@@ -156,6 +170,7 @@
       nameZh: '驯龙大师 · 虹瀑晨曦',
       nameEn: 'Dragon Masters · Rainbow Waterfall',
       audioSrc: 'assets/bgm/DragonMaster-Sunlight on the Rainbow Waterfall.mp3',
+      moodAudioSrc: { sunset: 'assets/bgm/DragonMaster-Twilight Over the Valley-sunset.mp3' },
       bpm: 108,
       subdiv: 2,
       steps: 32,
@@ -198,6 +213,7 @@
       nameZh: '梵高星空 · 星夜圆舞曲',
       nameEn: 'Van Gogh Town · Starry Waltz',
       audioSrc: 'assets/bgm/VangoghTown.mp3',
+      moodAudioSrc: { sunset: 'assets/bgm/VangoghTown-sunset.mp3' },
       bpm: 92,
       subdiv: 2,
       steps: 24,
@@ -240,6 +256,7 @@
       nameZh: '清明上河图 · 汴京虹桥集市',
       nameEn: 'Qingming Scroll · River Market',
       audioSrc: 'assets/bgm/SongDynastyRiverMarket.mp3',
+      moodAudioSrc: { sunset: 'assets/bgm/SongDynasty Lantern Light on the River - sunset.mp3' },
       bpm: 88,
       subdiv: 2,
       steps: 32,
@@ -447,6 +464,17 @@
     }
   };
 
+  // New worlds: MP3-first; procedural pattern borrowed from a similar track only as an offline fallback.
+  [
+    ['egypt-giza-world', '埃及吉萨 · 沙海探星', 'Giza · Sands & Stars', 'assets/bgm/Giza-Sunbeams over Giza.mp3', { sunset: 'assets/bgm/Giza-Secrets of the Sands-sunset.mp3' }, 'oriental-cyberpunk-world'],
+    ['mars-world', '火星红岩 · 赤尘', 'Mars · Crimson Dust', 'assets/bgm/Mars Crimson Dust.mp3', null, 'van-gogh-world'],
+    ['rainbow-crystal-world', '七彩水晶 · 清澈回响', 'Crystal World · Clear Resonance', 'assets/bgm/CrystalWorld.mp3', null, 'candy-clay-world'],
+    ['celestial-palace', '九霄天庭 · 云海仙音', 'Celestial Palace · Cloud Sea', 'assets/bgm/Celestial.mp3', null, 'taohuagu']
+  ].forEach(([id, zh, en, src, moods, base]) => {
+    const tr = Object.assign({}, TRACKS[base], { id, nameZh: zh, nameEn: en, audioSrc: src });
+    if (moods) tr.moodAudioSrc = moods; else delete tr.moodAudioSrc;
+    TRACKS[id] = tr;
+  });
   function readBoolStorage(key, fallback) {
     try {
       const v = global.localStorage ? global.localStorage.getItem(key) : null;
@@ -482,6 +510,8 @@
   let stepIndex = 0;
 
   let currentTrackId = 'atlas';
+  let currentMood = 'daylight';
+  let currentRawMood = 'daylight';
   let enabled = readBoolStorage(ENABLED_KEY, true);
   let volume = readNumStorage(VOLUME_KEY, 0.65);
   let duckMult = 1.0;
@@ -498,11 +528,20 @@
   let mp3PausedByDuck = false;
   const failedMp3Urls = new Set();
 
-  function getTrackAudioSrc(trackId) {
+  function isFailedSrc(raw) {
+    return failedMp3Urls.has(raw) || failedMp3Urls.has(encodeURI(raw));
+  }
+
+  function getTrackAudioSrc(trackId, mood) {
     const tr = TRACKS[trackId || currentTrackId] || TRACKS.atlas;
-    const raw = tr && typeof tr.audioSrc === 'string' ? tr.audioSrc.trim() : '';
-    if (!raw) return null;
-    if (failedMp3Urls.has(raw) || failedMp3Urls.has(encodeURI(raw))) return null;
+    if (!tr) return null;
+    const m = mood || currentMood;
+    if (m && m !== 'daylight' && tr.moodAudioSrc && typeof tr.moodAudioSrc[m] === 'string') {
+      const moodRaw = tr.moodAudioSrc[m].trim();
+      if (moodRaw && !isFailedSrc(moodRaw)) return moodRaw;
+    }
+    const raw = typeof tr.audioSrc === 'string' ? tr.audioSrc.trim() : '';
+    if (!raw || isFailedSrc(raw)) return null;
     return raw;
   }
 
@@ -538,8 +577,6 @@
           audioEl.addEventListener(ev, () => updateButtonUi());
         });
         audioEl.addEventListener('error', () => {
-          const activeTrack = TRACKS[currentTrackId];
-          if (activeTrack && activeTrack.audioSrc) failedMp3Urls.add(String(activeTrack.audioSrc).trim());
           if (currentMp3Src) failedMp3Urls.add(currentMp3Src);
           currentMp3Src = '';
           try {
@@ -1207,6 +1244,20 @@
     return true;
   }
 
+  function setMood(mood) {
+    currentRawMood = typeof mood === 'string' && mood.trim() ? mood.trim() : 'daylight';
+    const next = normalizeMood(mood);
+    if (next === currentMood) return currentMood;
+    const prevSrc = getTrackAudioSrc();
+    currentMood = next;
+    const nextSrc = getTrackAudioSrc();
+    if (prevSrc !== nextSrc) {
+      if (enabled) ensureRunning();
+      else updateButtonUi();
+    }
+    return currentMood;
+  }
+
   function setTrack(trackId) {
     const id = TRACKS[trackId] ? trackId : 'atlas';
     if (currentTrackId !== id) {
@@ -1305,6 +1356,10 @@
   function init(trackId, opts = {}) {
     initialized = true;
     if (typeof opts.getLang === 'function') getLangFn = opts.getLang;
+    if (typeof opts.mood === 'string') {
+      currentMood = normalizeMood(opts.mood);
+      currentRawMood = opts.mood;
+    }
     setTrack(trackId);
     mountUi(opts.position || 'world');
     if (enabled) ensureRunning();
@@ -1321,7 +1376,11 @@
     if (file === 'qingming-shanghe-tu.html') return { id: 'qingming-shanghe-tu', position: 'world' };
     if (file === 'candy-clay-world.html') return { id: 'candy-clay-world', position: 'world' };
     if (file === 'oriental-cyberpunk-world.html') return { id: 'oriental-cyberpunk-world', position: 'world' };
-    if (file === 'battle-ghibli.html') return { id: 'battle-normal', position: 'battle' };
+    if (file === 'egypt-giza-world.html') return { id: 'egypt-giza-world', position: 'world' };
+    if (file === 'mars-world.html') return { id: 'mars-world', position: 'world' };
+    if (file === 'rainbow-crystal-world.html') return { id: 'rainbow-crystal-world', position: 'world' };
+    if (file === 'celestial-palace.html') return { id: 'celestial-palace', position: 'world' };
+    if (/^battle-[a-z0-9-]+\.html$/i.test(file)) return { id: 'battle-normal', position: 'battle' };
     if (file === 'index.html' || file === '') return { id: 'atlas', position: 'atlas' };
     return null;
   }
@@ -1343,6 +1402,8 @@
     const mp3 = isMp3Mode();
     return {
       trackId: currentTrackId,
+      mood: currentMood,
+      rawMood: currentRawMood,
       track: TRACKS[currentTrackId],
       mode: mp3 ? 'mp3' : 'synth',
       audioSrc: getTrackAudioSrc(),
@@ -1360,6 +1421,8 @@
     TRACKS,
     init,
     setTrack,
+    setMood,
+    normalizeMood,
     registerTrackAudio,
     setEnabled,
     toggle,

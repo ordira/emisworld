@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Mars Frontier · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #3b1914;
+      --hud-card-bg: rgba(46, 18, 16, 0.80);
+      --hud-card-border: rgba(255, 148, 92, 0.45);
+      --hud-pill-bg: rgba(58, 22, 18, 0.88);
+      --hud-log-bg: rgba(38, 14, 14, 0.84);
+      --hud-accent: #ff944d;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createRng, createSkyDome, createGlowingArenaRing, createFloatingParticles, createMountainRing, createCrystalSpire } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'mars-world',
+      defaultReturnPage: 'mars-world.html',
+      defaultBeastId: 'mars_rock_crawler',
+      titleEn: 'Mars Frontier · Red Rock & Light City Battle',
+      titleZh: '火星红岩 · 光体圣城之战',
+      backgroundColor: 0x5c271c,
+      fogColor: 0xb05c40,
+      fogDensity: 0.0085,
+      hemiSky: 0xffb38a,
+      hemiGround: 0x5c2516,
+      sunColor: 0xffba82,
+      fillColor: 0x72d8ff,
+      fillIntensity: 0.55,
+      bloomStrength: 0.52,
+      pmrem: { topColor: 0x2b2448, horizonColor: 0xd97d56, groundColor: 0x6b2c1a, intensity: 0.85 },
+      buildArena({ THREE, scene, beastId, Store }) {
+        const rng = createRng(207608);
+        const isPyroBoss = beastId === 'pyro_overlord';
+        const spiritSightOpen = Boolean(Store && typeof Store.isMarsSpiritSightUnlocked === 'function' && Store.isMarsSpiritSightUnlocked());
+
+        scene.add(createSkyDome(THREE, { topColor: 0x1a1c3d, midColor: 0x8c3f34, horizonColor: 0xe28d5d, bottomColor: 0x692b1d, stars: 110 }));
+
+        // Red Martian crater basin
+        const redSoil = new THREE.Mesh(
+          new THREE.CircleGeometry(72, 48),
+          new THREE.MeshStandardMaterial({ color: 0xa34329, roughness: 0.94 })
+        );
+        redSoil.rotation.x = -Math.PI / 2;
+        redSoil.receiveShadow = true;
+        scene.add(redSoil);
+
+        const arenaRing = createGlowingArenaRing(THREE, {
+          radius: 9.5,
+          primaryColor: isPyroBoss ? 0xff5a28 : 0xff9b54,
+          secondaryColor: spiritSightOpen ? 0x6ce8ff : 0xff451f,
+          runeCount: 16
+        });
+        scene.add(arenaRing.group);
+
+        // Pulsing volcanic magma fissures around outer rim
+        const fissureMat = new THREE.MeshBasicMaterial({ color: isPyroBoss ? 0xff4a1c : 0xff7a2e, transparent: true, opacity: isPyroBoss ? 0.82 : 0.45 });
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI * 0.9 + (i / 7) * Math.PI * 1.2;
+          const fis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 0.35), fissureMat);
+          fis.position.set(Math.cos(a) * 11.4, 0.02, Math.sin(a) * 11.4);
+          fis.rotation.y = -a;
+          scene.add(fis);
+        }
+
+        // Mars Rover & Domed Research Outpost on left ridge
+        const outpost = new THREE.Group();
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0xdce4ee, roughness: 0.35, metalness: 0.25 }));
+        const dish = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.65, 12), new THREE.MeshStandardMaterial({ color: 0xf4a836, metalness: 0.5 }));
+        dish.rotation.x = Math.PI * 0.65;
+        dish.position.set(1.8, 3.6, 0.8);
+        outpost.add(dome, dish);
+        outpost.position.set(-16.5, 0, -14.5);
+        scene.add(outpost);
+
+        // 6-wheel Mars Rover
+        const rover = new THREE.Group();
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 1.4), new THREE.MeshStandardMaterial({ color: 0xe6eaf0, metalness: 0.45 }));
+        chassis.position.y = 0.72;
+        rover.add(chassis);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.8 });
+        [-0.8, 0, 0.8].forEach((wx) => {
+          [-0.78, 0.78].forEach((wz) => {
+            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 10), wheelMat);
+            wh.rotation.x = Math.PI / 2;
+            wh.position.set(wx, 0.26, wz);
+            rover.add(wh);
+          });
+        });
+        rover.position.set(-12.5, 0, -9.5);
+        rover.rotation.y = 0.45;
+        scene.add(rover);
+
+        // Alien Monolith & Magma Crystal Flowers on right ridge
+        const mono = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 6.2, 0.6),
+          new THREE.MeshStandardMaterial({ color: 0x1e2230, metalness: 0.75, roughness: 0.2 })
+        );
+        mono.position.set(15.5, 3.1, -15.5);
+        mono.rotation.y = -0.35;
+        scene.add(mono);
+
+        [[13, -6, 0xff6228], [16, -2, 0xff9a38], [-14, 3, 0xff5a28]].forEach(([cx, cz, col]) => {
+          const sp = createCrystalSpire(THREE, { radius: 0.55, height: 3.0, color: col, emissiveIntensity: 0.6 });
+          sp.position.set(cx, 0, cz);
+          scene.add(sp);
+        });
+
+        // Dual-Dimension Sky Spectacle: Translucent Floating Martian Light City above canyon!
+        const lightCity = new THREE.Group();
+        const lightMat = new THREE.MeshBasicMaterial({
+          color: 0x72f2ff,
+          transparent: true,
+          opacity: spiritSightOpen ? 0.58 : 0.22
+        });
+        const violetMat = new THREE.MeshBasicMaterial({
+          color: 0xc28cff,
+          transparent: true,
+          opacity: spiritSightOpen ? 0.45 : 0.16
+        });
+        const cityPlate = new THREE.Mesh(new THREE.CylinderGeometry(13, 6.5, 1.4, 24), violetMat);
+        lightCity.add(cityPlate);
+        for (let t = 0; t < 7; t++) {
+          const a = (t / 7) * Math.PI * 2;
+          const dist = t === 0 ? 0 : 6.2;
+          const h = t === 0 ? 7.5 : 3.6 + (t % 3) * 1.4;
+          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.9, h, 6), t % 2 === 0 ? lightMat : violetMat);
+          spire.position.set(Math.cos(a) * dist, h * 0.5 + 0.6, Math.sin(a) * dist);
+          lightCity.add(spire);
+        }
+        lightCity.position.set(1.5, 12.2, -23.5);
+        scene.add(lightCity);
+
+        scene.add(createMountainRing(THREE, { count: 14, minDist: 44, maxDist: 68, minH: 14, maxH: 26, color: 0x8a3724 }));
+        const dust = createFloatingParticles(THREE, {
+          count: 95,
+          colors: spiritSightOpen ? [0x72f2ff, 0xff9c66, 0xd8a8ff] : [0xff8c5a, 0xff5a28],
+          size: 0.24,
+          speedY: 0.35,
+          driftX: 0.65
+        });
+        scene.add(dust.points);
+
+        return {
+          update(dt, elapsed) {
+            arenaRing.update(dt, elapsed);
+            dust.update(dt, elapsed);
+            dish.rotation.y += dt * 0.6;
+            lightCity.position.y = 12.2 + Math.sin(elapsed * 0.9) * 0.45;
+            lightCity.rotation.y += dt * 0.08;
+            fissureMat.opacity = (isPyroBoss ? 0.65 : 0.35) + Math.sin(elapsed * 3.5) * 0.18;
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

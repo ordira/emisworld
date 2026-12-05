@@ -35,7 +35,7 @@
     en: {
       title: '🎒 Backpack', market: '🏮 Market', gear: '🛡️ Gear', atlas: '🌍 Map',
       full: '↗ Full page', fullTip: 'Open the full backpack page', close: 'Close (B)', bagBtn: () => '🎒 Bag', story: '📖 Story',
-      tabs: { items: '🎒 Items', herbs: '🌿 Herbs', clues: '📜 Clues', quests: '🧭 Quests', habits: '📋 Habits', profile: '👤 Me' },
+      tabs: { items: '🎒 Items', herbs: '🌿 Herbs', clues: '📜 Clues', quests: '🧭 Quests', habits: '📋 Habits', friends: '🤝 Friends', profile: '👤 Me' },
       xp: 'XP', hp: 'HP', mp: 'MP', gold: 'Gold', wins: 'Wins', herbsPicked: 'Herbs picked',
       cloudOn: '☁️ Synced', cloudOff: '💾 Saved', cloudOnTip: 'Synced with the cloud', cloudOffTip: 'Saved on this device',
       hpTip: (b, x) => `Base ${b} + gear & habits ${x}`,
@@ -69,7 +69,7 @@
     zh: {
       title: '🎒 背包', market: '🏮 集市', gear: '🛡️ 装备', atlas: '🌍 地图',
       full: '↗ 完整背包', fullTip: '打开完整背包页', close: '关闭 (B)', bagBtn: () => '🎒 背包', story: '📖 故事',
-      tabs: { items: '🎒 物品', herbs: '🌿 草药', clues: '📜 线索', quests: '🧭 任务', habits: '📋 习惯', profile: '👤 我的' },
+      tabs: { items: '🎒 物品', herbs: '🌿 草药', clues: '📜 线索', quests: '🧭 任务', habits: '📋 习惯', friends: '🤝 好友', profile: '👤 我的' },
       xp: '经验', hp: '气血', mp: '灵力', gold: '金币', wins: '胜场', herbsPicked: '采草药',
       cloudOn: '☁️ 已同步', cloudOff: '💾 已保存', cloudOnTip: '已与云端同步', cloudOffTip: '已保存在本机',
       hpTip: (b, x) => `基础 ${b} + 装备/习惯 ${x}`,
@@ -101,7 +101,7 @@
       confirmReset: '确定要重置背包和等级进度吗？', tReset: '进度已重置'
     }
   };
-  const TAB_IDS = ['items', 'herbs', 'clues', 'quests', 'habits', 'profile'];
+  const TAB_IDS = ['items', 'herbs', 'clues', 'quests', 'habits', 'friends', 'profile'];
 
   const T = (lang) => (lang === 'en' ? STR.en : STR.zh);
   const curLang = () => { const { I18N } = refs(); return I18N ? I18N.getLang() : 'en'; };
@@ -134,6 +134,7 @@
     if (!R.UITheme && !(doc && doc.getElementById('ui-theme-manager-js'))) jobs.push(loadScript('ui-themes/theme-manager.js', 'ui-theme-manager-js'));
     if (!R.WORLD_CONFIGS && !(R.DATA && R.DATA.WORLD_CONFIGS)) jobs.push(loadScript('game/world-rpg-data.js'));
     if (!R.HabitWidgets) jobs.push(loadScript('game/habit-widgets.js'));
+    if (!R.BACKYARD_DATA) jobs.push(loadScript('game/backyard-data.js'));
     return Promise.all(jobs);
   }
 
@@ -185,9 +186,21 @@
       const bossClearOk = sp.prevBossId ? ((clears[sp.prevBossId]?.count || 0) >= 1) : false;
       const prevVisitOk = sp.prevSceneKey ? Boolean(seen[sp.prevSceneKey] || visited[sp.prevSceneKey]) : false;
       const reqClues = cfg.boss && cfg.boss.requiresClues !== undefined ? Boolean(cfg.boss.requiresClues) : (Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0);
+      let mergedNpcs = cfg.npcs || [];
+      let preserveNpcOrder = false;
+      if (sp.id === 'oriental-cyberpunk-world') {
+        const rawNpcs = [...mergedNpcs, ...((WCFG.hongyadong && WCFG.hongyadong.npcs) || [])];
+        const order = ['npc_cyb_youth_duo', 'npc_cyb_xuanweizi', 'npc_hyd_mo', 'npc_cyb_roboshop'];
+        const byId = new Map(rawNpcs.map((n) => [n.id, n]));
+        mergedNpcs = [
+          ...order.map((id) => byId.get(id)).filter(Boolean),
+          ...rawNpcs.filter((n) => !order.includes(n.id))
+        ];
+        preserveNpcOrder = true;
+      }
       defs.push({
         id: sp.id, idx: sp.idx, icon: sp.icon, title: cfg.title, titleEn: cfg.titleEn,
-        npcs: cfg.npcs || [], clueIds: cfg.clueIds || [], requiresClues: reqClues, spawnPos: cfg.spawnPos,
+        npcs: mergedNpcs, preserveNpcOrder, clueIds: cfg.clueIds || [], requiresClues: reqClues, spawnPos: cfg.spawnPos,
         bossInstanceId: cfg.boss ? cfg.boss.instanceId : null,
         bossBeastId: cfg.boss ? cfg.boss.beastId : null,
         bossMaxClears: bossMaxC, portalPermanentClears: permC,
@@ -195,7 +208,7 @@
         nextPortalIcon: sp.nextPortalIcon,
         nextPortalZh: sp.id === 'celestial-palace' ? '重返赛博终局' : (cfg.nextPortalZh || ''),
         nextPortalEn: sp.id === 'celestial-palace' ? 'Return to Cyberpunk Finale' : (cfg.nextPortalEn || ''),
-        unlocked: Boolean(bossClearOk || prevVisitOk || hasAnyWorldActivity(sp.id, cfg.clueIds, cfg.npcs))
+        unlocked: Boolean(bossClearOk || prevVisitOk || hasAnyWorldActivity(sp.id, cfg.clueIds, mergedNpcs))
       });
     });
 
@@ -204,8 +217,8 @@
       title: '重返赛博 · 末日地堡三巨头', titleEn: 'Return to Cyberpunk · Bunker Trio Finale',
       npcs: [], clueIds: [], requiresClues: false,
       bossInstanceId: 'boss_cyber_finale_trio', bossBeastId: 'cyber_finale_darry',
-      finaleNamesZh: '算力先知·达里·奥尔特 / 幻乐造梦主·莫菲斯·金 / 铁壳永生者·维克多·克劳 (Lv.55 ×3)',
-      finaleNamesEn: 'Darry Aurt / Morpheus Jin / Victor Krall (Lv.55 ×3)',
+      finaleNamesZh: '算力先知·达里·奥尔特 (Lv.120) / 幻乐造梦主·莫菲斯·金 & 铁壳永生者·维克多·克劳 (Lv.110 ×2)',
+      finaleNamesEn: 'Darry Aurt (Lv.120) / Morpheus Jin & Victor Krall (Lv.110 ×2)',
       bossMaxClears: 3, portalPermanentClears: 3,
       nextPortalFile: 'oriental-cyberpunk-world.html', nextPortalIcon: '🌌',
       nextPortalZh: '前往赛博终局广场', nextPortalEn: 'Cyberpunk Finale Plaza',
@@ -440,6 +453,22 @@
       const item = DATA.ITEMS[id] || { name: id, nameEn: id, icon: '🌿', desc: '', descEn: '' };
       const hp = Number(item.hpRestore) || 0;
       const mp = Number(item.mpRestore) || 0;
+      const isEn = lang === 'en';
+      let cleanseChip = '';
+      if (item.cleanseAll) {
+        cleanseChip = `<span class="ui-chip is-good">✨ ${isEn ? 'Cure All' : '解全控'}</span>`;
+      } else if (Array.isArray(item.cleanses) && item.cleanses.length > 0) {
+        const cNames = item.cleanses
+          .map((cId) => {
+            const def = DATA.STATUS_EFFECTS && DATA.STATUS_EFFECTS[cId];
+            return def ? esc(I18N.pick(def, 'name', lang)) : esc(cId);
+          })
+          .join('/');
+        cleanseChip = `<span class="ui-chip is-good">✨ ${isEn ? `Cure ${cNames}` : `解${cNames}`}</span>`;
+      }
+      const spdChip = Number(item.speedBoostPct) > 0
+        ? `<span class="ui-chip is-gold">⚡ +${item.speedBoostPct}%</span>`
+        : '';
       return `
         <div class="ui-tile" title="${esc(I18N.pick(item, 'desc', lang))}">
           <span class="ui-qty">×${qty}</span>
@@ -448,6 +477,8 @@
           <div class="ui-chips" style="justify-content:center;">
             ${hp > 0 ? `<span class="ui-chip is-hp">❤️ +${hp}</span>` : ''}
             ${mp > 0 ? `<span class="ui-chip is-mp">💧 +${mp}</span>` : ''}
+            ${cleanseChip}
+            ${spdChip}
           </div>
           <button type="button" class="ui-btn is-primary is-sm" data-use="${id}">${t.use}</button>
         </div>
@@ -516,16 +547,18 @@
         const s = saved[cid];
         const ref = (DATA.WORLD_CLUES_BY_ID && DATA.WORLD_CLUES_BY_ID[cid]) || (DATA.CLUES_BY_ID && DATA.CLUES_BY_ID[cid]) || s;
         if (s && ref) {
+          const fmtC = (txt) => (Store.formatHeroText ? Store.formatHeroText(txt, lang) : txt);
           return `
             <div class="ui-card bp-clue">
-              <div class="bp-clue-title">📜 ${esc(I18N.pick(ref, 'title', lang))}</div>
-              <div class="bp-clue-text">${esc(I18N.pick(ref, 'text', lang))}</div>
-              <div class="bp-clue-src ui-faint">— ${esc(I18N.pick(ref, 'source', lang))}</div>
+              <div class="bp-clue-title">📜 ${esc(fmtC(I18N.pick(ref, 'title', lang)))}</div>
+              <div class="bp-clue-text">${esc(fmtC(I18N.pick(ref, 'text', lang)))}</div>
+              <div class="bp-clue-src ui-faint">— ${esc(fmtC(I18N.pick(ref, 'source', lang)))}</div>
             </div>
           `;
         }
         const owner = owners[cid];
-        return `<div class="ui-card bp-clue is-locked">${esc(t.clueLocked(owner ? I18N.pick(owner, 'name', lang) : t.aMentor))}</div>`;
+        const where = (owner && owner.locationHint) ? `（📍 ${I18N.pick(owner, 'locationHint', lang)}）` : '';
+        return `<div class="ui-card bp-clue is-locked">${esc(t.clueLocked(owner ? I18N.pick(owner, 'name', lang) : t.aMentor) + where)}</div>`;
       }).join('');
       return `
         <div class="ui-acc ${isOpen ? 'is-open' : ''} ${w.id === ctx.sceneId ? 'is-current' : ''}">
@@ -569,7 +602,15 @@
         ? `<span class="ui-chip is-good">${t.kind}</span>`
         : (bossDef && bossDef.isFinalBoss ? `<span class="ui-chip is-bad">${t.finale}</span>` : '');
       let portalText = w.requiresClues ? t.needCluesShort(prog.collected, prog.total) : t.bossReady;
-      if (rec.permanentUnlocked) portalText = t.forever;
+      if (rec.needMarsElder) {
+        portalText = isEn
+          ? '👁️‍🗨️ Magma Overlord beaten · Return to Mars Light Elder to open Spirit Sight & the Light City'
+          : '👁️‍🗨️ 已击败炽焰魔君 · 请返回火星与光体长老对话开启灵视之眼与光体圣城';
+      } else if (rec.needCrystalChakras) {
+        portalText = isEn
+          ? `💎 Light all 7 Chakras at the Central Crystal Pillar (${rec.crystalChakrasLit || 0}/7) & finish 4 Mentors to summon Boss`
+          : `💎 需点亮广场中央水晶柱 7 脉轮 (${rec.crystalChakrasLit || 0}/7) 与 4 位导师试炼，大Boss 才会现身`;
+      } else if (rec.permanentUnlocked) portalText = t.forever;
       else if (rec.portalOpen) {
         const hrs = Math.max(1, Math.ceil(rec.remainingMs / 3600000));
         const d = Math.floor(hrs / 24);
@@ -589,7 +630,7 @@
         </div>
       `;
       let done = 0;
-      const npcs = (GUIDE && typeof GUIDE.sortNpcsBySpawn === 'function')
+      const npcs = (!w.preserveNpcOrder && GUIDE && typeof GUIDE.sortNpcsBySpawn === 'function')
         ? GUIDE.sortNpcsBySpawn(w.npcs || [], w.spawnPos || DATA.SPAWN_POS)
         : (w.npcs || []);
       const npcHtml = npcs.map((npc) => {
@@ -684,19 +725,23 @@
             <input type="file" data-pf="file" accept=".json,application/json" style="display:none;" />
             <button type="button" class="ui-btn is-danger" data-pf-act="reset">${t.reset}</button>
           </div>
-          <p class="bp-id ui-faint">${t.roomNote}<br />ID: <code data-pf="id"></code></p>
+          <p class="bp-id ui-faint">${t.roomNote}</p>
         </div>
       `;
       const q = (k) => el.querySelector(`[data-pf="${k}"]`);
       const tn = () => T(curLang());
       el.querySelector('[data-pf-act="save"]').addEventListener('click', () => {
-        Store.setProfile({
+        const res = Store.setProfile({
           nickname: q('nick').value,
           roomCode: q('room').value,
           playerAge: Number(q('age').value) || 11,
           playerGender: q('gender').value || 'girl'
         });
-        ctx.toast(tn().tSaved);
+        if (res && res.ok === false) {
+          ctx.toast(res.reason || 'Nickname unavailable');
+        } else {
+          ctx.toast(tn().tSaved);
+        }
       });
       el.querySelector('[data-pf-act="sync"]').addEventListener('click', async () => {
         const res = await Store.syncToCloud();
@@ -738,8 +783,198 @@
     set('room', st.roomCode || '');
     set('age', String(st.playerAge || 11));
     set('gender', st.playerGender || 'girl');
-    const idEl = el.querySelector('[data-pf="id"]');
-    if (idEl) idEl.textContent = st.playerId || '';
+  }
+
+  let friendSearchPreview = null;
+  let revealSecretUntil = 0;
+  let revealTimerId = null;
+
+  function renderFriends(el, ctx) {
+    const { Store, NAV, I18N } = refs();
+    const BD = global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA;
+    const { st, isEn, lang } = ctx;
+    const friends = Store.getFriendsList ? Store.getFriendsList() : [];
+    const now = Date.now();
+    const isRevealed = now < revealSecretUntil;
+    const curFile = (NAV && NAV.getCurrentWorldFile && NAV.getCurrentWorldFile()) || 'backpack.html';
+    const isOffline = typeof location !== 'undefined' && (
+      location.protocol === 'file:' ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1' ||
+      (Store.getCloudStatus && Store.getCloudStatus() === 'offline-local')
+    );
+
+    const visitHref = (ph) => {
+      const target = `cottage.html?visit=${encodeURIComponent(ph)}`;
+      if (NAV && NAV.withReturn) return NAV.withReturn(target, curFile === 'backpack.html' ? 'candy-clay-world.html' : curFile, lang);
+      return I18N ? I18N.withLang(target, lang) : target;
+    };
+
+    const previewCard = friendSearchPreview ? (() => {
+      const p = friendSearchPreview.profile;
+      const hDef = BD && BD.getHouseDef && BD.getHouseDef(p.houseId);
+      return `
+        <div class="ui-card" style="padding:12px;margin-top:8px;border-color:var(--ui-good);background:var(--ui-good-soft);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div>
+            <b>${esc(p.nickname)}</b> · Lv.${p.level}
+            ${hDef ? `<span class="ui-chip">${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}</span>` : ''}
+            <div style="font-size:12px;margin-top:4px;color:var(--ui-text-soft);">
+              🛡️ ${isEn ? 'Confirm: Do you know this friend in real life?' : '安全确认：请确认这位小伙伴是你现实中真正认识的好友！'}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            ${friendSearchPreview.alreadyFriend
+              ? `<span class="ui-chip is-good">${isEn ? '✓ Already Friends' : '✓ 已是好友'}</span>`
+              : `<button type="button" class="ui-btn is-primary is-sm" data-fr-confirm>${isEn ? '✓ Yes, Add Friend' : '✓ 是认识的好友，添加'}</button>`
+            }
+            <button type="button" class="ui-btn is-sm" data-fr-clear>${isEn ? 'Cancel' : '取消'}</button>
+          </div>
+        </div>
+      `;
+    })() : '';
+
+    el.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="ui-card" style="padding:12px 14px;background:var(--ui-gold-soft);border-color:var(--ui-gold);font-size:13px;line-height:1.5;">
+          🛡️ <b>${isEn ? 'Kid-Safe Friends Rule:' : '小朋友网络安全守护：'}</b>
+          ${isEn
+            ? 'Only add friends you personally know in real life! Your Secret Friend Code is hidden from everyone else — never post it online or share it with strangers. Only your Nickname appears in multiplayer & cottages.'
+            : '只能添加你在现实中认识的好友！你的专属「加好友密令」仅自己可见，全站任何页面与头顶铭牌绝不会显示它，也请千万不要发给陌生人！'}
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+          <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-weight:800;">🪪 ${isEn ? 'My Public Nickname (Unique)' : '我的公开昵称（全服唯一不重复）'}</div>
+            <div style="display:flex;gap:6px;">
+              <input type="text" class="ui-input" data-fr-nick maxlength="16" value="${esc(st.nickname || '')}" placeholder="${isEn ? 'Unique nickname...' : '输入独一无二的昵称...'}" />
+              <button type="button" class="ui-btn is-primary is-sm" data-fr-savenick>${isEn ? 'Save' : '修改'}</button>
+            </div>
+            <div class="ui-faint" style="font-size:12px;">${isEn ? 'Shown above your head in multiplayer & on your cottage sign.' : '多人在线时头顶与小屋门牌仅展示此昵称。'}</div>
+          </div>
+
+          <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-weight:800;">🔑 ${isEn ? 'My Secret Friend Code (Private)' : '我的加好友密令（仅本人可见）'}</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <code style="padding:6px 10px;border-radius:8px;background:var(--ui-inset-bg);font-weight:800;letter-spacing:1px;">${isRevealed ? esc(st.uniqueId) : '••••-••••-••••'}</code>
+              <button type="button" class="ui-btn is-sm" data-fr-reveal>${isRevealed ? (isEn ? '🙈 Hide' : '🙈 隐藏') : (isEn ? '👁️ Show 10s' : '👁️ 查看 10秒')}</button>
+              <button type="button" class="ui-btn is-sm is-warm" data-fr-copy>${isEn ? '📋 Copy' : '📋 复制给好友'}</button>
+            </div>
+            <div class="ui-faint" style="font-size:12px;">${isEn ? 'Tell this code only to friends you trust in real life.' : '只告诉现实中认识的好友，用于搜索添加你。'}</div>
+          </div>
+        </div>
+
+        <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:800;">🔍 ${isEn ? 'Add a Friend I Know (Exact Secret Code)' : '添加我认识的好友（输入对方专属密令）'}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="text" class="ui-input" data-fr-search style="flex:1;min-width:190px;text-transform:uppercase;" placeholder="${isEn ? 'Enter exact code e.g. AMY-TEST-1001' : '输入好友告知的完整密令（如 AMY-TEST-1001）'}" />
+            <button type="button" class="ui-btn is-primary" data-fr-find>${isEn ? 'Search' : '查找好友'}</button>
+          </div>
+          ${previewCard}
+          ${isOffline && BD && Array.isArray(BD.SIM_FRIENDS) ? `
+            <div style="padding:8px 10px;border-radius:10px;background:var(--ui-inset-bg);font-size:12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <span>🧪 <b>${isEn ? 'Offline Test Friends:' : '单机模拟好友测试：'}</b></span>
+              ${BD.SIM_FRIENDS.map((s) => `<button type="button" class="ui-btn is-sm" data-fr-simfill="${s.testUniqueId}">${esc(s.nickname)}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:800;">🏠 ${isEn ? `My Friends (${friends.length})` : `我的好友列表 (${friends.length})`}</div>
+          ${friends.length === 0
+            ? `<div class="ui-faint" style="font-size:13px;">${isEn ? 'No friends added yet — search a real-life friend’s secret code above to visit their 3D cottage!' : '还没有添加好友哦，输入认识好友的密令添加后，就可以去参观 Ta 的 3D 小屋啦！'}</div>`
+            : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;">
+                ${friends.map((f) => {
+                  const hDef = BD && BD.getHouseDef && BD.getHouseDef(f.houseId);
+                  return `
+                    <div class="ui-card" style="padding:10px;display:flex;flex-direction:column;gap:6px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <b>${esc(f.nickname)}</b>
+                        <span class="ui-chip">Lv.${f.level}</span>
+                      </div>
+                      <div class="ui-faint" style="font-size:12px;">
+                        ${hDef ? `${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}` : (isEn ? '🏠 Empty plot' : '🏠 暂未建房')} · 💖 ${f.likes || 0}
+                      </div>
+                      <div style="display:flex;gap:6px;margin-top:auto;">
+                        <a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;" href="${esc(visitHref(f.publicHandle))}">${isEn ? '🏠 Visit Cottage' : '🏠 参观小屋'}</a>
+                        <button type="button" class="ui-btn is-sm is-danger" data-fr-remove="${esc(f.publicHandle)}">${isEn ? 'Remove' : '移除'}</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>`
+          }
+        </div>
+      </div>
+    `;
+
+    el.querySelector('[data-fr-savenick]').onclick = () => {
+      const val = el.querySelector('[data-fr-nick]').value;
+      const res = Store.setProfile({ nickname: val });
+      if (res && res.ok === false) ctx.toast(res.reason);
+      else ctx.toast(isEn ? '✓ Unique nickname saved!' : '✓ 唯一昵称已保存！');
+      ctx.rerender();
+    };
+    el.querySelector('[data-fr-reveal]').onclick = () => {
+      if (Date.now() < revealSecretUntil) {
+        revealSecretUntil = 0;
+        clearTimeout(revealTimerId);
+      } else {
+        revealSecretUntil = Date.now() + 10000;
+        clearTimeout(revealTimerId);
+        revealTimerId = setTimeout(() => { revealSecretUntil = 0; ctx.rerender(); }, 10100);
+      }
+      ctx.rerender();
+    };
+    el.querySelector('[data-fr-copy]').onclick = async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(st.uniqueId || '');
+        }
+        ctx.toast(isEn ? '✓ Copied! Share ONLY with friends you know.' : '✓ 已复制！请仅分享给现实中认识的好友');
+      } catch (_) {
+        ctx.toast(isEn ? 'Click Show 10s to view & copy.' : '请点击「查看 10秒」后手动复制给认识的好友');
+      }
+    };
+    el.querySelectorAll('[data-fr-simfill]').forEach((b) => {
+      b.onclick = () => {
+        const inp = el.querySelector('[data-fr-search]');
+        if (inp) inp.value = b.dataset.frSimfill;
+      };
+    });
+    el.querySelector('[data-fr-find]').onclick = () => {
+      const code = el.querySelector('[data-fr-search]').value;
+      const res = Store.lookupFriendByUniqueId(code);
+      if (!res.ok) {
+        friendSearchPreview = null;
+        ctx.toast(res.reason);
+      } else {
+        friendSearchPreview = res;
+      }
+      ctx.rerender();
+    };
+    const confirmBtn = el.querySelector('[data-fr-confirm]');
+    if (confirmBtn && friendSearchPreview) {
+      confirmBtn.onclick = () => {
+        const code = el.querySelector('[data-fr-search]').value;
+        // Use matched handle via simulated code or input
+        const sim = BD && BD.SIM_FRIENDS && BD.SIM_FRIENDS.find((s) => s.publicHandle === friendSearchPreview.profile.publicHandle);
+        const r = Store.addFriendByUniqueId(sim ? sim.testUniqueId : code);
+        friendSearchPreview = null;
+        ctx.toast(r.ok ? (isEn ? `Added ${r.friend.nickname}!` : `✓ 已添加好友「${r.friend.nickname}」！`) : r.reason);
+        ctx.rerender();
+      };
+    }
+    const clearBtn = el.querySelector('[data-fr-clear]');
+    if (clearBtn) {
+      clearBtn.onclick = () => { friendSearchPreview = null; ctx.rerender(); };
+    }
+    el.querySelectorAll('[data-fr-remove]').forEach((b) => {
+      b.onclick = () => {
+        Store.removeFriend(b.dataset.frRemove);
+        ctx.toast(isEn ? 'Friend removed.' : '已移除好友');
+        ctx.rerender();
+      };
+    });
   }
 
   const VIEWS = {
@@ -749,6 +984,7 @@
     clues: renderClues,
     quests: renderQuests,
     habits: renderHabits,
+    friends: renderFriends,
     profile: renderProfile
   };
 
@@ -785,7 +1021,7 @@
     toastTimer: null
   };
   const NATIVE_BAG_SELECTOR = '#btn-backpack, #wrpg-lnk-bag, [data-bag-lite]';
-  const OTHER_MODAL_SELECTOR = '.rpg-modal-backdrop.active, .wrpg-modal-bg.active, .amys-story-backdrop, #npc-modal.active, #ghibli-merchant-modal.is-open';
+  const OTHER_MODAL_SELECTOR = '.rpg-modal-backdrop.active, .wrpg-modal-bg.active, .amys-story-backdrop, #crystal-chakra-overlay.active, #npc-modal.active, #ghibli-merchant-modal.is-open';
 
   function currentWorld() {
     const { NAV } = refs();

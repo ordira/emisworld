@@ -16,6 +16,64 @@
     'celestial-palace'
   ];
 
+  const WORLD_CLEAR_REQUIREMENTS = {
+    'ghibli-valley': {
+      clues: ['clue_portal', 'clue_herbs', 'clue_beasts', 'clue_windmill'],
+      npcs: ['npc_guide', 'npc_herbalist', 'npc_scholar', 'npc_engineer'],
+      bossId: 'boss_portal_warden'
+    },
+    taohuagu: {
+      clues: ['clue_thg_1', 'clue_thg_2', 'clue_thg_3', 'clue_thg_4', 'clue_thg_5'],
+      npcs: ['npc_thg_fairy', 'npc_thg_herbalist', 'npc_thg_angler', 'npc_thg_bard', 'npc_thg_fox_envoy'],
+      bossId: 'boss_sylvan_guardian'
+    },
+    'dragon-masters-world': {
+      clues: ['clue_drg_1', 'clue_drg_2', 'clue_drg_3', 'clue_drg_4'],
+      npcs: ['npc_drg_trainer', 'npc_drg_keeper', 'npc_drg_scholar', 'npc_drg_flute'],
+      bossId: 'boss_dragon_master'
+    },
+    'van-gogh-world': {
+      clues: ['clue_vg_1', 'clue_vg_2', 'clue_vg_3', 'clue_vg_4'],
+      npcs: ['npc_vg_vincent', 'npc_vg_gleaner', 'npc_vg_colorist', 'npc_vg_postman'],
+      bossId: 'boss_vangogh_spirit'
+    },
+    'qingming-shanghe-tu': {
+      clues: ['clue_qm_1', 'clue_qm_2', 'clue_qm_3', 'clue_qm_4'],
+      npcs: ['npc_qm_teamaster', 'npc_qm_boatman', 'npc_qm_painter', 'npc_qm_apothecary'],
+      bossId: 'boss_qingming_qilin'
+    },
+    'oriental-cyberpunk-world': {
+      clues: ['clue_cyb_1', 'clue_cyb_2', 'clue_cyb_3', 'clue_cyb_4'],
+      npcs: ['npc_cyb_youth_duo', 'npc_cyb_xuanweizi', 'npc_cyb_roboshop', 'npc_hyd_mo'],
+      bossId: 'boss_cyber_overlord'
+    },
+    'egypt-giza-world': {
+      clues: ['clue_egy_1', 'clue_egy_2', 'clue_egy_3', 'clue_egy_4'],
+      npcs: ['npc_egy_archaeologist', 'npc_egy_astronomer', 'npc_egy_mason', 'npc_egy_cipher'],
+      bossId: 'boss_egypt_guardian'
+    },
+    'mars-world': {
+      clues: ['clue_mrs_1', 'clue_mrs_2', 'clue_mrs_3', 'clue_mrs_4'],
+      npcs: ['npc_mrs_captain', 'npc_mrs_botanist', 'npc_mrs_observer', 'npc_mrs_elder'],
+      bossId: 'boss_pyro_overlord'
+    },
+    'rainbow-crystal-world': {
+      clues: ['clue_rc_1', 'clue_rc_2', 'clue_rc_3', 'clue_rc_4'],
+      npcs: ['npc_rc_root', 'npc_rc_heart', 'npc_rc_focus', 'npc_rc_crown'],
+      bossId: 'boss_crystal_guardian'
+    },
+    'celestial-palace': {
+      clues: ['clue_cel_1', 'clue_cel_2', 'clue_cel_3', 'clue_cel_4'],
+      npcs: ['npc_cel_envoy', 'npc_cel_alchemy', 'npc_cel_vault', 'npc_cel_meditator'],
+      bossId: 'boss_celestial_guardian'
+    }
+  };
+
+  const BOSS_TO_WORLD_ID = {};
+  for (const [wId, req] of Object.entries(WORLD_CLEAR_REQUIREMENTS)) {
+    if (req && req.bossId) BOSS_TO_WORLD_ID[req.bossId] = wId;
+  }
+
   function getReflectionTargetsForWorld(worldId) {
     const idx = WORLD_PROGRESSION_ORDER.indexOf(String(worldId || '').trim());
     const bonus = idx >= 0 ? Math.floor(idx / 2) : 0;
@@ -85,12 +143,110 @@
     return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   }
 
+  function generateUniqueId() {
+    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    return `AMY-${seg()}-${seg()}`;
+  }
+
+  function generatePublicHandle() {
+    const chars = '23456789abcdefghjkmnpqrstuvwxyz';
+    return 'h_' + Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  }
+
+  function createDefaultBackyard() {
+    return {
+      crystalPlots: 0,
+      crystalSlots: [],
+      herbPlots: 0,
+      herbSlots: [],
+      pondSpots: 0,
+      pondSlots: [],
+      ownedRods: ['rod_1_bamboo'],
+      activeRodId: 'rod_1_bamboo'
+    };
+  }
+
+  function createDefaultCottage() {
+    return {
+      ownedHouses: [],
+      activeHouseId: null,
+      ownedDecor: [],
+      placed: {
+        lamp: null,
+        seat: null,
+        table: null,
+        rug: null,
+        cornerL: null,
+        cornerR: null,
+        window: null
+      },
+      likesReceived: 0,
+      likedToday: {}
+    };
+  }
+
+  function createDefaultBazaar() {
+    return {
+      myListings: [],
+      boughtSimIds: []
+    };
+  }
+
   function getLocalDateKey(ts = Date.now()) {
     const d = new Date(ts);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+  }
+
+  function createDefaultCyberStory() {
+    return {
+      partyJoined: false,
+      xuanweiziDone: false,
+      hongyadongUnlocked: false,
+      hasMoKey: false,
+      broadcastSeen: false,
+      hasRoboBox: false,
+      boxOpened: false,
+      libraryUnlocked: false,
+      libraryDecrypted: false,
+      libraryWrongAttempts: 0,
+      hintonMet: false,
+      alarmTriggered: false,
+      escapedToEgypt: false,
+      finaleIntroSeen: false,
+      bunkerDarryDefeated: false,
+      bunkerDuoDefeated: false,
+      auroraEndingSeen: false
+    };
+  }
+
+  function createDefaultMarsStory() {
+    return {
+      pyroPostBattleSeen: false,
+      spiritEyeOpened: false,
+      crystalPortalOpened: false,
+      secretPortalsHinted: false
+    };
+  }
+
+  function createDefaultCelestialStory() {
+    return {
+      postBossDialogueDone: false,
+      immortalHerbUnlocked: false
+    };
+  }
+
+  function createDefaultCrystalStory() {
+    return {
+      pillarMet: false,
+      litChakras: 0,
+      lastLitDate: '',
+      activeChakraIdx: -1,
+      bossGuided: false
+    };
   }
 
   function createDefaultHabitState(dateKey = getLocalDateKey()) {
@@ -106,7 +262,10 @@
       scheduleBlocks: { sleep: null, study: null, outdoor: null, creative: null },
       routineAligned: false,
       routineConfig: { wakeTime: '', sleepTime: '', moodKey: 'morning' },
-      dailyClaimed: { backpack: false, tools: false, schedule: false, routine: false },
+      breathingUnlocked: false,
+      breathingActive: false,
+      breathingMinutesToday: 0,
+      dailyClaimed: { backpack: false, tools: false, schedule: false, routine: false, breathing: false },
       habitStreak: 0
     };
   }
@@ -119,19 +278,23 @@
     const prevStreak = h ? Math.max(0, Math.floor(Number(h.habitStreak) || 0)) : 0;
     const prevToolsCount = h ? Math.max(0, Math.floor(Number(h.toolsReturnedCount) || 0)) : 0;
     const prevMoodKey = (h && h.routineConfig && h.routineConfig.moodKey) ? String(h.routineConfig.moodKey).slice(0, 16) : 'morning';
+    const prevBreathingUnlocked = Boolean(h && h.breathingUnlocked);
     const fresh = createDefaultHabitState(today);
     fresh.habitStreak = prevStreak;
     fresh.toolsReturnedCount = prevToolsCount;
+    fresh.breathingUnlocked = prevBreathingUnlocked;
     fresh.routineConfig = { wakeTime: '', sleepTime: '', moodKey: prevMoodKey };
     targetState.habitState = fresh;
     if (persist) saveToLocal(targetState);
     return true;
   }
 
-  function createDefaultState(existingId) {
+  function createDefaultState(existingId, existingUniqueId, existingHandle) {
     return {
       version: 1,
       playerId: existingId || generatePlayerId(),
+      uniqueId: existingUniqueId || generateUniqueId(),
+      publicHandle: existingHandle || generatePublicHandle(),
       nickname: '风谷旅人',
       playerAge: DEFAULT_PLAYER_AGE,
       playerGender: DEFAULT_PLAYER_GENDER,
@@ -152,6 +315,10 @@
       seenOpenings: {},
       visitedWorlds: { 'ghibli-valley': true },
       empathyCalms: {},
+      cyberStory: createDefaultCyberStory(),
+      marsStory: createDefaultMarsStory(),
+      celestialStory: createDefaultCelestialStory(),
+      crystalStory: createDefaultCrystalStory(),
       habitState: createDefaultHabitState(),
       defeatedBeasts: {},
       battleStats: {
@@ -182,10 +349,17 @@
       unlockedSkills: [],
       equipRefines: {},
       bossClears: {},
+      backyard: createDefaultBackyard(),
+      cottage: createDefaultCottage(),
+      bazaar: createDefaultBazaar(),
+      friends: [],
       returnState: null,
       updatedAt: Date.now()
     };
   }
+
+  // Characters removed from the picker; saves that used them fall back to 'casual-girl'.
+  const RETIRED_AVATAR_IDS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn']);
 
   function normalizeState(raw) {
     const base = createDefaultState(raw && raw.playerId ? String(raw.playerId) : undefined);
@@ -301,6 +475,52 @@
       if (n > 0) base.empathyCalms[String(k)] = n;
     }
 
+    const rawCyber = (raw.cyberStory && typeof raw.cyberStory === 'object')
+      ? raw.cyberStory
+      : (cloudMirror.cyberStory && typeof cloudMirror.cyberStory === 'object' ? cloudMirror.cyberStory : {});
+    const defCyber = createDefaultCyberStory();
+    base.cyberStory = {};
+    for (const k of Object.keys(defCyber)) {
+      base.cyberStory[k] = typeof defCyber[k] === 'number'
+        ? Math.max(0, Math.floor(Number(rawCyber[k]) || 0))
+        : Boolean(rawCyber[k]);
+    }
+
+    const rawMars = (raw.marsStory && typeof raw.marsStory === 'object')
+      ? raw.marsStory
+      : (cloudMirror.marsStory && typeof cloudMirror.marsStory === 'object' ? cloudMirror.marsStory : {});
+    const defMars = createDefaultMarsStory();
+    base.marsStory = {};
+    for (const k of Object.keys(defMars)) {
+      base.marsStory[k] = Boolean(rawMars[k]);
+    }
+
+    const rawCelestial = (raw.celestialStory && typeof raw.celestialStory === 'object')
+      ? raw.celestialStory
+      : (cloudMirror.celestialStory && typeof cloudMirror.celestialStory === 'object' ? cloudMirror.celestialStory : {});
+    const defCelestial = createDefaultCelestialStory();
+    base.celestialStory = {};
+    for (const k of Object.keys(defCelestial)) {
+      base.celestialStory[k] = Boolean(rawCelestial[k]);
+    }
+
+    const rawCrystal = (raw.crystalStory && typeof raw.crystalStory === 'object')
+      ? raw.crystalStory
+      : (cloudMirror.crystalStory && typeof cloudMirror.crystalStory === 'object' ? cloudMirror.crystalStory : {});
+    const litChakras = Math.max(0, Math.min(7, Math.floor(Number(rawCrystal.litChakras) || 0)));
+    const rawIdx = rawCrystal.activeChakraIdx !== undefined ? Math.floor(Number(rawCrystal.activeChakraIdx)) : (litChakras > 0 ? litChakras - 1 : -1);
+    const activeChakraIdx = litChakras <= 0
+      ? -1
+      : (Number.isFinite(rawIdx) && rawIdx >= 0 && rawIdx < litChakras ? rawIdx : litChakras - 1);
+    const dateRaw = typeof rawCrystal.lastLitDate === 'string' ? rawCrystal.lastLitDate.trim().slice(0, 10) : '';
+    base.crystalStory = {
+      pillarMet: Boolean(rawCrystal.pillarMet || litChakras > 0),
+      litChakras,
+      lastLitDate: /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : '',
+      activeChakraIdx,
+      bossGuided: Boolean(rawCrystal.bossGuided && litChakras >= 7)
+    };
+
     const rawHabits = (raw.habitState && typeof raw.habitState === 'object')
       ? raw.habitState
       : (cloudMirror.habitState && typeof cloudMirror.habitState === 'object' ? cloudMirror.habitState : {});
@@ -355,11 +575,15 @@
         sleepTime: String(rawRoutine.sleepTime || '').slice(0, 8),
         moodKey: String(rawRoutine.moodKey || defHabits.routineConfig.moodKey).slice(0, 16)
       },
+      breathingUnlocked: Boolean(rawHabits.breathingUnlocked || (base.cyberStory && base.cyberStory.xuanweiziDone)),
+      breathingActive: Boolean(rawHabits.breathingActive),
+      breathingMinutesToday: Math.max(0, Number(rawHabits.breathingMinutesToday) || 0),
       dailyClaimed: {
         backpack: Boolean(rawClaimed.backpack !== undefined ? rawClaimed.backpack : rawHabits.bagOrganized),
         tools: Boolean(rawClaimed.tools !== undefined ? rawClaimed.tools : rawHabits.toolsTidy),
         schedule: Boolean(rawClaimed.schedule !== undefined ? rawClaimed.schedule : rawHabits.scheduleActive),
-        routine: Boolean(rawClaimed.routine !== undefined ? rawClaimed.routine : rawHabits.routineAligned)
+        routine: Boolean(rawClaimed.routine !== undefined ? rawClaimed.routine : rawHabits.routineAligned),
+        breathing: Boolean(rawClaimed.breathing !== undefined ? rawClaimed.breathing : rawHabits.breathingActive)
       },
       habitStreak: Math.max(0, Math.floor(Number(rawHabits.habitStreak) || 0))
     };
@@ -367,7 +591,7 @@
     const validAvatars = new Set(['casual-girl', 'chinese-chef', 'none']);
     const rawAvatar = raw.avatarId || cloudMirror.avatarId;
     const loaderValid = Boolean(rawAvatar && global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader && typeof global.GHIBLI_RPG.AvatarLoader.isValidAvatar === 'function' && global.GHIBLI_RPG.AvatarLoader.isValidAvatar(rawAvatar));
-    const looksLikeGlbId = typeof rawAvatar === 'string' && rawAvatar !== 'glb_dragon' && rawAvatar !== 'glb_limuny' && /^glb_[a-zA-Z0-9_-]+$/.test(rawAvatar);
+    const looksLikeGlbId = typeof rawAvatar === 'string' && rawAvatar !== 'glb_dragon' && rawAvatar !== 'glb_limuny' && !RETIRED_AVATAR_IDS.has(rawAvatar) && /^glb_[a-zA-Z0-9_-]+$/.test(rawAvatar);
     base.avatarId = (validAvatars.has(rawAvatar) || loaderValid || looksLikeGlbId) ? rawAvatar : 'casual-girl';
 
     const rawOwned = Array.isArray(raw.ownedEquip)
@@ -410,7 +634,8 @@
           level: Math.max(1, Math.min(7, Math.floor(Number(rec.level) || 1))),
           bonusPct: Math.max(0, Math.round(Number(rec.bonusPct) || 0)),
           lastRollPct: Math.max(0, Math.round(Number(rec.lastRollPct) || 0)),
-          crystalId: String(rec.crystalId || 'crystal_arcane')
+          crystalId: String(rec.crystalId || 'crystal_arcane'),
+          totalCostGold: Math.max(0, Math.round(Number(rec.totalCostGold) || 0))
         };
       }
     }
@@ -419,14 +644,27 @@
       ? raw.bossClears
       : (cloudMirror.bossClears && typeof cloudMirror.bossClears === 'object' ? cloudMirror.bossClears : {});
     base.bossClears = {};
+    const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
     for (const [k, rec] of Object.entries(rawBossClears || {})) {
       if (rec && typeof rec === 'object') {
         const cnt = Math.max(0, Math.floor(Number(rec.count) || 0));
+        const lastClearedAt = Number(rec.lastClearedAt) || 0;
+        let portalUnlockedUntil = Number(rec.portalUnlockedUntil) || 0;
+        const permanentUnlocked = Boolean(rec.permanentUnlocked || cnt >= 3);
+        let pendingEscapeCount = Boolean(rec.pendingEscapeCount);
+        if (String(k) === 'boss_cyber_overlord' && cnt >= 1) {
+          pendingEscapeCount = false;
+          if (!permanentUnlocked && lastClearedAt > 0 && portalUnlockedUntil < lastClearedAt + THREE_DAYS_MS) {
+            portalUnlockedUntil = lastClearedAt + THREE_DAYS_MS;
+          }
+        }
         base.bossClears[String(k)] = {
           count: cnt,
-          lastClearedAt: Number(rec.lastClearedAt) || 0,
-          portalUnlockedUntil: Number(rec.portalUnlockedUntil) || 0,
-          permanentUnlocked: Boolean(rec.permanentUnlocked || cnt >= 3)
+          lastClearedAt,
+          portalUnlockedUntil,
+          permanentUnlocked,
+          pendingEscapeCount,
+          xpAwarded: Boolean(rec.xpAwarded || cnt > 0 || pendingEscapeCount || lastClearedAt > 0)
         };
       }
     }
@@ -442,6 +680,107 @@
       skillUnlockSet.add('cyber-mind');
     }
     base.unlockedSkills = Array.from(skillUnlockSet);
+
+    base.uniqueId = String(raw.uniqueId || cloudMirror.uniqueId || base.uniqueId).toUpperCase().slice(0, 24) || base.uniqueId;
+    base.publicHandle = String(raw.publicHandle || cloudMirror.publicHandle || base.publicHandle).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || base.publicHandle;
+
+    const rawBy = (raw.backyard && typeof raw.backyard === 'object')
+      ? raw.backyard
+      : (cloudMirror.backyard && typeof cloudMirror.backyard === 'object' ? cloudMirror.backyard : {});
+    const normSlotArr = (arr, cap, mapper) => {
+      const out = [];
+      for (let i = 0; i < cap; i++) {
+        const s = Array.isArray(arr) ? arr[i] : null;
+        out.push(s && typeof s === 'object' ? mapper(s) : null);
+      }
+      return out;
+    };
+    const cPlots = Math.max(0, Math.min(5, Math.floor(Number(rawBy.crystalPlots) || 0)));
+    const hPlots = Math.max(0, Math.min(5, Math.floor(Number(rawBy.herbPlots) || 0)));
+    const pSpots = Math.max(0, Math.min(5, Math.floor(Number(rawBy.pondSpots) || 0)));
+    const ownedRodsSet = new Set(['rod_1_bamboo', ...(Array.isArray(rawBy.ownedRods) ? rawBy.ownedRods.map(String) : [])]);
+    const activeRod = ownedRodsSet.has(String(rawBy.activeRodId || '')) ? String(rawBy.activeRodId) : 'rod_1_bamboo';
+    base.backyard = {
+      crystalPlots: cPlots,
+      crystalSlots: normSlotArr(rawBy.crystalSlots, 5, (s) => ({
+        cropId: String(s.cropId || ''),
+        qty: Math.max(1, Math.min(3, Math.floor(Number(s.qty) || 1))),
+        plantedAt: Number(s.plantedAt) || 0,
+        durationMs: Math.max(60000, Number(s.durationMs) || 24 * 3600000)
+      })),
+      herbPlots: hPlots,
+      herbSlots: normSlotArr(rawBy.herbSlots, 5, (s) => ({
+        cropId: String(s.cropId || ''),
+        qty: Math.max(1, Math.min(5, Math.floor(Number(s.qty) || 1))),
+        plantedAt: Number(s.plantedAt) || 0,
+        durationMs: Math.max(60000, Number(s.durationMs) || 8 * 3600000)
+      })),
+      pondSpots: pSpots,
+      pondSlots: normSlotArr(rawBy.pondSlots, 5, (s) => ({
+        rodId: String(s.rodId || 'rod_1_bamboo'),
+        fishCount: Math.max(1, Math.min(8, Math.floor(Number(s.fishCount) || 1))),
+        startedAt: Number(s.startedAt) || 0,
+        durationMs: Math.max(60000, Number(s.durationMs) || 15 * 60000)
+      })),
+      ownedRods: Array.from(ownedRodsSet),
+      activeRodId: activeRod
+    };
+
+    const rawCot = (raw.cottage && typeof raw.cottage === 'object')
+      ? raw.cottage
+      : (cloudMirror.cottage && typeof cloudMirror.cottage === 'object' ? cloudMirror.cottage : {});
+    const defCot = createDefaultCottage();
+    const ownedHouses = Array.isArray(rawCot.ownedHouses) ? Array.from(new Set(rawCot.ownedHouses.map(String).filter(Boolean))) : [];
+    const activeHouseId = (rawCot.activeHouseId && ownedHouses.includes(String(rawCot.activeHouseId)))
+      ? String(rawCot.activeHouseId)
+      : (ownedHouses[0] || null);
+    const ownedDecor = Array.isArray(rawCot.ownedDecor) ? Array.from(new Set(rawCot.ownedDecor.map(String).filter(Boolean))) : [];
+    const rawPlaced = (rawCot.placed && typeof rawCot.placed === 'object') ? rawCot.placed : {};
+    const placed = {};
+    for (const k of Object.keys(defCot.placed)) {
+      const val = rawPlaced[k] ? String(rawPlaced[k]) : null;
+      placed[k] = (val && ownedDecor.includes(val)) ? val : null;
+    }
+    const rawLiked = (rawCot.likedToday && typeof rawCot.likedToday === 'object') ? rawCot.likedToday : {};
+    const todayKey = getLocalDateKey();
+    const likedToday = {};
+    for (const [k, d] of Object.entries(rawLiked)) {
+      if (d === todayKey) likedToday[String(k)] = d;
+    }
+    base.cottage = {
+      ownedHouses,
+      activeHouseId,
+      ownedDecor,
+      placed,
+      likesReceived: Math.max(0, Math.floor(Number(rawCot.likesReceived) || 0)),
+      likedToday
+    };
+
+    const rawBaz = (raw.bazaar && typeof raw.bazaar === 'object')
+      ? raw.bazaar
+      : (cloudMirror.bazaar && typeof cloudMirror.bazaar === 'object' ? cloudMirror.bazaar : {});
+    base.bazaar = {
+      myListings: Array.isArray(rawBaz.myListings) ? rawBaz.myListings.filter((x) => x && typeof x === 'object' && x.listingId).slice(0, 40) : [],
+      boughtSimIds: Array.isArray(rawBaz.boughtSimIds) ? Array.from(new Set(rawBaz.boughtSimIds.map(String))).slice(0, 80) : []
+    };
+
+    const rawFriends = Array.isArray(raw.friends)
+      ? raw.friends
+      : (Array.isArray(cloudMirror.friends) ? cloudMirror.friends : []);
+    const seenHandles = new Set();
+    base.friends = [];
+    for (const f of rawFriends) {
+      if (!f || typeof f !== 'object' || !f.publicHandle) continue;
+      const ph = String(f.publicHandle);
+      if (seenHandles.has(ph)) continue;
+      seenHandles.add(ph);
+      base.friends.push({
+        publicHandle: ph,
+        nickname: String(f.nickname || '好友').slice(0, 24),
+        level: Math.max(1, Math.floor(Number(f.level) || 1)),
+        addedAt: Number(f.addedAt) || Date.now()
+      });
+    }
 
     base.returnState = raw.returnState && typeof raw.returnState === 'object' ? raw.returnState : null;
     base.updatedAt = Number(raw.updatedAt) || Date.now();
@@ -560,9 +899,87 @@
     return { ok: true, playerGender: state.playerGender };
   }
 
+  function getHeroInfo(genderOverride) {
+    const g = normalizePlayerGender(genderOverride) || getPlayerGender();
+    if (g === 'boy') {
+      return {
+        gender: 'boy',
+        zh: '弗雷德',
+        en: 'Fred',
+        titleZh: '弗雷德的奇幻世界',
+        titleEn: 'Fred’s World',
+        childZh: '男孩',
+        childEn: 'boy',
+        pronZh: '他',
+        pronEn: 'he',
+        PronEn: 'He',
+        possEn: 'his',
+        objEn: 'him',
+        reflEn: 'himself'
+      };
+    }
+    return {
+      gender: 'girl',
+      zh: '艾米',
+      en: 'Emi',
+      titleZh: '艾米的奇幻世界',
+      titleEn: 'Emi’s World',
+      childZh: '女孩',
+      childEn: 'girl',
+      pronZh: '她',
+      pronEn: 'she',
+      PronEn: 'She',
+      possEn: 'her',
+      objEn: 'her',
+      reflEn: 'herself'
+    };
+  }
+
+  function formatHeroText(text, lang, genderOverride) {
+    if (typeof text !== 'string' || !text) return text;
+    const info = getHeroInfo(genderOverride);
+    const isEn = String(lang || '').toLowerCase().startsWith('en');
+    const heroName = isEn ? info.en : info.zh;
+    return text
+      .replace(/\{heroWorldZh\}/g, info.titleZh)
+      .replace(/\{heroWorldEn\}/g, info.titleEn)
+      .replace(/\{heroChildZh\}/g, info.childZh)
+      .replace(/\{heroChildEn\}/g, info.childEn)
+      .replace(/\{heroZh\}/g, info.zh)
+      .replace(/\{heroEn\}/g, info.en)
+      .replace(/\{hero\}/g, heroName)
+      .replace(/\{pronZh\}/g, info.pronZh)
+      .replace(/\{PronEn\}/g, info.PronEn)
+      .replace(/\{pronEn\}/g, info.pronEn)
+      .replace(/\{possEn\}/g, info.possEn)
+      .replace(/\{objEn\}/g, info.objEn)
+      .replace(/\{reflEn\}/g, info.reflEn)
+      .replace(/Amy[’']s\s+World/g, info.titleEn)
+      .replace(/Amy[’']s/g, `${info.en}’s`)
+      .replace(/\bAmy\b/g, info.en)
+      .replace(/艾米的奇幻世界/g, info.titleZh)
+      .replace(/艾米/g, info.zh);
+  }
+
+  function isNicknameTakenLocally(name) {
+    const clean = String(name || '').trim().toLowerCase();
+    if (!clean) return false;
+    const byData = global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA;
+    const sims = (byData && Array.isArray(byData.SIM_FRIENDS)) ? byData.SIM_FRIENDS : [];
+    return sims.some((s) => String(s.nickname || '').trim().toLowerCase() === clean);
+  }
+
   function setProfile({ nickname, roomCode, playerAge, playerGender }) {
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     if (typeof nickname === 'string' && nickname.trim()) {
-      state.nickname = nickname.trim().slice(0, 24);
+      const nextNick = nickname.trim().slice(0, 16);
+      if (nextNick.length < 2) {
+        return { ok: false, reason: isEn ? 'Nickname must be at least 2 characters' : '昵称至少需要 2 个字符' };
+      }
+      if (nextNick.toLowerCase() !== String(state.nickname || '').toLowerCase() && isNicknameTakenLocally(nextNick)) {
+        return { ok: false, reason: isEn ? 'This nickname is already taken! Try another.' : '这个昵称已经被小伙伴占用啦，换一个吧！' };
+      }
+      state.nickname = nextNick;
     }
     if (typeof roomCode === 'string' && roomCode.trim()) {
       const cleaned = roomCode.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
@@ -577,7 +994,7 @@
       if (cleanGender !== null) state.playerGender = cleanGender;
     }
     commit(true);
-    return getState();
+    return { ok: true, state: getState() };
   }
 
   function markItemUnsortedIfNonHerb(itemId) {
@@ -1005,62 +1422,91 @@
     return true;
   }
 
+  function isNpcDone(npcId) {
+    if (!npcId) return false;
+    if (state.completedNpcs && state.completedNpcs[npcId]) return true;
+    const rec = state.npcStages && state.npcStages[npcId];
+    return Boolean(rec && Number(rec.stage) >= 3);
+  }
+
+  function getNpcCompletionSummary(requiredNpcIds) {
+    const ids = Array.isArray(requiredNpcIds) ? requiredNpcIds.filter(Boolean) : [];
+    const missingIds = ids.filter((id) => !isNpcDone(id));
+    return {
+      doneCount: ids.length - missingIds.length,
+      totalCount: ids.length,
+      missingIds,
+      allDone: ids.length === 0 || missingIds.length === 0
+    };
+  }
+
+  function getWorldPrereqStatus(worldId) {
+    const req = WORLD_CLEAR_REQUIREMENTS[String(worldId || '').trim()];
+    if (!req) {
+      return {
+        clues: { collected: 0, total: 0, missingIds: [], allCollected: true },
+        cluesReady: true,
+        doneNpcsCount: 0,
+        totalNpcsCount: 0,
+        missingNpcIds: [],
+        npcsReady: true,
+        prereqsReady: true,
+        bossClearsCount: 0,
+        bossCleared: true,
+        worldCleared: true
+      };
+    }
+    const clues = getClueProgress(req.clues);
+    const npcs = getNpcCompletionSummary(req.npcs);
+    const bossRec = (state.bossClears && req.bossId && state.bossClears[req.bossId]) || {};
+    const bossClearsCount = Math.max(0, Math.floor(Number(bossRec.count) || 0));
+    const bossCleared = bossClearsCount >= 1;
+    const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
+    const crystalChakrasReady = String(worldId || '').trim() !== 'rainbow-crystal-world' || crystalChakrasLit >= 7;
+    const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady);
+    const marsStoryReady = String(worldId || '').trim() !== 'mars-world' || Boolean(state.marsStory && state.marsStory.crystalPortalOpened);
+    return {
+      clues,
+      cluesReady: clues.allCollected,
+      doneNpcsCount: npcs.doneCount,
+      totalNpcsCount: npcs.totalCount,
+      missingNpcIds: npcs.missingIds,
+      npcsReady: npcs.allDone,
+      crystalChakrasLit,
+      crystalChakrasReady,
+      prereqsReady,
+      marsStoryReady,
+      bossClearsCount,
+      bossCleared,
+      worldCleared: Boolean(prereqsReady && bossCleared && marsStoryReady)
+    };
+  }
+
+  function isWorldCleared(worldId) {
+    return getWorldPrereqStatus(worldId).worldCleared;
+  }
+
   function isWorldUnlocked(worldId, activeMapId) {
     const wid = String(worldId || '').trim();
     if (!wid || wid === 'ghibli-valley') return true;
     if (activeMapId && String(activeMapId) === wid) return true;
-    const visited = state.visitedWorlds || {};
-    const seen = state.seenOpenings || {};
-    if (visited[wid] || seen[wid]) return true;
 
-    const clears = state.bossClears || {};
-    const doneNpcs = state.completedNpcs || {};
-    const npcStages = state.npcStages || {};
-    const clueIds = new Set((Array.isArray(state.clues) ? state.clues : []).map((c) => c && c.id).filter(Boolean));
-    const hasNpcOrCluePrefix = (cluePrefix, npcPrefix, ownBossId) => {
-      if (ownBossId && (clears[ownBossId]?.count || 0) > 0) return true;
-      for (const cid of clueIds) {
-        if (cid.startsWith(cluePrefix)) return true;
-      }
-      for (const nid of Object.keys(doneNpcs)) {
-        if (doneNpcs[nid] && nid.startsWith(npcPrefix)) return true;
-      }
-      for (const [nid, rec] of Object.entries(npcStages)) {
-        if (nid.startsWith(npcPrefix) && rec && (rec.stage > 0 || rec.mistakes > 0)) return true;
-      }
-      return false;
-    };
-
-    if (wid === 'taohuagu') {
-      return Boolean((clears.boss_portal_warden?.count || 0) >= 1 || hasNpcOrCluePrefix('clue_thg_', 'npc_thg_', 'boss_sylvan_guardian'));
+    if (wid === 'taohuagu') return isWorldCleared('ghibli-valley');
+    if (wid === 'dragon-masters-world') return isWorldCleared('taohuagu');
+    if (wid === 'van-gogh-world') return isWorldCleared('dragon-masters-world');
+    if (wid === 'qingming-shanghe-tu') return isWorldCleared('van-gogh-world');
+    if (wid === 'candy-clay-world' || wid === 'chocolate-world' || wid === 'oriental-cyberpunk-world') {
+      return isWorldCleared('qingming-shanghe-tu');
     }
-    if (wid === 'dragon-masters-world') {
-      return Boolean((clears.boss_sylvan_guardian?.count || 0) >= 1 || hasNpcOrCluePrefix('clue_drg_', 'npc_drg_', 'boss_dragon_master'));
+    if (wid === 'hongyadong') {
+      const cs = state.cyberStory || {};
+      return isWorldCleared('qingming-shanghe-tu') && Boolean(cs.hongyadongUnlocked || isNpcDone('npc_cyb_xuanweizi'));
     }
-    if (wid === 'van-gogh-world') {
-      return Boolean((clears.boss_dragon_master?.count || 0) >= 1 || (clears.boss_vangogh_spirit?.count || 0) >= 1 || seen['van-gogh-world'] || visited['van-gogh-world']);
-    }
-    if (wid === 'qingming-shanghe-tu') {
-      return Boolean((clears.boss_vangogh_spirit?.count || 0) >= 1 || (clears.boss_qingming_qilin?.count || 0) >= 1 || seen['qingming-shanghe-tu'] || visited['qingming-shanghe-tu']);
-    }
-    if (wid === 'oriental-cyberpunk-world') {
-      return Boolean((clears.boss_qingming_qilin?.count || 0) >= 1 || seen['chocolate-world'] || visited['chocolate-world'] || hasNpcOrCluePrefix('clue_cyb_', 'npc_cyb_', 'boss_cyber_overlord'));
-    }
-    if (wid === 'egypt-giza-world') {
-      return Boolean((clears.boss_cyber_overlord?.count || 0) >= 1 || (clears.boss_egypt_guardian?.count || 0) >= 1 || seen['egypt-giza-world'] || visited['egypt-giza-world']);
-    }
-    if (wid === 'mars-world') {
-      return Boolean((clears.boss_egypt_guardian?.count || 0) >= 1 || seen['egypt-giza-world'] || visited['egypt-giza-world'] || hasNpcOrCluePrefix('clue_mrs_', 'npc_mrs_', 'boss_pyro_overlord'));
-    }
-    if (wid === 'rainbow-crystal-world') {
-      return Boolean((clears.boss_pyro_overlord?.count || 0) >= 1 || (clears.boss_crystal_guardian?.count || 0) >= 1 || seen['rainbow-crystal-world'] || visited['rainbow-crystal-world']);
-    }
-    if (wid === 'celestial-palace') {
-      return Boolean((clears.boss_crystal_guardian?.count || 0) >= 1 || seen['rainbow-crystal-world'] || visited['rainbow-crystal-world'] || hasNpcOrCluePrefix('clue_cel_', 'npc_cel_', 'boss_celestial_guardian'));
-    }
-    if (wid === 'oriental-cyberpunk-finale') {
-      return Boolean((clears.boss_celestial_guardian?.count || 0) >= 1 || (clears.boss_cyber_finale_trio?.count || 0) >= 1);
-    }
+    if (wid === 'egypt-giza-world') return isWorldCleared('oriental-cyberpunk-world');
+    if (wid === 'mars-world') return isWorldCleared('egypt-giza-world');
+    if (wid === 'rainbow-crystal-world') return isWorldCleared('mars-world');
+    if (wid === 'celestial-palace') return isWorldCleared('rainbow-crystal-world');
+    if (wid === 'oriental-cyberpunk-finale') return isWorldCleared('celestial-palace');
     return false;
   }
 
@@ -1400,10 +1846,232 @@
     };
   }
 
+  function getCyberStory() {
+    const def = createDefaultCyberStory();
+    const cur = state.cyberStory || {};
+    const out = {};
+    for (const k of Object.keys(def)) {
+      out[k] = typeof def[k] === 'number'
+        ? Math.max(0, Math.floor(Number(cur[k]) || 0))
+        : Boolean(cur[k]);
+    }
+    return out;
+  }
+
+  function updateCyberStory(patch = {}) {
+    const def = createDefaultCyberStory();
+    state.cyberStory = Object.assign(def, state.cyberStory || {});
+    let changed = false;
+    for (const [k, v] of Object.entries(patch || {})) {
+      if (k in state.cyberStory) {
+        const nextVal = typeof def[k] === 'number'
+          ? Math.max(0, Math.floor(Number(v) || 0))
+          : Boolean(v);
+        if (state.cyberStory[k] !== nextVal) {
+          state.cyberStory[k] = nextVal;
+          changed = true;
+        }
+      }
+    }
+    if (changed) commit(true);
+    return getCyberStory();
+  }
+
+  function getMarsStory() {
+    const def = createDefaultMarsStory();
+    const cur = state.marsStory || {};
+    const out = {};
+    for (const k of Object.keys(def)) {
+      out[k] = Boolean(cur[k]);
+    }
+    return out;
+  }
+
+  function updateMarsStory(patch = {}) {
+    const def = createDefaultMarsStory();
+    state.marsStory = Object.assign(def, state.marsStory || {});
+    let changed = false;
+    for (const [k, v] of Object.entries(patch || {})) {
+      if (k in state.marsStory) {
+        const nextVal = Boolean(v);
+        if (state.marsStory[k] !== nextVal) {
+          state.marsStory[k] = nextVal;
+          changed = true;
+        }
+      }
+    }
+    if (changed) commit(true);
+    return getMarsStory();
+  }
+
+  function getCelestialStory() {
+    const def = createDefaultCelestialStory();
+    const cur = state.celestialStory || {};
+    const out = {};
+    for (const k of Object.keys(def)) {
+      out[k] = Boolean(cur[k]);
+    }
+    return out;
+  }
+
+  function updateCelestialStory(patch = {}) {
+    const def = createDefaultCelestialStory();
+    state.celestialStory = Object.assign(def, state.celestialStory || {});
+    let changed = false;
+    for (const [k, v] of Object.entries(patch || {})) {
+      if (k in state.celestialStory) {
+        const nextVal = Boolean(v);
+        if (state.celestialStory[k] !== nextVal) {
+          state.celestialStory[k] = nextVal;
+          changed = true;
+        }
+      }
+    }
+    if (changed) commit(true);
+    return getCelestialStory();
+  }
+
+  function isImmortalHerbUnlocked() {
+    return Boolean(state.celestialStory && state.celestialStory.immortalHerbUnlocked);
+  }
+
+  function getCrystalStory() {
+    const def = createDefaultCrystalStory();
+    const cur = state.crystalStory || {};
+    const litChakras = Math.max(0, Math.min(7, Math.floor(Number(cur.litChakras) || 0)));
+    const rawIdx = cur.activeChakraIdx !== undefined ? Math.floor(Number(cur.activeChakraIdx)) : (litChakras > 0 ? litChakras - 1 : -1);
+    const activeChakraIdx = litChakras <= 0
+      ? -1
+      : (Number.isFinite(rawIdx) && rawIdx >= 0 && rawIdx < litChakras ? rawIdx : litChakras - 1);
+    const todayDate = getLocalDateKey();
+    const dateRaw = typeof cur.lastLitDate === 'string' ? cur.lastLitDate.trim().slice(0, 10) : '';
+    const lastLitDate = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : '';
+    const litToday = Boolean(litChakras > 0 && lastLitDate === todayDate);
+    const allChakrasLit = litChakras >= 7;
+    return {
+      pillarMet: Boolean(cur.pillarMet || def.pillarMet || litChakras > 0),
+      litChakras,
+      lastLitDate,
+      activeChakraIdx,
+      bossGuided: Boolean(cur.bossGuided && allChakrasLit),
+      todayDate,
+      litToday,
+      canLightToday: !allChakrasLit && !litToday,
+      allChakrasLit
+    };
+  }
+
+  function updateCrystalStory(patch = {}) {
+    const def = createDefaultCrystalStory();
+    state.crystalStory = Object.assign(def, state.crystalStory || {});
+    const p = patch || {};
+    if ('pillarMet' in p) state.crystalStory.pillarMet = Boolean(p.pillarMet);
+    if ('litChakras' in p) state.crystalStory.litChakras = Math.max(0, Math.min(7, Math.floor(Number(p.litChakras) || 0)));
+    if ('lastLitDate' in p) {
+      const s = typeof p.lastLitDate === 'string' ? p.lastLitDate.trim().slice(0, 10) : '';
+      state.crystalStory.lastLitDate = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+    }
+    if ('activeChakraIdx' in p) {
+      const idx = Math.floor(Number(p.activeChakraIdx));
+      const lit = state.crystalStory.litChakras;
+      state.crystalStory.activeChakraIdx = lit <= 0 ? -1 : (Number.isFinite(idx) && idx >= 0 && idx < lit ? idx : lit - 1);
+    } else if (state.crystalStory.litChakras <= 0) {
+      state.crystalStory.activeChakraIdx = -1;
+    } else if (state.crystalStory.activeChakraIdx >= state.crystalStory.litChakras) {
+      state.crystalStory.activeChakraIdx = state.crystalStory.litChakras - 1;
+    }
+    if ('bossGuided' in p) state.crystalStory.bossGuided = Boolean(p.bossGuided && state.crystalStory.litChakras >= 7);
+    commit(true);
+    return getCrystalStory();
+  }
+
+  function lightNextCrystalChakra(opts = {}) {
+    const force = Boolean(opts && opts.force);
+    const cur = getCrystalStory();
+    if (cur.litChakras >= 7) {
+      return { ok: false, reason: 'already_complete', chakraIndex: 6, litChakras: 7, allLit: true, story: cur };
+    }
+    if (!force && cur.litToday) {
+      return {
+        ok: false,
+        reason: 'already_lit_today',
+        chakraIndex: Math.max(0, cur.litChakras - 1),
+        litChakras: cur.litChakras,
+        allLit: false,
+        story: cur
+      };
+    }
+    const nextLit = Math.min(7, cur.litChakras + 1);
+    const chakraIndex = nextLit - 1;
+    const isSeventh = nextLit >= 7;
+    const goldGain = isSeventh ? 60 : 25;
+    const xpGain = isSeventh ? 90 : 35;
+    state.crystalStory = {
+      pillarMet: true,
+      litChakras: nextLit,
+      lastLitDate: cur.todayDate,
+      activeChakraIdx: chakraIndex,
+      bossGuided: Boolean(cur.bossGuided && isSeventh)
+    };
+    const lvRes = addGoldXp(goldGain, xpGain);
+    return {
+      ok: true,
+      reason: 'lit',
+      chakraIndex,
+      litChakras: nextLit,
+      allLit: isSeventh,
+      reward: { gold: goldGain, xp: xpGain, leveledUp: lvRes.leveledUp, level: lvRes.level },
+      story: getCrystalStory()
+    };
+  }
+
+  function unlockBoxBreathing() {
+    ensureDailyHabitReset(state, true);
+    state.habitState = state.habitState || createDefaultHabitState();
+    if (state.habitState.breathingUnlocked) return true;
+    state.habitState.breathingUnlocked = true;
+    commit(true);
+    return true;
+  }
+
+  function recordBoxBreathing(durationSec = 120) {
+    ensureDailyHabitReset(state, true);
+    state.habitState = state.habitState || createDefaultHabitState();
+    state.habitState.breathingUnlocked = true;
+    state.habitState.dailyClaimed = Object.assign(
+      { backpack: false, tools: false, schedule: false, routine: false, breathing: false },
+      state.habitState.dailyClaimed
+    );
+    const secs = Math.max(0, Number(durationSec) || 0);
+    state.habitState.breathingMinutesToday = Math.round(((Number(state.habitState.breathingMinutesToday) || 0) + secs / 60) * 10) / 10;
+    let newlyActivated = false;
+    let firstTime = false;
+    let reward = { gold: 0, xp: 0, leveledUp: false };
+    if (secs >= 120) {
+      newlyActivated = !state.habitState.breathingActive;
+      firstTime = !state.habitState.dailyClaimed.breathing;
+      state.habitState.breathingActive = true;
+      state.habitState.dailyClaimed.breathing = true;
+      reward = grantHabitFirstReward(firstTime);
+    }
+    commit(true);
+    return {
+      ok: true,
+      breathingActive: Boolean(state.habitState.breathingActive),
+      newlyActivated,
+      firstTime,
+      reward,
+      minutesToday: state.habitState.breathingMinutesToday
+    };
+  }
+
   function getHabitSummary() {
     ensureDailyHabitReset(state, true);
     const h = state.habitState || createDefaultHabitState();
-    const activeCount = [h.bagOrganized, h.toolsTidy, h.scheduleActive, h.routineAligned].filter(Boolean).length;
+    const baseDone = [h.bagOrganized, h.toolsTidy, h.scheduleActive, h.routineAligned].filter(Boolean).length;
+    const breathingUnlocked = Boolean(h.breathingUnlocked);
+    const activeCount = baseDone + (breathingUnlocked && h.breathingActive ? 1 : 0);
+    const totalCount = breathingUnlocked ? 5 : 4;
     const vals = getHabitBonusValues(state.level);
     return {
       habitDate: h.habitDate,
@@ -1411,21 +2079,28 @@
       toolsTidy: Boolean(h.toolsTidy),
       scheduleActive: Boolean(h.scheduleActive),
       routineAligned: Boolean(h.routineAligned),
-      dailyClaimed: Object.assign({ backpack: false, tools: false, schedule: false, routine: false }, h.dailyClaimed || {}),
+      breathingUnlocked,
+      breathingActive: Boolean(h.breathingActive),
+      breathingMinutesToday: Number(h.breathingMinutesToday) || 0,
+      dailyClaimed: Object.assign({ backpack: false, tools: false, schedule: false, routine: false, breathing: false }, h.dailyClaimed || {}),
       activeCount,
-      totalCount: 4,
+      totalCount,
       habitStreak: Number(h.habitStreak) || 0,
       potentialBuffs: {
         speedPct: vals.speedPct,
         atk: vals.atk,
         mp: vals.mp,
-        hp: vals.hp
+        hp: vals.hp,
+        breathingMpPct: 30,
+        mentalControlPct: 50
       },
       buffs: {
         speedPct: h.bagOrganized ? vals.speedPct : 0,
         atk: h.toolsTidy ? vals.atk : 0,
         mp: h.scheduleActive ? vals.mp : 0,
-        hp: h.routineAligned ? vals.hp : 0
+        hp: h.routineAligned ? vals.hp : 0,
+        breathingMpPct: h.breathingActive ? 30 : 0,
+        mentalControlPct: h.breathingActive ? 50 : 0
       }
     };
   }
@@ -1445,8 +2120,8 @@
 
   function recordWildKillsAndRollCore(worldId, defeatedCount = 1) {
     const DATA = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
-    const milestone = Math.max(1, Number((DATA && DATA.WILD_CORE_MILESTONE) || 10));
-    const chance = Number.isFinite(DATA && DATA.WILD_CORE_DROP_CHANCE) ? DATA.WILD_CORE_DROP_CHANCE : 0.40;
+    const milestone = Math.max(1, Number((DATA && DATA.WILD_CORE_MILESTONE) || 8));
+    const chance = Number.isFinite(DATA && DATA.WILD_CORE_DROP_CHANCE) ? DATA.WILD_CORE_DROP_CHANCE : 0.70;
     const wid = String(worldId || 'ghibli-valley');
     const coreId = (DATA && DATA.WORLD_CORE_DROPS && DATA.WORLD_CORE_DROPS[wid]) || null;
 
@@ -1563,26 +2238,55 @@
       : { maxClears: optsOrMaxClears };
     const maxClears = Math.max(1, Number(opts.maxClears) || 3);
     const portalPermanentClears = Math.max(1, Number(opts.portalPermanentClears) || 3);
+    const mappedWorldId = BOSS_TO_WORLD_ID[instanceId];
+    const worldReq = mappedWorldId ? WORLD_CLEAR_REQUIREMENTS[mappedWorldId] : null;
+    const reqClueIds = (Array.isArray(opts.requiredClueIds) && opts.requiredClueIds.length > 0)
+      ? opts.requiredClueIds
+      : (worldReq ? worldReq.clues : undefined);
+    const reqNpcIds = (Array.isArray(opts.requiredNpcIds) && opts.requiredNpcIds.length > 0)
+      ? opts.requiredNpcIds
+      : (worldReq ? worldReq.npcs : []);
     const requiresClues = opts.requiresClues !== undefined
       ? Boolean(opts.requiresClues)
-      : (instanceId === 'boss_portal_warden');
+      : Boolean(worldReq ? worldReq.clues.length > 0 : (instanceId === 'boss_portal_warden'));
+    const requiresNpcs = opts.requiresNpcs !== undefined
+      ? Boolean(opts.requiresNpcs)
+      : Boolean(reqNpcIds && reqNpcIds.length > 0);
     const raw = (state.bossClears && state.bossClears[instanceId]) || {};
     const count = Math.max(0, Math.floor(Number(raw.count) || 0));
     const lastClearedAt = Number(raw.lastClearedAt) || 0;
     const portalUnlockedUntil = Number(raw.portalUnlockedUntil) || 0;
-    const permanentUnlocked = Boolean(raw.permanentUnlocked || count >= portalPermanentClears);
+    const rawPermanent = Boolean(raw.permanentUnlocked || count >= portalPermanentClears);
     const now = Date.now();
-    const remainingMs = permanentUnlocked ? Infinity : Math.max(0, portalUnlockedUntil - now);
-    const portalOpen = Boolean(permanentUnlocked || remainingMs > 0);
-    const clues = getClueProgress(opts.requiredClueIds);
+    const rawRemainingMs = rawPermanent ? Infinity : Math.max(0, portalUnlockedUntil - now);
+    const clues = getClueProgress(reqClueIds);
     const cluesReady = requiresClues ? clues.allCollected : true;
-    const canChallenge = requiresClues
-      ? (cluesReady && !portalOpen && count < maxClears)
-      : (!portalOpen && count < maxClears);
+    const npcs = getNpcCompletionSummary(reqNpcIds);
+    const npcsReady = requiresNpcs ? npcs.allDone : true;
+    const prereqsBaseReady = Boolean(cluesReady && npcsReady);
+    const rawPassActive = Boolean(rawPermanent || rawRemainingMs > 0);
+    const needMarsElder = Boolean(
+      instanceId === 'boss_pyro_overlord' &&
+      count >= 1 &&
+      !(state.marsStory && state.marsStory.crystalPortalOpened)
+    );
+    const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
+    const needCrystalChakras = Boolean(
+      instanceId === 'boss_crystal_guardian' &&
+      crystalChakrasLit < 7
+    );
+    const prereqsReady = Boolean(prereqsBaseReady && !needCrystalChakras);
+    const permanentUnlocked = Boolean(prereqsReady && rawPermanent && !needMarsElder);
+    const remainingMs = (prereqsReady && !needMarsElder) ? rawRemainingMs : 0;
+    const portalOpen = Boolean(prereqsReady && rawPassActive && !needMarsElder);
+    const canChallenge = Boolean(prereqsReady && !rawPassActive && count < maxClears);
     let lockReason = null;
-    if (permanentUnlocked || count >= maxClears) lockReason = 'max_clears';
-    else if (remainingMs > 0) lockReason = 'pass_active';
-    else if (requiresClues && !cluesReady) lockReason = 'need_clues';
+    if (!cluesReady) lockReason = 'need_clues';
+    else if (!npcsReady) lockReason = 'need_npcs';
+    else if (needCrystalChakras) lockReason = 'need_crystal_chakras';
+    else if (needMarsElder) lockReason = 'need_mars_elder';
+    else if (rawPermanent || count >= maxClears) lockReason = 'max_clears';
+    else if (rawRemainingMs > 0) lockReason = 'pass_active';
     return {
       count,
       maxClears,
@@ -1592,31 +2296,79 @@
       permanentUnlocked,
       remainingMs,
       portalOpen,
+      needMarsElder,
+      needCrystalChakras,
+      crystalChakrasLit,
+      crystalChakrasTotal: 7,
       clues,
       cluesReady,
       requiresClues,
+      npcsReady,
+      requiresNpcs,
+      doneNpcsCount: npcs.doneCount,
+      totalNpcsCount: npcs.totalCount,
+      missingNpcIds: npcs.missingIds,
+      prereqsReady,
+      pendingEscapeCount: Boolean(raw.pendingEscapeCount),
+      xpAwarded: Boolean(raw.xpAwarded || count > 0 || raw.pendingEscapeCount || lastClearedAt > 0),
       lockReason,
       canChallenge
     };
   }
 
-  function recordBossClear(instanceId = 'boss_portal_warden', { maxClears = 3, portalPermanentClears = 3, unlockDurationMs = 3 * 24 * 60 * 60 * 1000 } = {}) {
+  function recordBossClear(instanceId = 'boss_portal_warden', { maxClears = 3, portalPermanentClears = 3, unlockDurationMs = 3 * 24 * 60 * 60 * 1000, deferCountUntilEscape = false } = {}) {
     const now = Date.now();
     state.bossClears = Object.assign({}, state.bossClears || {});
     const prev = state.bossClears[instanceId] || {};
-    const nextCount = Math.min(maxClears, Math.max(0, Math.floor(Number(prev.count) || 0)) + 1);
-    const permanentUnlocked = Boolean(prev.permanentUnlocked || nextCount >= portalPermanentClears);
+    const prevCount = Math.max(0, Math.floor(Number(prev.count) || 0));
+    const alreadyPerm = Boolean(prev.permanentUnlocked || prevCount >= portalPermanentClears);
+    const shouldDefer = Boolean(deferCountUntilEscape && !alreadyPerm && prevCount === 0);
+    const nextCount = shouldDefer ? prevCount : Math.min(maxClears, prevCount + 1);
+    const permanentUnlocked = Boolean(alreadyPerm || nextCount >= portalPermanentClears);
     state.bossClears[instanceId] = {
       count: nextCount,
       lastClearedAt: now,
       portalUnlockedUntil: permanentUnlocked ? now + 365 * 24 * 60 * 60 * 1000 : (now + unlockDurationMs),
-      permanentUnlocked
+      permanentUnlocked,
+      pendingEscapeCount: shouldDefer,
+      xpAwarded: true
     };
     state.defeatedBeasts = Object.assign({}, state.defeatedBeasts || {});
     state.defeatedBeasts[instanceId] = now;
-    state.battleStats.wins = (state.battleStats.wins || 0) + 1;
+    if (!shouldDefer) {
+      state.battleStats.wins = (state.battleStats.wins || 0) + 1;
+    }
     commit(true);
     return getBossClearRecord(instanceId, { maxClears, portalPermanentClears });
+  }
+
+  function confirmBossPortalEscape(instanceId = 'boss_cyber_overlord', { maxClears = 3, portalPermanentClears = 3, passDurationMs = 3 * 24 * 60 * 60 * 1000 } = {}) {
+    const now = Date.now();
+    state.bossClears = Object.assign({}, state.bossClears || {});
+    const prev = state.bossClears[instanceId] || {};
+    const prevCount = Math.max(0, Math.floor(Number(prev.count) || 0));
+    if (!prev.pendingEscapeCount || Number(prev.portalUnlockedUntil || 0) <= now) {
+      return {
+        confirmed: false,
+        record: getBossClearRecord(instanceId, { maxClears, portalPermanentClears })
+      };
+    }
+    const nextCount = Math.min(maxClears, prevCount + 1);
+    const permanentUnlocked = Boolean(prev.permanentUnlocked || nextCount >= portalPermanentClears);
+    state.bossClears[instanceId] = {
+      count: nextCount,
+      lastClearedAt: Number(prev.lastClearedAt) || now,
+      portalUnlockedUntil: permanentUnlocked ? now + 365 * 24 * 60 * 60 * 1000 : (now + passDurationMs),
+      permanentUnlocked,
+      pendingEscapeCount: false,
+      xpAwarded: true
+    };
+    state.battleStats.wins = (state.battleStats.wins || 0) + 1;
+    commit(true);
+    return {
+      confirmed: true,
+      record: getBossClearRecord(instanceId, { maxClears, portalPermanentClears })
+    };
   }
 
   function isPortalUnlocked(instanceId = 'boss_portal_warden', opts) {
@@ -1773,7 +2525,7 @@
   function setAvatarId(avatarId) {
     const valid = new Set(['casual-girl', 'chinese-chef', 'none']);
     const loaderValid = Boolean(avatarId && global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader && typeof global.GHIBLI_RPG.AvatarLoader.isValidAvatar === 'function' && global.GHIBLI_RPG.AvatarLoader.isValidAvatar(avatarId));
-    const looksLikeGlbId = typeof avatarId === 'string' && avatarId !== 'glb_dragon' && avatarId !== 'glb_limuny' && /^glb_[a-zA-Z0-9_-]+$/.test(avatarId);
+    const looksLikeGlbId = typeof avatarId === 'string' && avatarId !== 'glb_dragon' && avatarId !== 'glb_limuny' && !RETIRED_AVATAR_IDS.has(avatarId) && /^glb_[a-zA-Z0-9_-]+$/.test(avatarId);
     state.avatarId = (valid.has(avatarId) || loaderValid || looksLikeGlbId) ? avatarId : 'casual-girl';
     commit(true);
     return state.avatarId;
@@ -1981,6 +2733,14 @@
     const recipes = (global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.HERB_ALCHEMY_RECIPES) || [];
     const recipe = recipes.find((r) => r.id === recipeId);
     if (!recipe) return { ok: false, reason: isEn ? 'Unknown alchemy recipe' : '未知炼药配方' };
+    if (recipe.requiresUnlock === 'immortalHerb' && !isImmortalHerbUnlocked()) {
+      return {
+        ok: false,
+        reason: isEn
+          ? 'Complete the Celestial Guardian enlightenment dialogue in Celestial Palace to unlock Supreme Alchemy.'
+          : '需在九霄天宫击败穹霄神使并完成启迪对话，习得最高炼药心法后方可炼制永生花。'
+      };
+    }
     const goldCost = Math.max(0, Number(recipe.goldCost) || 0);
     if (state.gold < goldCost) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     const inputs = Array.isArray(recipe.inputs) ? recipe.inputs : [];
@@ -2077,11 +2837,14 @@
     const rollPct = isCrit
       ? prof.critPct
       : Math.round(prof.minPct + Math.random() * (prof.maxPct - prof.minPct));
+    const crystalPrice = Number(cDef && cDef.buyPrice) || 90;
+    const stepCostGold = 5 * 47 + crystalPrice;
     const nextRec = {
       level: cur.level + 1,
       bonusPct: cur.bonusPct + rollPct,
       lastRollPct: rollPct,
-      crystalId
+      crystalId,
+      totalCostGold: (Number(cur.totalCostGold) || (cur.level * stepCostGold)) + stepCostGold
     };
     state.equipRefines[itemId] = nextRec;
     commit(true);
@@ -2095,8 +2858,689 @@
     };
   }
 
+  /* =========================================================================
+     Backyard (Crystal Garden / Herb Garden / Fish Pond), Rods, Bazaar, Cottage & Friends
+     ========================================================================= */
+  function getByData() {
+    return (global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA) || null;
+  }
+
+  function ensureSocialContainers() {
+    if (!state.backyard || typeof state.backyard !== 'object') state.backyard = createDefaultBackyard();
+    if (!Array.isArray(state.backyard.crystalSlots)) state.backyard.crystalSlots = [null, null, null, null, null];
+    if (!Array.isArray(state.backyard.herbSlots)) state.backyard.herbSlots = [null, null, null, null, null];
+    if (!Array.isArray(state.backyard.pondSlots)) state.backyard.pondSlots = [null, null, null, null, null];
+    if (!Array.isArray(state.backyard.ownedRods) || !state.backyard.ownedRods.length) state.backyard.ownedRods = ['rod_1_bamboo'];
+    if (!state.backyard.activeRodId) state.backyard.activeRodId = 'rod_1_bamboo';
+    if (!state.cottage || typeof state.cottage !== 'object') state.cottage = createDefaultCottage();
+    if (!state.bazaar || typeof state.bazaar !== 'object') state.bazaar = createDefaultBazaar();
+    if (!Array.isArray(state.friends)) state.friends = [];
+  }
+
+  function getMaxPlotCap(levelOpt) {
+    const lv = Math.max(1, Math.floor(Number(levelOpt !== undefined ? levelOpt : state.level) || 1));
+    return Math.min(5, 1 + Math.floor(lv / 20));
+  }
+
+  function getBackyardZoneMeta(zone) {
+    if (zone === 'crystal') return { countKey: 'crystalPlots', slotsKey: 'crystalSlots', priceKey: 'crystal' };
+    if (zone === 'herb') return { countKey: 'herbPlots', slotsKey: 'herbSlots', priceKey: 'herb' };
+    if (zone === 'pond') return { countKey: 'pondSpots', slotsKey: 'pondSlots', priceKey: 'pond' };
+    return null;
+  }
+
+  function getNextPlotPrice(zone) {
+    ensureSocialContainers();
+    const bd = getByData();
+    const meta = getBackyardZoneMeta(zone);
+    if (!bd || !meta) return null;
+    const owned = state.backyard[meta.countKey] || 0;
+    if (owned >= 5) return null;
+    const arr = bd.PLOT_RULES && bd.PLOT_RULES.prices && bd.PLOT_RULES.prices[meta.priceKey];
+    return Array.isArray(arr) ? (arr[owned] || null) : null;
+  }
+
+  function buyBackyardPlot(zone) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const meta = getBackyardZoneMeta(zone);
+    if (!meta) return { ok: false, reason: isEn ? 'Invalid zone' : '未知区域' };
+    const owned = state.backyard[meta.countKey] || 0;
+    const cap = getMaxPlotCap();
+    if (owned >= 5) return { ok: false, reason: isEn ? 'Max 5 plots reached' : '已达 5 块地封顶上限' };
+    if (owned >= cap) {
+      const needLv = owned * 20;
+      return {
+        ok: false,
+        reason: isEn ? `Reach Lv.${needLv} to unlock plot #${owned + 1}` : `需升级到 Lv.${needLv} 才可加购第 ${owned + 1} 块`
+      };
+    }
+    const price = getNextPlotPrice(zone);
+    if (!price) return { ok: false, reason: isEn ? 'Unavailable' : '不可购买' };
+    if (state.gold < price) return { ok: false, reason: isEn ? `Need ${price} Gold` : `需要 ${price} 金币` };
+    state.gold -= price;
+    state.backyard[meta.countKey] = owned + 1;
+    commit(true);
+    return { ok: true, owned: owned + 1, gold: state.gold, price };
+  }
+
+  function getPlotStatus(zone, slotIdx, nowMs = Date.now()) {
+    ensureSocialContainers();
+    const meta = getBackyardZoneMeta(zone);
+    if (!meta || slotIdx < 0 || slotIdx >= 5) return { status: 'locked' };
+    const owned = state.backyard[meta.countKey] || 0;
+    if (slotIdx >= owned) return { status: 'unbought' };
+    const rec = state.backyard[meta.slotsKey][slotIdx];
+    if (!rec) return { status: 'empty' };
+    const startTs = zone === 'pond' ? Number(rec.startedAt) : Number(rec.plantedAt);
+    const dur = Math.max(60000, Number(rec.durationMs) || 15 * 60000);
+    const elapsed = Math.max(0, nowMs - startTs);
+    const spoilAt = dur * 2;
+    if (elapsed > spoilAt) {
+      return {
+        status: 'spoiled',
+        rec,
+        elapsedMs: elapsed,
+        durationMs: dur,
+        progress: 1,
+        spoilStoryIdx: Math.abs(Math.floor(startTs / 1000) + slotIdx)
+      };
+    }
+    if (elapsed >= dur) {
+      return {
+        status: 'ready',
+        rec,
+        elapsedMs: elapsed,
+        durationMs: dur,
+        spoilRemainingMs: Math.max(0, spoilAt - elapsed),
+        progress: 1
+      };
+    }
+    return {
+      status: 'growing',
+      rec,
+      elapsedMs: elapsed,
+      durationMs: dur,
+      remainingMs: Math.max(0, dur - elapsed),
+      progress: Math.max(0, Math.min(1, elapsed / dur))
+    };
+  }
+
+  function plantCrystal(slotIdx, crystalId, qty = 3) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const st = getPlotStatus('crystal', slotIdx);
+    if (st.status !== 'empty') return { ok: false, reason: isEn ? 'Plot is not empty' : '该地块当前不可种植' };
+    const crop = bd && bd.getCrystalCropDef && bd.getCrystalCropDef(crystalId);
+    if (!crop) return { ok: false, reason: isEn ? 'Unknown crystal crop' : '未知晶石品种' };
+    const q = Math.max(1, Math.min(bd.CRYSTAL_MAX_QTY || 3, Math.floor(Number(qty) || 1)));
+    const seedId = bd.CRYSTAL_SEED_ID || 'beast_crystal';
+    const haveSeeds = state.inventory[seedId] || 0;
+    if (haveSeeds < q) {
+      return { ok: false, reason: isEn ? `Need ${q} Beast Spirit Crystals` : `需要 ${q} 颗「野兽灵晶」做种（当前 ${haveSeeds} 颗）` };
+    }
+    const rem = haveSeeds - q;
+    if (rem <= 0) delete state.inventory[seedId];
+    else state.inventory[seedId] = rem;
+    cleanSortedItemIfEmpty(seedId);
+    state.backyard.crystalSlots[slotIdx] = {
+      cropId: crop.id,
+      qty: q,
+      plantedAt: Date.now(),
+      durationMs: crop.durationMs
+    };
+    commit(true);
+    return { ok: true, slotIdx, crop, qty: q };
+  }
+
+  function plantHerb(slotIdx, herbId, qty = 5) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const st = getPlotStatus('herb', slotIdx);
+    if (st.status !== 'empty') return { ok: false, reason: isEn ? 'Plot is not empty' : '该地块当前不可种植' };
+    const crop = bd && bd.getHerbCropDef && bd.getHerbCropDef(herbId);
+    if (!crop) return { ok: false, reason: isEn ? 'Unknown herb crop' : '未知草药品种' };
+    const q = Math.max(1, Math.min(bd.HERB_MAX_QTY || 5, Math.floor(Number(qty) || 1)));
+    const seedId = bd.HERB_SEED_ID || 'herb_peach_dew';
+    const haveSeeds = state.inventory[seedId] || 0;
+    if (haveSeeds < q) {
+      return { ok: false, reason: isEn ? `Need ${q} Peach Dew Herbs` : `需要 ${q} 棵「桃花灵露草」做种（当前 ${haveSeeds} 棵）` };
+    }
+    const rem = haveSeeds - q;
+    if (rem <= 0) delete state.inventory[seedId];
+    else state.inventory[seedId] = rem;
+    state.backyard.herbSlots[slotIdx] = {
+      cropId: crop.id,
+      qty: q,
+      plantedAt: Date.now(),
+      durationMs: crop.durationMs
+    };
+    commit(true);
+    return { ok: true, slotIdx, crop, qty: q };
+  }
+
+  function startFishing(slotIdx) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const st = getPlotStatus('pond', slotIdx);
+    if (st.status !== 'empty') return { ok: false, reason: isEn ? 'Fishing spot is busy' : '该钓位当前不可下竿' };
+    const rod = (bd && bd.getRodDef && bd.getRodDef(state.backyard.activeRodId)) || { id: 'rod_1_bamboo', fishCount: 1 };
+    const dur = (bd && bd.POND_DURATION_MS) || (15 * 60000);
+    state.backyard.pondSlots[slotIdx] = {
+      rodId: rod.id,
+      fishCount: Math.max(1, Math.min(8, Number(rod.fishCount) || 1)),
+      startedAt: Date.now(),
+      durationMs: dur
+    };
+    commit(true);
+    return { ok: true, slotIdx, rodId: rod.id, fishCount: state.backyard.pondSlots[slotIdx].fishCount };
+  }
+
+  function harvestPlot(zone, slotIdx) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const meta = getBackyardZoneMeta(zone);
+    if (!meta) return { ok: false, reason: 'Invalid zone' };
+    const st = getPlotStatus(zone, slotIdx);
+    if (st.status === 'spoiled') {
+      const stories = (bd && bd.SPOIL_STORIES && bd.SPOIL_STORIES[zone]) || [];
+      const pickStory = stories.length ? stories[st.spoilStoryIdx % stories.length] : { zh: '逾期太久无法收成啦！', en: 'Overdue and spoiled!' };
+      return { ok: false, spoiled: true, story: isEn ? pickStory.en : pickStory.zh };
+    }
+    if (st.status !== 'ready') {
+      return { ok: false, reason: isEn ? 'Not ready to harvest yet' : '尚未成熟，请耐心等待' };
+    }
+    const rec = st.rec;
+    state.backyard[meta.slotsKey][slotIdx] = null;
+
+    if (zone === 'crystal' || zone === 'herb') {
+      const qty = Math.max(1, Number(rec.qty) || 1);
+      state.inventory[rec.cropId] = (state.inventory[rec.cropId] || 0) + qty;
+      if (zone === 'crystal') markItemUnsortedIfNonHerb(rec.cropId);
+      else state.battleStats.totalHerbs = (state.battleStats.totalHerbs || 0) + qty;
+      commit(true);
+      const itemDef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS && global.GHIBLI_RPG.DATA.ITEMS[rec.cropId];
+      return { ok: true, zone, itemId: rec.cropId, qty, item: itemDef };
+    }
+
+    // Pond: deterministic 1..8 fish -> 1..8 random five-element essences
+    const fishCount = Math.max(1, Math.min(8, Number(rec.fishCount) || 1));
+    const essIds = (bd && bd.ESSENCE_IDS) || ['essence_metal', 'essence_wood', 'essence_water', 'essence_fire', 'essence_earth'];
+    const gainedEssences = {};
+    for (let i = 0; i < fishCount; i++) {
+      const eid = essIds[Math.floor(Math.random() * essIds.length)];
+      gainedEssences[eid] = (gainedEssences[eid] || 0) + 1;
+      state.inventory[eid] = (state.inventory[eid] || 0) + 1;
+      markItemUnsortedIfNonHerb(eid);
+    }
+    const flavorArr = (bd && bd.FLAVOR_FISH) || [];
+    const sampleFish = flavorArr.length ? flavorArr[Math.floor(Math.random() * flavorArr.length)] : { zh: '糖果小鱼', en: 'Candy Fish' };
+    commit(true);
+    return {
+      ok: true,
+      zone: 'pond',
+      fishCount,
+      gainedEssences,
+      sampleFish: isEn ? sampleFish.en : sampleFish.zh
+    };
+  }
+
+  function clearSpoiledPlot(zone, slotIdx) {
+    ensureSocialContainers();
+    const meta = getBackyardZoneMeta(zone);
+    if (!meta || slotIdx < 0 || slotIdx >= 5) return false;
+    state.backyard[meta.slotsKey][slotIdx] = null;
+    commit(true);
+    return true;
+  }
+
+  function debugShiftBackyardTime(deltaMs) {
+    ensureSocialContainers();
+    const shift = Number(deltaMs) || 0;
+    for (let i = 0; i < 5; i++) {
+      if (state.backyard.crystalSlots[i]) state.backyard.crystalSlots[i].plantedAt -= shift;
+      if (state.backyard.herbSlots[i]) state.backyard.herbSlots[i].plantedAt -= shift;
+      if (state.backyard.pondSlots[i]) state.backyard.pondSlots[i].startedAt -= shift;
+    }
+    commit(false);
+    return true;
+  }
+
+  function buyFishingRod(rodId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const rod = bd && bd.getRodDef && bd.getRodDef(rodId);
+    if (!rod) return { ok: false, reason: isEn ? 'Unknown fishing rod' : '未知渔具' };
+    if (state.backyard.ownedRods.includes(rodId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该渔具' };
+    if (state.gold < rod.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+    state.gold -= rod.price;
+    state.backyard.ownedRods.push(rodId);
+    state.backyard.activeRodId = rodId;
+    commit(true);
+    return { ok: true, rod, gold: state.gold };
+  }
+
+  function equipFishingRod(rodId) {
+    ensureSocialContainers();
+    if (!state.backyard.ownedRods.includes(rodId)) return false;
+    state.backyard.activeRodId = rodId;
+    commit(true);
+    return true;
+  }
+
+  function computeEquipMarketValue(itemId, refineRecOpt) {
+    const eqMgr = global.GHIBLI_EQUIP;
+    const data = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
+    const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
+    if (!item) return { baseValue: 0, refineCost: 0, marketPrice: 0 };
+    let baseValue = Math.max(0, Number(item.price) || 0);
+    if (baseValue <= 0 && item.clanId && data && data.BOSS_CORES_CONFIG && data.BOSS_CORES_CONFIG[item.clanId]) {
+      const cfg = data.BOSS_CORES_CONFIG[item.clanId];
+      const coreDef = data.ITEMS && data.ITEMS[cfg.coreId];
+      const corePrice = Number(coreDef && coreDef.buyPrice) || 240;
+      baseValue = 2 * corePrice + (Number(cfg.forgeGold) || 140);
+    }
+    const rec = refineRecOpt !== undefined ? refineRecOpt : (state.equipRefines && state.equipRefines[itemId]);
+    let refineCost = 0;
+    if (rec && Number(rec.level) > 0) {
+      if (Number(rec.totalCostGold) > 0) {
+        refineCost = Math.round(Number(rec.totalCostGold));
+      } else {
+        const cDef = data && data.ITEMS && data.ITEMS[rec.crystalId || 'crystal_arcane'];
+        const cPrice = Number(cDef && cDef.buyPrice) || 90;
+        refineCost = Math.round(Number(rec.level) * (235 + cPrice));
+      }
+    }
+    return { baseValue, refineCost, marketPrice: baseValue + refineCost };
+  }
+
+  function getSimSaleDelayMs(discountPct) {
+    const pct = Number(discountPct) || 75;
+    if (pct <= 60) return 25 * 1000;
+    if (pct <= 75) return 75 * 1000;
+    if (pct <= 85) return 180 * 1000;
+    return 420 * 1000;
+  }
+
+  function listEquipOnBazaar(itemId, discountPct = 75) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const eqMgr = global.GHIBLI_EQUIP;
+    const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
+    if (!item || !Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
+      return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
+    }
+    if (Object.values(state.equipped || {}).includes(itemId)) {
+      return { ok: false, reason: isEn ? 'Unequip gear before listing' : '请先卸下正在穿戴的装备再挂牌' };
+    }
+    if (!eqMgr.isRefinable || !eqMgr.isRefinable(item)) {
+      return { ok: false, reason: isEn ? 'Only refinable gear & relics can be listed' : '仅可炼化高级装备与神器可在此挂牌' };
+    }
+    const refineRec = state.equipRefines && state.equipRefines[itemId];
+    if (!refineRec || Number(refineRec.level) < 1) {
+      return { ok: false, reason: isEn ? 'Refine gear at least once before listing' : '需先经过至少 1 次炼化才可上糖巧集市挂牌' };
+    }
+    const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
+    const val = computeEquipMarketValue(itemId, refineRec);
+    const askPrice = Math.max(1, Math.round(val.marketPrice * pct / 100));
+    const now = Date.now();
+    const listing = {
+      listingId: 'lst_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      kind: 'equip',
+      itemId,
+      refine: Object.assign({}, refineRec),
+      marketPrice: val.marketPrice,
+      discountPct: pct,
+      askPrice,
+      status: 'active',
+      createdAt: now,
+      expectedSaleAt: now + getSimSaleDelayMs(pct)
+    };
+    state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
+    delete state.equipRefines[itemId];
+    state.bazaar.myListings.unshift(listing);
+    commit(true);
+    return { ok: true, listing };
+  }
+
+  function listRodOnBazaar(rodId, discountPct = 75) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const rod = bd && bd.getRodDef && bd.getRodDef(rodId);
+    if (!rod || rod.starter) return { ok: false, reason: isEn ? 'Starter rod cannot be sold' : '新手自带简易竹钓竿不可出售' };
+    if (!state.backyard.ownedRods.includes(rodId)) return { ok: false, reason: isEn ? 'Rod not owned' : '尚未拥有该渔具' };
+    if (state.backyard.activeRodId === rodId) return { ok: false, reason: isEn ? 'Switch active rod first' : '请先切换其他渔具再挂牌' };
+    const inUse = (state.backyard.pondSlots || []).some((s) => s && s.rodId === rodId);
+    if (inUse) return { ok: false, reason: isEn ? 'Finish active fishing cast first' : '该渔具正在鱼塘垂钓中，请收竿后再挂牌' };
+    const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
+    const askPrice = Math.max(1, Math.round(rod.price * pct / 100));
+    const now = Date.now();
+    const listing = {
+      listingId: 'lst_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      kind: 'rod',
+      rodId,
+      marketPrice: rod.price,
+      discountPct: pct,
+      askPrice,
+      status: 'active',
+      createdAt: now,
+      expectedSaleAt: now + getSimSaleDelayMs(pct)
+    };
+    state.backyard.ownedRods = state.backyard.ownedRods.filter((id) => id !== rodId);
+    state.bazaar.myListings.unshift(listing);
+    commit(true);
+    return { ok: true, listing };
+  }
+
+  function tickSimBazaarSales(nowMs = Date.now()) {
+    ensureSocialContainers();
+    let changed = false;
+    for (const lst of state.bazaar.myListings) {
+      if (lst && lst.status === 'active' && nowMs >= Number(lst.expectedSaleAt || 0)) {
+        lst.status = 'sold';
+        lst.soldAt = nowMs;
+        changed = true;
+      }
+    }
+    if (changed) commit(true);
+    return changed;
+  }
+
+  function simulateInstantBazaarSale(listingId) {
+    ensureSocialContainers();
+    const lst = state.bazaar.myListings.find((l) => l && l.listingId === listingId && l.status === 'active');
+    if (!lst) return false;
+    lst.status = 'sold';
+    lst.soldAt = Date.now();
+    commit(true);
+    return true;
+  }
+
+  function cancelBazaarListing(listingId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const idx = state.bazaar.myListings.findIndex((l) => l && l.listingId === listingId);
+    if (idx < 0) return { ok: false, reason: isEn ? 'Listing not found' : '未找到挂牌记录' };
+    const lst = state.bazaar.myListings[idx];
+    if (lst.status !== 'active') return { ok: false, reason: isEn ? 'Already sold or closed' : '该挂牌已成交或关闭' };
+    if (lst.kind === 'rod') {
+      if (!state.backyard.ownedRods.includes(lst.rodId)) state.backyard.ownedRods.push(lst.rodId);
+    } else {
+      if (!state.ownedEquip.includes(lst.itemId)) state.ownedEquip.push(lst.itemId);
+      if (lst.refine) state.equipRefines[lst.itemId] = Object.assign({}, lst.refine);
+    }
+    state.bazaar.myListings.splice(idx, 1);
+    commit(true);
+    return { ok: true };
+  }
+
+  function claimBazaarSale(listingId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const idx = state.bazaar.myListings.findIndex((l) => l && l.listingId === listingId);
+    if (idx < 0) return { ok: false, reason: isEn ? 'Listing not found' : '未找到挂牌记录' };
+    const lst = state.bazaar.myListings[idx];
+    if (lst.status !== 'sold') return { ok: false, reason: isEn ? 'Not sold yet' : '尚未售出' };
+    const gained = Math.max(0, Number(lst.askPrice) || 0);
+    state.gold += gained;
+    state.bazaar.myListings.splice(idx, 1);
+    commit(true);
+    return { ok: true, gained, gold: state.gold };
+  }
+
+  function getSimBazaarOffers() {
+    ensureSocialContainers();
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const bought = new Set(state.bazaar.boughtSimIds || []);
+    const out = [];
+    for (const sim of sims) {
+      for (const off of (sim.bazaarOffers || [])) {
+        if (bought.has(off.offerId)) continue;
+        if (off.kind === 'rod') {
+          const rod = bd.getRodDef(off.rodId);
+          if (!rod) continue;
+          const askPrice = Math.max(1, Math.round(rod.price * off.discountPct / 100));
+          out.push({
+            offerId: off.offerId,
+            kind: 'rod',
+            rodId: off.rodId,
+            sellerNickname: sim.nickname,
+            sellerLevel: sim.level,
+            marketPrice: rod.price,
+            discountPct: off.discountPct,
+            askPrice
+          });
+        } else {
+          const val = computeEquipMarketValue(off.itemId, off.refine);
+          const askPrice = Math.max(1, Math.round(val.marketPrice * off.discountPct / 100));
+          out.push({
+            offerId: off.offerId,
+            kind: 'equip',
+            itemId: off.itemId,
+            refine: Object.assign({}, off.refine),
+            sellerNickname: sim.nickname,
+            sellerLevel: sim.level,
+            marketPrice: val.marketPrice,
+            discountPct: off.discountPct,
+            askPrice
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  function buySimBazaarOffer(offerId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const offer = getSimBazaarOffers().find((o) => o.offerId === offerId);
+    if (!offer) return { ok: false, reason: isEn ? 'Offer no longer available' : '该商品已被买走或下架' };
+    if (state.gold < offer.askPrice) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+    if (offer.kind === 'rod') {
+      if (state.backyard.ownedRods.includes(offer.rodId)) {
+        return { ok: false, reason: isEn ? 'You already own this rod' : '你已经拥有同款渔具啦' };
+      }
+      state.gold -= offer.askPrice;
+      state.backyard.ownedRods.push(offer.rodId);
+    } else {
+      if (state.ownedEquip.includes(offer.itemId)) {
+        return { ok: false, reason: isEn ? 'You already own this gear' : '衣橱里已经拥有该装备啦' };
+      }
+      state.gold -= offer.askPrice;
+      state.ownedEquip.push(offer.itemId);
+      state.equipRefines = Object.assign({}, state.equipRefines || {});
+      state.equipRefines[offer.itemId] = Object.assign({}, offer.refine);
+    }
+    state.bazaar.boughtSimIds.push(offerId);
+    commit(true);
+    return { ok: true, offer, gold: state.gold };
+  }
+
+  function buyCottageHouse(houseId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const house = bd && bd.getHouseDef && bd.getHouseDef(houseId);
+    if (!house) return { ok: false, reason: isEn ? 'Unknown house model' : '未知小屋户型' };
+    if (state.cottage.ownedHouses.includes(houseId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该户型' };
+    if (state.gold < house.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+    state.gold -= house.price;
+    state.cottage.ownedHouses.push(houseId);
+    state.cottage.activeHouseId = houseId;
+    commit(true);
+    return { ok: true, house, gold: state.gold };
+  }
+
+  function selectCottageHouse(houseId) {
+    ensureSocialContainers();
+    if (!state.cottage.ownedHouses.includes(houseId)) return false;
+    state.cottage.activeHouseId = houseId;
+    commit(true);
+    return true;
+  }
+
+  function buyCottageDecor(decorId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
+    if (!decor) return { ok: false, reason: isEn ? 'Unknown decor item' : '未知家居道具' };
+    if (state.cottage.ownedDecor.includes(decorId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该家居' };
+    if (state.gold < decor.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+    state.gold -= decor.price;
+    state.cottage.ownedDecor.push(decorId);
+    state.cottage.placed[decor.slot] = decorId;
+    commit(true);
+    return { ok: true, decor, gold: state.gold };
+  }
+
+  function sellCottageDecor(decorId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
+    if (!decor || !state.cottage.ownedDecor.includes(decorId)) {
+      return { ok: false, reason: isEn ? 'Item not owned' : '尚未拥有该家居' };
+    }
+    if (state.cottage.placed[decor.slot] === decorId) {
+      return { ok: false, reason: isEn ? 'Remove from cottage before selling' : '请先从小屋撤下再出售' };
+    }
+    const gained = Math.max(1, Math.floor(decor.price / 2));
+    state.cottage.ownedDecor = state.cottage.ownedDecor.filter((id) => id !== decorId);
+    state.gold += gained;
+    commit(true);
+    return { ok: true, gained, gold: state.gold };
+  }
+
+  function placeCottageDecor(slotKey, decorId) {
+    ensureSocialContainers();
+    if (!Object.prototype.hasOwnProperty.call(state.cottage.placed, slotKey)) return false;
+    if (!decorId) {
+      state.cottage.placed[slotKey] = null;
+      commit(true);
+      return true;
+    }
+    const bd = getByData();
+    const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
+    if (!decor || decor.slot !== slotKey || !state.cottage.ownedDecor.includes(decorId)) return false;
+    state.cottage.placed[slotKey] = decorId;
+    commit(true);
+    return true;
+  }
+
+  function sanitizeFriendMatch(sim) {
+    if (!sim) return null;
+    // NEVER return testUniqueId or uniqueId!
+    return {
+      publicHandle: sim.publicHandle,
+      nickname: sim.nickname,
+      level: sim.level,
+      houseId: (sim.cottage && sim.cottage.activeHouseId) || null
+    };
+  }
+
+  function lookupFriendByUniqueId(codeInput) {
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const code = String(codeInput || '').trim().toUpperCase();
+    if (!code) return { ok: false, reason: isEn ? 'Please enter your friend’s secret ID' : '请输入认识好友的专属密令' };
+    if (code === String(state.uniqueId || '').toUpperCase()) {
+      return { ok: false, reason: isEn ? 'That is your own secret ID!' : '不能添加自己为好友哦！' };
+    }
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const found = sims.find((s) => String(s.testUniqueId || '').toUpperCase() === code);
+    if (!found) {
+      return { ok: false, reason: isEn ? 'No player found with that exact secret ID' : '未找到该专属密令对应的玩家（请核对完整密令）' };
+    }
+    const already = (state.friends || []).some((f) => f.publicHandle === found.publicHandle);
+    return { ok: true, profile: sanitizeFriendMatch(found), alreadyFriend: already };
+  }
+
+  function addFriendByUniqueId(codeInput) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const res = lookupFriendByUniqueId(codeInput);
+    if (!res.ok) return res;
+    if (res.alreadyFriend) {
+      return { ok: false, reason: isEn ? 'Already in your friends list' : 'Ta 已经在你的好友列表里啦' };
+    }
+    const entry = {
+      publicHandle: res.profile.publicHandle,
+      nickname: res.profile.nickname,
+      level: res.profile.level,
+      addedAt: Date.now()
+    };
+    state.friends.push(entry);
+    commit(true);
+    return { ok: true, friend: entry };
+  }
+
+  function removeFriend(publicHandle) {
+    ensureSocialContainers();
+    const before = state.friends.length;
+    state.friends = state.friends.filter((f) => f.publicHandle !== publicHandle);
+    if (state.friends.length !== before) {
+      commit(true);
+      return true;
+    }
+    return false;
+  }
+
+  function getFriendsList() {
+    ensureSocialContainers();
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    return state.friends.map((f) => {
+      const sim = sims.find((s) => s.publicHandle === f.publicHandle);
+      return {
+        publicHandle: f.publicHandle,
+        nickname: sim ? sim.nickname : f.nickname,
+        level: sim ? sim.level : f.level,
+        houseId: sim && sim.cottage ? sim.cottage.activeHouseId : null,
+        likes: sim ? sim.likes : 0,
+        addedAt: f.addedAt
+      };
+    });
+  }
+
+  function getFriendCottage(publicHandle) {
+    ensureSocialContainers();
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const sim = sims.find((s) => s.publicHandle === publicHandle);
+    if (!sim) return null;
+    const today = getLocalDateKey();
+    return {
+      publicHandle: sim.publicHandle,
+      nickname: sim.nickname,
+      level: sim.level,
+      likes: sim.likes + (state.cottage.likedToday[publicHandle] === today ? 1 : 0),
+      likedToday: state.cottage.likedToday[publicHandle] === today,
+      cottage: JSON.parse(JSON.stringify(sim.cottage))
+    };
+  }
+
+  function likeFriendCottage(publicHandle) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const today = getLocalDateKey();
+    if (state.cottage.likedToday[publicHandle] === today) {
+      return { ok: false, reason: isEn ? 'Already liked today!' : '今天已经给这个小屋点过赞啦！' };
+    }
+    state.cottage.likedToday[publicHandle] = today;
+    commit(true);
+    return { ok: true };
+  }
+
   function reset() {
-    state = createDefaultState(state.playerId);
+    state = createDefaultState(state.playerId, state.uniqueId, state.publicHandle);
     commit(true);
     return getState();
   }
@@ -2121,8 +3565,21 @@
           seenOpenings: state.seenOpenings,
           visitedWorlds: state.visitedWorlds,
           empathyCalms: state.empathyCalms,
-          habitState: state.habitState
-        })
+          cyberStory: state.cyberStory,
+          marsStory: state.marsStory,
+          crystalStory: state.crystalStory,
+          habitState: state.habitState,
+          uniqueId: state.uniqueId,
+          publicHandle: state.publicHandle,
+          backyard: state.backyard,
+          cottage: state.cottage,
+          bazaar: state.bazaar,
+          friends: state.friends
+        }),
+        uniqueId: state.uniqueId,
+        publicHandle: state.publicHandle,
+        backyard: state.backyard,
+        cottage: state.cottage
       });
       const res = await fetch('/api/player', {
         method: 'POST',
@@ -2220,6 +3677,8 @@
     setPlayerAge,
     getPlayerGender,
     setPlayerGender,
+    getHeroInfo,
+    formatHeroText,
     setProfile,
     setAvatarId,
     grantEquip,
@@ -2249,7 +3708,10 @@
     addGoldXp,
     setHpMp,
     markNpcDone,
+    isNpcDone,
     getNpcProgress,
+    getWorldPrereqStatus,
+    isWorldCleared,
     recordNpcMistake,
     completeNpcStage,
     accelerateNpcCooldownByHabit,
@@ -2276,6 +3738,18 @@
     getLocalDateKey,
     getHabitBonusValues,
     getHabitSummary,
+    getCyberStory,
+    updateCyberStory,
+    getMarsStory,
+    updateMarsStory,
+    getCelestialStory,
+    updateCelestialStory,
+    isImmortalHerbUnlocked,
+    getCrystalStory,
+    updateCrystalStory,
+    lightNextCrystalChakra,
+    unlockBoxBreathing,
+    recordBoxBreathing,
     markBeastDefeated,
     getWorldKillCount,
     recordWildKillsAndRollCore,
@@ -2284,6 +3758,7 @@
     getEmpathySummary,
     getBossClearRecord,
     recordBossClear,
+    confirmBossPortalEscape,
     isPortalUnlocked,
     canChallengeBoss,
     transmuteRiftCoreToCrystal,
@@ -2299,6 +3774,38 @@
     syncFromCloud,
     getCloudStatus,
     getCounts,
-    subscribe
+    subscribe,
+    getMaxPlotCap,
+    getNextPlotPrice,
+    buyBackyardPlot,
+    getPlotStatus,
+    plantCrystal,
+    plantHerb,
+    startFishing,
+    harvestPlot,
+    clearSpoiledPlot,
+    debugShiftBackyardTime,
+    buyFishingRod,
+    equipFishingRod,
+    computeEquipMarketValue,
+    listEquipOnBazaar,
+    listRodOnBazaar,
+    tickSimBazaarSales,
+    simulateInstantBazaarSale,
+    cancelBazaarListing,
+    claimBazaarSale,
+    getSimBazaarOffers,
+    buySimBazaarOffer,
+    buyCottageHouse,
+    selectCottageHouse,
+    buyCottageDecor,
+    sellCottageDecor,
+    placeCottageDecor,
+    lookupFriendByUniqueId,
+    addFriendByUniqueId,
+    removeFriend,
+    getFriendsList,
+    getFriendCottage,
+    likeFriendCottage
   };
 })(window);

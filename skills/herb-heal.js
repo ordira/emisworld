@@ -20,12 +20,96 @@
     } catch (_) {}
   }
 
-  function pickBestHerb(inv) {
+  const FALLBACK_HERB_ORDER = [
+    { id: 'herb_immortal_blossom', tier: 11, icon: '🌺', cleanses: ['slow', 'root', 'stun', 'silence'], cleanseAll: true, speedBoostPct: 20, speedBoostSec: 30, hpRestore: 720, mpRestore: 420 },
+    { id: 'herb_cloud_lotus', tier: 10, icon: '🪷', cleanses: ['stun', 'silence'], hpRestore: 480, mpRestore: 280 },
+    { id: 'herb_prism_dew', tier: 9, icon: '🌈', cleanses: ['root', 'silence'], hpRestore: 380, mpRestore: 225 },
+    { id: 'herb_magma_flower', tier: 8, icon: '🥀', cleanses: ['slow', 'root'], hpRestore: 310, mpRestore: 180 },
+    { id: 'herb_giza_lotus', tier: 7, icon: '🏜️', cleanses: ['stun'], hpRestore: 250, mpRestore: 145 },
+    { id: 'herb_cyber_cell', tier: 6, icon: '🧪', cleanses: ['root'], hpRestore: 200, mpRestore: 115 },
+    { id: 'herb_bianhe_tea', tier: 5, icon: '🍵', cleanses: ['slow'], hpRestore: 160, mpRestore: 90 },
+    { id: 'herb_star_sunflower', tier: 4, icon: '🌻', cleanses: [], hpRestore: 125, mpRestore: 70 },
+    { id: 'herb_dragon_grass', tier: 3, icon: '🐉', cleanses: [], hpRestore: 95, mpRestore: 50 },
+    { id: 'herb_peach_dew', tier: 2, icon: '🍑', cleanses: [], hpRestore: 72, mpRestore: 36 },
+    { id: 'herb_bell', tier: 1, icon: '🌺', cleanses: [], hpRestore: 52, mpRestore: 24 },
+    { id: 'herb_heal', tier: 1, icon: '🌿', cleanses: [], hpRestore: 38, mpRestore: 0 },
+    { id: 'herb_mint', tier: 1, icon: '🍃', cleanses: [], hpRestore: 0, mpRestore: 28 }
+  ];
+
+  function getAllHerbItems() {
+    const items = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS;
+    if (!items) return FALLBACK_HERB_ORDER.slice();
+    const list = Object.values(items).filter((it) => (
+      it && it.usable !== false && (it.category === 'herb' || String(it.id || '').startsWith('herb_'))
+    ));
+    if (!list.length) return FALLBACK_HERB_ORDER.slice();
+    return list.sort((a, b) => {
+      const td = (Number(b.tier) || 1) - (Number(a.tier) || 1);
+      if (td !== 0) return td;
+      const potB = (Number(b.hpRestore) || 0) + (Number(b.mpRestore) || 0);
+      const potA = (Number(a.hpRestore) || 0) + (Number(a.mpRestore) || 0);
+      if (potB !== potA) return potB - potA;
+      return String(a.id).localeCompare(String(b.id));
+    });
+  }
+
+  function getHerbCleanses(item) {
+    if (!item) return [];
+    if (item.cleanseAll) return ['slow', 'root', 'stun', 'silence'];
+    return Array.isArray(item.cleanses) ? item.cleanses : [];
+  }
+
+  function herbCanCleanse(item, debuffId) {
+    if (!item || !debuffId) return false;
+    if (item.cleanseAll) return true;
+    return Array.isArray(item.cleanses) && item.cleanses.includes(debuffId);
+  }
+
+  function getTotalHerbs(inv) {
+    if (!inv) return 0;
+    return getAllHerbItems().reduce((sum, it) => sum + Math.max(0, Number(inv[it.id]) || 0), 0);
+  }
+
+  function canCleanseDebuff(inv, debuffId) {
+    if (!inv || !debuffId) return false;
+    return getAllHerbItems().some((it) => (inv[it.id] || 0) > 0 && herbCanCleanse(it, debuffId));
+  }
+
+  /**
+   * Smart battle herb selector:
+   * 1) If player has active debuffs, scan owned herbs from highest tier down for one that cleanses ALL active debuffs.
+   * 2) Otherwise scan from highest tier down for one that cleanses AT LEAST ONE active debuff (sorted by tier descending, then match count).
+   * 3) If no active debuff (or no matching cleanse herb is owned), pick the highest-tier owned herb overall.
+   */
+  function pickBestHerb(inv, activeDebuffs) {
     if (!inv) return null;
-    if ((inv.herb_bell || 0) > 0) return 'herb_bell';
-    if ((inv.herb_heal || 0) > 0) return 'herb_heal';
-    if ((inv.herb_mint || 0) > 0) return 'herb_mint';
-    return null;
+    const owned = getAllHerbItems().filter((it) => (inv[it.id] || 0) > 0);
+    if (!owned.length) return null;
+
+    const active = Object.keys(activeDebuffs || {}).filter((k) => Number(activeDebuffs[k]) > 0);
+    if (active.length > 0) {
+      const fullMatch = owned.find((it) => active.every((d) => herbCanCleanse(it, d)));
+      if (fullMatch) return fullMatch.id;
+
+      let bestPartial = null;
+      let bestMatchCount = 0;
+      for (const it of owned) {
+        const matchCount = active.filter((d) => herbCanCleanse(it, d)).length;
+        if (matchCount > 0) {
+          // Highest tier comes first in `owned`; prefer highest tier matching any active debuff,
+          // breaking ties within the same tier by more matched debuffs.
+          if (!bestPartial || (Number(it.tier) || 1) > (Number(bestPartial.tier) || 1)
+            || ((Number(it.tier) || 1) === (Number(bestPartial.tier) || 1) && matchCount > bestMatchCount)) {
+            bestPartial = it;
+            bestMatchCount = matchCount;
+          }
+          if ((Number(it.tier) || 1) > (Number(bestPartial.tier) || 1)) break;
+        }
+      }
+      if (bestPartial) return bestPartial.id;
+    }
+
+    return owned[0].id;
   }
 
   const skill = {
@@ -38,27 +122,42 @@
     type: 'heal',
     targetMode: 'self',
     order: 5,
-    desc: '消耗背包里的 1 株草药恢复气血与/或灵力，并解除「减速 / 定身」状态',
-    descEn: 'Consumes 1 gathered herb from your backpack to restore HP/MP and cleanse Slow/Root debuffs.',
+    desc: '自动从高到低匹配当前负面抗性草药（T5-T7解1种、T8-T10解2种、T11永生花解全状态并加速+20%），恢复大量气血与灵力',
+    descEn: 'Auto-picks highest-tier herb matching active debuffs (T5-T7 cure 1, T8-T10 cure 2, T11 cures ALL & +20% SPD) while restoring HP/MP.',
+    pickBestHerb,
+    getTotalHerbs,
+    canCleanseDebuff,
 
     canUse(ctx) {
       const isEn = (ctx.lang || 'en') === 'en';
       const inv = (ctx.playerState && ctx.playerState.inventory) || {};
-      const total = (inv.herb_heal || 0) + (inv.herb_mint || 0) + (inv.herb_bell || 0);
+      const allHerbs = getAllHerbItems();
+      const total = allHerbs.reduce((sum, it) => sum + Math.max(0, Number(inv[it.id]) || 0), 0);
       if (total <= 0) {
         return {
           ok: false,
-          reason: isEn ? 'No herbs in backpack (forage in valley outskirts)' : '背包中没有草药（可在河谷郊区采摘）',
+          reason: isEn ? 'No herbs in backpack (forage or brew)' : '背包中没有草药（可采摘或炼制）',
           badge: isEn ? 'Herbs ×0' : '草药 ×0'
         };
       }
-      return { ok: true, badge: isEn ? `Herbs ×${total}` : `草药 ×${total}` };
+      const chosenId = pickBestHerb(inv, ctx.activeDebuffs);
+      const chosen = allHerbs.find((it) => it.id === chosenId) || allHerbs[0];
+      const active = Object.keys(ctx.activeDebuffs || {}).filter((k) => Number(ctx.activeDebuffs[k]) > 0);
+      const matched = active.some((d) => herbCanCleanse(chosen, d));
+      const tierTxt = chosen && chosen.tier ? `T${chosen.tier}` : '';
+      return {
+        ok: true,
+        chosenHerbId: chosenId,
+        badge: matched
+          ? `${chosen.icon} ${isEn ? 'Cure' : '解控'}${tierTxt} · ×${total}`
+          : `${chosen ? chosen.icon : '🌿'} ${tierTxt || (isEn ? 'Herbs' : '草药')} ×${total}`
+      };
     },
 
     execute(ctx, options = {}) {
       const { THREE, scene, playerPos, playerState, store, audioCtx, spawnBurst } = ctx;
       const isEn = (ctx.lang || 'en') === 'en';
-      const herbId = options.herbId || pickBestHerb(playerState.inventory);
+      const herbId = options.herbId || pickBestHerb(playerState.inventory, ctx.activeDebuffs || options.activeDebuffs);
       const res = store.useItem(herbId);
       if (!res.ok) {
         return Promise.resolve({
@@ -88,15 +187,21 @@
         totalMpGain += Math.max(0, afterSt.mp - prevMp);
       }
 
+      const isImmortal = Boolean(res.item.cleanseAll || res.item.speedBoostPct);
+      const fxColor = isImmortal ? 0xff9fe5 : 0x8cf59a;
       playHealSfx(audioCtx);
       const aura = new THREE.Mesh(
         new THREE.TorusGeometry(1.15, 0.08, 10, 32),
-        new THREE.MeshBasicMaterial({ color: 0x8cf59a, transparent: true, opacity: 0.9 })
+        new THREE.MeshBasicMaterial({ color: fxColor, transparent: true, opacity: 0.9 })
       );
       aura.rotation.x = Math.PI / 2;
       aura.position.set(playerPos.x, 0.25, playerPos.z);
       scene.add(aura);
-      spawnBurst?.(playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0x8cf59a, 18);
+      spawnBurst?.(playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)), fxColor, isImmortal ? 26 : 18);
+
+      const cleansesDebuffs = getHerbCleanses(res.item);
+      const speedBoostPct = Number(res.item.speedBoostPct) || 0;
+      const speedBoostSec = Number(res.item.speedBoostSec) || 0;
 
       return new Promise((resolve) => {
         let elapsed = 0;
@@ -119,11 +224,14 @@
               damage: 0,
               heal: totalHpGain,
               mpRestore: totalMpGain,
-              cleansesDebuffs: ['slow', 'root'],
+              cleanseAll: Boolean(res.item.cleanseAll),
+              cleansesDebuffs,
+              speedBoostPct,
+              speedBoostSec,
               usedItem: res.item,
               log: isEn
-                ? `🌿 Used ${itemName}: ${parts.join(', ')}!`
-                : `🌿 你使用了「${itemName}」，${parts.join('、')}！`
+                ? `${res.item.icon || '🌿'} Used ${itemName}: ${parts.join(', ')}!`
+                : `${res.item.icon || '🌿'} 你使用了「${itemName}」，${parts.join('、')}！`
             });
             return false;
           }

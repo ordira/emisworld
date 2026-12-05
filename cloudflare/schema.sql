@@ -3,7 +3,10 @@
 
 CREATE TABLE IF NOT EXISTS players (
   player_id TEXT PRIMARY KEY,
+  unique_id TEXT,
+  public_handle TEXT,
   nickname TEXT NOT NULL DEFAULT '风谷旅人',
+  nickname_lower TEXT,
   room_code TEXT NOT NULL DEFAULT 'wind-valley',
   level INTEGER NOT NULL DEFAULT 1,
   xp INTEGER NOT NULL DEFAULT 0,
@@ -17,11 +20,18 @@ CREATE TABLE IF NOT EXISTS players (
   completed_npcs_json TEXT NOT NULL DEFAULT '{}',
   defeated_beasts_json TEXT NOT NULL DEFAULT '{}',
   battle_stats_json TEXT NOT NULL DEFAULT '{}',
+  backyard_json TEXT NOT NULL DEFAULT '{}',
+  cottage_json TEXT NOT NULL DEFAULT '{}',
   updated_at INTEGER NOT NULL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_unique_id ON players (unique_id) WHERE unique_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_public_handle ON players (public_handle) WHERE public_handle IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_nickname_lower ON players (nickname_lower) WHERE nickname_lower IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS room_presence (
   player_id TEXT PRIMARY KEY,
+  public_handle TEXT,
   room_code TEXT NOT NULL DEFAULT 'wind-valley',
   nickname TEXT NOT NULL DEFAULT '风谷旅人',
   x REAL NOT NULL DEFAULT 42,
@@ -47,3 +57,40 @@ CREATE TABLE IF NOT EXISTS battle_rooms (
 );
 
 CREATE INDEX IF NOT EXISTS idx_battle_rooms_room_status ON battle_rooms (room_code, status, updated_at);
+
+-- 好友关系（仅联表读取 public_handle 与 nickname，严禁对外暴露 unique_id）
+CREATE TABLE IF NOT EXISTS friendships (
+  owner_player_id TEXT NOT NULL,
+  friend_player_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_player_id, friend_player_id)
+);
+
+-- 糖果巧克力互通集市挂牌表（支持装备与渔具）
+CREATE TABLE IF NOT EXISTS bazaar_listings (
+  listing_id TEXT PRIMARY KEY,
+  seller_player_id TEXT NOT NULL,
+  seller_handle TEXT NOT NULL,
+  seller_nickname TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'equip',
+  item_id TEXT NOT NULL,
+  refine_json TEXT NOT NULL DEFAULT '{}',
+  market_price INTEGER NOT NULL,
+  discount_pct INTEGER NOT NULL,
+  ask_price INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  buyer_player_id TEXT,
+  created_at INTEGER NOT NULL,
+  sold_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_bazaar_status_created ON bazaar_listings (status, created_at DESC);
+
+-- 小屋点赞记录（每人每日对同一好友限赞 1 次）
+CREATE TABLE IF NOT EXISTS cottage_likes (
+  target_handle TEXT NOT NULL,
+  liker_handle TEXT NOT NULL,
+  day_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (target_handle, liker_handle, day_key)
+);

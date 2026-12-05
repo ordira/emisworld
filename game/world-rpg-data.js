@@ -136,33 +136,33 @@
       textEn: 'Pyro Magma Core 6pc set delivers the highest raw ATK bonus among all four clans.'
     },
 
-    // Oriental Cyberpunk World (3 clues -> Cyber Overlord)
+    // Oriental Cyberpunk World (4 Tolito + Hongyadong Stations -> Hinton Vault -> Unit Zero Ambush)
     clue_cyb_1: {
       id: 'clue_cyb_1',
-      title: '天枢空域飞行交战协议',
-      titleEn: 'Skyline Aerial Combat Protocol',
-      source: '天枢塔防御骇客 · 零七',
-      sourceEn: 'Skybridge Hacker · Zero-7',
-      text: '东方赛博都市地面严禁异兽通行，没有地面小怪！必须装备飞行翼并升至高空航道，撞上巡逻飞行器才会触发空战，赢取机械芯片与五行精魄。',
-      textEn: 'Zero ground monsters patrol Oriental Cyberpunk streets! Equip flight wings, soar into sky traffic, and intercept flying craft to trigger aerial battles!'
+      title: '觉醒少年社：封禁书库中的 HH 线索',
+      titleEn: 'Offline Study Club: Banned Library HH Trace',
+      source: '觉醒少年社',
+      sourceEn: 'Offline Study Club',
+      text: '两位觉醒少年从被封禁的电子图书馆残留文献里发现了神秘代号「HH」，并决定加入{hero}小队在赛博世界一路同行并肩战斗！下一步请乘电梯登上 38m 空中花园寻找隐士玄微子。',
+      textEn: 'From a banned digital archive, the two youth found the clue "HH" and joined {hero}’s party! Ride the elevator to the 38m Sky Garden to meet Hermit Xuanweizi.'
     },
     clue_cyb_2: {
       id: 'clue_cyb_2',
-      title: '全种族随机掉落档案',
-      titleEn: 'Omni-Relic Drop Matrix',
-      source: '霓虹义体技师 · 阿岚',
-      sourceEn: 'Cybernetic Tech · Alan',
-      text: '高空主宰「零号机皇」并无独立科技套装，而是会从龙、天、精、焰四大族群 24 件神器中随机掉落任意你尚未解锁的珍稀神装！',
-      textEn: 'Cyber Overlord has no standalone tech set—it drops random unowned relics from all 24 Dragon, Celestial, Sylvan & Pyro sets!'
+      title: '玄微子：箱式呼吸法与洪崖洞时空通道',
+      titleEn: 'Xuanweizi: Box Breathing & Sky Garden Hongyadong Portal',
+      source: '空中花园隐士 · 玄微子',
+      sourceEn: 'Sky Garden Hermit · Xuanweizi',
+      text: '习得 4-4-4-4 静心箱式呼吸法（每日练习 2 分钟，当日全战斗灵力上限 +30% 并强化精神控制）！玄微子揭示：洪崖洞桥洞下的老木匠「墨匠」手握 HH 的钥匙，通往洪崖洞的时空通道已在玄微子身旁的空中花园空地上显现。',
+      textEn: 'Learned 4-4-4-4 Box Breathing (2 min/day = +30% Max MP & +50% Mind Control in battle)! Xuanweizi points to Tinker Mo under Hongyadong Bridge; the Hongyadong Time Portal has opened right beside him in the Sky Garden clearing.'
     },
     clue_cyb_3: {
       id: 'clue_cyb_3',
-      title: '超频 +2 界限突破密匙',
-      titleEn: 'Overclock +2 Cap Key',
-      source: '量子核心研究官 · 墨玄',
-      sourceEn: 'Quantum Director · Moxuan',
-      text: '首次在高空击败「天枢赛博统帅 · 零号机皇」，即可为你的全部装备炼化上限与技能修炼上限永久追加 +2 档（最高 +7 炼化与 Lv.7 技能）！',
-      textEn: 'Your first victory over Cyber Overlord permanently boosts ALL skill & equipment refine max caps by +2 (Lv.7 / +7)!'
+      title: '墨匠：榫卯抗震哲学与古铜钥匙',
+      titleEn: 'Master Mo: Flexible Joinery & Brass Key',
+      source: '洪崖洞桥洞工匠 · 墨匠',
+      sourceEn: 'Bridge-Arch Tinker · Master Mo',
+      text: '木榫卯与日本抗震建筑允许结构拥有柔性缓冲空间（flexible, sustainable, persistent），因此远胜僵硬的钢筋水泥。带着墨匠托付的「古铜钥匙」重返托利托赛博城吧！',
+      textEn: 'Like Japanese seismic dampers, wooden mortise-and-tenon flexes to endure centuries. Return to Tolito Cyber City carrying Master Mo’s Brass Key!'
     },
 
     clue_cel_4: {
@@ -194,12 +194,12 @@
     },
     clue_cyb_4: {
       id: 'clue_cyb_4',
-      title: '墨匠手作独立思辨印',
-      titleEn: 'Master Mo Craft & Agency Seal',
-      source: '古钟表手作匠 · 墨匠',
-      sourceEn: 'Master Tinker · Mo',
-      text: '双手试错与独立验证是人类的底气，集齐四道赛博情报后，「零号机皇」将于时空隧道前现身。',
-      textEn: 'Hands-on grit and critical judgment unlock the Cyber Overlord before the Giza Time Portal once all 4 clues are gathered.'
+      title: '大学街机器人店掌柜：祖传密盒与前 U of T 地宫图',
+      titleEn: 'University Ave Robot-Shop Owner: Locked Box & Map',
+      source: '大学街机器人店掌柜 · 阿哲',
+      sourceEn: 'University Ave Robot-Shop Owner · Ah-Zhe',
+      text: '40 年前人类取消了所有大学，U of T 只剩下一条大学街街名。用墨匠的钥匙打开人类店主阿哲的机器人专家祖父留下的密盒，即可找到前 U of T 地下图书馆里的 Harry Hinton AI 全息影像！',
+      textEn: 'Universities were replaced by AI 40 years ago—U of T survives only as University Avenue. Unlock human shop-owner Ah-Zhe’s Grandfather Box with Mo’s Key to find the Former U of T Underground Library!'
     },
 
     // Van Gogh Starry Town (4 clues -> Starlight Muse)
@@ -479,10 +479,10 @@
           nameEn: 'Alchemy Acolyte · Qinglu',
           role: '瑶池采药师',
           roleEn: 'Elixir Acolyte',
-          x: -11,
-          z: 8,
-          locationHint: '西侧瑶池炼丹浮台旁',
-          locationHintEn: 'Beside the western Alchemy Lotus Terrace',
+          x: -12,
+          z: 13.5,
+          locationHint: '上清殿前白玉广场西侧（瑶池炼丹浮台阶前）',
+          locationHintEn: 'Western Shangqing Hall front jade plaza',
           coatColor: 0x55b8a8,
           hatColor: 0xffe484,
           question: '九霄浮台上生长的「云海仙莲」服用后有何奇效？',
@@ -563,10 +563,10 @@
           nameEn: 'Vault Archangel',
           role: '天族神装监守',
           roleEn: 'Relic Warden',
-          x: 11,
-          z: 8,
-          locationHint: '东侧藏宝天阁白玉阶前',
-          locationHintEn: 'Before the eastern Astral Vault steps',
+          x: 12,
+          z: 13.5,
+          locationHint: '上清殿前白玉广场东侧（藏宝阁廊阶前）',
+          locationHintEn: 'Eastern Shangqing Hall front jade plaza',
           coatColor: 0x7c62b8,
           hatColor: 0xffd56b,
           question: '「天族 · 穹霄圣卫套装」一共需要集齐多少件激活全部三档套装加成？',
@@ -603,16 +603,16 @@
             {
               title: '第 2 阶 · 守望人间',
               titleEn: 'Stage 2 · Why Return?',
-              q: '站在九霄俯瞰 2076 年地球的雾霾，艾米为什么不留在天宫享福，反而要重返人间？',
-              qEn: 'Seeing Earth covered in neon haze below, why does Amy choose to return instead of staying in paradise?',
+              q: '站在九霄俯瞰 2076 年地球的雾霾，{hero}为什么不留在天宫享福，反而要重返人间？',
+              qEn: 'Seeing Earth covered in neon haze below, why does {hero} choose to return instead of staying in paradise?',
               options: [
                 { text: '因为真正的勇气是回去陪伴和唤醒同伴', textEn: 'True courage means returning to awaken & help friends' },
                 { text: '因为天宫没有零食卖', textEn: 'Because the palace has no snacks' },
-                { text: '因为她迷路了', textEn: 'Because she got lost' }
+                { text: '因为{pronZh}迷路了', textEn: 'Because {pronEn} got lost' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '哈哈，天宫集市可热闹了，艾米心里惦记的是人类朋友。', '艾米可没迷路，她是主动接过心灯下界的！'],
-              wrongHintsEn: ['', 'Haha, snacks aren’t why—she cares about the people back on Earth!', 'She isn’t lost—she carries the heart-lamp home by choice!'],
+              wrongHints: ['', '哈哈，天宫集市可热闹了，{hero}心里惦记的是人类朋友。', '{hero}可没迷路，{pronZh}是主动接过心灯下界的！'],
+              wrongHintsEn: ['', 'Haha, snacks aren’t why—{pronEn} cares about the people back on Earth!', '{PronEn} isn’t lost—{pronEn} carries the heart-lamp home by choice!'],
               explain: '说得好！学到的本领越强，越要带着温暖去帮助身边的人。',
               explainEn: 'Well said! Real strength means sharing warmth with others.',
               reflectionPrompt: '收好这份担当与仁心，准备接下藏宝阁的最后考验。',
@@ -647,8 +647,8 @@
           nameEn: 'Jade Terrace Meditator · Chengxin',
           role: '九霄静观导师',
           roleEn: 'Celestial Mindfulness Mentor',
-          x: -16,
-          z: 30,
+          x: -7,
+          z: 51,
           robeColor: 0x90e0ef,
           accentColor: 0xffe49c,
           greeting: '浮云千变，唯心澄明不动。你可愿在玉台上静坐片刻，观照万物呼吸？',
@@ -697,12 +697,12 @@
             {
               title: '第 3 阶 · 入世担当',
               titleEn: 'Stage 3 · Compassionate Return',
-              q: '艾米修成澄明冥想后，为何没有永远留在无忧无虑的天庭？',
-              qEn: 'After mastering lucid meditation, why does Amy choose not to stay forever in carefree Heaven?',
+              q: '{hero}修成澄明冥想后，为何没有永远留在无忧无虑的天庭？',
+              qEn: 'After mastering lucid meditation, why does {hero} choose not to stay forever in carefree Heaven?',
               options: [
-                { text: '她心系仍在赛博雾霾中迷失的人们，愿带回内在之光', textEn: 'She cares for people lost in cyber haze and returns to share inner light' },
+                { text: '{pronZh}心系仍在赛博雾霾中迷失的人们，愿带回内在之光', textEn: '{PronEn} cares for people lost in cyber haze and returns to share inner light' },
                 { text: '因为天庭没有 Wi-Fi', textEn: 'Because Heaven has no Wi-Fi' },
-                { text: '因为她把行李忘在商店了', textEn: 'Because she left her luggage at a shop' }
+                { text: '因为{pronZh}把行李忘在商店了', textEn: 'Because {pronEn} left luggage at a shop' }
               ],
               correctIndex: 0,
               wrongHints: ['', '哈哈，天庭可不靠 Wi-Fi 传递心灵共鸣！', '不是因为行李，而是源于对他人的同理心。'],
@@ -728,7 +728,12 @@
         { instanceId: 'cel_guard_west', beastId: 'cloud_guard', x: -62, z: 10, patrolRadius: 5.5, speed: 0.52, aggroRadius: 8.0 },
         { instanceId: 'cel_crane_east', beastId: 'jade_crane', x: 60, z: 12, patrolRadius: 5.8, speed: 0.62, aggroRadius: 8.5 },
         { instanceId: 'cel_guard_ling', beastId: 'cloud_guard', x: -62, z: -50, patrolRadius: 5.5, speed: 0.54, aggroRadius: 8.5 },
-        { instanceId: 'cel_crane_alchemy', beastId: 'jade_crane', x: 52, z: -62, patrolRadius: 5.0, speed: 0.58, aggroRadius: 8.0 }
+        { instanceId: 'cel_crane_alchemy', beastId: 'jade_crane', x: 52, z: -62, patrolRadius: 5.0, speed: 0.58, aggroRadius: 8.0 },
+        // 外围补充：西、东、西北三座云台的外侧与西侧云道（云海上会被云团遮住，故都放在云台上；每图至少 8 只）
+        { instanceId: 'cel_guard_west_rim', beastId: 'cloud_guard', x: -70, z: 20, patrolRadius: 3.0, speed: 0.52, aggroRadius: 7.5 },
+        { instanceId: 'cel_crane_east_rim', beastId: 'jade_crane', x: 72, z: 20, patrolRadius: 3.0, speed: 0.6, aggroRadius: 7.5 },
+        { instanceId: 'cel_crane_ling_rim', beastId: 'jade_crane', x: -72, z: -64, patrolRadius: 3.0, speed: 0.58, aggroRadius: 7.5 },
+        { instanceId: 'cel_guard_cloudpath', beastId: 'cloud_guard', x: -53, z: -16, patrolRadius: 2.2, speed: 0.5, aggroRadius: 7.5 }
       ]
     },
 
@@ -738,7 +743,7 @@
       title: '十里桃花谷',
       titleEn: 'Peach Blossom Valley',
       accentColor: '#ff9ec4',
-      spawnPos: { x: 58, z: 44 },
+      spawnPos: { x: 65, z: 44 },
       empathyEncounter: true,
       clueIds: ['clue_thg_1', 'clue_thg_2', 'clue_thg_3', 'clue_thg_4', 'clue_thg_5'],
       nextPortalFile: 'dragon-masters-world.html',
@@ -984,8 +989,8 @@
             {
               title: '第 2 阶 · 算算草药包',
               titleEn: 'Stage 2 · Herb Math',
-              q: '1 株桃花灵露草能回 55 气血。如果艾米受了 100 点伤，至少要准备几株才够回满？',
-              qEn: 'One Peach Dew Herb heals 55 HP. If Amy is missing 100 HP, at least how many does she need?',
+              q: '1 株桃花灵露草能回 55 气血。如果{hero}受了 100 点伤，至少要准备几株才够回满？',
+              qEn: 'One Peach Dew Herb heals 55 HP. If {hero} is missing 100 HP, at least how many does {pronEn} need?',
               options: [
                 { text: '2 株（一共可回 110 气血）', textEn: '2 herbs (110 HP total)' },
                 { text: '1 株就够 100 啦', textEn: '1 herb is enough for 100' },
@@ -1115,10 +1120,11 @@
           role: '桃林生灵传话者',
           roleEn: 'Spirit Whisper Envoy',
           appearance: 'fox_envoy',
-          x: -45,
-          z: 27,
-          locationHint: '西南桥头望楼旁古桃树下',
-          locationHintEn: 'Under the ancient peach tree beside the Southwest Bridge Watchtower',
+          x: -44.6,
+          z: 20.9,
+          yaw: 2.214,
+          locationHint: '西南跨谷高架廊桥西端桥面上',
+          locationHintEn: 'On the southwest end of the elevated stone-pier bridge',
           coatColor: 0xf4eef8,
           hatColor: 0xffc6df,
           question: '为什么桃花谷里的部分山猿和溪鲤会主动靠过来又急着躲闪？',
@@ -1244,7 +1250,7 @@
           whisperZh: '花影妖狐蓬起五条长尾警惕环顾：远处天际总有嗡嗡电磁噪响，吓得林鸟不敢落枝……',
           whisperEn: 'Petal Fox fans five tails nervously: distant mechanical hums frighten every nesting songbird…',
           empathyPrompt: {
-            q: '听到妖狐被远处噪音惊吓，艾米轻声说了什么让它放下戒备？',
+            q: '听到妖狐被远处噪音惊吓，{hero}轻声说了什么让它放下戒备？',
             qEn: 'Seeing the fox startled by distant noise, what gentle promise reassures it?',
             options: [
               { text: '“别怕，等风起铃响，我会去把失去平衡的世界修好”', textEn: '“Don’t be afraid—I’ll mend the noisy imbalance beyond the hills”' },
@@ -1252,8 +1258,8 @@
               { text: '“机器比森林好多了”', textEn: '“Loud machines are better than forests”' }
             ],
             correctIndex: 0,
-            sootheReply: '花影妖狐的尾巴轻轻垂落，围着艾米转了一圈，留下温暖的花魂精魄。',
-            sootheReplyEn: 'Petal Fox relaxes its five tails, circles gently around Amy, and gifts warm essence.'
+            sootheReply: '花影妖狐的尾巴轻轻垂落，围着{hero}转了一圈，留下温暖的花魂精魄。',
+            sootheReplyEn: 'Petal Fox relaxes its five tails, circles gently around {hero}, and gifts warm essence.'
           }
         },
         {
@@ -1325,7 +1331,7 @@
           whisperZh: '红莲锦鲤妖急促摆动金尾：湖面飘落了太多无主的尘埃，莲花差点喘不过气……',
           whisperEn: 'The Crimson Koi thrashes in worry: drifting soot threatens the lotus blooms on the water…',
           empathyPrompt: {
-            q: '红莲锦鲤最在乎湖面的莲花，艾米怎么做能让它立刻欢喜起来？',
+            q: '红莲锦鲤最在乎湖面的莲花，{hero}怎么做能让它立刻欢喜起来？',
             qEn: 'What makes the Crimson Koi calm and joyful right away?',
             options: [
               { text: '吹散灰尘，顺手送上一片干净香甜的桃花瓣', textEn: 'Blow away the soot and float a clean, fragrant peach petal onto the lotus' },
@@ -1713,7 +1719,12 @@
         { instanceId: 'drg_plain_se', beastId: 'plain_drake', placement: 'ground', x: 52, z: 38, patrolRadius: 8.5, speed: 0.58, aggroRadius: 9.0 },
         { instanceId: 'drg_plain_sw', beastId: 'wyvern_stalker', placement: 'ground', x: -48, z: 46, patrolRadius: 9.0, speed: 0.64, aggroRadius: 9.2 },
         { instanceId: 'drg_plain_nw', beastId: 'plain_drake', placement: 'ground', x: -56, z: -12, patrolRadius: 8.5, speed: 0.56, aggroRadius: 9.0 },
-        { instanceId: 'drg_plain_e', beastId: 'wyvern_stalker', placement: 'ground', x: 64, z: -8, patrolRadius: 9.0, speed: 0.62, aggroRadius: 9.2 }
+        { instanceId: 'drg_plain_e', beastId: 'wyvern_stalker', placement: 'ground', x: 64, z: -8, patrolRadius: 9.0, speed: 0.62, aggroRadius: 9.2 },
+        // 外围补充：冰龙坡、月亮龙坡与南岸彩虹祭坛两侧（每图至少 8 只）
+        { instanceId: 'drg_frost_n', beastId: 'plain_drake', placement: 'ground', x: -12, z: -64, patrolRadius: 8.5, speed: 0.57, aggroRadius: 9 },
+        { instanceId: 'drg_moon_ne', beastId: 'wyvern_stalker', placement: 'ground', x: 44, z: -52, patrolRadius: 9.0, speed: 0.63, aggroRadius: 9.2 },
+        { instanceId: 'drg_altar_se', beastId: 'plain_drake', placement: 'ground', x: 28, z: 60, patrolRadius: 8.5, speed: 0.57, aggroRadius: 9 },
+        { instanceId: 'drg_altar_sw', beastId: 'wyvern_stalker', placement: 'ground', x: -20, z: 60, patrolRadius: 9.0, speed: 0.6, aggroRadius: 9.2 }
       ]
     },
 
@@ -1924,10 +1935,10 @@
           nameEn: 'Rift Vein Observer',
           role: '炽焰战史官',
           roleEn: 'Pyro Lorekeeper',
-          x: 2,
-          z: -12,
-          locationHint: '北方炽焰金字塔前裂隙观测台',
-          locationHintEn: 'At the northern observation deck before the Pyro Pyramid',
+          x: 8.5,
+          z: -4.5,
+          locationHint: '火星金字塔东前方观测空地',
+          locationHintEn: 'On open ground just east-front of the Mars Pyramid entrance',
           coatColor: 0x8c2e20,
           hatColor: 0xffc857,
           question: '金字塔后方的大Boss「地心炽焰魔君」专属掉落哪一套 6 件神装？',
@@ -1944,7 +1955,7 @@
             {
               title: '第 1 阶 · 水晶共振',
               titleEn: 'Stage 1 · Crystal Link',
-              q: '火星光体长老告诉艾米，为什么火星人的灵性科技既强大又不污染星球？',
+              q: '火星光体长老告诉{hero}，为什么火星人的灵性科技既强大又不污染星球？',
               qEn: 'Why is the Light Martians’ technology both powerful and zero-pollution?',
               options: [
                 { text: '因为他们与纯净的「水晶能量」和谐共振', textEn: 'They resonate harmoniously with pure Crystal Energy' },
@@ -2090,15 +2101,20 @@
         { instanceId: 'mrs_mtn_crawler_nw', beastId: 'mars_rock_crawler', placement: 'ground', x: -62, z: -44, patrolRadius: 8.5, speed: 0.56, aggroRadius: 9.2 },
         { instanceId: 'mrs_mtn_golem_ne', beastId: 'canyon_golem', placement: 'ground', x: 64, z: -40, patrolRadius: 8.0, speed: 0.46, aggroRadius: 9.5 },
         { instanceId: 'mrs_mtn_crawler_se', beastId: 'mars_rock_crawler', placement: 'ground', x: 62, z: 48, patrolRadius: 8.5, speed: 0.58, aggroRadius: 9.2 },
-        { instanceId: 'mrs_mtn_golem_sw', beastId: 'canyon_golem', placement: 'ground', x: -58, z: 52, patrolRadius: 8.0, speed: 0.48, aggroRadius: 9.5 }
+        { instanceId: 'mrs_mtn_golem_sw', beastId: 'canyon_golem', placement: 'ground', x: -58, z: 52, patrolRadius: 8.0, speed: 0.48, aggroRadius: 9.5 },
+        // 外围补充：东南西北四面红岩平原（每图至少 8 只）
+        { instanceId: 'mrs_plain_n', beastId: 'mars_rock_crawler', placement: 'ground', x: 5, z: -80, patrolRadius: 8.5, speed: 0.57, aggroRadius: 9.2 },
+        { instanceId: 'mrs_plain_s', beastId: 'canyon_golem', placement: 'ground', x: 0, z: 82, patrolRadius: 8.0, speed: 0.47, aggroRadius: 9.5 },
+        { instanceId: 'mrs_plain_w', beastId: 'canyon_golem', placement: 'ground', x: -82, z: 0, patrolRadius: 8.0, speed: 0.47, aggroRadius: 9.5 },
+        { instanceId: 'mrs_plain_e', beastId: 'mars_rock_crawler', placement: 'ground', x: 84, z: 4, patrolRadius: 8.5, speed: 0.57, aggroRadius: 9.2 }
       ]
     },
 
     'oriental-cyberpunk-world': {
       mapId: 'oriental-cyberpunk-world',
       pageFile: 'oriental-cyberpunk-world.html',
-      title: '东方赛博世界',
-      titleEn: 'Oriental Cyberpunk World',
+      title: '托利托 · 东方赛博世界',
+      titleEn: 'Tolito · Oriental Cyberpunk',
       accentColor: '#00f5d4',
       spawnPos: { x: 0, z: 58 },
       clueIds: ['clue_cyb_1', 'clue_cyb_2', 'clue_cyb_3', 'clue_cyb_4'],
@@ -2109,10 +2125,10 @@
       skyEncounterAltitude: 4.5,
       skyEncounterRadius: 9.2,
       merchant: {
-        x: 13,
-        z: 52,
-        name: '霓虹赛博黑市商',
-        nameEn: 'Neon Cyber Broker',
+        x: 6.5,
+        z: 54,
+        name: '托利托黑市补给商',
+        nameEn: 'Tolito Cyber Broker',
         roofColor: 0x1a3458,
         accentColor: 0x00f5d4
       },
@@ -2121,366 +2137,410 @@
         requiresClues: true,
         beastId: 'cyber_overlord',
         requiresAllNpcs: true,
+        requiresCustomCheck: 'cyberAlarmTriggered',
         x: 0,
         z: -26.5,
         flyOffsetY: 2.0,
         patrolRadius: 1.5,
         speed: 0.46,
         aggroRadius: 8.5,
-        locationHint: '天枢紫禁殿平台 · 时空隧道正前方',
-        locationHintEn: 'Imperial Cyber Hall Terrace · Right before the Time Portal'
+        locationHint: '天枢紫禁殿平台 · 地下图书馆警报截杀区',
+        locationHintEn: 'Imperial Hall · Underground Library Interceptor Zone'
       },
       finaleBoss: {
         instanceId: 'boss_cyber_finale_trio',
         beastId: 'cyber_finale_darry',
         requiresBossClear: 'boss_celestial_guardian',
         requiresClues: false,
+        useBunkerPortal: true,
         x: 0,
-        z: 36,
+        z: 22,
         flyOffsetY: 12,
         patrolRadius: 4.5,
         speed: 0.55,
         aggroRadius: 11.0,
-        locationHint: '天枢广场上空 · 末日地堡三巨头终极战阵 (Lv.55 ×3)',
-        locationHintEn: 'Above Skybridge Plaza · Bunker Trio Final Arena (Lv.55 ×3)'
+        locationHint: '云顶宝塔正前方 · 三束曙光地堡入口 (Lv.120 / Lv.110×2)',
+        locationHintEn: 'Cloudtop Pagoda Plaza · Dawn Beams Bunker Entrance (Lv.120 / Lv.110×2)'
       },
       npcs: [
         {
-          id: 'npc_cyb_hacker',
-          name: '天枢防御骇客 · 零七',
-          nameEn: 'Skybridge Hacker · Zero-7',
-          role: '空域警戒官',
-          roleEn: 'Airspace Operator',
-          x: -10,
-          z: 52,
-          locationHint: '天枢南门霓虹大街左侧光幕亭旁',
-          locationHintEn: 'At the left neon kiosk along Skybridge South Avenue',
+          id: 'npc_cyb_youth_duo',
+          name: '觉醒少年社',
+          nameEn: 'Offline Study Club',
+          role: '第一站 · 线下学习社与电子书库线索',
+          roleEn: 'Stop 1 · Offline Study Circle & HH Clue',
+          x: -6.2,
+          z: 48.0,
+          locationHint: '托利托青龙大街西侧（第一站）',
+          locationHintEn: 'West lane of Qinglong Ave, Tolito (Stop 1)',
           coatColor: 0x19426e,
           hatColor: 0x00f5d4,
-          question: '在东方赛博世界如何触发常规机械小怪战斗？',
-          questionEn: 'How do regular combat encounters trigger in Oriental Cyberpunk World?',
+          question: '为什么高空航道嗡嗡作响而地上却看不见小动物？',
+          questionEn: 'Why do drones patrol high above while streets have zero beasts?',
           options: [
-            { text: '没有地面小怪，必须飞起并在高空碰到巡逻飞行器', textEn: 'Zero ground beasts — fly up and intercept patrolling Sky Aircraft' },
-            { text: '在地下河里游泳', textEn: 'Swim underground' },
-            { text: '攻击路灯杆', textEn: 'Hit streetlamps' }
+            { text: '人类害怕病毒与犯错，把自己锁进科技壳里；需要升空拦截飞行器开战', textEn: 'Fear locked citizens in tech shells; fly up to intercept sky craft!' },
+            { text: '小动物去火星开演唱会了', textEn: 'Animals moved to Mars for concerts' },
+            { text: '街道禁止一切声音', textEn: 'Streets ban sound' }
           ],
           correctIndex: 0,
-          explain: '没错！赛博街道只有市民通行，飞升进入霓虹航道拦截飞行器才会爆发空战！',
-          explainEn: 'Correct! Fly into the sky lanes and intercept patrolling ships to start aerial combat!',
+          explain: '没错！现在零七与小葵正式加入你的冒险小队！',
+          explainEn: 'Right! Zero-7 & Xiao Kui now join your party across Tolito & battles!',
           stages: [
             {
-              title: '第 1 阶 · 街景异常',
-              titleEn: 'Stage 1 · Empty Streets',
-              q: '抬头看看 2076 东方赛博都市：为什么地上看不见野生小动物，只有高空飞行器嗡嗡巡逻？',
-              qEn: 'Look around 2076 Cyberpunk City: why are there zero beasts on the street while drones patrol high above?',
+              title: '第 1 阶 · 走出铁壳',
+              titleEn: 'Stage 1 · Stepping Outside',
+              q: '你好！我是零七，旁边是小葵——我们在托利托办了一家不让 AI 代写的线下学习社。你看整条霓虹街上：为什么只有戴头罩与坐胶囊的市民，却一只野生小怪都没有？',
+              qEn: 'Hi! I’m Zero-7 and this is Xiao Kui—we run an offline study club in Tolito. Look along the street: why are there only visor-wearing citizens and zero ground monsters?',
               options: [
-                { text: '因为大家害怕生病和犯错，把生活封进壳里了', textEn: 'People grew fearful and locked life inside sealed shells & sky lanes' },
-                { text: '因为小动物全搬去月球度假了', textEn: 'All animals went on a Moon vacation' },
-                { text: '因为地面没有重力', textEn: 'Because Earth lost gravity' }
+                { text: '因为大家被病毒谣言与“零失误”灌输，锁进防护壳与高空航道里；必须飞上高空才会撞见巡逻飞行器开战！', textEn: 'Fear and "zero-error" conditioning pushed life into sealed shells—you must fly up to intercept sky craft!' },
+                { text: '因为小怪全躲在地铁里打游戏', textEn: 'Monsters are gaming in subways' },
+                { text: '因为地球取消了白天和黑夜', textEn: 'Earth cancelled day and night' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '月球上可没有绿草地，真因出在人类自己的恐惧和过度依赖科技。', '大家都稳稳站在霓虹地面上呢，重力好好的！'],
-              wrongHintsEn: ['', 'There’s no grass on the Moon—the real cause is human fear and over-reliance on tech.', 'Gravity works fine—everyone walks the neon streets!'],
-              explain: '观察力敏锐！接下来我们要飞上云端，打破这层封闭的铁幕。',
-              explainEn: 'Sharp eyes! Next we’ll soar skyward to break through that closed shell.',
-              reflectionPrompt: '去街道旁采一瓶纳米修复液，试着抬头看看高空航道！',
-              reflectionPromptEn: 'Collect a Nano Repair Cell nearby and spot the sky lanes!',
+              wrongHints: ['', '地铁里可没有野兽，抬头看看头顶不断掠过的机械飞行器！', '托利托依然有昼夜和霓虹雨夜呢。'],
+              wrongHintsEn: ['', 'Look overhead at the patrolling mechanical skycraft!', 'Tolito still cycles twilight, day, and neon night!'],
+              explain: '说到了点子上！在赛博城，想靠战斗磨炼配合，就得穿起飞行翼升空迎战高空飞行器。',
+              explainEn: 'Bullseye! Equip flight wings and soar upward whenever you want aerial combat here.',
+              reflectionPrompt: '去街道旁采一瓶纳米修复液，看看高空飞船再回来找我们！',
+              reflectionPromptEn: 'Gather a Nano Repair Cell nearby and spot the skycraft above!',
               cooldownMs: 180000,
               stageReward: { gold: 30, xp: 40 }
             },
             {
-              title: '第 2 阶 · 批判思维',
-              titleEn: 'Stage 2 · Think Yourself',
-              q: '如果全班 10 个同学遇到同一道题，全让 AI 写完交上去，结果 10 份答案一模一样——问题出在哪？',
-              qEn: 'If 10 classmates ask AI the same prompt and turn in 10 identical essays, what went missing?',
+              title: '第 2 阶 · 封禁书库的 HH',
+              titleEn: 'Stage 2 · Banned Library HH',
+              q: '其实我和小葵最近从系统封禁的旧电子图书馆边缘，恢复了一段写着「HH」的残破索引——传说只有先辈「HH」知道如何让人类走出精神铁壳、重新亲近自然。要是全班十个人遇到难题都直接抄 AI 答案，哪件东西最先消失？',
+              qEn: 'Xiao Kui and I recovered a banned library index marked "HH"—rumored to hold the key for humanity to leave its tech shell. If ten kids copy one AI answer, what disappears first?',
               options: [
-                { text: '大家自己的思考、好奇心和独特声音全丢了', textEn: 'Their own questions, thinking, and unique voices vanished' },
-                { text: '说明 AI 打字速度还不够快', textEn: 'AI didn’t type fast enough' },
-                { text: '说明纸张尺寸太小', textEn: 'The paper size was too small' }
+                { text: '属于每个人自己的好奇提问、纠错勇气与独立判断力', textEn: 'Each young thinker’s own curiosity, mistake-fixing grit, and independent judgment' },
+                { text: '电脑屏幕的亮度', textEn: 'Screen brightness' },
+                { text: '云轨列车的速度', textEn: 'Maglev train speed' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '速度再快，没经过自己大脑的东西也不会变成你的本领哦！', '这和纸大小没关系，想想“你自己在哪”！'],
-              wrongHintsEn: ['', 'Typing faster doesn’t grow *your* own mind!', 'It’s not about paper size—ask where *your* ideas went!'],
-              explain: '太棒了！AI 可以当望远镜帮我们查资料，但提问和判断的人必须是你！',
-              explainEn: 'Bravo! AI can be your telescope—yet *you* must ask, doubt, and decide!',
-              reflectionPrompt: '把这份独立思考记住，准备解锁空战规则。',
-              reflectionPromptEn: 'Hold onto that sharp thinking before the aerial combat rule.',
+              wrongHints: ['', '屏幕再亮也点不亮借来的思考哦！', '云轨速度跟我们动不动脑筋没关系呢。'],
+              wrongHintsEn: ['', 'A bright screen never replaces thinking for yourself!', 'Train speeds don’t think for humans!'],
+              explain: '太对啦！我们俩决定立刻收拾好工具，正式加入{hero}的队伍一起查出「HH」到底是谁！',
+              explainEn: 'Yes! That’s why we’re packing up to join {hero}’s party and track down "HH" together!',
+              reflectionPrompt: '稍等片刻，零七和小葵正在穿戴随行装备准备入队！',
+              reflectionPromptEn: 'Just a moment—Zero-7 and Xiao Kui are gearing up to follow you!',
               cooldownMs: 180000,
-              stageReward: { gold: 35, xp: 45 }
+              stageReward: { gold: 35, xp: 50 }
             },
             {
-              title: '第 3 阶 · 空战协议',
-              titleEn: 'Stage 3 · Sky Combat',
-              q: '在东方赛博世界如何触发常规机械小怪战斗？',
-              qEn: 'How do regular combat encounters trigger in Oriental Cyberpunk World?',
+              title: '第 3 阶 · 组队向空中花园进发',
+              titleEn: 'Stage 3 · Party Joined · Sky Garden',
+              q: '（组队确认）零七与小葵已准备好：今后在赛博都市与洪崖洞漫游时我们的身影会一直跟在你身后，且所有赛博战斗都会自动并肩参战！下一站听说高处「空中花园」住着一位隐士玄微子，我们怎么上去最快？',
+              qEn: '(Party Ready) Zero-7 & Xiao Kui will now follow beside you in Tolito & Hongyadong and fight in all Cyber battles! How do we reach Hermit Xuanweizi in the 38m Sky Garden?',
               options: [
-                { text: '没有地面小怪，必须飞起并在高空碰到巡逻飞行器', textEn: 'Zero ground beasts — fly up and intercept patrolling Sky Aircraft' },
-                { text: '在地下河里游泳', textEn: 'Swim underground' },
-                { text: '攻击路灯杆', textEn: 'Hit streetlamps' }
+                { text: '搭乘东侧「LED 观光电梯」直升 38m 二层空中花园找玄微子！', textEn: 'Ride the eastern Panoramic Elevator straight up to the 38m Sky Garden deck!' },
+                { text: '挖穿地心隧道', textEn: 'Dig through Earth’s core' },
+                { text: '原地等待明天太阳', textEn: 'Wait motionless until tomorrow' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '赛博城地下可不是游泳池哦。', '路灯杆只是城市照明，不会和你对战的！'],
-              wrongHintsEn: ['', 'There’s no swimming battle underground!', 'Streetlamps won’t fight back!'],
-              explain: '没错！赛博街道只有市民通行，飞升进入霓虹航道拦截飞行器才会爆发空战！',
-              explainEn: 'Correct! Fly into the sky lanes and intercept patrolling ships to start aerial combat!',
+              wrongHints: ['', '空中花园在 38 米高空呢，观光电梯就在大道右侧闪着青色霓虹！', '走起来！电梯每 4 秒就停靠一次，去 38m 空中花园看看吧。'],
+              wrongHintsEn: ['', 'The Sky Garden stands 38m above! Look for the glowing Panoramic Elevator on the east avenue.', 'Let’s move—ride the elevator up to 38m!'],
+              explain: '🤝 组队成功！零七与小葵已跟上你的脚步！搭乘观光电梯去 38m 空中花园拜访「玄微子」吧！',
+              explainEn: '🤝 Party Joined! Zero-7 & Xiao Kui are right behind you—head to the 38m Sky Garden via the elevator!',
               cooldownMs: 0,
-              stageReward: { gold: 0, xp: 0 }
+              stageReward: { gold: 40, xp: 60 }
             }
           ],
           rewards: { gold: 90, xp: 130, items: { herb_cyber_cell: 1, essence_metal: 1 }, clue: WORLD_CLUES.clue_cyb_1 }
         },
         {
-          id: 'npc_cyb_tech',
-          name: '霓虹义体技师 · 阿岚',
-          nameEn: 'Cybernetic Tech · Alan',
-          role: '装备改造师',
-          roleEn: 'Relic Modder',
-          x: 14,
-          z: 34,
-          locationHint: '霓虹街东侧义体改造工坊门前',
-          locationHintEn: 'Outside the eastern Cybernetic Mod Shop',
-          coatColor: 0x6b2868,
-          hatColor: 0xff52b8,
-          question: '东方赛博大Boss「零号机皇」在装备掉落上有什么特别机制？',
-          questionEn: 'What is special about Cyber Overlord’s equipment drop table?',
+          id: 'npc_cyb_xuanweizi',
+          name: '空中花园隐士 · 玄微子',
+          nameEn: 'Sky Garden Hermit · Xuanweizi',
+          role: '第二站 · 呼吸静心与洪崖秘道导师',
+          roleEn: 'Stop 2 · Box Breathing & Secret Tunnel Guide',
+          x: 45.5,
+          z: -4.0,
+          fixedY: 38.0,
+          locationHint: '乘东侧观光电梯至 Y=38m 空中花园中央（第二站）',
+          locationHintEn: 'Take East Elevator to Y=38m Sky Garden Center (Stop 2)',
+          coatColor: 0x206864,
+          hatColor: 0xb8fff0,
+          question: '每日练习 2 分钟箱式呼吸（Box Breathing 4-4-4-4）能为战斗带来什么增益？',
+          questionEn: 'What daily battle buff does 2 minutes of 4-4-4-4 Box Breathing provide?',
           options: [
-            { text: '没有独立科技套装，会随机掉落其他四大种族神器', textEn: 'No tech set — randomly drops unowned relics from all 4 other Clans' },
-            { text: '只会掉生锈铁锹', textEn: 'Only drops rusty shovels' },
-            { text: '不会掉落任何装备', textEn: 'Never drops gear' }
+            { text: '提供当日全部战斗 +30% 灵力上限，并增强精神控制与抗干扰定力', textEn: '+30% Max MP across all battles that day and +50% Mental Control resistance' },
+            { text: '让角色变成石头不能动', textEn: 'Turns player to stone' },
+            { text: '清空所有金币', textEn: 'Clears all gold' }
           ],
           correctIndex: 0,
-          explain: '正是！零号机皇会跨界掉落龙、天、精、焰任意缺失神器！',
-          explainEn: 'Right! It drops missing relics across Dragon, Celestial, Sylvan & Pyro sets.',
+          explain: '正是！呼吸稳住了，心神就不受算法和恐惧控制。去洪崖洞桥洞找墨匠拿 HH 钥匙吧！',
+          explainEn: 'Exact! Steady breath frees your mind from fear and noise. Seek Master Mo under Hongyadong Bridge!',
           stages: [
             {
-              title: '第 1 阶 · 动手拧螺丝',
-              titleEn: 'Stage 1 · Hands-On Craft',
-              q: '老工匠说：亲手拧紧一颗真螺丝的踏实感，胜过下载一万条虚拟教程。为什么动手做这么重要？',
-              qEn: 'Tinker Mo says tightening one real brass screw beats 10,000 downloaded tutorials. Why?',
+              title: '第 1 阶 · 社区里的呼吸行者',
+              titleEn: 'Stage 1 · Breath Against Noise',
+              q: '难得有没被胶囊和虚拟画面困住的孩子登上这片空中花园。我正带着一群修行与瑜伽伙伴在各社区教大家「呼吸法」——当焦虑、愤怒或想无脑刷屏时，为什么先调节呼吸能重启大脑理智？',
+              qEn: 'How rare to see youth climb above the neon pods! My community yoga & mindfulness circle teaches breathing across Tolito. Why does slow rhythmic breathing calm panic and impulse?',
               options: [
-                { text: '亲手试错调整，手和脑才会真正学会', textEn: 'Real hands-on trial teaches muscle and mind together' },
-                { text: '因为屏幕里买不到螺丝刀', textEn: 'Because screens don’t sell screwdrivers' },
-                { text: '因为手写字比较好看', textEn: 'Only for neat handwriting' }
+                { text: '稳定深呼吸会激活副交感神经，让心率平缓，使前额叶重新夺回情绪舵盘', textEn: 'Rhythmic breathing calms the nervous system and restores calm executive focus' },
+                { text: '因为吸气能直接发电', textEn: 'Because inhaling generates electricity' },
+                { text: '因为憋气越久成绩越高', textEn: 'Because holding breath forever raises grades' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '工具虽然买得到，但“手感”和解决小卡壳的经验买不到哦！', '不止写字，动手修理和搭建会让你的大脑更灵活！'],
-              wrongHintsEn: ['', 'You can buy tools, yet real skill only grows by trying!', 'Hands-on building trains problem-solving way beyond neat handwriting!'],
-              explain: '答得好！看会和自己做到，中间差的就是那一次次亲手尝试。',
-              explainEn: 'Well put! Watching isn’t doing—trying with your own hands builds mastery.',
-              reflectionPrompt: '走去拿一瓶纳米修复液，感受一下赛博街区的机械细节再回来。',
-              reflectionPromptEn: 'Grab a Nano Repair Cell nearby and inspect the cyber crafts.',
-              cooldownMs: 180000,
-              stageReward: { gold: 30, xp: 40 }
-            },
-            {
-              title: '第 2 阶 · 24 件神装账',
-              titleEn: 'Stage 2 · Relic Count',
-              q: '龙、天、精、焰四大族群各有 6 件神装，四个族群加起来一共有多少件传说神装？',
-              qEn: 'Dragon, Celestial, Sylvan, and Pyro clans each have 6 relics. How many legendary relics in total?',
-              options: [
-                { text: '24 件神器', textEn: '24 relics' },
-                { text: '10 件神器', textEn: '10 relics' },
-                { text: '18 件神器', textEn: '18 relics' }
-              ],
-              correctIndex: 0,
-              wrongHints: ['', '4 + 6 才是 10 哦，4 个族群“各有”6 件，算算 4 × 6！', '3 × 6 等于 18，再加第 4 个族群的 6 件！'],
-              wrongHintsEn: ['', '4 + 6 is 10, but *each* of the 4 clans has 6—multiply 4 × 6!', '3 × 6 is 18; add the 4th clan!'],
-              explain: '4 × 6 = 24 件！把 24 件神装收进试衣间，你就能自由配出最强流派。',
-              explainEn: '4 × 6 = 24 relics! Collecting them unlocks endless combos.',
-              reflectionPrompt: '稍等一会儿，阿岚告诉你零号机皇的神奇掉宝方式。',
-              reflectionPromptEn: 'One short pause before Alan shares Cyber Overlord’s drop secret.',
-              cooldownMs: 180000,
-              stageReward: { gold: 35, xp: 45 }
-            },
-            {
-              title: '第 3 阶 · 跨界神装库',
-              titleEn: 'Stage 3 · Drop Matrix',
-              q: '东方赛博大Boss「零号机皇」在装备掉落上有什么特别机制？',
-              qEn: 'What is special about Cyber Overlord’s equipment drop table?',
-              options: [
-                { text: '没有独立科技套装，会随机掉落其他四大种族神器', textEn: 'No tech set — randomly drops unowned relics from all 4 other Clans' },
-                { text: '只会掉生锈铁锹', textEn: 'Only drops rusty shovels' },
-                { text: '不会掉落任何装备', textEn: 'Never drops gear' }
-              ],
-              correctIndex: 0,
-              wrongHints: ['', '堂堂高空大Boss怎么会掉生锈铁锹呢！', '它可是专门帮你补齐四大族神装的大宝库哦！'],
-              wrongHintsEn: ['', 'A sky overlord wouldn’t drop rusty shovels!', 'It’s actually a treasure vault for missing clan gear!'],
-              explain: '正是！零号机皇会跨界掉落龙、天、精、焰任意缺失神器！',
-              explainEn: 'Right! It drops missing relics across Dragon, Celestial, Sylvan & Pyro sets.',
-              cooldownMs: 0,
-              stageReward: { gold: 0, xp: 0 }
-            }
-          ],
-          rewards: { gold: 90, xp: 130, items: { herb_cyber_cell: 1, essence_fire: 1 }, clue: WORLD_CLUES.clue_cyb_2 }
-        },
-        {
-          id: 'npc_cyb_director',
-          name: '量子核心研究官 · 墨玄',
-          nameEn: 'Quantum Director · Moxuan',
-          role: '超频实验室主',
-          roleEn: 'Overclock Lead',
-          x: -14,
-          z: 30,
-          locationHint: '西侧量子核心实验室高塔下',
-          locationHintEn: 'Below the western Quantum Core Lab tower',
-          coatColor: 0x224c58,
-          hatColor: 0xffe478,
-          question: '通关击败「零号机皇」后，你的装备和技能培养上限会发生什么蜕变？',
-          questionEn: 'What permanent upgrade bonus unlocks upon defeating Cyber Overlord?',
-          options: [
-            { text: '全部装备炼化与技能修炼上限永久 +2 档（最高 +7 / Lv.7）', textEn: '+2 Max Upgrade Cap for all Gear Refine (+7) and Skills (Lv.7)' },
-            { text: '等级下降 2 级', textEn: 'Lose 2 levels' },
-            { text: '背包容量减半', textEn: 'Halves bag capacity' }
-          ],
-          correctIndex: 0,
-          explain: '完全正确！集齐 3 条赛博情报后，升空击败天枢机皇即可开启 +7 / Lv.7 时代！',
-          explainEn: 'Exact match! Soar into the sky arena to defeat Cyber Overlord for the +2 cap boost!',
-          stages: [
-            {
-              title: '第 1 阶 · 拒绝完美主义',
-              titleEn: 'Stage 1 · Courage to Fail',
-              q: '赛博世界里很多孩子不敢答题，怕扣分丢脸。你觉得做错题再自己查出来，算不算失败？',
-              qEn: 'Many city kids fear making mistakes and losing face. Is getting a puzzle wrong and finding out why a failure?',
-              options: [
-                { text: '不算！错题能帮大脑长出更结实的肌肉', textEn: 'No! Fixing mistakes grows stronger thinking muscles' },
-                { text: '算，以后干脆别动脑了', textEn: 'Yes, better stop thinking altogether' },
-                { text: '只有满分才配说话', textEn: 'Only 100% scores deserve to speak' }
-              ],
-              correctIndex: 0,
-              wrongHints: ['', '放弃动脑才是最可惜的！每次试错都在让你变强。', '连科学家和画家都会涂改一百遍呢，没人天生满分！'],
-              wrongHintsEn: ['', 'Giving up on thinking is the only real loss—keep trying!', 'Even great scientists and painters revise a hundred times!'],
-              explain: '太棒了！这正是 Harry Hinton 教授最希望未来少年保有的光。',
-              explainEn: 'Wonderful! That courage is the exact light Harry Hinton hoped youth would keep.',
-              reflectionPrompt: '在霓虹风中散散步或采一瓶修复液，让这个念头在心里发芽。',
-              reflectionPromptEn: 'Take a stroll or pick a repair cell to let this insight grow.',
-              cooldownMs: 180000,
-              stageReward: { gold: 30, xp: 40 }
-            },
-            {
-              title: '第 2 阶 · 超频算术',
-              titleEn: 'Stage 2 · Cap Math',
-              q: '以前装备炼化和技能最多升到 +5 / Lv.5。如果突破后永久增加 +2 档上限，最高能升到几档？',
-              qEn: 'Gear refine and skills normally cap at +5 / Lv.5. With a permanent +2 cap boost, what is the new max?',
-              options: [
-                { text: '+7 炼化与 Lv.7 技能', textEn: '+7 Refine and Lv.7 Skills' },
-                { text: '+3 炼化与 Lv.3 技能', textEn: '+3 Refine and Lv.3 Skills' },
-                { text: '+10 炼化', textEn: '+10 Refine' }
-              ],
-              correctIndex: 0,
-              wrongHints: ['', '5 + 2 是加 2，不是减 2 哦！', '5 + 2 可不等于 10 呢，再算一遍！'],
-              wrongHintsEn: ['', '5 + 2 adds 2, not subtracts 2!', '5 + 2 isn’t 10—check your addition!'],
-              explain: '5 + 2 = 7！突破极限前，先把自己练得扎扎实实。',
-              explainEn: '5 + 2 = 7! Build solid foundations before breaking past limits.',
-              reflectionPrompt: '准备好了吗？确认最后一道超频密令吧！',
-              reflectionPromptEn: 'Ready to lock in the final Overclock clue!',
-              cooldownMs: 180000,
-              stageReward: { gold: 35, xp: 50 }
-            },
-            {
-              title: '第 3 阶 · 超频密匙',
-              titleEn: 'Stage 3 · Overclock Key',
-              q: '通关击败「零号机皇」后，你的装备和技能培养上限会发生什么蜕变？',
-              qEn: 'What permanent upgrade bonus unlocks upon defeating Cyber Overlord?',
-              options: [
-                { text: '全部装备炼化与技能修炼上限永久 +2 档（最高 +7 / Lv.7）', textEn: '+2 Max Upgrade Cap for all Gear Refine (+7) and Skills (Lv.7)' },
-                { text: '等级下降 2 级', textEn: 'Lose 2 levels' },
-                { text: '背包容量减半', textEn: 'Halves bag capacity' }
-              ],
-              correctIndex: 0,
-              wrongHints: ['', '打赢大Boss当然是变强，怎么会降级呢！', '背包好好的，不会减半哦！'],
-              wrongHintsEn: ['', 'Winning makes you stronger—you won’t lose levels!', 'Your bag stays intact!'],
-              explain: '完全正确！集齐 3 条赛博情报后，升空击败天枢机皇即可开启 +7 / Lv.7 时代！',
-              explainEn: 'Exact match! Soar into the sky arena to defeat Cyber Overlord for the +2 cap boost!',
-              cooldownMs: 0,
-              stageReward: { gold: 0, xp: 0 }
-            }
-          ],
-          rewards: { gold: 100, xp: 150, items: { crystal_star: 1 }, clue: WORLD_CLUES.clue_cyb_3 }
-        },
-        {
-          id: 'npc_cyb_tinker',
-          name: '古钟表手作匠 · 墨匠',
-          nameEn: 'Master Tinker · Mo',
-          role: '真实手作工坊主',
-          roleEn: 'Hands-On Craft Mentor',
-          x: 10,
-          z: 48,
-          robeColor: 0x78716c,
-          accentColor: 0xf59e0b,
-          greeting: '赛博都市里人人都在下载虚拟图纸，却很少有人亲手拧紧一颗黄铜螺丝。',
-          greetingEn: 'Everyone in the cyber city downloads virtual blueprints, yet few ever turn a real brass screw.',
-          stages: [
-            {
-              title: '第 1 阶 · 齿轮与误差',
-              titleEn: 'Stage 1 · Gears & Tolerance',
-              q: '墨匠修一座老式座钟，需要 1 个 48 齿主轮搭配 12 齿小齿轮。主轮转 1 圈时，小齿轮转几圈？',
-              qEn: 'In a vintage clock, a 48-tooth gear drives a 12-tooth pinion. When the big gear turns 1 time, how many turns does the pinion make?',
-              options: [
-                { text: '4 圈', textEn: '4 turns' },
-                { text: '2 圈', textEn: '2 turns' },
-                { text: '6 圈', textEn: '6 turns' }
-              ],
-              correctIndex: 0,
-              wrongHints: ['', '用 48 ÷ 12 算一算齿数比！', '6 × 12 = 72 齿啦，超过了 48。'],
-              wrongHintsEn: ['', 'Divide 48 by 12 to get the gear ratio!', '6 × 12 = 72, which is more than 48 teeth!'],
-              explain: '48 ÷ 12 = 4 圈！机械原理不会说谎，每一步都要亲手算准。',
-              explainEn: '48 ÷ 12 = 4 turns! Mechanical ratios reward hands-on precision.',
-              reflectionPrompt: '去街边看看机械结构或收集纳米修复液，稍后再来工坊聊聊。',
-              reflectionPromptEn: 'Explore the avenue or gather supplies before returning to the bench.',
+              wrongHints: ['', '虽然不发电，但呼吸真的是人体自带的免费“情绪稳压器”！', '不需要硬憋到难受哦，柔和均匀地呼吸才对！'],
+              wrongHintsEn: ['', 'Breathing doesn’t make electricity, yet it IS your body’s built-in calm regulator!', 'Never strain—gentle steady rhythm is the key!'],
+              explain: '悟性极佳！把注意力从屏幕拉回一呼一吸，你就已经在重新连接自己的内心。',
+              explainEn: 'Keen insight! Returning awareness to a single breath reconnects you with yourself.',
+              reflectionPrompt: '闭眼听听高空花园的风声，稍后我来传授你 4-4-4-4「箱式呼吸法」。',
+              reflectionPromptEn: 'Feel the high-garden breeze; next I’ll teach you 4-4-4-4 Box Breathing.',
               cooldownMs: 180000,
               stageReward: { gold: 30, xp: 45 }
             },
             {
-              title: '第 2 阶 · 动手试错',
-              titleEn: 'Stage 2 · Real Craft',
-              q: '为什么墨匠总说“自己拧紧一颗螺丝、哪怕装反一次再改回来，也胜过看十条 AI 完美视频”？',
-              qEn: 'Why does Master Mo say tightening one real screw—even backwards once before fixing it—beats ten "perfect" AI tutorials?',
+              title: '第 2 阶 · 箱式呼吸 4-4-4-4',
+              titleEn: 'Stage 2 · Box Breathing 4-4-4-4',
+              q: '来算一笔节律账：所谓「箱式呼吸（Box Breathing）」就像画一个四边相等的正方形——吸气 4 秒、屏息 4 秒、呼气 4 秒、停顿 4 秒。那么每完成 1 轮完整呼吸是几秒？如果每日坚持练习 2 分钟（120 秒），大约刚好完成几轮（含半轮）稳心循环？',
+              qEn: 'In Box Breathing (4s Inhale · 4s Hold · 4s Exhale · 4s Rest), how long is one cycle—and how many full 16s cycles fit inside a 2-minute (120s) daily session?',
               options: [
-                { text: '触觉反馈和亲手排错能长成真正属于自己的肌肉记忆与判断力', textEn: 'Tactile feedback and fixing real mistakes build true judgment and skill' },
-                { text: '因为 AI 视频太卡了', textEn: 'Because AI videos buffer too slowly' },
-                { text: '因为螺丝越拧越值钱', textEn: 'Because screws double in price when turned' }
+                { text: '每轮 16 秒；2 分钟刚好约 7.5 轮（7 轮多），足以令当日灵力上限 +30%！', textEn: '16s per cycle; ~7.5 cycles in 2 minutes—unlocking +30% Max MP & Mental Control!' },
+                { text: '每轮 8 秒；2 分钟完成 20 轮', textEn: '8s per cycle; 20 cycles' },
+                { text: '每轮 60 秒；只需 1 轮', textEn: '60s per cycle; 1 cycle' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '就算网速飞快，光看屏幕也代替不了亲手操作！', '哈哈，螺丝可不会自动涨价。'],
-              wrongHintsEn: ['', 'Even at gigabit speed, watching cannot replace doing!', 'Haha, screws don’t gain gold value from turning!'],
-              explain: '双手是最诚实的老师，真实的手感永远无法被屏幕取代。',
-              explainEn: 'Your own hands are the most honest teacher no screen can replace.',
-              reflectionPrompt: '准备好了吗？来听听墨匠对“独立工具观”的最后忠告。',
-              reflectionPromptEn: 'Ready for Master Mo’s final principle on tools and minds?',
+              wrongHints: ['', '把正方形四条边加起来：4 + 4 + 4 + 4 = ？然后再拿 120 ÷ 它试试看！', '4 个 4 秒加在一起是 16 秒，不是 60 秒哦！'],
+              wrongHintsEn: ['', 'Add all 4 sides of the box: 4 + 4 + 4 + 4 = ?, then divide 120 by it!', 'Four sides of 4s equal 16s, not 60s!'],
+              explain: '算得清清楚楚！等会儿我会为你点亮「静心呼吸练习小程序」，以后每天练 2 分钟，当天所有战斗灵力上限直接 +30% 且大幅抵抗精神控制！',
+              explainEn: 'Spot on! Next I’ll unlock the Mindful Breathing mini-app—2 minutes daily gives +30% Max MP & +50% Mental Control!',
+              reflectionPrompt: '再深吸一口草木清香，准备打开洪崖洞的隐秘线索。',
+              reflectionPromptEn: 'One calm breath before learning where HH’s key rests.',
               cooldownMs: 180000,
-              stageReward: { gold: 35, xp: 55 }
+              stageReward: { gold: 40, xp: 55 }
             },
             {
-              title: '第 3 阶 · 人为本位',
-              titleEn: 'Stage 3 · Mind Over Machine',
-              q: '无论是古董钟表还是最先进的 AI，它们在少年成长中应当扮演什么角色？',
-              qEn: 'Whether an antique clock or modern AI, what role should tools play in your growth?',
+              title: '第 3 阶 · 洪崖洞墨匠线索',
+              titleEn: 'Stage 3 · Tinker Mo & Sky Garden Portal',
+              q: '（习法与指路）听完这一段话后，我将立刻教给你箱式呼吸小程序，并在我身旁这片 Y=38m 空中花园空地上为你打开通往「洪崖洞」的时空通道！你可知道「HH」当年那把关键的钥匙此刻在谁手中？',
+              qEn: '(Unlocking Breathing & Portal) Once you finish, I will launch the Box Breathing mini-app and open the Hongyadong Time Portal right beside me here on the Y=38m Sky Garden clearing! Who currently safeguards HH’s brass key?',
               options: [
-                { text: '人类手里的望远镜与磨刀石：辅助探索，但永远由人来提问、验证与拍板', textEn: 'A telescope and whetstone: aiding inquiry while humans question, verify, and decide' },
-                { text: '替人类做完所有作业与决定的主人', textEn: 'A master that does all homework and decisions for us' },
-                { text: '完全砸碎不准使用的禁品', textEn: 'Forbidden objects to smash completely' }
+                { text: '洪崖洞千厮门桥洞下坚守榫卯手艺的老匠人「墨匠」', textEn: 'Tinker Mo, the traditional mortise-and-tenon woodworker under Hongyadong Bridge' },
+                { text: '高空无人战机的程序里', textEn: 'Inside a patrol drone’s firmware' },
+                { text: '三位超级富豪的口袋里', textEn: 'Inside the oligarchs’ pockets' }
               ],
               correctIndex: 0,
-              wrongHints: ['', '把决定权交给机器，人就会变成算法的附庸哦。', '科技本身没有错，关键在于掌握主动权！'],
-              wrongHintsEn: ['', 'Handing over decisions makes us appendages of algorithms!', 'Tools aren’t evil—keeping human agency is key!'],
-              explain: '科技为骨，灵性为魂！永远做握紧方向盘的那个人。',
-              explainEn: 'Technology as frame, human spirit as soul—keep your hands on the helm!',
+              wrongHints: ['', '冷冰冰的无人机可不懂守候旧日信念，去桥洞找那位真正用双手造物的老匠人！', '三位富豪最想掩盖 HH 的一切，钥匙怎么会在他们身上呢。'],
+              wrongHintsEn: ['', 'Look beneath Hongyadong’s great bridge arch for an artisan who builds with wood and bare hands!', 'The oligarchs tried to erase HH—they never held Mo’s key.'],
+              explain: '🌬️ 玄微子轻拂长袖：静心呼吸法已解锁！通往洪崖洞的时空通道也已在我身旁的空中花园空地上显现，完成两分钟箱式呼吸即可就近踏入穿越前往找墨匠！',
+              explainEn: '🌬️ Box Breathing unlocked & the Hongyadong Time Portal has appeared right beside Xuanweizi on the Sky Garden clearing!',
               cooldownMs: 0,
-              stageReward: { gold: 50, xp: 75 }
+              stageReward: { gold: 50, xp: 80 }
             }
           ],
-          rewards: { gold: 100, xp: 150, items: { herb_cyber_cell: 2 }, clue: WORLD_CLUES.clue_cyb_4 }
+          rewards: { gold: 100, xp: 150, items: { herb_bell: 2, essence_water: 1 }, clue: WORLD_CLUES.clue_cyb_2 }
+        },
+        {
+          id: 'npc_cyb_roboshop',
+          name: '大学街机器人店掌柜 · 阿哲',
+          nameEn: 'University Ave Robot-Shop Owner · Ah-Zhe',
+          role: '第四站 · 售卖机器人的店主与 U of T 往事',
+          roleEn: 'Stop 4 · Human Robot Merchant & Heritage Box',
+          x: -20.0,
+          z: 18.0,
+          locationHint: '托利托「大学街（University Ave · 原 U of T）」西侧机器人商店（第四站）',
+          locationHintEn: 'West University Ave Robot Shop (Former U of T, Stop 4)',
+          coatColor: 0x3b3578,
+          hatColor: 0x6ce8ff,
+          question: '如何才能解开爷爷留下的祖传机器人密盒并找到 Harry Hinton 全息影像？',
+          questionEn: 'How do you open Grandfather’s locked robot box and find Harry Hinton’s hologram?',
+          options: [
+            { text: '先去洪崖洞桥洞找墨匠拿到古铜钥匙开启密盒，再依地图破解前 U of T 地下图书馆密码', textEn: 'Use Master Mo’s key from Hongyadong to open the box, then decrypt Former U of T Underground Library' },
+            { text: '花钱向 Darry Aurt 买密码', textEn: 'Buy the code from Darry Aurt' },
+            { text: '用激光锯切开', textEn: 'Saw it open with a laser' }
+          ],
+          correctIndex: 0,
+          explain: '对！快拿着密盒与墨匠钥匙开启祖父的遗言地图吧！',
+          explainEn: 'Yes! Use Master Mo’s key on the Heritage Box to reveal the Underground Library!',
+          stages: [
+            {
+              title: '第 1 阶 · 消失的大学街',
+              titleEn: 'Stage 1 · A Street Without Campus',
+              q: '欢迎进店坐坐！我其实也是玄微子老师呼吸社区的追随者。听了刚才全城播报的警告，很多年轻人跑来问我「多伦多大学（U of T）」在哪——你知道为什么整条 University Street 只剩下一块路牌了吗？',
+              qEn: 'Welcome! I also practice breathing in Xuanweizi’s community. Many asked about "U of T" after the city broadcast—why is U of T only a street name in Tolito today?',
+              options: [
+                { text: '因为 40 年前（2036 年），人们迷信 AI 能替所有人思考和教学，所有真实大学全部被 AI 取消取代了', textEn: '40 years ago (2036), AI replaced every university, leaving only the street name behind' },
+                { text: '因为大学集体搬去海底了', textEn: 'Universities moved under the ocean' },
+                { text: '因为这城市从没建过学校', textEn: 'There were never any schools here' }
+              ],
+              correctIndex: 0,
+              wrongHints: ['', '多伦多地面上真真切切有过百年学府，直到 40 年前被寡头的“AI 取代教育计划”拆除了！', '大学街这个名字本身就证明这里曾书声琅琅呀。'],
+              wrongHintsEn: ['', 'Real campuses stood here until oligarchs abolished universities 40 years ago!', 'The very name "University Street" remembers what used to stand here!'],
+              explain: '唉，没错……当人类觉得不再需要一起讨论、辩论和犯错成长时，大学就变成了只剩路牌的回忆。',
+              explainEn: 'Sadly true… when society thought learning only meant downloading instant answers, real campuses vanished.',
+              reflectionPrompt: '看看橱窗里老式齿轮机器人零件，听我讲讲爷爷留下的遗物。',
+              reflectionPromptEn: 'Check the vintage clockwork bot beside you—next I’ll share my grandfather’s secret.',
+              cooldownMs: 180000,
+              stageReward: { gold: 35, xp: 50 }
+            },
+            {
+              title: '第 2 阶 · 机器人专家爷爷的密盒',
+              titleEn: 'Stage 2 · Grandfather’s Sealed Box',
+              q: '其实我爷爷五十多年前曾是一位顶尖机器人专家。他在临终前锁好了一只铜铁密盒交给我，只可惜配套钥匙早就流落在外。根据时间算算：如果今天是 2076 年、大学在 40 年前被取消（2036 年），而 HH 最早在 1986 年点亮了深度学习神经网络基础——2076 年距离那场 1986 年的科研火种恰好过去多少年？',
+              qEn: 'My grandfather, an early robotics pioneer, left a sealed heritage box whose key was lost long ago. If today is 2076, how many years have passed since HH’s landmark 1986 neural-network paper?',
+              options: [
+                { text: '刚好过去 90 年（2076 - 1986 = 90）', textEn: '90 years (2076 - 1986 = 90)' },
+                { text: '刚好过去 40 年', textEn: '40 years' },
+                { text: '刚好过去 50 年', textEn: '50 years' }
+              ],
+              correctIndex: 0,
+              wrongHints: ['', '40 年前是 2036 年取消大学的年份，再往前算到 1986 年试试看！', '50 年前是 2026 年，再往前推 40 年才是 1986 年！'],
+              wrongHintsEn: ['', '40 years ago was 2036; subtract 1986 from 2076!', '50 years ago was 2026; count back to 1986!'],
+              explain: '没错，2076 − 90 正是 HH 点亮反向传播火种的那一年——爷爷叮嘱我牢牢记住它，说不定地下密室的门锁就和它有关！',
+              explainEn: 'Exact—90 years before 2076 is the year HH sparked backpropagation! Hold onto that year—it might unlock something underground!',
+              reflectionPrompt: '若你从洪崖洞墨匠那里带回了古铜钥匙，准备当场开启祖传密盒吧！',
+              reflectionPromptEn: 'If you brought Master Mo’s brass key from Hongyadong, get ready to unlock the box!',
+              cooldownMs: 180000,
+              stageReward: { gold: 40, xp: 60 }
+            },
+            {
+              title: '第 3 阶 · 钥匙与密盒重逢',
+              titleEn: 'Stage 3 · Key Meets the Heritage Box',
+              q: '（开启前 U of T 地下图书馆）这只祖传密盒唯有结合「洪崖洞墨匠托付的古铜钥匙」才能温和打开、而不损毁里面脆弱的纸质地图。为什么不能用暴力激光切割直接破盒？',
+              qEn: '(Opening the Heritage Box) Only Tinker Mo’s gentle brass key unlocks Grandfather’s Heritage Box safely. Why shouldn’t we slice it open with a laser?',
+              options: [
+                { text: '盲目暴力破坏会烧毁里面脆弱的手写线索与前 U of T 地下图书馆地图；顺着纹理用钥匙才能完好读出前人托付', textEn: 'Brute force destroys the fragile handwritten map inside; using the proper key preserves the pioneers’ message!' },
+                { text: '因为店主舍不得盒子的铁皮价格', textEn: 'Because the metal box costs too much' },
+                { text: '因为钥匙能直接变成飞船', textEn: 'Because the key transforms into a starship' }
+              ],
+              correctIndex: 0,
+              wrongHints: ['', '盒子材质普通，真正珍贵的是里面尘封半个世纪的地图与手写留言！', '哈哈，这只是老手艺人打制的铜钥匙，重点在于耐心对准锁孔。'],
+              wrongHintsEn: ['', 'The metal isn’t pricey—the delicate paper map inside is priceless!', 'Haha, it’s an artisan’s brass key made for patient hands!'],
+              explain: '📦 我把爷爷留下的「祖传机器人密盒」交给你！如果你已经拿到了墨匠的古铜钥匙，现在就可以当场开启密盒，找到前 U of T 地下图书馆的位置！',
+              explainEn: '📦 Here is Grandfather’s Locked Heritage Box! If you hold Master Mo’s Key, unlock it right now to reveal the Former U of T Underground Library!',
+              cooldownMs: 0,
+              stageReward: { gold: 50, xp: 70 }
+            }
+          ],
+          rewards: { gold: 100, xp: 150, items: { item_hh_box: 1, herb_cyber_cell: 1 }, clue: WORLD_CLUES.clue_cyb_4 }
         }
       ],
       herbs: [
-        { id: 'cyb_h1', itemId: 'herb_cyber_cell', x: 8, z: 46 },
-        { id: 'cyb_h2', itemId: 'herb_cyber_cell', x: -8, z: 44 },
-        { id: 'cyb_h3', itemId: 'herb_bell', x: 18, z: 22 },
-        { id: 'cyb_h4', itemId: 'herb_cyber_cell', x: -18, z: 20 },
-        { id: 'cyb_h5', itemId: 'herb_mint', x: 24, z: 38 },
-        { id: 'cyb_h6', itemId: 'herb_cyber_cell', x: -24, z: 36 }
+        { id: 'cyb_h1', itemId: 'herb_cyber_cell', x: 6.5, z: 46 },
+        { id: 'cyb_h2', itemId: 'herb_cyber_cell', x: -6.5, z: 42 },
+        { id: 'cyb_h3', itemId: 'herb_bell', x: 18, z: 18 },
+        { id: 'cyb_h4', itemId: 'herb_cyber_cell', x: -16, z: 18 },
+        { id: 'cyb_h5', itemId: 'herb_mint', x: 6.5, z: 32 },
+        { id: 'cyb_h6', itemId: 'herb_cyber_cell', x: -6.5, z: 32 }
       ],
       beasts: [] // 东方赛博世界地面无常规怪兽，飞起碰到高空飞行器才引发空战
+    },
+
+    hongyadong: {
+      mapId: 'hongyadong',
+      pageFile: 'hongyadong.html',
+      title: '洪崖洞 · 桥洞榫卯工坊',
+      titleEn: 'Hongyadong · Bridge Joinery Haven',
+      accentColor: '#ffaa38',
+      spawnPos: { x: 24, z: -11.0 },
+      clueIds: ['clue_cyb_3'],
+      nextPortalFile: 'oriental-cyberpunk-world.html',
+      nextPortalZh: '返回托利托东方赛博',
+      nextPortalEn: 'Return to Tolito Cyber City',
+      boss: null,
+      merchant: {
+        x: 16,
+        z: -11.5,
+        name: '山城百草竹器铺',
+        nameEn: 'Cliffside Craft Broker',
+        roofColor: 0xb83e26,
+        accentColor: 0xffd166
+      },
+      npcs: [
+        {
+          id: 'npc_hyd_mo',
+          name: '桥洞榫卯老匠 · 墨匠',
+          nameEn: 'Bridge-Arch Tinker · Master Mo',
+          role: '第三站 · 榫卯木工与抗震智慧导师',
+          roleEn: 'Stop 3 · Mortise-and-Tenon & Seismic Craft',
+          x: -58,
+          z: -11.5,
+          fixedY: 7.95,
+          locationHint: '洪崖洞滨江路西段 · 千厮门大桥桥洞下方（第三站）',
+          locationHintEn: 'Under Qiansimen Bridge Arch along Hongyadong Riverside Road (Stop 3)',
+          coatColor: 0x78553a,
+          hatColor: 0xf59e0b,
+          question: '为什么千年木榫卯建筑与日本高层抗震大楼都强调“允许空间柔性连接”？',
+          questionEn: 'Why do ancient wooden pagodas and Japanese seismic skyscrapers both rely on flexible joints?',
+          options: [
+            { text: '柔性空间连接比刚性钢筋水泥更能吸收震动能量（flexible, sustainable, persistent）', textEn: 'Flexible clearance absorbs seismic energy—far more sustainable & persistent than rigid concrete' },
+            { text: '因为木头里涂了胶水永不老化', textEn: 'Because glue never ages' },
+            { text: '因为工程师忘了拧紧螺丝', textEn: 'Because builders forgot bolts' }
+          ],
+          correctIndex: 0,
+          explain: '说得太透彻了！拿着「HH 的古铜钥匙」，走东侧小步或直接从桥洞回城门重返托利托吧！',
+          explainEn: 'Brilliant! Take Master Mo’s Brass Key and return via the cyber tunnel to Tolito!',
+          stages: [
+            {
+              title: '第 1 阶 · 榫卯无钉千年立',
+              titleEn: 'Stage 1 · Nail-Free Joinery',
+              q: '（桥洞木工房）欢迎来到洪崖洞千厮门大桥下！你们看吊脚楼与古塔，全程不用一根铁钉，仅靠凹凸咬合的「榫卯」就能屹立上千年——如果把它硬生生用铁焊死成一根实心死铁柱，遇上大风或地震反而容易怎样？',
+              qEn: 'Welcome under Qiansimen Bridge! Traditional stilt towers stand for centuries without iron nails using wooden mortise-and-tenon. What happens if joints are welded rigidly instead?',
+              options: [
+                { text: '毫无活动缓冲余地，剧烈震动一来应力集中反而容易脆裂折断', textEn: 'With zero room to flex, stress concentrates and rigid structures crack or snap' },
+                { text: '会自己飞上天', textEn: 'It floats into the sky' },
+                { text: '会变得越来越轻', textEn: 'It loses weight over time' }
+              ],
+              correctIndex: 0,
+              wrongHints: ['', '越是看似毫无妥协的“硬碰硬”，遇到突然强震越容易脆断哦！', '质量和重量可不会凭空变轻，再想想抗震“以柔克刚”的原理。'],
+              wrongHintsEn: ['', 'Ultra-rigid joints break easily under shockwaves—think about yielding energy!', 'Weight doesn’t vanish; think about flexing vs cracking!'],
+              explain: '好眼光！留出几毫米呼吸与滑动的余地，才叫做“以柔克刚”。',
+              explainEn: 'Sharp eyes! Leaving a few millimeters of breathing room creates strength through grace.',
+              reflectionPrompt: '摸一摸江风拂过的木榫梁柱，下一阶看看现代日本抗震大楼怎么向古塔偷师！',
+              reflectionPromptEn: 'Inspect the bridge-arch timber joinery—next we compare modern Japanese seismic engineering!',
+              cooldownMs: 180000,
+              stageReward: { gold: 40, xp: 55 }
+            },
+            {
+              title: '第 2 阶 · 抗震大楼与柔性连接',
+              titleEn: 'Stage 2 · Seismic Damping Math',
+              q: '你大概听说过日本的高层建筑与古代五重塔在强震中几乎不倒：工程师在楼底加装柔性隔震垫（Base Isolation）、内部加装减震阻尼摆，就像木榫卯那样故意“允许连接处微微晃动并耗散能量”。相比把整栋楼浇筑成完全僵硬的钢筋水泥（rigid concrete），柔性连接最显著的三大优点是什么？',
+              qEn: 'Japan’s seismic skyscrapers and 5-story wooden pagodas survive major quakes using flexible dampers & base isolators that let joints shift cleanly. Compared to rigid concrete, why is flexible connection superior?',
+              options: [
+                { text: '更灵活卸力（flexible）、震后可长期修复持续使用（sustainable & persistent），比刚性硬扛更耐百年考验！', textEn: 'More flexible at dissipating shockwaves, and far more sustainable & persistent over centuries!' },
+                { text: '仅仅因为木头颜色比较复古', textEn: 'Only because timber looks vintage' },
+                { text: '因为刚性钢筋水泥根本建不高', textEn: 'Because concrete cannot build tall towers' }
+              ],
+              correctIndex: 0,
+              wrongHints: ['', '美观只是附带，真正救命的是“卸掉震动能量”和“长久可持续（sustainable & persistent）”！', '钢筋水泥也能建很高，但在强震面前往往伤筋动骨难持久。'],
+              wrongHintsEn: ['', 'Beyond vintage looks, flexible space keeps buildings sustainable & persistent after shocks!', 'Concrete builds tall, yet rigid stress causes deep internal fractures!'],
+              explain: '太精准了！**Flexible、Sustainable、Persistent**——允许空间错位缓冲的智慧，无论造桥造楼还是做人做事，都要比死板硬撑长久得多！',
+              explainEn: 'Exact! **Flexible, Sustainable, Persistent**—making room to bend beats brittle rigidity in architecture and life alike!',
+              reflectionPrompt: '算好了这笔建筑与心灵的抗震账，我这就把珍藏多年的神秘钥匙交给你。',
+              reflectionPromptEn: 'Wait a beat—I’m fetching HH’s old brass key from my tool chest!',
+              cooldownMs: 180000,
+              stageReward: { gold: 45, xp: 65 }
+            },
+            {
+              title: '第 3 阶 · 托付 HH 的古铜钥匙',
+              titleEn: 'Stage 3 · Receiving HH’s Key',
+              q: '（钥匙交接）这把「古铜钥匙」是一位老朋友几十年前悄悄托付我保管的。老实说，我并不知道「HH」究竟是谁、藏在哪里——只听玄微子说你们在赛博城会遇上解开谜底的人。拿到钥匙后，我们的下一步要去哪里？',
+              qEn: '(Key Handover) An old friend entrusted me with this Brass Key decades ago—though honestly I don’t know who "HH" is or where they are. Carrying this key, what is our next move?',
+              options: [
+                { text: '通过桥洞西侧「重返托利托赛博」传送门回去，警惕三位 AI 寡头的全城广播并调查「U of T 大学街」！', textEn: 'Take the return portal back to Tolito Cyber City, watch the citywide broadcast, and investigate University Street!' },
+                { text: '把钥匙扔进嘉陵江试水深', textEn: 'Drop the key into Jialing River' },
+                { text: '改行在洪崖洞开奶茶店', textEn: 'Quit and open a tea stall forever' }
+              ],
+              correctIndex: 0,
+              wrongHints: ['', '千万别扔掉！那可是打开祖传机器人密盒的唯一原配钥匙！', '等拯救了 2076 年被关进壳里的孩子们，我们再来喝茶庆祝也不迟！'],
+              wrongHintsEn: ['', 'Don’t toss it—it’s the sole key to Grandfather’s Heritage Box!', 'Tea can wait until we help awaken 2076!'],
+              explain: '🔑 获得「墨匠的古铜钥匙」！快踏入旁边的回城光门重返托利托吧，总感觉三位大老板正在策划一场全城广播……',
+              explainEn: '🔑 Obtained Master Mo’s Brass Key! Step through the return portal to Tolito—the oligarchs’ broadcast awaits!',
+              cooldownMs: 0,
+              stageReward: { gold: 50, xp: 80 }
+            }
+          ],
+          rewards: { gold: 110, xp: 160, items: { item_hh_key: 1, essence_earth: 1 }, clue: WORLD_CLUES.clue_cyb_3 }
+        }
+      ],
+      herbs: [
+        { id: 'hyd_h1', itemId: 'herb_heal', x: -16, z: -12 },
+        { id: 'hyd_h2', itemId: 'herb_bell', x: -38, z: -10 },
+        { id: 'hyd_h3', itemId: 'herb_mint', x: 10, z: -11 }
+      ],
+      beasts: []
     },
 
     'van-gogh-world': {
@@ -2722,8 +2782,8 @@
               correctIndex: 0,
               wrongHints: ['', '撕掉画纸就错过一次意想不到的惊喜啦！', '大师也常常从“画错一笔”里找到神来之笔。'],
               wrongHintsEn: ['', 'Tearing it up misses an unexpected discovery!', 'Great artists often turn happy accidents into masterpieces.'],
-              explain: '艾米也会把颜色涂出线外，但正是“不完美”让每幅画都鲜活无比！',
-              explainEn: 'Even Amy paints outside the lines—imperfection keeps creativity alive!',
+              explain: '{hero}也会把颜色涂出线外，但正是“不完美”让每幅画都鲜活无比！',
+              explainEn: 'Even {hero} paints outside the lines—imperfection keeps creativity alive!',
               cooldownMs: 0,
               stageReward: { gold: 40, xp: 60 }
             }
@@ -2815,7 +2875,12 @@
         { instanceId: 'vg_rhone_w', beastId: 'rhone_water_sprite', placement: 'water', waterY: -2.2, x: -42, z: 62, patrolRadius: 7.5, speed: 0.56, aggroRadius: 8.5 },
         { instanceId: 'vg_rhone_e', beastId: 'rhone_water_sprite', placement: 'water', waterY: -2.2, x: 42, z: 64, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
         { instanceId: 'vg_suburb_nw', beastId: 'cypress_field_stalker', placement: 'ground', x: -64, z: -30, patrolRadius: 7.0, speed: 0.55, aggroRadius: 8.5 },
-        { instanceId: 'vg_suburb_ne', beastId: 'cypress_field_stalker', placement: 'ground', x: 66, z: -26, patrolRadius: 7.0, speed: 0.55, aggroRadius: 8.5 }
+        { instanceId: 'vg_suburb_ne', beastId: 'cypress_field_stalker', placement: 'ground', x: 66, z: -26, patrolRadius: 7.0, speed: 0.55, aggroRadius: 8.5 },
+        // 外围补充：罗讷河中段与东段、北麓麦田、西郊（每图至少 8 只）
+        { instanceId: 'vg_rhone_c', beastId: 'rhone_water_sprite', placement: 'water', waterY: -2.2, x: 0, z: 64, patrolRadius: 7.5, speed: 0.57, aggroRadius: 8.5 },
+        { instanceId: 'vg_rhone_far_e', beastId: 'rhone_water_sprite', placement: 'water', waterY: -2.2, x: 72, z: 64, patrolRadius: 7.5, speed: 0.57, aggroRadius: 8.5 },
+        { instanceId: 'vg_wheat_n', beastId: 'cypress_field_stalker', placement: 'ground', x: 0, z: -56, patrolRadius: 7.0, speed: 0.55, aggroRadius: 8.5 },
+        { instanceId: 'vg_suburb_w', beastId: 'cypress_field_stalker', placement: 'ground', x: -54, z: 16, patrolRadius: 7.0, speed: 0.55, aggroRadius: 8.5 }
       ]
     },
 
@@ -2850,8 +2915,10 @@
           nameEn: 'Rainbow Bridge Tea Master',
           role: '四时作息导师',
           roleEn: 'Solar-Term Rhythm Mentor',
-          x: -6,
-          z: 12,
+          x: -2.0,
+          z: 4.5,
+          locationHint: '虹桥桥面中段西侧',
+          locationHintEn: 'West lane atop Rainbow Bridge deck',
           robeColor: 0x059669,
           accentColor: 0xfde68a,
           greeting: '日出而作，日落而息。一盏汴河春茶，最讲究火候与节气。',
@@ -2925,7 +2992,9 @@
           role: '顺水力学向导',
           roleEn: 'River Current & Leverage Guide',
           x: -22,
-          z: 8,
+          z: 18.8,
+          locationHint: '汴河南岸西段青石长街（货船码头旁）',
+          locationHintEn: 'West South-Bank Stone Avenue beside the cargo wharf',
           robeColor: 0x0284c7,
           accentColor: 0xd97706,
           greeting: '大木船要穿过虹桥洞，靠的不是蛮力硬拽，而是看准水流与杠杆！',
@@ -2998,8 +3067,10 @@
           nameEn: 'Song Academy Painter',
           role: '散点透视画师',
           roleEn: 'Scroll Perspective Mentor',
-          x: 10,
-          z: 10,
+          x: 11,
+          z: 22.0,
+          locationHint: '虹桥南岸东侧青石长街',
+          locationHintEn: 'East South-Bank Stone Avenue near Rainbow Bridge',
           robeColor: 0x475569,
           accentColor: 0x34d399,
           greeting: '西方油画常把目光定在一个焦点，而我们的长卷，能带你边走边看十里烟火！',
@@ -3073,7 +3144,9 @@
           role: '百草称量掌柜',
           roleEn: 'Herbal Balance Merchant',
           x: -10,
-          z: 26,
+          z: -21.5,
+          locationHint: '虹桥北岸青石广场西侧长街（过桥即见）',
+          locationHintEn: 'North Bridge Plaza West Avenue (just across Rainbow Bridge)',
           robeColor: 0x92400e,
           accentColor: 0x86efac,
           greeting: '抓药讲究君臣佐使、斤两分明，差一钱都可能变了药性。',
@@ -3151,7 +3224,12 @@
         { instanceId: 'qm_river_w', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0.0, x: -46, z: 0, patrolRadius: 6.5, speed: 0.54, aggroRadius: 8.5 },
         { instanceId: 'qm_river_e', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0.0, x: 46, z: 4, patrolRadius: 6.5, speed: 0.56, aggroRadius: 8.5 },
         { instanceId: 'qm_suburb_sw', beastId: 'suburb_ink_fox', placement: 'ground', x: -55, z: 46, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
-        { instanceId: 'qm_suburb_se', beastId: 'suburb_ink_fox', placement: 'ground', x: 56, z: 48, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 }
+        { instanceId: 'qm_suburb_se', beastId: 'suburb_ink_fox', placement: 'ground', x: 56, z: 48, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
+        // 外围补充：汴河上下游两端、南郊田野两处（每图至少 8 只）
+        { instanceId: 'qm_river_far_w', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0, x: -74, z: -10, patrolRadius: 6.5, speed: 0.55, aggroRadius: 8.5 },
+        { instanceId: 'qm_river_far_e', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0, x: 74, z: 8, patrolRadius: 6.5, speed: 0.55, aggroRadius: 8.5 },
+        { instanceId: 'qm_field_s', beastId: 'suburb_ink_fox', placement: 'ground', x: -4, z: 50, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
+        { instanceId: 'qm_field_se', beastId: 'suburb_ink_fox', placement: 'ground', x: 32, z: 62, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 }
       ]
     },
 
@@ -3171,13 +3249,13 @@
         beastId: 'egypt_spirit_guardian',
         requiresClues: true,
         requiresAllNpcs: true,
-        x: 132,
-        z: 6,
+        x: -36,
+        z: -48,
         patrolRadius: 1.5,
         speed: 0.42,
         aggroRadius: 8.5,
-        locationHint: '吉萨黄金分割沙坛星门前',
-        locationHintEn: 'Before the Golden-Ratio Spirit Gate altar'
+        locationHint: '哈夫拉右侧、胡夫大金字塔后方时空隧道前',
+        locationHintEn: 'Before the Time Portal right of Khafre & behind Great Khufu'
       },
       npcs: [
         {
@@ -3186,8 +3264,10 @@
           nameEn: 'Giza Archaeologist · Amina',
           role: '沙海文明解码者',
           roleEn: 'Desert Civilization Mentor',
-          x: 138,
-          z: 18,
+          x: 16,
+          z: -22,
+          locationHint: '胡夫大金字塔南侧基座下',
+          locationHintEn: 'Beneath the south base of Great Khufu Pyramid',
           robeColor: 0xd97706,
           accentColor: 0xfef08a,
           greeting: '黄沙之上的几何圈阵只显影半个游戏昼夜，风沙很快就会将它掩埋。',
@@ -3260,8 +3340,10 @@
           nameEn: 'Star-Calendar Astronomer · Horus',
           role: '日影与星象导师',
           roleEn: 'Solar Shadow & Star Mentor',
-          x: 156,
-          z: 18,
+          x: 146,
+          z: 36,
+          locationHint: '狮身人面像广场北缘 · 观星沙坛',
+          locationHintEn: 'North edge of Sphinx Plaza · Stargazing Terrace',
           robeColor: 0x1e3a8a,
           accentColor: 0x38bdf8,
           greeting: '金字塔的四面正对着东西南北，在正午日影交汇的瞬间，星门才会回应你的呼唤。',
@@ -3334,8 +3416,10 @@
           nameEn: 'Golden-Ratio Mason · Khafra',
           role: '几何比例匠师',
           roleEn: 'Golden Ratio Architect',
-          x: 142,
-          z: -2,
+          x: -10,
+          z: 34,
+          locationHint: '哈夫拉金字塔东侧堤道旁 · 黄金分割测绘台',
+          locationHintEn: 'East foot of Khafre Pyramid beside the Causeway',
           robeColor: 0xca8a04,
           accentColor: 0xffffff,
           greeting: '金字塔的斜高与底边之间，藏着令天地都和谐的黄金比例 0.618。',
@@ -3408,8 +3492,10 @@
           nameEn: 'Desert Morse Decoder · Nefert',
           role: '点划密码导师',
           roleEn: 'Dot-Dash Cipher Mentor',
-          x: 158,
-          z: 4,
+          x: 46,
+          z: -111,
+          locationHint: '靠近胡夫大金字塔北侧的沙漠环线道路边',
+          locationHintEn: 'Beside the desert road near Great Khufu Pyramid',
           robeColor: 0x0d9488,
           accentColor: 0xfacc15,
           greeting: '沙沟是“划”，沙坑是“点”。把点划连起来，就是穿越星海的摩斯密码！',
@@ -3468,8 +3554,8 @@
               correctIndex: 0,
               wrongHints: ['', '这可是跨越星际的精神暗号，不是坏掉的锁！', '“Light”指的是心灵与智慧之光。'],
               wrongHintsEn: ['', 'It’s an interstellar beacon, not a broken lock!', '"Light" stands for clarity and wisdom.'],
-              explain: '内在之光已点亮！去沙坛星门前（x:132, z:6）挑战守护者，开启火星之旅吧！',
-              explainEn: 'Inner light awakened! Challenge the Guardian at (x:132, z:6) to unlock Mars!',
+              explain: '内在之光已点亮！去哈夫拉右侧、胡夫大金字塔后方 (-36, -48) 的时空门前挑战守护者，开启火星之旅吧！',
+              explainEn: 'Inner light awakened! Challenge the Guardian at (-36, -48), right of Khafre & behind Great Khufu, to unlock Mars!',
               cooldownMs: 0,
               stageReward: { gold: 45, xp: 70 }
             }
@@ -3487,7 +3573,12 @@
         { instanceId: 'egy_desert_s', beastId: 'giza_sand_guardian', placement: 'ground', x: 40, z: 110, patrolRadius: 8.5, speed: 0.52, aggroRadius: 9.0 },
         { instanceId: 'egy_desert_n', beastId: 'giza_sand_guardian', placement: 'ground', x: -30, z: -90, patrolRadius: 8.5, speed: 0.54, aggroRadius: 9.0 },
         { instanceId: 'egy_desert_w', beastId: 'sahara_dune_scorpion', placement: 'ground', x: -110, z: -40, patrolRadius: 8.0, speed: 0.58, aggroRadius: 8.8 },
-        { instanceId: 'egy_oasis_out', beastId: 'sahara_dune_scorpion', placement: 'ground', x: 185, z: -75, patrolRadius: 8.0, speed: 0.58, aggroRadius: 8.8 }
+        { instanceId: 'egy_oasis_out', beastId: 'sahara_dune_scorpion', placement: 'ground', x: 185, z: -75, patrolRadius: 8.0, speed: 0.58, aggroRadius: 8.8 },
+        // 外围补充：高原四周开阔沙漠（避开金字塔与营地，每图至少 8 只）
+        { instanceId: 'egy_dune_far_w', beastId: 'giza_sand_guardian', placement: 'ground', x: -165, z: 130, patrolRadius: 8.5, speed: 0.53, aggroRadius: 9 },
+        { instanceId: 'egy_dune_far_n', beastId: 'sahara_dune_scorpion', placement: 'ground', x: 80, z: -160, patrolRadius: 8.0, speed: 0.58, aggroRadius: 8.8 },
+        { instanceId: 'egy_plateau_e', beastId: 'giza_sand_guardian', placement: 'ground', x: 80, z: -4, patrolRadius: 8.5, speed: 0.53, aggroRadius: 9 },
+        { instanceId: 'egy_dune_far_s', beastId: 'sahara_dune_scorpion', placement: 'ground', x: -46, z: 180, patrolRadius: 8.0, speed: 0.58, aggroRadius: 8.8 }
       ]
     },
 
@@ -3507,6 +3598,7 @@
         beastId: 'crystal_chakra_guardian',
         requiresClues: true,
         requiresAllNpcs: true,
+        requiresCustomCheck: 'crystalChakrasLit',
         x: 18,
         z: -10,
         patrolRadius: 1.2,
@@ -3794,7 +3886,7 @@
             {
               title: '第 3 阶 · 天庭之阶',
               titleEn: 'Stage 3 · Bridge to Heaven',
-              q: '击败中央广场的「千面棱镜幻魔」后，七彩虹阶将把艾米送往哪一重境界？',
+              q: '击败中央广场的「千面棱镜幻魔」后，七彩虹阶将把{hero}送往哪一重境界？',
               qEn: 'After defeating the Prism Illusion Weaver in the central plaza, where does the Rainbow Bridge lead?',
               options: [
                 { text: '九霄天庭（修习澄明冥想，准备重返人间）', textEn: 'Celestial Palace (Lucid Meditation before returning to Earth)' },
@@ -3804,8 +3896,8 @@
               correctIndex: 0,
               wrongHints: ['', '我们已经一路走到第 9 站啦，前方是九霄天庭！', '糖果世界是艺术通关的创客秘境哦。'],
               wrongHintsEn: ['', 'Ahead lies Celestial Palace!', 'Candy World is the art-mastery maker sanctuary.'],
-              explain: '去中央广场（x:0, z:14）挑战「千面棱镜幻魔」，踏上九霄虹阶吧！',
-              explainEn: 'Challenge the Prism Illusion Weaver at (x:0, z:14) to ascend to Celestial Palace!',
+              explain: '四位导师试炼与广场中央水晶柱的 7 脉轮全部点亮后，时空隧道前（x:22, z:-14）就会现身「千面棱镜幻魔」！',
+              explainEn: 'Once all 4 Mentor trials AND all 7 Chakras at the Central Crystal Pillar are lit, challenge the Prism Illusion Weaver before the Time Portal (22, -14)!',
               cooldownMs: 0,
               stageReward: { gold: 50, xp: 75 }
             }
@@ -3823,7 +3915,12 @@
         { instanceId: 'rc_sea_nw', beastId: 'prism_sea_serpent', placement: 'water', waterY: 0.0, x: -64, z: -44, patrolRadius: 8.5, speed: 0.58, aggroRadius: 9.0 },
         { instanceId: 'rc_sea_se', beastId: 'prism_sea_serpent', placement: 'water', waterY: 0.0, x: 64, z: 48, patrolRadius: 8.5, speed: 0.58, aggroRadius: 9.0 },
         { instanceId: 'rc_shore_sw', beastId: 'crystal_shore_lynx', placement: 'ground', x: -54, z: 48, patrolRadius: 7.0, speed: 0.6, aggroRadius: 8.5 },
-        { instanceId: 'rc_shore_ne', beastId: 'crystal_shore_lynx', placement: 'ground', x: 56, z: -42, patrolRadius: 7.0, speed: 0.6, aggroRadius: 8.5 }
+        { instanceId: 'rc_shore_ne', beastId: 'crystal_shore_lynx', placement: 'ground', x: 56, z: -42, patrolRadius: 7.0, speed: 0.6, aggroRadius: 8.5 },
+        // 外围补充：南海与东海、北岸与西岸（每图至少 8 只）
+        { instanceId: 'rc_sea_s', beastId: 'prism_sea_serpent', placement: 'water', waterY: 0, x: 6, z: 86, patrolRadius: 8.5, speed: 0.58, aggroRadius: 9 },
+        { instanceId: 'rc_sea_e', beastId: 'prism_sea_serpent', placement: 'water', waterY: 0, x: 86, z: 22, patrolRadius: 8.5, speed: 0.58, aggroRadius: 9 },
+        { instanceId: 'rc_shore_n', beastId: 'crystal_shore_lynx', placement: 'ground', x: -2, z: -66, patrolRadius: 7.0, speed: 0.6, aggroRadius: 8.5 },
+        { instanceId: 'rc_shore_w', beastId: 'crystal_shore_lynx', placement: 'ground', x: -66, z: 6, patrolRadius: 7.0, speed: 0.6, aggroRadius: 8.5 }
       ]
     }
   };

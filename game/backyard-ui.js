@@ -1,0 +1,580 @@
+(function (global) {
+  'use strict';
+  if (global.GHIBLI_RPG && global.GHIBLI_RPG.BackyardUI) return;
+
+  const SELF_SRC = (global.document && global.document.currentScript && global.document.currentScript.src) || '';
+  const ROOT = SELF_SRC ? SELF_SRC.replace(/game\/backyard-ui\.js(\?.*)?$/, '') : '';
+
+  let styleInjected = false;
+  let activeTab = 'crystal';
+  let selectedCrystalId = 'crystal_dragon';
+  let selectedCrystalQty = 3;
+  let selectedHerbId = 'herb_star_sunflower';
+  let selectedHerbQty = 5;
+  let tickTimer = null;
+  let toastTimer = null;
+  let unsubFn = null;
+
+  function getRefs() {
+    const R = global.GHIBLI_RPG || {};
+    return {
+      DATA: R.DATA,
+      I18N: R.I18N,
+      Store: R.PlayerStore,
+      BD: R.BACKYARD_DATA,
+      Bazaar: R.BazaarUI,
+      UITheme: R.UITheme
+    };
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  function ensureThemeManager() {
+    if (typeof document === 'undefined') return;
+    if (global.GHIBLI_RPG && global.GHIBLI_RPG.UITheme) return;
+    if (document.getElementById('ui-theme-manager-js')) return;
+    const s = document.createElement('script');
+    s.id = 'ui-theme-manager-js';
+    s.src = ROOT + 'ui-themes/theme-manager.js';
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function injectStyles() {
+    if (styleInjected || typeof document === 'undefined') return;
+    styleInjected = true;
+    const st = document.createElement('style');
+    st.id = 'by-ui-styles';
+    st.textContent = `
+      #by-modal .by-top-bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 10px 14px; border-radius: var(--ui-card-radius); background: var(--ui-inset-bg);
+        border: 1px solid var(--ui-card-border); margin-bottom: 12px;
+      }
+      #by-modal .by-selector-box {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        padding: 10px 14px; border-radius: var(--ui-card-radius); background: var(--ui-card-bg);
+        border: var(--ui-card-bw) solid var(--ui-card-border); margin-bottom: 14px;
+      }
+      #by-modal .by-crop-pill {
+        appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+        border-radius: 999px; border: 1.5px solid var(--ui-card-border); background: var(--ui-inset-bg);
+        color: var(--ui-text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      }
+      #by-modal .by-crop-pill.is-active {
+        border-color: var(--ui-primary-solid); background: var(--ui-good-soft); color: var(--ui-text);
+      }
+      #by-modal .by-qty-group { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+      #by-modal .by-qty-btn {
+        appearance: none; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 8px;
+        border: 1px solid var(--ui-card-border); background: var(--ui-inset-bg); color: var(--ui-text);
+        font-weight: 800; font-size: 12px; cursor: pointer;
+      }
+      #by-modal .by-qty-btn.is-active {
+        background: var(--ui-primary-solid); color: var(--ui-primary-text); border-color: transparent;
+      }
+      #by-modal .by-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px;
+      }
+      #by-modal .by-plot {
+        display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+        padding: 14px 12px; min-height: 210px; position: relative;
+      }
+      #by-modal .by-plot.is-ready {
+        border-color: var(--ui-gold); background: linear-gradient(160deg, #fffdf0, #fff4cc);
+        box-shadow: 0 6px 20px rgba(217, 152, 24, 0.22);
+      }
+      #by-modal .by-plot.is-spoiled {
+        border-style: dashed; border-color: var(--ui-bad); background: var(--ui-bad-soft);
+      }
+      #by-modal .by-plot.is-locked { opacity: 0.65; border-style: dashed; }
+      #by-modal .by-plot-num {
+        position: absolute; top: 8px; left: 10px; font-size: 11px; font-weight: 800; opacity: 0.65;
+      }
+      #by-modal .by-plot-icon { font-size: 40px; line-height: 1.1; margin-top: 8px; }
+      #by-modal .by-plot-title { font-weight: 800; font-size: 14px; line-height: 1.3; }
+      #by-modal .by-plot-meta { font-size: 12px; color: var(--ui-text-soft); line-height: 1.4; }
+      #by-modal .by-progress {
+        width: 100%; height: 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); overflow: hidden;
+      }
+      #by-modal .by-progress > i {
+        display: block; height: 100%; background: linear-gradient(90deg, #4b9c6e, #f0b429); border-radius: 999px;
+      }
+      #by-modal .by-plot .ui-btn { width: 100%; margin-top: auto; }
+      #by-modal .by-debug {
+        margin-top: 14px; padding: 10px 12px; border-radius: var(--ui-card-radius);
+        border: 1px dashed var(--ui-card-border); background: var(--ui-inset-bg);
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
+      }
+      @media (max-width: 560px) {
+        #by-modal .by-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #by-modal .by-qty-group { margin-left: 0; }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function formatDuration(ms, isEn) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return isEn ? `${h}h ${m}m` : `${h}小时${m}分`;
+    if (m > 0) return isEn ? `${m}m ${s}s` : `${m}分${s}秒`;
+    return isEn ? `${s}s` : `${s}秒`;
+  }
+
+  function flashToast(msg) {
+    const el = document.getElementById('by-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('is-show'), 2600);
+  }
+
+  function ensureModal() {
+    ensureThemeManager();
+    injectStyles();
+    let modal = document.getElementById('by-modal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'by-modal';
+    modal.className = 'ui-modal ui-scope';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML = `
+      <div class="ui-modal-card ui-sheet" tabindex="-1">
+        <header class="ui-sheet-head">
+          <div class="ui-sheet-who">
+            <div class="ui-icon ui-sheet-avatar" aria-hidden="true">🌱</div>
+            <div>
+              <div class="ui-sheet-title" id="by-title">后花园 · 种植与垂钓</div>
+              <div class="ui-sheet-sub" id="by-sub"></div>
+            </div>
+          </div>
+          <div class="ui-sheet-tools">
+            <span class="ui-chip is-gold is-lg" id="by-gold">💰 0</span>
+            <span class="ui-chip is-lg" id="by-level">⭐ Lv.1</span>
+            <span id="by-theme"></span>
+            <button type="button" class="ui-btn is-icon" id="by-lang-btn">中</button>
+            <button type="button" class="ui-btn is-icon" id="by-close-btn">✕</button>
+          </div>
+        </header>
+        <div class="ui-sheet-nav">
+          <div class="ui-tabs is-big" id="by-tabs" role="tablist"></div>
+        </div>
+        <div class="ui-sheet-body" id="by-body"></div>
+        <div class="ui-sheet-toast" id="by-toast" role="status" aria-live="polite"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    modal.querySelector('#by-close-btn').addEventListener('click', close);
+    modal.querySelector('#by-lang-btn').addEventListener('click', () => {
+      const { I18N } = getRefs();
+      if (I18N) { I18N.toggleLang(); render(); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isOpen()) close();
+    });
+    return modal;
+  }
+
+  function render() {
+    const modal = document.getElementById('by-modal');
+    if (!modal || !modal.classList.contains('is-open')) return;
+    const { I18N, Store, BD, Bazaar, UITheme } = getRefs();
+    if (!Store || !BD) return;
+
+    const lang = I18N ? I18N.getLang() : 'zh';
+    const isEn = lang === 'en';
+    const st = Store.getState();
+    const by = st.backyard || {};
+    const cap = Store.getMaxPlotCap(st.level);
+
+    modal.querySelector('#by-title').textContent = isEn ? 'Sweet Backyard · Farms & Pond' : '糖巧后花园 · 种植与垂钓';
+    modal.querySelector('#by-sub').textContent = isEn
+      ? 'Shared across Candy & Chocolate Worlds · Spoils if left overdue > 1× grow time!'
+      : '糖果 & 巧克力两界共享存档 · 成熟后超过本身时长 1 倍未收将会作废哦！';
+    modal.querySelector('#by-gold').textContent = `💰 ${st.gold}`;
+    modal.querySelector('#by-level').textContent = `⭐ Lv.${st.level}`;
+    const langBtn = modal.querySelector('#by-lang-btn');
+    langBtn.textContent = isEn ? '中' : 'EN';
+    if (UITheme) UITheme.mountPicker(modal.querySelector('#by-theme'));
+
+    const tabs = [
+      { id: 'crystal', label: isEn ? '💎 Crystal Garden' : '💎 晶石园' },
+      { id: 'herb', label: isEn ? '🌿 Herb Garden' : '🌿 草药园' },
+      { id: 'pond', label: isEn ? '🎣 Fish Pond' : '🎣 鱼塘' }
+    ];
+    modal.querySelector('#by-tabs').innerHTML = tabs.map((t) => `
+      <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-bytab="${t.id}">${t.label}</button>
+    `).join('');
+    modal.querySelectorAll('[data-bytab]').forEach((b) => {
+      b.onclick = () => { activeTab = b.dataset.bytab; render(); };
+    });
+
+    const bodyEl = modal.querySelector('#by-body');
+    const zone = activeTab;
+    const ownedCount = zone === 'crystal' ? (by.crystalPlots || 0) : (zone === 'herb' ? (by.herbPlots || 0) : (by.pondSpots || 0));
+    const nextUnlockLv = ownedCount < 5 ? (ownedCount === 0 ? 1 : ownedCount * 20) : null;
+
+    let topRightHtml = '';
+    if (zone === 'crystal') {
+      const seedQty = st.inventory[BD.CRYSTAL_SEED_ID] || 0;
+      topRightHtml = `<span class="ui-chip ${seedQty > 0 ? 'is-good' : 'is-bad'}">💎 ${isEn ? 'Seeds (Beast Crystal)' : '种子 · 野兽灵晶'}: ×${seedQty}</span>`;
+    } else if (zone === 'herb') {
+      const seedQty = st.inventory[BD.HERB_SEED_ID] || 0;
+      topRightHtml = `<span class="ui-chip ${seedQty > 0 ? 'is-good' : 'is-bad'}">🌺 ${isEn ? 'Seeds (Peach Dew)' : '种子 · 桃花灵露草'}: ×${seedQty}</span>`;
+    } else {
+      const activeRod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
+      const ownedRods = (by.ownedRods || ['rod_1_bamboo']).map((id) => BD.getRodDef(id)).filter(Boolean);
+      topRightHtml = `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <label style="font-size:12px;font-weight:700;">🎣 ${isEn ? 'Rod' : '当前渔具'}:</label>
+          <select id="by-rod-sel" class="ui-input" style="padding:4px 8px;font-size:12.5px;width:auto;">
+            ${ownedRods.map((r) => `<option value="${r.id}" ${r.id === activeRod.id ? 'selected' : ''}>${r.icon} ${esc(isEn ? r.nameEn : r.name)} (${r.fishCount}${isEn ? ' ess/15m' : '精魄/15m'})</option>`).join('')}
+          </select>
+          <button type="button" class="ui-btn is-sm is-warm" id="by-goto-rods">${isEn ? '🛒 Buy Rods' : '🛒 买渔具'}</button>
+        </div>
+      `;
+    }
+
+    let selectorHtml = '';
+    if (zone === 'crystal') {
+      const curCrop = BD.getCrystalCropDef(selectedCrystalId) || BD.CRYSTAL_CROPS[0];
+      selectorHtml = `
+        <div class="by-selector-box">
+          <span style="font-size:12.5px;font-weight:800;">${isEn ? 'Crystal:' : '选择晶石：'}</span>
+          ${BD.CRYSTAL_CROPS.map((c) => `
+            <button type="button" class="by-crop-pill ${selectedCrystalId === c.id ? 'is-active' : ''}" data-pick-crystal="${c.id}">
+              ${c.icon} ${esc(isEn ? c.nameEn : c.name)} · ${c.hours}h
+            </button>
+          `).join('')}
+          <div class="by-qty-group">
+            <span style="font-size:12px;font-weight:700;">${isEn ? 'Qty:' : '投入种子：'}</span>
+            ${[1, 2, 3].map((q) => `
+              <button type="button" class="by-qty-btn ${selectedCrystalQty === q ? 'is-active' : ''}" data-pick-cqty="${q}">×${q}</button>
+            `).join('')}
+          </div>
+          <div style="width:100%;font-size:12px;color:var(--ui-text-soft);">${esc(isEn ? curCrop.descEn : curCrop.desc)}</div>
+        </div>
+      `;
+    } else if (zone === 'herb') {
+      const curCrop = BD.getHerbCropDef(selectedHerbId) || BD.HERB_CROPS[0];
+      selectorHtml = `
+        <div class="by-selector-box">
+          <span style="font-size:12.5px;font-weight:800;">${isEn ? 'Herb (T4–T7):' : '选择高阶草药 (T4–T7)：'}</span>
+          ${BD.HERB_CROPS.map((c) => `
+            <button type="button" class="by-crop-pill ${selectedHerbId === c.id ? 'is-active' : ''}" data-pick-herb="${c.id}">
+              ${c.icon} ${esc(isEn ? c.nameEn : c.name)} · ${c.hours}h
+            </button>
+          `).join('')}
+          <div class="by-qty-group">
+            <span style="font-size:12px;font-weight:700;">${isEn ? 'Qty:' : '投入种子：'}</span>
+            ${[1, 2, 3, 4, 5].map((q) => `
+              <button type="button" class="by-qty-btn ${selectedHerbQty === q ? 'is-active' : ''}" data-pick-hqty="${q}">×${q}</button>
+            `).join('')}
+          </div>
+          <div style="width:100%;font-size:12px;color:var(--ui-text-soft);">${esc(isEn ? curCrop.descEn : curCrop.desc)}</div>
+        </div>
+      `;
+    } else {
+      const activeRod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
+      selectorHtml = `
+        <div class="by-selector-box">
+          <span style="font-size:13px;font-weight:800;">${activeRod.icon} ${esc(isEn ? activeRod.nameEn : activeRod.name)}</span>
+          <span class="ui-chip is-good">${isEn ? `15m → ${activeRod.fishCount} Fish = ${activeRod.fishCount} Essences (100% Guaranteed)` : `15分钟必钓 ${activeRod.fishCount} 条鱼 = ${activeRod.fishCount} 个五行精魄（零概率 · 无需种子）`}</span>
+          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? 'Spoils if left > 30m.' : '超过 30 分钟未收鱼儿会拽断鱼线逃走哦。'}</span>
+        </div>
+      `;
+    }
+
+    const now = Date.now();
+    const plotsHtml = [];
+    for (let i = 0; i < 5; i++) {
+      const ps = Store.getPlotStatus(zone, i, now);
+      const plotNum = `#${i + 1}`;
+      if (ps.status === 'unbought') {
+        const isNext = i === ownedCount;
+        const canBuyByLevel = i < cap;
+        const price = BD.PLOT_RULES.prices[zone][i];
+        const reqLv = i === 0 ? 1 : i * 20;
+        if (isNext && canBuyByLevel) {
+          plotsHtml.push(`
+            <div class="ui-card by-plot">
+              <span class="by-plot-num">${plotNum}</span>
+              <div class="by-plot-icon">🪧</div>
+              <div class="by-plot-title">${isEn ? `Plot ${i + 1} Available` : `可购买第 ${i + 1} 块地`}</div>
+              <div class="by-plot-meta">${isEn ? `Unlock permanent ${zone} slot` : '解锁永久使用权'}</div>
+              <button type="button" class="ui-btn is-warm" data-by-buyplot="${zone}">${isEn ? `Buy · ${price}G` : `购买 · ${price} 💰`}</button>
+            </div>
+          `);
+        } else {
+          plotsHtml.push(`
+            <div class="ui-card by-plot is-locked">
+              <span class="by-plot-num">${plotNum}</span>
+              <div class="by-plot-icon">🔒</div>
+              <div class="by-plot-title">${isEn ? `Plot ${i + 1} Locked` : `第 ${i + 1} 块未解锁`}</div>
+              <div class="by-plot-meta">${canBuyByLevel
+                ? (isEn ? 'Buy previous plot first' : '请先购买上一块地')
+                : (isEn ? `Requires Lv.${reqLv}` : `角色达到 Lv.${reqLv} 可加购`)
+              }</div>
+              <button type="button" class="ui-btn" disabled>${isEn ? `Lv.${reqLv} · ${price}G` : `Lv.${reqLv} · ${price}G`}</button>
+            </div>
+          `);
+        }
+      } else if (ps.status === 'empty') {
+        if (zone === 'crystal') {
+          const crop = BD.getCrystalCropDef(selectedCrystalId) || BD.CRYSTAL_CROPS[0];
+          plotsHtml.push(`
+            <div class="ui-card by-plot">
+              <span class="by-plot-num">${plotNum}</span>
+              <div class="by-plot-icon">${crop.icon}</div>
+              <div class="by-plot-title">${isEn ? 'Empty Crystal Bed' : '空闲晶石台'}</div>
+              <div class="by-plot-meta">${isEn ? `Plant ${crop.nameEn} ×${selectedCrystalQty} (${crop.hours}h)` : `种 ${crop.name} ×${selectedCrystalQty} (${crop.hours}h)`}<br/>${isEn ? `Cost: Beast Crystal ×${selectedCrystalQty}` : `消耗野兽灵晶 ×${selectedCrystalQty}`}</div>
+              <button type="button" class="ui-btn is-primary" data-by-plant="${i}">${isEn ? 'Plant Crystal' : '开始培育'}</button>
+            </div>
+          `);
+        } else if (zone === 'herb') {
+          const crop = BD.getHerbCropDef(selectedHerbId) || BD.HERB_CROPS[0];
+          plotsHtml.push(`
+            <div class="ui-card by-plot">
+              <span class="by-plot-num">${plotNum}</span>
+              <div class="by-plot-icon">${crop.icon}</div>
+              <div class="by-plot-title">${isEn ? 'Empty Herb Bed' : '空闲草药畦'}</div>
+              <div class="by-plot-meta">${isEn ? `Plant ${crop.nameEn} ×${selectedHerbQty} (${crop.hours}h)` : `种 ${crop.name} ×${selectedHerbQty} (${crop.hours}h)`}<br/>${isEn ? `Cost: Peach Dew ×${selectedHerbQty}` : `消耗桃花灵露草 ×${selectedHerbQty}`}</div>
+              <button type="button" class="ui-btn is-primary" data-by-plant="${i}">${isEn ? 'Plant Herb' : '播下药种'}</button>
+            </div>
+          `);
+        } else {
+          const rod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
+          plotsHtml.push(`
+            <div class="ui-card by-plot">
+              <span class="by-plot-num">${plotNum}</span>
+              <div class="by-plot-icon">🎣</div>
+              <div class="by-plot-title">${isEn ? 'Open Fishing Spot' : '空闲钓鱼位'}</div>
+              <div class="by-plot-meta">${rod.icon} ${esc(isEn ? rod.nameEn : rod.name)}<br/>${isEn ? `15m → ${rod.fishCount} Essences` : `15分钟 → 必得 ${rod.fishCount} 精魄`}</div>
+              <button type="button" class="ui-btn is-primary" data-by-plant="${i}">${isEn ? 'Cast Line (Free)' : '免费下竿挂机'}</button>
+            </div>
+          `);
+        }
+      } else if (ps.status === 'growing') {
+        const rec = ps.rec;
+        const pct = Math.round(ps.progress * 100);
+        let icon = '🎣', title = '', sub = '';
+        if (zone === 'crystal') {
+          const crop = BD.getCrystalCropDef(rec.cropId);
+          icon = crop ? crop.icon : '💎';
+          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${rec.qty}`;
+          sub = isEn ? `Growing · ${formatDuration(ps.remainingMs, true)} left` : `结晶中 · 剩余 ${formatDuration(ps.remainingMs, false)}`;
+        } else if (zone === 'herb') {
+          const crop = BD.getHerbCropDef(rec.cropId);
+          icon = crop ? crop.icon : '🌿';
+          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${rec.qty}`;
+          sub = isEn ? `Growing · ${formatDuration(ps.remainingMs, true)} left` : `生长中 · 剩余 ${formatDuration(ps.remainingMs, false)}`;
+        } else {
+          const rod = BD.getRodDef(rec.rodId);
+          icon = rod ? rod.icon : '🎣';
+          title = isEn ? `Fishing (${rec.fishCount} essences)` : `垂钓中（必得 ${rec.fishCount} 精魄）`;
+          sub = `${formatDuration(ps.remainingMs, isEn)} · ${pct}%`;
+        }
+        plotsHtml.push(`
+          <div class="ui-card by-plot">
+            <span class="by-plot-num">${plotNum}</span>
+            <div class="by-plot-icon">${icon}</div>
+            <div class="by-plot-title">${esc(title)}</div>
+            <div class="by-progress"><i style="width:${pct}%"></i></div>
+            <div class="by-plot-meta">${esc(sub)}</div>
+            <button type="button" class="ui-btn" disabled>${isEn ? 'In Progress' : '耐心等待中…'}</button>
+          </div>
+        `);
+      } else if (ps.status === 'ready') {
+        const rec = ps.rec;
+        let icon = '✨', title = '';
+        if (zone === 'crystal') {
+          const crop = BD.getCrystalCropDef(rec.cropId);
+          icon = crop ? crop.icon : '💎';
+          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${rec.qty}`;
+        } else if (zone === 'herb') {
+          const crop = BD.getHerbCropDef(rec.cropId);
+          icon = crop ? crop.icon : '🌿';
+          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${rec.qty}`;
+        } else {
+          icon = '🐟';
+          title = isEn ? `${rec.fishCount} Fish Ready!` : `大丰收 · ${rec.fishCount} 精魄！`;
+        }
+        plotsHtml.push(`
+          <div class="ui-card by-plot is-ready">
+            <span class="by-plot-num">${plotNum}</span>
+            <div class="by-plot-icon">${icon}</div>
+            <div class="by-plot-title">${esc(title)}</div>
+            <div class="by-plot-meta" style="color:#8a5300;font-weight:700;">
+              ${isEn ? `Spoils in ${formatDuration(ps.spoilRemainingMs, true)}` : `逾期倒计时：${formatDuration(ps.spoilRemainingMs, false)}`}
+            </div>
+            <button type="button" class="ui-btn is-warm" data-by-harvest="${i}">${isEn ? '✨ Harvest Now!' : '✨ 立即收成'}</button>
+          </div>
+        `);
+      } else if (ps.status === 'spoiled') {
+        const stories = (BD.SPOIL_STORIES && BD.SPOIL_STORIES[zone]) || [];
+        const story = stories.length ? stories[ps.spoilStoryIdx % stories.length] : { zh: '逾期太久无法收成！', en: 'Overdue and spoiled!' };
+        plotsHtml.push(`
+          <div class="ui-card by-plot is-spoiled">
+            <span class="by-plot-num">${plotNum}</span>
+            <div class="by-plot-icon">💨</div>
+            <div class="by-plot-title">${isEn ? 'Overdue & Spoiled!' : '逾期作废啦！'}</div>
+            <div class="by-plot-meta">${esc(isEn ? story.en : story.zh)}</div>
+            <button type="button" class="ui-btn is-danger" data-by-clear="${i}">${isEn ? '🧹 Clear Plot' : '🧹 清理重来'}</button>
+          </div>
+        `);
+      }
+    }
+
+    const isOfflineDebug = typeof location !== 'undefined' && (
+      location.protocol === 'file:' ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1' ||
+      (Store.getCloudStatus && Store.getCloudStatus() === 'offline-local')
+    );
+
+    bodyEl.innerHTML = `
+      <div class="by-top-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="ui-chip">${isEn ? `Plots Owned: ${ownedCount}/${cap} (Max 5)` : `已购地块：${ownedCount} / 当前上限 ${cap}（5 封顶）`}</span>
+          ${nextUnlockLv && ownedCount >= cap ? `<span class="ui-chip is-gold">${isEn ? `Next +1 slot at Lv.${nextUnlockLv}` : `升到 Lv.${nextUnlockLv} 可再买 1 块`}</span>` : ''}
+        </div>
+        ${topRightHtml}
+      </div>
+      ${selectorHtml}
+      <div class="by-grid">${plotsHtml.join('')}</div>
+      ${isOfflineDebug ? `
+        <div class="by-debug">
+          <strong>🧪 ${isEn ? 'Local Test Time Skip:' : '单机测试时间快进：'}</strong>
+          <button type="button" class="ui-btn is-sm" data-by-skip="${15 * 60000}">+15m</button>
+          <button type="button" class="ui-btn is-sm" data-by-skip="${8 * 3600000}">+8h</button>
+          <button type="button" class="ui-btn is-sm" data-by-skip="${24 * 3600000}">+24h</button>
+          <button type="button" class="ui-btn is-sm is-danger" data-by-skip="${72 * 3600000}">${isEn ? '+72h (Test Spoil)' : '+72h (测试逾期)'}</button>
+        </div>
+      ` : ''}
+    `;
+
+    // Bind events
+    const rodSel = bodyEl.querySelector('#by-rod-sel');
+    if (rodSel) {
+      rodSel.addEventListener('change', () => {
+        Store.equipFishingRod(rodSel.value);
+        render();
+      });
+    }
+    const gotoRods = bodyEl.querySelector('#by-goto-rods');
+    if (gotoRods) {
+      gotoRods.addEventListener('click', () => {
+        close();
+        if (Bazaar && typeof Bazaar.open === 'function') Bazaar.open('rods');
+      });
+    }
+    bodyEl.querySelectorAll('[data-pick-crystal]').forEach((b) => {
+      b.onclick = () => { selectedCrystalId = b.dataset.pickCrystal; render(); };
+    });
+    bodyEl.querySelectorAll('[data-pick-cqty]').forEach((b) => {
+      b.onclick = () => { selectedCrystalQty = Number(b.dataset.pickCqty) || 3; render(); };
+    });
+    bodyEl.querySelectorAll('[data-pick-herb]').forEach((b) => {
+      b.onclick = () => { selectedHerbId = b.dataset.pickHerb; render(); };
+    });
+    bodyEl.querySelectorAll('[data-pick-hqty]').forEach((b) => {
+      b.onclick = () => { selectedHerbQty = Number(b.dataset.pickHqty) || 5; render(); };
+    });
+    bodyEl.querySelectorAll('[data-by-buyplot]').forEach((b) => {
+      b.onclick = () => {
+        const res = Store.buyBackyardPlot(b.dataset.byBuyplot);
+        flashToast(res.ok ? (isEn ? `Unlocked plot #${res.owned}!` : `✓ 成功购买第 ${res.owned} 块地！`) : res.reason);
+        render();
+      };
+    });
+    bodyEl.querySelectorAll('[data-by-plant]').forEach((b) => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.byPlant);
+        let res;
+        if (zone === 'crystal') res = Store.plantCrystal(idx, selectedCrystalId, selectedCrystalQty);
+        else if (zone === 'herb') res = Store.plantHerb(idx, selectedHerbId, selectedHerbQty);
+        else res = Store.startFishing(idx);
+        if (res.ok) {
+          flashToast(zone === 'pond'
+            ? (isEn ? `Cast line! Guaranteed ${res.fishCount} essences in 15m.` : `🎣 下竿成功！15分钟后必收 ${res.fishCount} 个精魄！`)
+            : (isEn ? `Planted ×${res.qty}!` : `🌱 种植成功 ×${res.qty}！`));
+        } else {
+          flashToast(res.reason);
+        }
+        render();
+      };
+    });
+    bodyEl.querySelectorAll('[data-by-harvest]').forEach((b) => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.byHarvest);
+        const res = Store.harvestPlot(zone, idx);
+        if (res.ok) {
+          if (zone === 'pond') {
+            const items = (getRefs().DATA && getRefs().DATA.ITEMS) || {};
+            const summary = Object.entries(res.gainedEssences).map(([eid, q]) => {
+              const def = items[eid];
+              return `${def ? def.icon : '✨'}${def ? (isEn ? def.nameEn : def.name) : eid} ×${q}`;
+            }).join('、');
+            flashToast(isEn ? `Caught ${res.fishCount} fish (${res.sampleFish}) → ${summary}` : `🐟 钓起 ${res.fishCount} 条${res.sampleFish}！获得：${summary}`);
+          } else {
+            const nm = res.item ? (isEn ? res.item.nameEn : res.item.name) : res.itemId;
+            flashToast(isEn ? `Harvested ${nm} ×${res.qty}!` : `✨ 成功收获 ${nm} ×${res.qty}！`);
+          }
+        } else if (res.spoiled) {
+          flashToast(res.story);
+        } else {
+          flashToast(res.reason);
+        }
+        render();
+      };
+    });
+    bodyEl.querySelectorAll('[data-by-clear]').forEach((b) => {
+      b.onclick = () => {
+        Store.clearSpoiledPlot(zone, Number(b.dataset.byClear));
+        flashToast(isEn ? 'Plot cleared!' : '🧹 已清理干净，可以重新种植啦！');
+        render();
+      };
+    });
+    bodyEl.querySelectorAll('[data-by-skip]').forEach((b) => {
+      b.onclick = () => {
+        Store.debugShiftBackyardTime(Number(b.dataset.bySkip) || 0);
+        render();
+      };
+    });
+  }
+
+  function isOpen() {
+    const m = document.getElementById('by-modal');
+    return Boolean(m && m.classList.contains('is-open'));
+  }
+
+  function open(tab = 'crystal') {
+    if (['crystal', 'herb', 'pond'].includes(tab)) activeTab = tab;
+    const modal = ensureModal();
+    modal.classList.add('is-open');
+    const { Store } = getRefs();
+    if (Store && !unsubFn) unsubFn = Store.subscribe(() => { if (isOpen()) render(); });
+    clearInterval(tickTimer);
+    tickTimer = setInterval(() => { if (isOpen()) render(); }, 1000);
+    render();
+  }
+
+  function close() {
+    const modal = document.getElementById('by-modal');
+    if (modal) modal.classList.remove('is-open');
+    clearInterval(tickTimer);
+    tickTimer = null;
+  }
+
+  global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  global.GHIBLI_RPG.BackyardUI = { open, close, isOpen, render };
+})(window);

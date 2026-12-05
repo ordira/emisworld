@@ -470,7 +470,9 @@ def main():
         trim_and_compact_glb(
             src_path='GLBmodels/limuny.glb',
             dst_path='GLBmodels/limuny-trimmed.glb',
-            keep_anims_map=None,
+            keep_anims_specs=[
+                {'src': 'Motion', 'name': 'Motion', 'crop': (0.0, 46.80, 0.35), 'time_scale': 1.0},
+            ],
             anim_step=4,
             compress_images=True,
             max_img_dim=1024,

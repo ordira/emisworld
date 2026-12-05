@@ -322,13 +322,18 @@
     }
 
     function getInviteUrl(lang) {
-      const originHref = typeof location !== 'undefined' ? location.href.split('?')[0] : 'battle-ghibli.html';
+      const originHref = typeof location !== 'undefined' ? location.href.split('?')[0] : 'battles/battle-ghibli.html';
       const qs = new URLSearchParams({
         beast: beastId,
         instance: instanceId,
         room: cleanRoom,
         lang: lang || 'en'
       });
+      if (typeof location !== 'undefined' && location.search) {
+        const curQs = new URLSearchParams(location.search);
+        const ret = curQs.get('return');
+        if (ret) qs.set('return', ret);
+      }
       if (battleId) qs.set('battle', battleId);
       return `${originHref}?${qs.toString()}`;
     }

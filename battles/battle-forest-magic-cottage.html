@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Forest Magic Cottage · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #18262e;
+      --hud-card-bg: rgba(18, 34, 38, 0.80);
+      --hud-card-border: rgba(128, 240, 214, 0.42);
+      --hud-pill-bg: rgba(20, 42, 46, 0.88);
+      --hud-log-bg: rgba(14, 28, 32, 0.84);
+      --hud-accent: #72f0d4;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createSkyDome, createGlowingArenaRing, createPainterlyTree, createFloatingParticles, createLanternPost } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'forest-magic-cottage',
+      defaultReturnPage: 'forest-magic-cottage.html',
+      defaultBeastId: 'stag',
+      titleEn: 'Forest Magic Cottage · Enchanted Clearing',
+      titleZh: '森林魔法小屋 · 秘境林间之战',
+      backgroundColor: 0x1e3040,
+      fogColor: 0x263e4a,
+      fogDensity: 0.011,
+      hemiSky: 0x7ab8c9,
+      hemiGround: 0x2a4530,
+      sunColor: 0xc2dfff,
+      sunIntensity: 1.75,
+      fillColor: 0x42e0ff,
+      fillIntensity: 0.72,
+      bloomStrength: 0.56,
+      pmrem: { topColor: 0x1a2842, horizonColor: 0x3b636b, groundColor: 0x243d2a, intensity: 0.85 },
+      buildArena({ THREE, scene }) {
+        scene.add(createSkyDome(THREE, { topColor: 0x13203b, midColor: 0x25485c, horizonColor: 0x4c7a78, bottomColor: 0x1b3024, stars: 130 }));
+
+        // Mossy forest clearing floor
+        const mossFloor = new THREE.Mesh(
+          new THREE.CircleGeometry(68, 48),
+          new THREE.MeshStandardMaterial({ color: 0x2f5e3e, roughness: 0.94 })
+        );
+        mossFloor.rotation.x = -Math.PI / 2;
+        mossFloor.receiveShadow = true;
+        scene.add(mossFloor);
+
+        const stonePad = new THREE.Mesh(
+          new THREE.CylinderGeometry(9.8, 10.2, 0.08, 48),
+          new THREE.MeshStandardMaterial({ color: 0x5c6b63, roughness: 0.88 })
+        );
+        stonePad.position.y = -0.02;
+        stonePad.receiveShadow = true;
+        scene.add(stonePad);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.5, primaryColor: 0x52f2d8, secondaryColor: 0xffd266, runeCount: 14 });
+        scene.add(arenaRing.group);
+
+        // Bioluminescent fairy-ring mushrooms along rear & side perimeter
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.7 });
+        const capColors = [0x4be8ff, 0xff7ad9, 0xffe066];
+        for (let i = 0; i < 16; i++) {
+          const a = Math.PI * 0.9 + (i / 15) * Math.PI * 1.2;
+          const r = 10.6 + (i % 2) * 0.8;
+          const mGroup = new THREE.Group();
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.55, 8), stemMat);
+          st.position.y = 0.27;
+          const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+            new THREE.MeshStandardMaterial({ color: capColors[i % 3], emissive: capColors[i % 3], emissiveIntensity: 0.45 })
+          );
+          cap.position.y = 0.52;
+          mGroup.add(st, cap);
+          mGroup.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+          scene.add(mGroup);
+        }
+
+        // Storybook Magic Cottage on back-left with mystic blue-fireplace window glow
+        const cottage = new THREE.Group();
+        const cWall = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.6, 4.6), new THREE.MeshStandardMaterial({ color: 0x8f6b4b, roughness: 0.88 }));
+        cWall.position.y = 1.8;
+        const cRoof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 3.6, 4), new THREE.MeshStandardMaterial({ color: 0x355c42, roughness: 0.85 }));
+        cRoof.rotation.y = Math.PI / 4;
+        cRoof.position.y = 5.4;
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.8, 0.85), new THREE.MeshStandardMaterial({ color: 0x5c5856, roughness: 0.9 }));
+        chimney.position.set(1.6, 5.6, -0.6);
+        const blueWin = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0x52e8ff }));
+        blueWin.position.set(-1.1, 1.9, 2.33);
+        const amberWin = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ color: 0xffc65c }));
+        amberWin.position.set(1.3, 1.9, 2.33);
+        cottage.add(cWall, cRoof, chimney, blueWin, amberWin);
+        cottage.position.set(-10.5, 0, -17.5);
+        cottage.rotation.y = 0.35;
+        scene.add(cottage);
+
+        // Hovering Magic Broom & Open Grimoire Lectern on back-right
+        const broom = new THREE.Group();
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0x7a4e2b }));
+        handle.rotation.z = Math.PI / 2 - 0.15;
+        const bristles = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0xd4a454 }));
+        bristles.rotation.z = -Math.PI / 2 - 0.15;
+        bristles.position.set(1.8, -0.25, 0);
+        broom.add(handle, bristles);
+        broom.position.set(9.5, 2.6, -13.5);
+        scene.add(broom);
+
+        // Floating brass candles around rear arc
+        const candles = [];
+        for (let c = 0; c < 8; c++) {
+          const cg = new THREE.Group();
+          const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0xfff5dc }));
+          const fl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: c % 2 === 0 ? 0xffd25c : 0x52e8ff }));
+          fl.position.y = 0.42;
+          cg.add(wax, fl);
+          const x = -11 + c * 3.1;
+          const z = -12 - (c % 2) * 2.5;
+          const y = 3.2 + (c % 3) * 0.9;
+          cg.position.set(x, y, z);
+          cg.userData = { baseY: y, phase: c * 1.1 };
+          scene.add(cg);
+          candles.push(cg);
+        }
+
+        // Gnarled ancient enchanted forest trees & hanging lanterns
+        [[-18, -7, 1.25], [-19, 3, 1.1], [15, -14, 1.3], [18, -4, 1.15], [18, 4, 1.05], [0, -22, 1.35]].forEach(([tx, tz, sc], idx) => {
+          const tree = createPainterlyTree(THREE, { trunkColor: 0x453022, leafColors: [0x26593d, 0x397a54, 0x1d4732], scale: sc, style: 'oak', seed: 1900 + idx });
+          tree.position.set(tx, 0, tz);
+          scene.add(tree);
+        });
+        [[-12.2, -5], [12.2, -5]].forEach(([lx, lz], idx) => {
+          const lp = createLanternPost(THREE, { height: 2.8, glowColor: idx === 0 ? 0x52e8ff : 0xffcc66 });
+          lp.position.set(lx, 0, lz);
+          if (lx > 0) lp.rotation.y = Math.PI;
+          scene.add(lp);
+        });
+
+        const fireflies = createFloatingParticles(THREE, { count: 100, colors: [0x52f2ff, 0xffe066, 0x9effa8], size: 0.25, speedY: 0.3, driftX: 0.65 });
+        scene.add(fireflies.points);
+
+        return {
+          update(dt, elapsed) {
+            arenaRing.update(dt, elapsed);
+            fireflies.update(dt, elapsed);
+            broom.position.y = 2.6 + Math.sin(elapsed * 2.1) * 0.35;
+            broom.rotation.z = Math.sin(elapsed * 1.4) * 0.08;
+            candles.forEach((c) => {
+              c.position.y = c.userData.baseY + Math.sin(elapsed * 1.8 + c.userData.phase) * 0.28;
+            });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Fairy Cloud Castle · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #46325e;
+      --hud-card-bg: rgba(54, 34, 74, 0.74);
+      --hud-card-border: rgba(255, 208, 240, 0.45);
+      --hud-pill-bg: rgba(66, 40, 90, 0.86);
+      --hud-log-bg: rgba(46, 28, 66, 0.80);
+      --hud-accent: #ffd4f2;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createSkyDome, createGlowingArenaRing, createCloudSea, createFloatingParticles, createCrystalSpire } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'fairy-cloud-castle',
+      defaultReturnPage: 'fairy-cloud-castle.html',
+      defaultBeastId: 'jade_crane',
+      titleEn: 'Fairy Cloud Castle · Sky Terrace Battle',
+      titleZh: '云端仙堡 · 浮空露台之战',
+      backgroundColor: 0x9974a8,
+      fogColor: 0xd9a8cc,
+      fogDensity: 0.0045,
+      hemiSky: 0xffe4f5,
+      hemiGround: 0x966fa6,
+      hemiIntensity: 0.95,
+      sunColor: 0xffe8d6,
+      sunIntensity: 1.55,
+      fillColor: 0x96c4ff,
+      fillIntensity: 0.45,
+      exposure: 1.0,
+      bloomStrength: 0.30,
+      bloomThreshold: 0.90,
+      pmrem: { topColor: 0x6f96db, horizonColor: 0xf0c7df, groundColor: 0x8f6b99, intensity: 0.75 },
+      buildArena({ THREE, scene }) {
+        scene.add(createSkyDome(THREE, { topColor: 0x5073ba, midColor: 0xb886c9, horizonColor: 0xf7cee0, bottomColor: 0xa67da8, stars: 80 }));
+
+        // Billowing pastel Cloud Sea underneath (kept clear of camera corridor)
+        const cloudSea = createCloudSea(THREE, { count: 26, minRadius: 16, maxRadius: 46, y: -2.9, color: 0xf7e6f2, emissive: 0xd99ec4, emissiveIntensity: 0.12 });
+        cloudSea.group.children.forEach((p) => {
+          if (p.position.z > 5 && Math.abs(p.position.x) < 14) {
+            p.position.z = -Math.abs(p.position.z) - 8;
+          }
+        });
+        scene.add(cloudSea.group);
+
+        // Rose-marble Cloud Terrace (y=0)
+        const terrace = new THREE.Mesh(
+          new THREE.CylinderGeometry(10.2, 8.6, 0.7, 48),
+          new THREE.MeshStandardMaterial({ color: 0xe6d4e6, roughness: 0.48 })
+        );
+        terrace.position.y = -0.35;
+        terrace.receiveShadow = true;
+        scene.add(terrace);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.5, primaryColor: 0xffb3e6, secondaryColor: 0x9ee8ff, runeCount: 16, style: 'petals' });
+        scene.add(arenaRing.group);
+
+        // Fairytale pastel-pink & periwinkle Cloud Castle spires rising behind center
+        const castle = new THREE.Group();
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xf7eef9, roughness: 0.45 });
+        const roofPink = new THREE.MeshStandardMaterial({ color: 0xf29ec8, roughness: 0.35 });
+        const roofBlue = new THREE.MeshStandardMaterial({ color: 0x9cc0ff, roughness: 0.35 });
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(7.2, 6.2, 4.8), wallMat);
+        keep.position.y = 3.1;
+        castle.add(keep);
+        [[-4.2, 0, 1.4, 9.2, roofPink], [4.2, 0, 1.4, 9.2, roofPink], [0, -1.5, 1.9, 12.0, roofBlue], [-2.2, 1.8, 1.0, 6.8, roofBlue], [2.2, 1.8, 1.0, 6.8, roofBlue]].forEach(([tx, tz, tr, th, rMat]) => {
+          const tw = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.85, tr, th, 12), wallMat);
+          tw.position.set(tx, th * 0.5, tz);
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(tr * 1.18, 3.6, 12), rMat);
+          sp.position.set(tx, th + 1.7, tz);
+          castle.add(tw, sp);
+        });
+        castle.position.set(0, -0.5, -21);
+        scene.add(castle);
+
+        // Floating Inverted Crystal Mountain Islets flanking left and right
+        const islets = [];
+        [[-15.5, 2.5, -10, 0x8ef2ff], [15.5, 3.0, -10, 0xffa8e4]].forEach(([ix, iy, iz, col], idx) => {
+          const g = new THREE.Group();
+          const top = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.8, 0.8, 10), new THREE.MeshStandardMaterial({ color: 0x9ee8c4, roughness: 0.7 }));
+          const bot = new THREE.Mesh(new THREE.ConeGeometry(2.8, 4.6, 8), new THREE.MeshStandardMaterial({ color: 0xb78eff, roughness: 0.4 }));
+          bot.rotation.x = Math.PI;
+          bot.position.y = -2.6;
+          const sp = createCrystalSpire(THREE, { radius: 0.65, height: 3.4, color: col, emissiveIntensity: 0.45 });
+          sp.position.y = 0.4;
+          g.add(top, bot, sp);
+          g.position.set(ix, iy, iz);
+          g.userData = { baseY: iy, phase: idx * 2.1 };
+          scene.add(g);
+          islets.push(g);
+        });
+
+        const fairyDust = createFloatingParticles(THREE, { count: 110, colors: [0xffb8eb, 0x9eeeff, 0xfff3b8], size: 0.25, speedY: 0.38, driftX: 0.55 });
+        scene.add(fairyDust.points);
+
+        return {
+          update(dt, elapsed) {
+            cloudSea.update(dt, elapsed);
+            arenaRing.update(dt, elapsed);
+            fairyDust.update(dt, elapsed);
+            islets.forEach((isl) => {
+              isl.position.y = isl.userData.baseY + Math.sin(elapsed * 1.1 + isl.userData.phase) * 0.42;
+            });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

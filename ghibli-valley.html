@@ -474,6 +474,10 @@
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
       user-select: text;
     }
+    .rpg-card.mg-wide {
+      width: min(680px, 96vw);
+      max-height: 92vh;
+    }
 
     .rpg-card-head {
       display: flex;
@@ -704,7 +708,7 @@
     <button class="hud-top-btn" id="btn-backpack" title="Shortcut B">🎒 Bag</button>
     <a class="hud-top-btn" id="btn-map" href="index.html" style="text-decoration:none;">🌍 Map</a>
     <button class="hud-top-btn" id="btn-story">📖 Story</button>
-    <button class="hud-top-btn" id="btn-lang" title="Switch Language / 切换语言">中文</button>
+    <button class="hud-top-btn" id="btn-lang" title="Switch Language / 切换语言">中</button>
     <button class="hud-top-btn" id="btn-hud-toggle" title="Shortcut H">Hide UI</button>
   </div>
 
@@ -741,12 +745,14 @@
   <script src="game/player-store.js"></script>
   <script src="game/age-quiz-bank.js"></script>
   <script src="game/habit-widgets.js"></script>
+  <script src="minigames/minigame-host.js"></script>
   <script src="game/multiplayer-sync.js"></script>
   <script src="game/coop-battle-sync.js"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js"></script>
+  <script src="game/npc-manager.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/glb-model-loader.js?v=glb7"></script>
   <script src="game/avatar-loader.js?v=glb7"></script>
 
@@ -907,8 +913,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -7016,12 +7022,15 @@
         const bodyRig = new THREE.Group();
         npcGroup.add(bodyRig);
 
+        const isScholar = def.id === 'npc_scholar';
         const cloakMat = new THREE.MeshStandardMaterial({ color: def.cloakColor || 0x3b86b8, roughness: 0.72 });
         const tunicMat = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.8 });
         const leatherMat = new THREE.MeshStandardMaterial({ color: 0x5d3d26, roughness: 0.78 });
         const brassMat = new THREE.MeshStandardMaterial({ color: 0xe6b85c, roughness: 0.32, metalness: 0.75 });
         const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde2c8, roughness: 0.6 });
         const hatMat = new THREE.MeshStandardMaterial({ color: def.hatColor || 0xf4d27a, roughness: 0.72 });
+        const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xe6c87a, roughness: 0.38, metalness: 0.45 });
+        const sashMat = new THREE.MeshStandardMaterial({ color: 0x1f5b66, roughness: 0.76 });
 
         // 双靴
         for (const bx of [-0.17, 0.17]) {
@@ -7045,40 +7054,128 @@
         torso.receiveShadow = true;
         bodyRig.add(torso);
 
-        const capelet = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, 0.42, 18, 1, false), cloakMat);
-        capelet.position.y = 1.48;
-        capelet.castShadow = true;
-        capelet.receiveShadow = true;
-        bodyRig.add(capelet);
+        if (isScholar) {
+          // 敞襟米白内袍 + 金线衣缘
+          const innerRobePanel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.328, 0.628, 1.03, 12, 1, true, -0.34, 0.68),
+            tunicMat
+          );
+          innerRobePanel.position.y = 0.68;
+          innerRobePanel.receiveShadow = true;
+          bodyRig.add(innerRobePanel);
+          for (const thetaStart of [-0.365, 0.325]) {
+            const trimStrip = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.331, 0.631, 1.03, 4, 1, true, thetaStart, 0.04),
+              goldTrimMat
+            );
+            trimStrip.position.y = 0.68;
+            bodyRig.add(trimStrip);
+          }
 
-        // 腰带与黄铜扣
-        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 18), leatherMat);
-        belt.position.y = 1.15;
-        bodyRig.add(belt);
-        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.08), brassMat);
-        buckle.position.set(0, 1.15, 0.33);
-        bodyRig.add(buckle);
+          // 青衫外披（前胸敞开露出交领）
+          const outerWrapMat = new THREE.MeshStandardMaterial({
+            color: def.cloakColor || 0x2f7f8c,
+            roughness: 0.72,
+            side: THREE.DoubleSide
+          });
+          const outerWrap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.295, 0.42, 0.5, 18, 1, true, 0.38, Math.PI * 2 - 0.76),
+            outerWrapMat
+          );
+          outerWrap.position.y = 1.42;
+          outerWrap.castShadow = true;
+          outerWrap.receiveShadow = true;
+          bodyRig.add(outerWrap);
 
-        // 颈部与围巾领口
+          for (const side of [-1, 1]) {
+            const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.52, 0.08), cloakMat);
+            lapel.position.set(side * 0.15, 1.40, 0.25);
+            lapel.rotation.y = side * 0.28;
+            lapel.rotation.z = side * -0.14;
+            lapel.castShadow = true;
+            bodyRig.add(lapel);
+          }
+
+          // 汉式青色布帛腰带与垂带
+          const clothSash = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.355, 0.12, 18), sashMat);
+          clothSash.position.y = 1.15;
+          clothSash.castShadow = true;
+          bodyRig.add(clothSash);
+          const sashKnot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), goldTrimMat);
+          sashKnot.position.set(0.08, 1.14, 0.35);
+          bodyRig.add(sashKnot);
+          for (const [tx, ty, tz, rx] of [[0.03, 0.92, 0.39, -0.22], [0.12, 0.94, 0.37, -0.20]]) {
+            const sashTail = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.40, 0.025), sashMat);
+            sashTail.position.set(tx, ty, tz);
+            sashTail.rotation.x = rx;
+            sashTail.castShadow = true;
+            bodyRig.add(sashTail);
+          }
+        } else {
+          const capelet = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, 0.42, 18, 1, false), cloakMat);
+          capelet.position.y = 1.48;
+          capelet.castShadow = true;
+          capelet.receiveShadow = true;
+          bodyRig.add(capelet);
+
+          // 腰带与黄铜扣
+          const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 18), leatherMat);
+          belt.position.y = 1.15;
+          bodyRig.add(belt);
+          const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.08), brassMat);
+          buckle.position.set(0, 1.15, 0.33);
+          bodyRig.add(buckle);
+        }
+
+        // 颈部与领口
         const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 12), skinMat);
         neck.position.y = 1.72;
         bodyRig.add(neck);
-        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 10, 18), hatMat);
-        collar.rotation.x = Math.PI * 0.5;
-        collar.position.y = 1.68;
-        bodyRig.add(collar);
+        if (isScholar) {
+          const innerCollar = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.036, 8, 18), tunicMat);
+          innerCollar.rotation.x = Math.PI * 0.5;
+          innerCollar.position.y = 1.67;
+          bodyRig.add(innerCollar);
+          for (const side of [-1, 1]) {
+            const crossBand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.044, 0.028), tunicMat);
+            crossBand.position.set(side * 0.055, 1.56, 0.295);
+            crossBand.rotation.z = side * 0.52;
+            crossBand.rotation.x = -0.15;
+            bodyRig.add(crossBand);
+          }
+        } else {
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 10, 18), hatMat);
+          collar.rotation.x = Math.PI * 0.5;
+          collar.position.y = 1.68;
+          bodyRig.add(collar);
+        }
 
         // 双臂与手掌
         for (const side of [-1, 1]) {
-          const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.42, 6, 12), cloakMat);
-          sleeve.position.set(side * 0.4, 1.38, 0.08);
-          sleeve.rotation.z = side * 0.24;
-          sleeve.rotation.x = -0.22;
+          const wideSleeve = isScholar ? 0.112 : 0.095;
+          const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(wideSleeve, 0.42, 6, 12), cloakMat);
+          const raiseRight = isScholar && side === 1;
+          if (raiseRight) {
+            sleeve.position.set(0.41, 1.40, 0.18);
+            sleeve.rotation.z = 0.18;
+            sleeve.rotation.x = -0.68;
+          } else {
+            sleeve.position.set(side * 0.4, 1.38, 0.08);
+            sleeve.rotation.z = side * 0.24;
+            sleeve.rotation.x = -0.22;
+          }
           sleeve.castShadow = true;
           bodyRig.add(sleeve);
 
+          if (isScholar) {
+            const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(wideSleeve + 0.004, 0.018, 8, 14), goldTrimMat);
+            cuffRing.position.set(raiseRight ? 0.43 : side * 0.455, raiseRight ? 1.28 : 1.19, raiseRight ? 0.30 : 0.135);
+            cuffRing.rotation.x = raiseRight ? 0.85 : 1.35;
+            bodyRig.add(cuffRing);
+          }
+
           const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), skinMat);
-          hand.position.set(side * 0.47, 1.12, 0.16);
+          hand.position.set(raiseRight ? 0.44 : side * 0.47, raiseRight ? 1.24 : 1.12, raiseRight ? 0.36 : 0.16);
           hand.castShadow = true;
           bodyRig.add(hand);
         }
@@ -7200,18 +7297,98 @@
             bodyRig.add(sprig);
           }
         } else if (def.id === 'npc_scholar') {
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), hatMat);
-          cap.position.y = 0.34;
-          cap.castShadow = true;
-          const capRim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.14, 18), cloakMat);
-          capRim.position.y = 0.26;
-          headGroup.add(cap, capRim);
+          // 束发发髻 + 青色发带 + 垂带与鬓发（与立绘一致，无方帽）
+          const topknot = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), hairMat);
+          topknot.position.set(0, 0.39, -0.05);
+          topknot.castShadow = true;
+          const hairRibbon = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.026, 8, 16), cloakMat);
+          hairRibbon.rotation.x = Math.PI * 0.5;
+          hairRibbon.position.set(0, 0.32, -0.05);
+          headGroup.add(topknot, hairRibbon);
 
-          // 手持书卷
-          const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.48, 12), new THREE.MeshStandardMaterial({ color: 0xf5e8c2, roughness: 0.6 }));
-          scroll.position.set(0.46, 1.15, 0.28);
-          scroll.rotation.x = 0.8;
-          bodyRig.add(scroll);
+          for (const side of [-1, 1]) {
+            const ribbonTail = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.16, 0.015), cloakMat);
+            ribbonTail.position.set(side * 0.035, 0.25, -0.17);
+            ribbonTail.rotation.z = side * 0.18;
+            headGroup.add(ribbonTail);
+
+            const sideLock = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.22, 8), hairMat);
+            sideLock.position.set(side * 0.28, 0.04, 0.19);
+            sideLock.rotation.x = Math.PI;
+            sideLock.rotation.z = side * 0.12;
+            headGroup.add(sideLock);
+          }
+
+          // 右手执黑玉棋子
+          const blackJadeMat = new THREE.MeshStandardMaterial({ color: 0x161b20, roughness: 0.18, metalness: 0.12 });
+          const whiteJadeMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ea, roughness: 0.22 });
+          const heldStone = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), blackJadeMat);
+          heldStone.scale.set(1, 0.44, 1);
+          heldStone.position.set(0.44, 1.27, 0.43);
+          heldStone.castShadow = true;
+          bodyRig.add(heldStone);
+
+          // 身旁河畔石制围棋桌与棋盘
+          const goTable = new THREE.Group();
+          goTable.position.set(0.95, 0, 0.38);
+          const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcfd3cf, roughness: 0.88 });
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.05, 12), stoneMat);
+          pillar.position.y = 0.295;
+          pillar.castShadow = true;
+          pillar.receiveShadow = true;
+          const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 0.11, 18), stoneMat);
+          tableTop.position.y = 0.87;
+          tableTop.castShadow = true;
+          tableTop.receiveShadow = true;
+          goTable.add(pillar, tableTop);
+
+          const boardCanvas = document.createElement('canvas');
+          boardCanvas.width = 128;
+          boardCanvas.height = 128;
+          const bctx = boardCanvas.getContext('2d');
+          bctx.fillStyle = '#d7ad72';
+          bctx.fillRect(0, 0, 128, 128);
+          bctx.strokeStyle = '#3b2919';
+          bctx.lineWidth = 2;
+          for (let g = 0; g < 9; g++) {
+            const p = 14 + g * 12.5;
+            bctx.beginPath();
+            bctx.moveTo(14, p);
+            bctx.lineTo(114, p);
+            bctx.moveTo(p, 14);
+            bctx.lineTo(p, 114);
+            bctx.stroke();
+          }
+          const boardTopTex = new THREE.CanvasTexture(boardCanvas);
+          const woodSideMat = new THREE.MeshStandardMaterial({ color: 0xb0844e, roughness: 0.72 });
+          const boardTopMat = new THREE.MeshStandardMaterial({ map: boardTopTex, roughness: 0.55 });
+          const goBoard = new THREE.Mesh(
+            new THREE.BoxGeometry(0.62, 0.055, 0.62),
+            [woodSideMat, woodSideMat, boardTopMat, woodSideMat, woodSideMat, woodSideMat]
+          );
+          goBoard.position.y = 0.955;
+          goBoard.castShadow = true;
+          goBoard.receiveShadow = true;
+          goTable.add(goBoard);
+
+          const stonePairs = [
+            [-0.14, -0.14, true], [0.06, -0.14, false], [-0.04, -0.04, true],
+            [0.14, 0.02, false], [-0.16, 0.08, false], [0.02, 0.12, true],
+            [0.16, -0.12, true], [-0.08, 0.18, false], [0.10, 0.16, false], [0.0, -0.18, true]
+          ];
+          for (const [sx, sz, isBlack] of stonePairs) {
+            const stone = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), isBlack ? blackJadeMat : whiteJadeMat);
+            stone.scale.set(1, 0.45, 1);
+            stone.position.set(sx, 0.992, sz);
+            goTable.add(stone);
+          }
+
+          const goBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.065, 0.065, 12), woodSideMat);
+          goBowl.position.set(0.39, 0.955, 0.26);
+          goBowl.castShadow = true;
+          goTable.add(goBowl);
+
+          npcGroup.add(goTable);
         } else {
           // npc_engineer：风车工匠（小胡子 + 护目镜工匠帽 + 铜扳手）
           const stache = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.16, 4, 8), hairMat);
@@ -7917,8 +8094,10 @@
         if (document.hidden) keys.clear();
       });
 
+      let cameraDetached = false;
       function syncCameraBehind(snap = false) {
         if (!activeAvatar) return;
+        if (snap) cameraDetached = false;
         const target = new THREE.Vector3(playerPos.x, playerPos.y + 1.38, playerPos.z);
         if (snap) {
           const backX = -Math.sin(playerYaw);
@@ -8114,7 +8293,7 @@
           onUserMove?.();
           moveVec.normalize();
           playerYaw = Math.atan2(moveVec.x, moveVec.z);
-          const baseSpd = (sprinting ? 17.5 : 9.2) * (eqStats.speedMult || 1.0) * (isFlying ? 1.35 : 1.0);
+          const baseSpd = (sprinting ? 6.6 : 2.2) * (eqStats.speedMult || 1.0) * (isFlying ? 1.35 : 1.0);
           const nextPt = resolveSlideMove(
             playerPos.x + moveVec.x * baseSpd * dTime,
             playerPos.z + moveVec.z * baseSpd * dTime,
@@ -8149,16 +8328,19 @@
           playerPos.y = groundY;
         }
 
-        followDelta.copy(playerPos).sub(prevPos);
-        if (followDelta.lengthSq() > 1e-8) {
-          camera.position.add(followDelta);
-          controls.target.add(followDelta);
-        }
-        const tTarget = new THREE.Vector3(playerPos.x, playerPos.y + 1.38, playerPos.z);
-        controls.target.lerp(tTarget, Math.min(1, dTime * 12));
-        const camMinY = getGroundY(camera.position.x, camera.position.z) + 0.85;
-        if (camera.position.y < camMinY) {
-          camera.position.y = camMinY;
+        // While a camera preset is being viewed the camera stays put; the character still walks.
+        if (!cameraDetached) {
+          followDelta.copy(playerPos).sub(prevPos);
+          if (followDelta.lengthSq() > 1e-8) {
+            camera.position.add(followDelta);
+            controls.target.add(followDelta);
+          }
+          const tTarget = new THREE.Vector3(playerPos.x, playerPos.y + 1.38, playerPos.z);
+          controls.target.lerp(tTarget, Math.min(1, dTime * 12));
+          const camMinY = getGroundY(camera.position.x, camera.position.z) + 0.85;
+          if (camera.position.y < camMinY) {
+            camera.position.y = camMinY;
+          }
         }
 
         activeAvatar.root.position.copy(playerPos);
@@ -8181,6 +8363,7 @@
         getPortraitCameraPose,
         resolveSafeGroundPos,
         update,
+        setCameraDetached: (v) => { cameraDetached = Boolean(v); },
         isActive: () => Boolean(activeAvatar && activeId !== 'none'),
         isFlying: () => isFlying,
         getPosition: () => playerPos,
@@ -8446,7 +8629,9 @@
 
       let thirdPerson = null;
       function getPlayerWorldPos() {
-        return (thirdPerson && thirdPerson.isActive()) ? thirdPerson.getPosition() : camera.position;
+        if (thirdPerson && thirdPerson.isActive()) return thirdPerson.getPosition();
+        // 1st person viewing a camera preset: the player is still where they were standing.
+        return window.GHIBLI_RPG?.WorldViewOptions?.getViewHome?.() || camera.position;
       }
 
       let remoteActiveBattles = [];
@@ -8562,6 +8747,7 @@
         components.boats.boatLanternMat.emissiveIntensity = m.lanternGlow * 0.9;
         components.village.windowMat.emissiveIntensity = m.windowGlow;
         document.getElementById('btn-mood').textContent = currentLang === 'en' ? m.labelEn : m.label;
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(key);
       }
       syncMood('summer');
       components.sky.applyFogLevel(SCENE_CONFIG.fogLevels[0]);
@@ -8639,8 +8825,9 @@
       function updateHudToggleLabel() {
         const hidden = document.body.classList.contains('hud-hidden');
         hudToggleBtn.textContent = currentLang === 'en'
-          ? (hidden ? 'Show UI' : 'Hide UI')
-          : (hidden ? '显示界面' : '隐藏界面');
+          ? (hidden ? 'Show UI (U)' : 'Hide UI (U)')
+          : (hidden ? '显示界面 (U)' : '隐藏界面 (U)');
+        hudToggleBtn.title = currentLang === 'en' ? 'Shortcut: U' : '快捷键 U';
       }
       function toggleHud() {
         document.body.classList.toggle('hud-hidden');
@@ -8653,6 +8840,7 @@
       const BagUI = () => window.GHIBLI_RPG.BackpackUI; // shared in-scene bag (game/backpack-ui.js)
       function isRpgModalOpen() {
         return npcModal.classList.contains('active')
+          || Boolean(window.GHIBLI_RPG.NpcManager && window.GHIBLI_RPG.NpcManager.isOpen())
           || Boolean(BagUI() && BagUI().isLiteOpen())
           || Boolean(window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.isOpen());
       }
@@ -8664,6 +8852,7 @@
         const k = e.key.toLowerCase();
         if (k === 'escape' && isRpgModalOpen()) {
           npcModal.classList.remove('active');
+          window.GHIBLI_RPG.NpcManager?.close?.();
           BagUI()?.closeLite();
           activeNpcSession = null;
           clearInterval(npcCooldownTimer);
@@ -8676,7 +8865,7 @@
           interactNearby();
           return;
         }
-        if (k === 'h' && !isRpgModalOpen()) {
+        if ((k === 'h' || k === 'u') && !isRpgModalOpen()) {
           toggleHud();
           return;
         }
@@ -8746,13 +8935,17 @@
 
       // In-scene bag = shared, themed module (game/backpack-ui.js).
       function navigateModalToCompartment(compId) {
+        destroyNpcMiniGame();
         npcModal.classList.remove('active');
+        window.GHIBLI_RPG.NpcManager?.close?.();
         activeNpcSession = null;
         BagUI()?.openLite({ tab: compId === 'herb' ? 'herbs' : 'items', focusZone: compId });
       }
 
       function openBackpackModal(opts) {
+        destroyNpcMiniGame();
         npcModal.classList.remove('active');
+        window.GHIBLI_RPG.NpcManager?.close?.();
         activeNpcSession = null;
         BagUI()?.openLite(opts || {});
       }
@@ -8767,10 +8960,20 @@
       });
 
       let npcCooldownTimer = null;
+      let activeNpcMiniGame = null;
+
+      function destroyNpcMiniGame() {
+        if (activeNpcMiniGame && typeof activeNpcMiniGame.destroy === 'function') {
+          try { activeNpcMiniGame.destroy(); } catch (_) {}
+        }
+        activeNpcMiniGame = null;
+        npcModal.querySelector('.rpg-card')?.classList.remove('mg-wide');
+      }
 
       function renderActiveNpcModal() {
         clearInterval(npcCooldownTimer);
         npcCooldownTimer = null;
+        destroyNpcMiniGame();
         if (!activeNpcSession) return;
         const { npc, practiceMode } = activeNpcSession;
         const isEn = currentLang === 'en';
@@ -8827,7 +9030,7 @@
           </div>
         `;
 
-        if (prog.done && !practiceMode) {
+        if (prog.done && !practiceMode && !activeNpcSession.freePlayMiniGame) {
           const clueTitle = I18N.pick(npc.rewards.clue, 'title', currentLang);
           const GUIDE = window.GHIBLI_RPG && window.GHIBLI_RPG.GUIDE;
           const bossSpawn = (RPG_DATA.BEAST_SPAWNS || []).find((s) => s.instanceId === 'boss_portal_warden') || null;
@@ -8843,6 +9046,8 @@
               })
             : null;
           const nextGuideHtml = GUIDE ? GUIDE.renderGuideCardHtml(guideInfo, isEn) : '';
+          const MG = window.GHIBLI_RPG && window.GHIBLI_RPG.MiniGames;
+          const npcMgSpec = (MG && typeof MG.getNpcMinigame === 'function') ? MG.getNpcMinigame(npc.id) : null;
           quizArea.innerHTML = stepperHtml + `
             <div class="rpg-dialog-box" style="background:#e9faef;border-color:#68b984;">
               <strong>✅ ${isEn
@@ -8856,6 +9061,7 @@
             <div id="npc-habit-practice-slot" style="margin-bottom:10px;"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="rpg-action-btn primary" id="npc-open-bp">${isEn ? 'Open Backpack' : '打开背包查看'}</button>
+              ${npcMgSpec ? `<button class="rpg-action-btn" id="npc-play-mg">${npcMgSpec.icon || '🎮'} ${isEn ? `Play ${npcMgSpec.titleEn}` : `再玩益智挑战`}</button>` : ''}
               <button class="rpg-action-btn" id="npc-retry-quiz">${isEn ? 'Replay 3 Stages' : '重温三阶试炼'}</button>
             </div>
           `;
@@ -8873,6 +9079,13 @@
             });
           }
           quizArea.querySelector('#npc-open-bp').onclick = openBackpackModal;
+          const playMgBtn = quizArea.querySelector('#npc-play-mg');
+          if (playMgBtn && npcMgSpec) {
+            playMgBtn.onclick = () => {
+              activeNpcSession.freePlayMiniGame = true;
+              renderActiveNpcModal();
+            };
+          }
           quizArea.querySelector('#npc-retry-quiz').onclick = () => {
             activeNpcSession.qIdx = 0;
             activeNpcSession.practiceMode = true;
@@ -8968,26 +9181,192 @@
           return;
         }
 
-        const rawQObj = stagesList[curStageIdx];
+        const MG = window.GHIBLI_RPG && window.GHIBLI_RPG.MiniGames;
         const playerAge = RPG_STORE?.getPlayerAge?.() ?? 11;
+        const fmtH = (txt) => (RPG_STORE && typeof RPG_STORE.formatHeroText === 'function' ? RPG_STORE.formatHeroText(txt, currentLang) : txt);
+
+        if (activeNpcSession.freePlayMiniGame) {
+          const npcMgSpec = (MG && typeof MG.getNpcMinigame === 'function') ? MG.getNpcMinigame(npc.id) : null;
+          if (!npcMgSpec) {
+            activeNpcSession.freePlayMiniGame = false;
+            renderActiveNpcModal();
+            return;
+          }
+          npcModal.querySelector('.rpg-card')?.classList.add('mg-wide');
+          quizArea.innerHTML = stepperHtml + `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <strong style="font-size:13.5px;color:#5c3d12;">${npcMgSpec.icon || '🎮'} ${isEn ? npcMgSpec.titleEn : npcMgSpec.title}</strong>
+              <button type="button" class="rpg-action-btn" id="npc-mg-back" style="padding:4px 10px;font-size:12px;">← ${isEn ? 'Back' : '返回'}</button>
+            </div>
+            <div id="npc-mg-mount"></div>
+          `;
+          quizArea.querySelector('#npc-mg-back').onclick = () => {
+            activeNpcSession.freePlayMiniGame = false;
+            renderActiveNpcModal();
+          };
+          activeNpcMiniGame = MG.mount(quizArea.querySelector('#npc-mg-mount'), npcMgSpec.gameId, {
+            lang: currentLang,
+            theme: 'light',
+            age: playerAge,
+            config: npcMgSpec.config,
+            npcId: npc.id,
+            npcName,
+            freePlay: true,
+            onToast: showRpgToast,
+            onExit: () => {
+              activeNpcSession.freePlayMiniGame = false;
+              renderActiveNpcModal();
+            }
+          });
+          return;
+        }
+
+        const rawQObj = stagesList[curStageIdx];
         const qObj = (window.GHIBLI_RPG?.AgeQuizBank?.getStageQuestion)
           ? window.GHIBLI_RPG.AgeQuizBank.getStageQuestion(npc.id, curStageIdx, playerAge, rawQObj, 'ghibli')
           : rawQObj;
-        const qText = I18N.pick(qObj, 'q', currentLang);
-        const qOptions = isEn && Array.isArray(qObj.optionsEn) ? qObj.optionsEn : qObj.options;
-        const qExplain = I18N.pick(qObj, 'explain', currentLang);
-        const wrongHints = isEn && Array.isArray(qObj.wrongHintsEn) ? qObj.wrongHintsEn : (qObj.wrongHints || []);
+        const mgSpec = (MG && typeof MG.getStageMinigame === 'function')
+          ? MG.getStageMinigame(npc.id, curStageIdx)
+          : null;
+        const useMinigame = Boolean(mgSpec && !activeNpcSession.preferTextQuiz);
+
+        const buildStageCompleteBtn = (explainMessage) => {
+          const fb = quizArea.querySelector('#npc-quiz-feedback');
+          if (!fb) return;
+          fb.innerHTML = `<div style="color:#1b6a3b;font-weight:700;margin-bottom:8px;">✔ ${explainMessage}</div>`;
+          const nextBtn = document.createElement('button');
+          nextBtn.className = 'rpg-action-btn primary';
+          if (practiceMode) {
+            nextBtn.textContent = (curStageIdx + 1 < totalStages)
+              ? (isEn ? 'Next Review Stage →' : '重温下一阶 →')
+              : (isEn ? 'Finish Review' : '完成复习');
+            nextBtn.onclick = () => {
+              if (curStageIdx + 1 < totalStages) {
+                activeNpcSession.qIdx = curStageIdx + 1;
+              } else {
+                activeNpcSession.practiceMode = false;
+              }
+              renderActiveNpcModal();
+            };
+          } else {
+            const isLastStage = curStageIdx + 1 >= totalStages;
+            nextBtn.textContent = isLastStage
+              ? (isEn ? 'Claim Final Clue & Rewards ✨' : '领悟心法 · 领取情报与奖励 ✨')
+              : (isEn ? 'Complete Stage & Enter Reflection →' : '完成本阶 · 进入沉淀与实践 →');
+            nextBtn.onclick = () => {
+              const prevReady = RPG_STORE.getClueProgress ? RPG_STORE.getClueProgress().allCollected : false;
+              const stageRes = RPG_STORE.completeNpcStage
+                ? RPG_STORE.completeNpcStage(npc.id, {
+                    stageIndex: curStageIdx,
+                    totalStages,
+                    cooldownMs: (npc.cooldownSec || 180) * 1000,
+                    stageReward: qObj.reward || null,
+                    finalRewards: isLastStage ? npc.rewards : null
+                  })
+                : null;
+              const enNow = currentLang === 'en';
+              const courageTxt = (stageRes && stageRes.courageBonusXp > 0)
+                ? (enNow ? ` (+${stageRes.courageBonusXp} Trial-Courage XP!)` : ` (+${stageRes.courageBonusXp} 试错勇气 XP!)`)
+                : '';
+              if (isLastStage) {
+                const clueProg = RPG_STORE.getClueProgress ? RPG_STORE.getClueProgress() : { collected: 0, total: 4, allCollected: false };
+                const itemNames = Object.entries(npc.rewards.items || {}).map(([iid, q]) => {
+                  const it = RPG_DATA.ITEMS[iid];
+                  return `${it ? it.icon + ' ' + I18N.pick(it, 'name', currentLang) : iid} ×${q}`;
+                }).join(enNow ? ', ' : '、');
+                if (!prevReady && clueProg.allCollected) {
+                  showRpgToast(enNow
+                    ? `👑 All ${clueProg.total}/${clueProg.total} clues gathered! Zephyr Wyrm Boss has awakened before the Stone Arch!${courageTxt}`
+                    : `👑 ${clueProg.total}/${clueProg.total} 情报全部集齐！石拱前大Boss「苍岚魔龙」已苏醒，击败即可开启时空隧道！${courageTxt}`);
+                } else {
+                  showRpgToast(enNow
+                    ? `🎉 Mastered ${npcName}! Earned ${itemNames}, ${stageRes ? stageRes.goldEarned : npc.rewards.gold} Gold & Clue (${clueProg.collected}/${clueProg.total})${courageTxt}`
+                    : `🎉 通过「${npcName}」三阶试炼！获得 ${itemNames}、${stageRes ? stageRes.goldEarned : npc.rewards.gold} 金币与情报 (${clueProg.collected}/${clueProg.total})${courageTxt}`);
+                }
+              } else {
+                const sr = qObj.reward || { gold: 15, xp: 10 };
+                showRpgToast(enNow
+                  ? `🌱 Stage ${curStageIdx + 1}/${totalStages} cleared (+${sr.gold} Gold, +${sr.xp} XP)${courageTxt}! Complete the habit below to continue early.`
+                  : `🌱 通过第 ${curStageIdx + 1}/${totalStages} 阶！（+${sr.gold} 金币, +${sr.xp} XP）${courageTxt} 可做生活实践立即解锁下一阶！`);
+              }
+              renderActiveNpcModal();
+            };
+          }
+          fb.appendChild(nextBtn);
+        };
+
+        if (useMinigame) {
+          npcModal.querySelector('.rpg-card')?.classList.add('mg-wide');
+          const mgTitle = isEn ? mgSpec.titleEn : mgSpec.title;
+          quizArea.innerHTML = stepperHtml + `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <div class="rpg-quiz-q" style="margin:0;">${mgTitle}${practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}</div>
+              <button type="button" class="rpg-action-btn" id="npc-toggle-text-quiz" style="padding:4px 10px;font-size:11.5px;">📝 ${isEn ? 'Classic Quiz' : '切换原文字题'}</button>
+            </div>
+            <div id="npc-mg-mount"></div>
+            <div id="npc-quiz-feedback" style="margin-top:10px;font-size:13px;line-height:1.55;"></div>
+          `;
+          quizArea.querySelector('#npc-toggle-text-quiz').onclick = () => {
+            activeNpcSession.preferTextQuiz = true;
+            renderActiveNpcModal();
+          };
+          let mgSolved = false;
+          activeNpcMiniGame = MG.mount(quizArea.querySelector('#npc-mg-mount'), mgSpec.gameId, {
+            lang: currentLang,
+            theme: 'light',
+            age: playerAge,
+            config: mgSpec.config,
+            npcId: npc.id,
+            npcName,
+            freePlay: false,
+            onToast: showRpgToast,
+            onWin: (res) => {
+              if (mgSolved) return;
+              mgSolved = true;
+              const msg = res ? (isEn ? res.summaryEn : res.summaryZh) : '';
+              buildStageCompleteBtn(msg || fmtH(I18N.pick(qObj, 'explain', currentLang)));
+            }
+          });
+          return;
+        }
+
+        const qText = fmtH(I18N.pick(qObj, 'q', currentLang));
+        const rawOpts = isEn && Array.isArray(qObj.optionsEn) ? qObj.optionsEn : qObj.options;
+        const qOptions = Array.isArray(rawOpts) ? rawOpts.map(fmtH) : rawOpts;
+        const qExplain = fmtH(I18N.pick(qObj, 'explain', currentLang));
+        const rawWrongHints = isEn && Array.isArray(qObj.wrongHintsEn) ? qObj.wrongHintsEn : (qObj.wrongHints || []);
+        const wrongHints = Array.isArray(rawWrongHints) ? rawWrongHints.map(fmtH) : rawWrongHints;
         const ageBadgeHtml = qObj?.targetAge
           ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:#1d4ed8;font-size:11px;font-weight:800;vertical-align:middle;">🎓 ${isEn ? `Age ${qObj.targetAge}` : `适配 ${qObj.targetAge}岁`}</span>`
           : '';
+        const npcMgSpec = (MG && typeof MG.getNpcMinigame === 'function') ? MG.getNpcMinigame(npc.id) : null;
+        const backToMgHtml = mgSpec
+          ? `<button type="button" class="rpg-action-btn" id="npc-toggle-mg" style="padding:4px 10px;font-size:11.5px;margin-bottom:8px;">${mgSpec.icon || '🎮'} ${isEn ? 'Back to Interactive Game' : '切回益智小游戏'}</button>`
+          : (npcMgSpec
+            ? `<button type="button" class="rpg-action-btn" id="npc-freeplay-mg" style="padding:4px 10px;font-size:11.5px;margin-bottom:8px;">${npcMgSpec.icon || '🎮'} ${isEn ? `Practice: ${npcMgSpec.titleEn}` : `益智切磋：${npcMgSpec.title}`}</button>`
+            : '');
 
-        quizArea.innerHTML = stepperHtml + `
+        quizArea.innerHTML = stepperHtml + backToMgHtml + `
           <div class="rpg-quiz-q">${isEn
             ? `Stage ${curStageIdx + 1} / ${totalStages}: ${qText}`
             : `第 ${curStageIdx + 1} / ${totalStages} 阶试炼：${qText}`}${ageBadgeHtml}</div>
           <div class="rpg-options" id="npc-opts"></div>
           <div id="npc-quiz-feedback" style="font-size:13px;line-height:1.55;"></div>
         `;
+        const backToMgBtn = quizArea.querySelector('#npc-toggle-mg');
+        if (backToMgBtn) {
+          backToMgBtn.onclick = () => {
+            activeNpcSession.preferTextQuiz = false;
+            renderActiveNpcModal();
+          };
+        }
+        const freePlayMgBtn = quizArea.querySelector('#npc-freeplay-mg');
+        if (freePlayMgBtn) {
+          freePlayMgBtn.onclick = () => {
+            activeNpcSession.freePlayMiniGame = true;
+            renderActiveNpcModal();
+          };
+        }
         const optsBox = quizArea.querySelector('#npc-opts');
         const fb = quizArea.querySelector('#npc-quiz-feedback');
 
@@ -8999,66 +9378,7 @@
             if (idx === qObj.answerIndex) {
               btn.classList.add('correct');
               optsBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-              fb.innerHTML = `<div style="color:#1b6a3b;font-weight:700;margin-bottom:8px;">✔ ${qExplain}</div>`;
-              const nextBtn = document.createElement('button');
-              nextBtn.className = 'rpg-action-btn primary';
-              if (practiceMode) {
-                nextBtn.textContent = (curStageIdx + 1 < totalStages)
-                  ? (isEn ? 'Next Review Stage →' : '重温下一阶 →')
-                  : (isEn ? 'Finish Review' : '完成复习');
-                nextBtn.onclick = () => {
-                  if (curStageIdx + 1 < totalStages) {
-                    activeNpcSession.qIdx = curStageIdx + 1;
-                  } else {
-                    activeNpcSession.practiceMode = false;
-                  }
-                  renderActiveNpcModal();
-                };
-              } else {
-                const isLastStage = curStageIdx + 1 >= totalStages;
-                nextBtn.textContent = isLastStage
-                  ? (isEn ? 'Claim Final Clue & Rewards ✨' : '领悟心法 · 领取情报与奖励 ✨')
-                  : (isEn ? 'Complete Stage & Enter Reflection →' : '完成本阶 · 进入沉淀与实践 →');
-                nextBtn.onclick = () => {
-                  const prevReady = RPG_STORE.getClueProgress ? RPG_STORE.getClueProgress().allCollected : false;
-                  const stageRes = RPG_STORE.completeNpcStage
-                    ? RPG_STORE.completeNpcStage(npc.id, {
-                        stageIndex: curStageIdx,
-                        totalStages,
-                        cooldownMs: (npc.cooldownSec || 180) * 1000,
-                        stageReward: qObj.reward || null,
-                        finalRewards: isLastStage ? npc.rewards : null
-                      })
-                    : null;
-                  const enNow = currentLang === 'en';
-                  const courageTxt = (stageRes && stageRes.courageBonusXp > 0)
-                    ? (enNow ? ` (+${stageRes.courageBonusXp} Trial-Courage XP!)` : ` (+${stageRes.courageBonusXp} 试错勇气 XP!)`)
-                    : '';
-                  if (isLastStage) {
-                    const clueProg = RPG_STORE.getClueProgress ? RPG_STORE.getClueProgress() : { collected: 0, total: 4, allCollected: false };
-                    const itemNames = Object.entries(npc.rewards.items || {}).map(([iid, q]) => {
-                      const it = RPG_DATA.ITEMS[iid];
-                      return `${it ? it.icon + ' ' + I18N.pick(it, 'name', currentLang) : iid} ×${q}`;
-                    }).join(enNow ? ', ' : '、');
-                    if (!prevReady && clueProg.allCollected) {
-                      showRpgToast(enNow
-                        ? `👑 All ${clueProg.total}/${clueProg.total} clues gathered! Zephyr Wyrm Boss has awakened before the Stone Arch!${courageTxt}`
-                        : `👑 ${clueProg.total}/${clueProg.total} 情报全部集齐！石拱前大Boss「苍岚魔龙」已苏醒，击败即可开启时空隧道！${courageTxt}`);
-                    } else {
-                      showRpgToast(enNow
-                        ? `🎉 Mastered ${npcName}! Earned ${itemNames}, ${stageRes ? stageRes.goldEarned : npc.rewards.gold} Gold & Clue (${clueProg.collected}/${clueProg.total})${courageTxt}`
-                        : `🎉 通过「${npcName}」三阶试炼！获得 ${itemNames}、${stageRes ? stageRes.goldEarned : npc.rewards.gold} 金币与情报 (${clueProg.collected}/${clueProg.total})${courageTxt}`);
-                    }
-                  } else {
-                    const sr = qObj.reward || { gold: 15, xp: 10 };
-                    showRpgToast(enNow
-                      ? `🌱 Stage ${curStageIdx + 1}/${totalStages} cleared (+${sr.gold} Gold, +${sr.xp} XP)${courageTxt}! Complete the habit below to continue early.`
-                      : `🌱 通过第 ${curStageIdx + 1}/${totalStages} 阶！（+${sr.gold} 金币, +${sr.xp} XP）${courageTxt} 可做生活实践立即解锁下一阶！`);
-                  }
-                  renderActiveNpcModal();
-                };
-              }
-              fb.appendChild(nextBtn);
+              buildStageCompleteBtn(qExplain);
             } else {
               btn.classList.add('wrong');
               const wrongHintsZh = Array.isArray(qObj.wrongHints) ? qObj.wrongHints : [];
@@ -9109,12 +9429,37 @@
         const npc = RPG_DATA.NPCS.find((n) => n.id === npcId);
         if (!npc) return;
         BagUI()?.closeLite();
+        const NPCM = window.GHIBLI_RPG && window.GHIBLI_RPG.NpcManager;
+        if (NPCM && typeof NPCM.openWorldNpcDialogue === 'function' && NPCM.isWorldEnabled && NPCM.isWorldEnabled('ghibli-valley')) {
+          const bossSpawn = (RPG_DATA.BEAST_SPAWNS || []).find((s) => s.instanceId === 'boss_portal_warden') || null;
+          NPCM.openWorldNpcDialogue({
+            mapId: 'ghibli-valley',
+            npc,
+            cfg: {
+              npcs: RPG_DATA.NPCS || [],
+              spawnPos: RPG_DATA.SPAWN_POS,
+              clueIds: Object.keys(RPG_DATA.CLUES_BY_ID || {})
+            },
+            bossCfg: bossSpawn,
+            getLang: () => currentLang,
+            refreshHud: refreshRpgHud,
+            showToast: showRpgToast,
+            onNavigateCompartment: navigateModalToCompartment,
+            onMoodSelect: (mk) => {
+              const idx = moodOrder.indexOf(mk);
+              if (idx >= 0) moodIndex = idx;
+              syncMood(mk);
+            }
+          });
+          return;
+        }
         npcModal.classList.add('active');
         activeNpcSession = { npc, qIdx: 0, practiceMode: false };
         renderActiveNpcModal();
       }
 
       document.getElementById('npc-close-btn').addEventListener('click', () => {
+        destroyNpcMiniGame();
         npcModal.classList.remove('active');
         activeNpcSession = null;
         clearInterval(npcCooldownTimer);
@@ -9206,10 +9551,15 @@
           const qs = new URLSearchParams({
             beast: inst.def.id,
             instance: inst.spawn.instanceId,
+            return: 'ghibli-valley.html',
             room: RPG_STORE.getState().roomCode || 'wind-valley'
           });
           if (battleIdOpt) qs.set('battle', battleIdOpt);
-          window.location.href = I18N.withLang(`battle-ghibli.html?${qs.toString()}`, currentLang);
+          const battlePage = window.GHIBLI_RPG?.NAV?.getBattlePage?.('ghibli-valley.html', {
+            beastId: inst.def.id,
+            instanceId: inst.spawn.instanceId
+          }) || 'battles/battle-ghibli.html';
+          window.location.href = I18N.withLang(`${battlePage}?${qs.toString()}`, currentLang);
         }, 550);
       }
 
@@ -9224,6 +9574,11 @@
       function getPortalTooltipText() {
         const isEn = currentLang === 'en';
         const rec = RPG_STORE.getBossClearRecord('boss_portal_warden');
+        if (!rec.cluesReady || !rec.npcsReady) {
+          return isEn
+            ? `🪨 Dormant Stone Arch · Clues ${rec.clues.collected}/${rec.clues.total} · Mentors ${rec.doneNpcsCount}/${rec.totalNpcsCount}`
+            : `🪨 古老石拱（未激活摆设）· 情报 ${rec.clues.collected}/${rec.clues.total} · 导师试炼 ${rec.doneNpcsCount}/${rec.totalNpcsCount}`;
+        }
         if (rec.permanentUnlocked) {
           return isEn
             ? '❀ Permanently Open (3/3 Cleared) · Enter Peach Valley'
@@ -9234,11 +9589,6 @@
           return isEn
             ? `❀ Portal Open (${rec.count}/3 · ${rem} left) · Enter Peach Valley`
             : `❀ 时空隧道开放中 (${rec.count}/3 · 剩余${rem}) · 单击进入十里桃花谷`;
-        }
-        if (!rec.cluesReady) {
-          return isEn
-            ? `🪨 Dormant Stone Arch · Gather all NPC clues (${rec.clues.collected}/${rec.clues.total}) to awaken Portal Boss`
-            : `🪨 古老石拱（未激活摆设）· 集齐全部 NPC 情报 (${rec.clues.collected}/${rec.clues.total}) 后方可唤醒大Boss`;
         }
         return isEn
           ? `🔒 Sealed by Portal Boss (${rec.count}/3) · Defeat Zephyr Wyrm to open 3 days`
@@ -9254,10 +9604,10 @@
           if (now - lastSealedWarnAt > 2500) {
             lastSealedWarnAt = now;
             const isEn = currentLang === 'en';
-            if (!rec.cluesReady) {
+            if (!rec.cluesReady || !rec.npcsReady) {
               showRpgToast(isEn
-                ? `🪨 Stone Arch is dormant (${rec.clues.collected}/${rec.clues.total} clues). Gather all ${rec.clues.total} NPC clues first to awaken the Portal Boss!`
-                : `🪨 时空石拱目前仅作摆设 (${rec.clues.collected}/${rec.clues.total} 情报)！请先找谷内 NPC 答题集齐全部 ${rec.clues.total} 条情报，唤醒大Boss后再激活穿越。`);
+                ? `🪨 Stone Arch is dormant (Clues ${rec.clues.collected}/${rec.clues.total}, Mentors ${rec.doneNpcsCount}/${rec.totalNpcsCount}). Complete all NPC clues & trials first!`
+                : `🪨 时空石拱尚未激活（情报 ${rec.clues.collected}/${rec.clues.total} · 导师试炼 ${rec.doneNpcsCount}/${rec.totalNpcsCount}）！请先找谷内 NPC 完成全部试炼并集齐情报。`);
             } else {
               showRpgToast(isEn
                 ? `🔒 Portal Sealed (${rec.count}/3)! Defeat Portal Warden outside to open for 3 days (3 clears = permanent).`
@@ -9496,6 +9846,19 @@
         onUserMove: () => { flyAnim = null; }
       });
       components.thirdPerson = thirdPerson;
+      // Presets & Hero Close-Up (game/world-view-options.js): with a character active, presets put it at the landmark.
+      window.GHIBLI_RPG.WorldHero = {
+        isActive: () => thirdPerson.isActive(),
+        setPosition: (x, y, z, yaw) => thirdPerson.setPosition(x, getValleyGroundY(x, z), z, yaw),
+        // Close-up flies to the portrait pose; the camera then follows the character again.
+        closeUp: () => { thirdPerson.setCameraDetached(false); flyToPreset('character'); },
+        setCameraDetached: (v) => thirdPerson.setCameraDetached(v),
+        getPosition: () => thirdPerson.getPosition(),
+        groundY: (x, z) => getValleyGroundY(x, z),
+        camera,
+        controls
+      };
+      window.GHIBLI_RPG.WorldViewOptions?.setPresets(SCENE_CONFIG.presets);
 
       const avatarSel = document.getElementById('avatar-mode-select');
       const initSt = RPG_STORE.getState();
@@ -9503,6 +9866,7 @@
         const Loader = window.GHIBLI_RPG && window.GHIBLI_RPG.AvatarLoader;
         if (!avatarSel || !Loader) return;
         const isEn = lang === 'en';
+        avatarSel.title = isEn ? 'Switch 3D character / 1st-person view' : '切换 3D 角色 / 第一人称视角';
         const prevVal = avatarSel.value || (RPG_STORE.getState().avatarId) || 'casual-girl';
         const list = typeof Loader.getSelectableAvatars === 'function'
           ? Loader.getSelectableAvatars(lang)
@@ -9595,7 +9959,8 @@
         const isEn = currentLang === 'en';
         document.documentElement.lang = isEn ? 'en' : 'zh-CN';
         document.title = isEn ? 'Valley of the Wind · Ghibli 3D World' : '风之河谷 · 宫崎骏卡通3D世界';
-        document.getElementById('btn-lang').textContent = isEn ? '中文' : 'EN';
+        document.getElementById('btn-lang').textContent = isEn ? '中' : 'En';
+        syncGlbAvatarOptions(currentLang); // picker labels + tooltip follow the language
 
         document.getElementById('hud-main-title').innerHTML = isEn
           ? 'Valley of the Wind · Riverside Market <span class="hud-tag" id="hud-main-tag">Procedural 3D</span>'
@@ -9658,6 +10023,7 @@
           window.speechSynthesis?.cancel();
           renderActiveNpcModal();
         }
+        window.GHIBLI_RPG.NpcManager?.setLang?.(currentLang);
       }
 
       document.getElementById('btn-lang').addEventListener('click', () => {
@@ -9715,6 +10081,7 @@
         getLang: () => currentLang,
         onFocus: () => {
           controls.autoRotate = false;
+          flyAnim = null; // stop a preset flight that is still running
           document.getElementById('btn-orbit')?.classList.remove('active');
           if (thirdPerson && thirdPerson.isActive()) {
             thirdPerson.syncCameraBehind(true);
@@ -9947,5 +10314,6 @@
       loaderStatus.textContent = '场景加载遇到问题，请检查网络或浏览器 WebGL 支持';
     });
   </script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Van Gogh Starry Town · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #122146;
+      --hud-card-bg: rgba(15, 28, 62, 0.78);
+      --hud-card-border: rgba(255, 217, 102, 0.44);
+      --hud-pill-bg: rgba(20, 38, 82, 0.86);
+      --hud-log-bg: rgba(12, 22, 52, 0.82);
+      --hud-accent: #ffdf66;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createRng, createSkyDome, createGlowingArenaRing, createPainterlyTree, createFloatingParticles, createLanternPost, createMountainRing } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'van-gogh-world',
+      defaultReturnPage: 'van-gogh-world.html',
+      defaultBeastId: 'cypress_field_stalker',
+      titleEn: 'Van Gogh Starry Town · Battle Encounter',
+      titleZh: '梵高星空小镇 · 星月画灵切磋',
+      backgroundColor: 0x132450,
+      fogColor: 0x1b346b,
+      fogDensity: 0.009,
+      hemiSky: 0x7da4ff,
+      hemiGround: 0x5c4928,
+      hemiIntensity: 1.25,
+      sunColor: 0xffd46b,
+      sunIntensity: 1.85,
+      fillColor: 0xffb84d,
+      fillIntensity: 0.85,
+      bloomStrength: 0.55,
+      pmrem: { topColor: 0x182b66, horizonColor: 0x4570ba, groundColor: 0x6b5825, intensity: 0.85 },
+      buildArena({ THREE, scene }) {
+        const rng = createRng(188906);
+
+        // Custom impasto Starry Night swirling sky dome
+        const sky = createSkyDome(THREE, {
+          stars: 180,
+          starColor: 0xffe885,
+          canvasPainter(ctx, w, h) {
+            const g = ctx.createLinearGradient(0, 0, 0, h);
+            g.addColorStop(0, '#0b1840');
+            g.addColorStop(0.35, '#193b82');
+            g.addColorStop(0.55, '#3b6cb8');
+            g.addColorStop(1, '#1c2b48');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, w, h);
+
+            // Swirling cobalt & gold brushstrokes
+            for (let i = 0; i < 6; i++) {
+              const cx = (i * 190 + 120) % w;
+              const cy = h * 0.25 + (i % 2) * 35;
+              for (let r = 95; r > 12; r -= 14) {
+                ctx.strokeStyle = r % 28 === 0 ? 'rgba(130, 196, 255, 0.35)' : 'rgba(255, 224, 110, 0.25)';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0.2, Math.PI * 1.6);
+                ctx.stroke();
+              }
+            }
+            // Impasto crescent moon
+            ctx.fillStyle = '#ffd95a';
+            ctx.beginPath();
+            ctx.arc(w * 0.68, h * 0.22, 26, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        scene.add(sky);
+
+        // Golden wheatfield surrounding the swirling cobblestone terrace
+        const wheatField = new THREE.Mesh(
+          new THREE.CircleGeometry(68, 48),
+          new THREE.MeshStandardMaterial({ color: 0xc29338, roughness: 0.9 })
+        );
+        wheatField.rotation.x = -Math.PI / 2;
+        wheatField.position.y = -0.06;
+        scene.add(wheatField);
+
+        const plaza = new THREE.Mesh(
+          new THREE.CylinderGeometry(9.9, 10.2, 0.14, 48),
+          new THREE.MeshStandardMaterial({ color: 0x3b486b, roughness: 0.78 })
+        );
+        plaza.position.y = -0.07;
+        plaza.receiveShadow = true;
+        scene.add(plaza);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.5, primaryColor: 0xffe066, secondaryColor: 0x70b8ff, runeCount: 16 });
+        scene.add(arenaRing.group);
+
+        // Glowing Starry Halo discs floating in sky behind arena
+        const starHalos = [];
+        [[-10, 12, -26, 2.2], [9, 14, -28, 2.6], [0, 16.5, -30, 1.8]].forEach(([sx, sy, sz, sr]) => {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(sr * 0.75, sr, 28),
+            new THREE.MeshBasicMaterial({ color: 0xffdf66, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+          );
+          ring.position.set(sx, sy, sz);
+          const core = new THREE.Mesh(new THREE.CircleGeometry(sr * 0.45, 18), new THREE.MeshBasicMaterial({ color: 0xfff5bd }));
+          ring.add(core);
+          scene.add(ring);
+          starHalos.push(ring);
+        });
+
+        // Van Gogh Flame Cypresses flanking left and right
+        [[-14.5, -9, 1.2], [-17, 1, 1.05], [14.5, -8, 1.2], [17, 2, 1.0]].forEach(([cx, cz, sc], idx) => {
+          const cy = createPainterlyTree(THREE, { style: 'cypress', leafColors: [0x153a2c], scale: sc, seed: 1889 + idx });
+          cy.position.set(cx, 0, cz);
+          scene.add(cy);
+        });
+
+        // Arles church spire & glowing warm-windowed cottages behind center
+        const village = new THREE.Group();
+        const churchBody = new THREE.Mesh(new THREE.BoxGeometry(3.6, 5.2, 4.2), new THREE.MeshStandardMaterial({ color: 0x45588a, roughness: 0.85 }));
+        churchBody.position.y = 2.6;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.6, 6.2, 6), new THREE.MeshStandardMaterial({ color: 0x26345c, roughness: 0.78 }));
+        spire.position.y = 8.2;
+        const cWin = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0xffd466 }));
+        cWin.position.set(0, 2.6, 2.15);
+        village.add(churchBody, spire, cWin);
+        village.position.set(0.5, 0, -21);
+        scene.add(village);
+
+        [[-8.5, -18.5, 0.25], [8.5, -18, -0.25]].forEach(([hx, hz, ry]) => {
+          const house = new THREE.Group();
+          const w = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.8, 3.2), new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.82 }));
+          w.position.y = 1.4;
+          const rf = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.9, 4), new THREE.MeshStandardMaterial({ color: 0x9c452b, roughness: 0.78 }));
+          rf.rotation.y = Math.PI / 4;
+          rf.position.y = 3.7;
+          const hw = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ color: 0xffe478 }));
+          hw.position.set(0, 1.5, 1.62);
+          house.add(w, rf, hw);
+          house.position.set(hx, 0, hz);
+          house.rotation.y = ry;
+          scene.add(house);
+        });
+
+        // Cafe Terrace warm streetlamps & Sunflowers along the edge
+        [-11.2, 11.2].forEach((lx) => {
+          const lamp = createLanternPost(THREE, { height: 3.1, postColor: 0x262e3d, glowColor: 0xffe26a });
+          lamp.position.set(lx, 0, -4.5);
+          if (lx > 0) lamp.rotation.y = Math.PI;
+          scene.add(lamp);
+        });
+
+        const sunStemMat = new THREE.MeshStandardMaterial({ color: 0x457d3b, roughness: 0.85 });
+        const sunHeadMat = new THREE.MeshStandardMaterial({ color: 0xffcb38, emissive: 0x5c3a00, emissiveIntensity: 0.25 });
+        for (let i = 0; i < 20; i++) {
+          const a = Math.PI * 0.92 + (i / 19) * Math.PI * 1.16;
+          const r = 10.6 + rng() * 2.2;
+          const sf = new THREE.Group();
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 6), sunStemMat);
+          st.position.y = 0.57;
+          const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 10), sunHeadMat);
+          hd.rotation.x = Math.PI * 0.35;
+          hd.position.y = 1.15;
+          sf.add(st, hd);
+          sf.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+          scene.add(sf);
+        }
+
+        scene.add(createMountainRing(THREE, { count: 14, minDist: 44, maxDist: 68, minH: 12, maxH: 22, color: 0x1d346b }));
+        const paintMotes = createFloatingParticles(THREE, { count: 95, colors: [0xffe066, 0x72b6ff, 0xffaa44], size: 0.28, speedY: 0.32, driftX: 0.55 });
+        scene.add(paintMotes.points);
+
+        return {
+          update(dt, elapsed) {
+            arenaRing.update(dt, elapsed);
+            paintMotes.update(dt, elapsed);
+            starHalos.forEach((h, i) => {
+              h.rotation.z += dt * (i % 2 === 0 ? 0.45 : -0.35);
+            });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

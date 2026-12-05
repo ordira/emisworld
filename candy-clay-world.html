@@ -487,6 +487,9 @@
     <button class="cam-btn" data-cam="playground">游乐场</button>
     <button class="cam-btn" data-cam="zoo">糖果动物园</button>
     <button class="cam-btn" data-cam="lakes">果冻小湖与小鱼</button>
+    <button class="cam-btn" data-cam="crystalGarden">晶石园</button>
+    <button class="cam-btn" data-cam="herbGarden">草药园</button>
+    <button class="cam-btn" data-cam="myCottage">我的小屋</button>
   </div>
 
   <script type="module">
@@ -517,7 +520,9 @@
       function update() {
         if (triggered) return;
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
-        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
+        const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
@@ -614,19 +619,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -841,6 +849,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -869,6 +881,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -880,6 +896,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -889,6 +906,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1735,6 +1758,25 @@
         })
       };
     })();
+
+    // 糖果小人的手绘小脸（与游戏 NPC 同款）：每种 (脸型, 肤色) 只建一份材质，按小人朝向转动头部
+    const CANDY_FACE_YAW = { '+x': 0, '+z': -Math.PI / 2, '-x': Math.PI, '-z': Math.PI / 2 };
+    const candyFaceMatCache = new Map();
+    function applyCandyFace(head, { variant = 'child', skin = CONFIG.palette.cream, facing = '+z' } = {}) {
+      const BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+      if (!head || !BV || !BV.makeFaceMaterial) return false;
+      const key = variant + ':' + skin;
+      let mat = candyFaceMatCache.get(key);
+      if (!mat) {
+        mat = BV.makeFaceMaterial(THREE, { variant, skin, roughness: 0.82 });
+        mat.bumpMap = TextureFactory.clayBump;
+        mat.bumpScale = 0.02;
+        candyFaceMatCache.set(key, mat);
+      }
+      head.material = mat;
+      head.rotation.y += CANDY_FACE_YAW[facing] ?? CANDY_FACE_YAW['+z'];
+      return true;
+    }
 
     // 粘土基础几何辅助函数（圆角方块、波浪糖霜边、柔和树、路灯、花针等）
     const ClayHelpers = (() => {
@@ -3600,6 +3642,7 @@
         riderBody.position.y = -1.85;
         const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), MaterialLibrary.clay(CONFIG.palette.cream));
         riderHead.position.y = -1.42;
+        applyCandyFace(riderHead, { facing: '+z' });
         piv.add(riderBody, riderHead);
         swings.add(piv);
         swingPivots.push(piv);
@@ -3620,6 +3663,8 @@
         rb.position.set(rx, 0.44, 0);
         const rh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), MaterialLibrary.clay(CONFIG.palette.cream));
         rh.position.set(rx, 0.88, 0);
+        // 两端小人面对面玩跷跷板
+        applyCandyFace(rh, { facing: rx < 0 ? '+x' : '-x' });
         plankPivot.add(rb, rh);
       });
       seesaw.add(fulcrum, plankPivot);
@@ -3996,8 +4041,8 @@
       head.castShadow = true;
       p.add(head);
 
-      // 小眼睛与粉红腮红
-      [-0.1, 0.1].forEach(ex => {
+      // 手绘小脸朝 +z（lookAt / 行走朝向都以 +z 为前方）；没有共享脸谱时退回小眼睛与粉红腮红
+      if (!applyCandyFace(head, { facing: '+z' })) [-0.1, 0.1].forEach(ex => {
         const eye = new THREE.Mesh(personEyeGeo, MaterialLibrary.darkEye);
         eye.position.set(ex, 1.08, 0.24);
         const cheek = new THREE.Mesh(personEyeGeo, MaterialLibrary.blushCheek);
@@ -4782,10 +4827,30 @@
         residential: { pos: [-26, 19, 24],   target: [-43, 2.5, 8] },
         playground:  { pos: [-7, 12, 42],    target: [-23, 3.2, 28] },
         zoo:         { pos: [-16, 13, -7],   target: [-34, 2.5, -22] },
-        lakes:       { pos: [-13, 9.5, 16],  target: [-25, 0.5, 4] }
+        lakes:       { pos: [-13, 9.5, 16],  target: [-25, 0.5, 4] },
+        crystalGarden: { pos: [-10, 9.5, -1], target: [-18, 1.0, -10] },
+        herbGarden:  { pos: [26, 9.5, 22],   target: [19, 1.0, 14] },
+        myCottage:   { pos: [-8, 8.5, 22],   target: [-15, 1.5, 14] }
       };
 
       let camAnim = null;
+      // Walkable ground (terrain + jelly-lake bridge) shared by 1st-person and the 3D character.
+      const candyWalkGroundY = (x, z) => {
+        let bridgeY = -Infinity;
+        const lk = CONFIG.lakes.find((l) => l.hasBridge);
+        if (lk) {
+          const dx = x - lk.x, dz = z - lk.z;
+          const c = Math.cos(lk.rot), s = Math.sin(lk.rot);
+          const lx = dx * c - dz * s;
+          const lz = dx * s + dz * c;
+          const halfSpan = lk.rx * 1.18;
+          if (Math.abs(lx) <= halfSpan && Math.abs(lz) <= 1.45) {
+            const t = Math.max(0, Math.min(1, lx / (halfSpan * 2) + 0.5));
+            bridgeY = 0.1 + Math.sin(t * Math.PI) * 1.38 + 0.14;
+          }
+        }
+        return Math.max(getTerrainHeight(x, z), bridgeY, 0.2);
+      };
       const fpExplorer = installFirstPersonExplorer({
         camera,
         controls,
@@ -4793,22 +4858,7 @@
         spawnLookAt: [0, 7.5, -18],
         eyeHeight: 2.1,
         bounds: { minX: -90, maxX: 90, minZ: -90, maxZ: 90, maxRadius: 90, minY: 1.8, maxY: 88 },
-        getGroundY: (x, z) => {
-          let bridgeY = -Infinity;
-          const lk = CONFIG.lakes.find((l) => l.hasBridge);
-          if (lk) {
-            const dx = x - lk.x, dz = z - lk.z;
-            const c = Math.cos(lk.rot), s = Math.sin(lk.rot);
-            const lx = dx * c - dz * s;
-            const lz = dx * s + dz * c;
-            const halfSpan = lk.rx * 1.18;
-            if (Math.abs(lx) <= halfSpan && Math.abs(lz) <= 1.45) {
-              const t = Math.max(0, Math.min(1, lx / (halfSpan * 2) + 0.5));
-              bridgeY = 0.1 + Math.sin(t * Math.PI) * 1.38 + 0.14;
-            }
-          }
-          return Math.max(getTerrainHeight(x, z), bridgeY, 0.2);
-        },
+        getGroundY: candyWalkGroundY,
         onUserMove: () => { camAnim = null; },
         lang: 'zh'
       });
@@ -4848,6 +4898,7 @@
         moodIdx = (moodIdx + 1) % moodOrder.length;
         const key = moodOrder[moodIdx];
         components.atmosphere.applyMood(key);
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(key);
         btnMood.textContent = `氛围: ${components.atmosphere.moods[key].name}`;
       });
 
@@ -4999,6 +5050,33 @@
       await yieldFrame();
       renderer.shadowMap.needsUpdate = true;
       const perfGov = installAdaptivePerfGovernor({ renderer });
+
+      // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, bridge & streets.
+      window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+        THREE,
+        scene,
+        camera,
+        controls,
+        renderer,
+        getLang: () => 'zh', // this world is Chinese-only
+        baseGroundY: (x, z) => candyWalkGroundY(x, z),
+        spawnPos: [8, candyWalkGroundY(8, 22), 22],
+        spawnYaw: Math.atan2(0 - 8, -18 - 22),
+        bounds: { minX: -90, maxX: 90, minZ: -90, maxZ: 90, maxY: 88 },
+        isBusy: () => Boolean(camAnim),
+        onUserMove: () => { camAnim = null; }
+      });
+      // Presets put the character at the landmark directly (game/world-view-options.js).
+      window.GHIBLI_RPG?.WorldViewOptions?.setPresets(cameraPresets);
+      const backyardScene = window.GHIBLI_RPG?.BackyardWorldScene?.mount({
+        THREE,
+        scene,
+        camera,
+        renderer,
+        worldId: 'candy-clay-world',
+        getGroundY: (x, z) => candyWalkGroundY(x, z),
+        getLang: () => 'zh'
+      });
       setTimeout(() => loadingScreenEl.classList.add('hidden'), 260);
 
       /* ================= 主渲染循环 ================= */
@@ -5033,6 +5111,7 @@
             components[key].update(elapsed, dt);
           }
         }
+        backyardScene?.update(elapsed, dt);
 
         controls.update();
         perfGov.tick(performance.now());
@@ -5066,12 +5145,23 @@
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
   <script src="game/player-store.js"></script>
+  <script src="game/backyard-data.js"></script>
+  <script src="game/backyard-ui.js"></script>
+  <script src="game/bazaar-ui.js"></script>
+  <script src="game/npc-manager.js"></script>
+  <script src="game/backyard-world-scene.js"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'candy-clay-world' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

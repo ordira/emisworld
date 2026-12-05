@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Valley of the Wind · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #2a5d8a;
+      --hud-card-bg: rgba(16, 36, 54, 0.74);
+      --hud-card-border: rgba(255, 244, 214, 0.34);
+      --hud-accent: #ffd55a;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Valley Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return to Valley</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createRng, createSkyDome, createGlowingArenaRing, createPainterlyTree, createWaterPlane, createFloatingParticles, createCloudSea, createMountainRing } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'ghibli-valley',
+      defaultReturnPage: 'ghibli-valley.html',
+      defaultBeastId: 'boar',
+      titleEn: 'Valley of the Wind · Battle Encounter',
+      titleZh: '风之河谷 · 战斗遭遇',
+      backgroundColor: 0x73c6f4,
+      fogColor: 0xb6e4f7,
+      fogDensity: 0.0085,
+      pmrem: { topColor: 0x4ba0e8, horizonColor: 0xe6f6ff, groundColor: 0x629e4f, intensity: 0.9 },
+      buildArena({ THREE, scene }) {
+        const rng = createRng(202605);
+        scene.add(createSkyDome(THREE, { topColor: 0x3b8ed6, midColor: 0x82ccff, horizonColor: 0xeef9ff, bottomColor: 0x8bc27a }));
+
+        // Lush meadow ground
+        const ground = new THREE.Mesh(
+          new THREE.CircleGeometry(65, 56),
+          new THREE.MeshStandardMaterial({ color: 0x6bb85b, roughness: 0.92 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Carved Go-grid / Wind-compass stone dais (radius 9.8, flat y=0.01)
+        const stoneBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(9.8, 10.1, 0.06, 48),
+          new THREE.MeshStandardMaterial({ color: 0xd9d2be, roughness: 0.85 })
+        );
+        stoneBase.position.y = -0.02;
+        stoneBase.receiveShadow = true;
+        scene.add(stoneBase);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.5, primaryColor: 0xfff0b3, secondaryColor: 0x6ce8ff, runeCount: 16 });
+        scene.add(arenaRing.group);
+
+        // Stream & stone arch bridge along the rear-right flank
+        const stream = createWaterPlane(THREE, { radius: 4.5, color: 0x38a3c7, emissive: 0x104c63, opacity: 0.86, y: 0.01 });
+        stream.mesh.scale.set(9.0, 1.35, 1.0);
+        stream.mesh.position.set(4, 0.015, -13.5);
+        stream.mesh.rotation.z = -0.22;
+        scene.add(stream.mesh);
+
+        const bridge = new THREE.Group();
+        const bMat = new THREE.MeshStandardMaterial({ color: 0xbcb3a2, roughness: 0.88 });
+        for (let i = -3; i <= 3; i++) {
+          const plank = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 3.4), bMat);
+          plank.position.set(i * 1.05, 0.55 - (i * i) * 0.04, 0);
+          plank.rotation.z = -i * 0.06;
+          plank.castShadow = true;
+          bridge.add(plank);
+        }
+        bridge.position.set(7.5, 0, -14.2);
+        bridge.rotation.y = 0.3;
+        scene.add(bridge);
+
+        // Mossy Ancient Stone Time Archway with glowing cyan math-runes behind center
+        const arch = new THREE.Group();
+        const mossStone = new THREE.MeshStandardMaterial({ color: 0x6f7c6e, roughness: 0.92 });
+        const pillarGeo = new THREE.BoxGeometry(1.35, 6.2, 1.35);
+        const pL = new THREE.Mesh(pillarGeo, mossStone); pL.position.set(-2.9, 3.1, 0); pL.castShadow = true;
+        const pR = new THREE.Mesh(pillarGeo, mossStone); pR.position.set(2.9, 3.1, 0); pR.castShadow = true;
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.2, 1.6), mossStone);
+        lintel.position.set(0, 6.4, 0);
+        lintel.castShadow = true;
+        const runeRing = new THREE.Mesh(
+          new THREE.TorusGeometry(2.15, 0.14, 10, 36),
+          new THREE.MeshBasicMaterial({ color: 0x70f5ff })
+        );
+        runeRing.position.set(0, 3.3, 0);
+        const portalMist = new THREE.Mesh(
+          new THREE.CircleGeometry(2.0, 32),
+          new THREE.MeshBasicMaterial({ color: 0xffb8d9, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+        );
+        portalMist.position.set(0, 3.3, 0);
+        arch.add(pL, pR, lintel, runeRing, portalMist);
+        arch.position.set(0.5, 0, -18.5);
+        scene.add(arch);
+
+        // Animated 4-sail Ghibli Windmill on back-left hillock
+        const windmill = new THREE.Group();
+        const hillMat = new THREE.MeshStandardMaterial({ color: 0x5ca84f, roughness: 0.92 });
+        const mound = new THREE.Mesh(new THREE.ConeGeometry(7.2, 3.2, 14), hillMat);
+        mound.position.y = 1.4;
+        windmill.add(mound);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 6.2, 10), new THREE.MeshStandardMaterial({ color: 0xf4ebd6, roughness: 0.82 }));
+        tower.position.y = 5.4;
+        tower.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.7, 10), new THREE.MeshStandardMaterial({ color: 0xc9523b, roughness: 0.72 }));
+        cap.position.y = 9.2;
+        windmill.add(tower, cap);
+        const hub = new THREE.Group();
+        hub.position.set(0, 7.6, 1.65);
+        const sailMat = new THREE.MeshStandardMaterial({ color: 0xfff8e6, roughness: 0.7, side: THREE.DoubleSide });
+        const sparMat = new THREE.MeshStandardMaterial({ color: 0x734b2f, roughness: 0.85 });
+        for (let s = 0; s < 4; s++) {
+          const arm = new THREE.Group();
+          arm.rotation.z = (s * Math.PI) / 2;
+          const spar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.4, 0.14), sparMat);
+          spar.position.y = 2.2;
+          const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 3.4), sailMat);
+          sail.position.set(0.6, 2.4, 0.04);
+          arm.add(spar, sail);
+          hub.add(arm);
+        }
+        windmill.add(hub);
+        windmill.position.set(-14.5, 0, -17.5);
+        windmill.rotation.y = 0.35;
+        scene.add(windmill);
+
+        // Red-roof Ghibli cottage on back-right
+        const cottage = new THREE.Group();
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.8, 3.6), new THREE.MeshStandardMaterial({ color: 0xf9f0dc, roughness: 0.82 }));
+        wall.position.y = 1.4;
+        wall.castShadow = true;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.1, 4), new THREE.MeshStandardMaterial({ color: 0xc94f39, roughness: 0.75 }));
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 3.7;
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: 0xffe296 }));
+        win.position.set(0, 1.5, 1.82);
+        cottage.add(wall, roof, win);
+        cottage.position.set(15.5, 0, -16.5);
+        cottage.rotation.y = -0.45;
+        scene.add(cottage);
+
+        // Compound painterly oaks & wildflowers around outer ring (z <= 5 or |x| > 11)
+        const treeCoords = [
+          [-21, -8, 1.15], [-17, -2, 0.95], [-19, 4, 1.05], [-9, -22, 1.25],
+          [11, -21, 1.2], [20, -9, 1.1], [18, -1, 0.95], [21, 5, 1.1]
+        ];
+        treeCoords.forEach(([tx, tz, sc], idx) => {
+          const tree = createPainterlyTree(THREE, {
+            scale: sc,
+            style: idx % 3 === 0 ? 'oak' : 'oak',
+            leafColors: idx % 2 === 0 ? [0x4c9a4d, 0x67ba59, 0x3b8241] : [0x5ea94e, 0x80c965, 0x458b45],
+            seed: 500 + idx
+          });
+          tree.position.set(tx, 0, tz);
+          scene.add(tree);
+        });
+
+        // Low wildflowers on perimeter
+        const flColors = [0xffea75, 0xff9ec4, 0x9ce3ff, 0xffffff];
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          if (Math.sin(a) > 0.65 && Math.abs(Math.cos(a)) < 0.65) continue;
+          const r = 10.6 + rng() * 3.8;
+          const fl = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 6, 6),
+            new THREE.MeshBasicMaterial({ color: flColors[i % flColors.length] })
+          );
+          fl.position.set(Math.cos(a) * r, 0.16, Math.sin(a) * r);
+          scene.add(fl);
+        }
+
+        // Distant valley peaks & puffy clouds
+        scene.add(createMountainRing(THREE, { count: 14, minDist: 44, maxDist: 68, minH: 14, maxH: 26, color: 0x5c8b6f, snowCap: true }));
+        const clouds = createCloudSea(THREE, { count: 16, minRadius: 24, maxRadius: 48, y: 15, color: 0xffffff, emissive: 0xdff4ff, emissiveIntensity: 0.15 });
+        scene.add(clouds.group);
+
+        const seeds = createFloatingParticles(THREE, { count: 70, color: 0xfff8cf, size: 0.22, speedY: 0.25, driftX: 0.6, minY: 0.5, maxY: 11 });
+        scene.add(seeds.points);
+
+        return {
+          update(dt, elapsed) {
+            hub.rotation.z -= dt * 0.85;
+            runeRing.rotation.z += dt * 0.4;
+            portalMist.scale.setScalar(0.95 + Math.sin(elapsed * 2.4) * 0.06);
+            arenaRing.update(dt, elapsed);
+            stream.update(dt, elapsed);
+            clouds.update(dt, elapsed);
+            seeds.update(dt, elapsed);
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

@@ -4,6 +4,33 @@
   const LOCAL_KEY = 'amys_world_seen_openings_v1';
   const CG_SEEN_KEY = 'amys_world_seen_cgs_v1';
 
+  function fmtHero(text, lang, genderOverride) {
+    if (typeof text !== 'string' || !text) return text;
+    const Store = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+    if (Store && typeof Store.formatHeroText === 'function') {
+      return Store.formatHeroText(text, lang, genderOverride);
+    }
+    const g = genderOverride || (Store && typeof Store.getPlayerGender === 'function' ? Store.getPlayerGender() : 'girl');
+    const isBoy = g === 'boy';
+    const isEn = String(lang || '').toLowerCase().startsWith('en');
+    const zh = isBoy ? '弗雷德' : '艾米';
+    const en = isBoy ? 'Fred' : 'Emi';
+    return text
+      .replace(/\{heroWorldZh\}/g, isBoy ? '弗雷德的奇幻世界' : '艾米的奇幻世界')
+      .replace(/\{heroWorldEn\}/g, isBoy ? 'Fred’s World' : 'Emi’s World')
+      .replace(/\{heroChildZh\}/g, isBoy ? '男孩' : '女孩')
+      .replace(/\{heroChildEn\}/g, isBoy ? 'boy' : 'girl')
+      .replace(/\{heroZh\}/g, zh)
+      .replace(/\{heroEn\}/g, en)
+      .replace(/\{hero\}/g, isEn ? en : zh)
+      .replace(/\{pronZh\}/g, isBoy ? '他' : '她')
+      .replace(/\{PronEn\}/g, isBoy ? 'He' : 'She')
+      .replace(/\{pronEn\}/g, isBoy ? 'he' : 'she')
+      .replace(/\{possEn\}/g, isBoy ? 'his' : 'her')
+      .replace(/\{objEn\}/g, isBoy ? 'him' : 'her')
+      .replace(/\{reflEn\}/g, isBoy ? 'himself' : 'herself');
+  }
+
   const ATLAS_SLIDES = [
     {
       badgeZh: '序章 · 公元 2076',
@@ -18,12 +45,12 @@
     {
       badgeZh: '主角登场 · 风之河谷',
       badgeEn: 'Our Hero · Wind Valley',
-      titleZh: '爱试错的女孩艾米',
-      titleEn: 'Amy, Who Loves Trying Again',
+      titleZh: '爱试错的{heroChildZh}{heroZh}',
+      titleEn: '{heroEn}, Who Loves Trying Again',
       icon: '🌬️',
       gradient: 'linear-gradient(135deg, #1e5645 0%, #2d7a6e 100%)',
-      textZh: '13 岁的艾米住在没有脑机芯片的「风之河谷」。她画画会涂出线外，下棋也会走错步，但她最喜欢用自己的双手和大脑一次次重来！',
-      textEn: 'Thirteen-year-old Amy lives in Wind Valley without brain chips. She sometimes colors outside the lines or misses a Go move—yet she loves figuring things out herself!'
+      textZh: '13 岁的{heroZh}住在没有脑机芯片的「风之河谷」。{pronZh}画画会涂出线外，下棋也会走错步，但{pronZh}最喜欢用自己的双手和大脑一次次重来！',
+      textEn: 'Thirteen-year-old {heroEn} lives in Wind Valley without brain chips. {PronEn} sometimes colors outside the lines or misses a Go move—yet {pronEn} loves figuring things out {reflEn}!'
     },
     {
       badgeZh: '奇幻启程 · 十三界卷轴',
@@ -44,8 +71,8 @@
       titleZh: '风之河谷',
       titleEn: 'Valley of the Wind',
       themeColor: 'linear-gradient(135deg, #2d7a4d, #4fa876)',
-      storyZh: '风车转个不停，谷口的古老石拱却沉睡了。艾米决定向四位河谷导师请教，用自己的大脑闯过三阶小试炼！',
-      storyEn: 'Windmills turn softly, yet the stone portal stays asleep. Amy must solve four mentors’ 3-step puzzles with her own mind to wake it!',
+      storyZh: '风车转个不停，谷口的古老石拱却沉睡了。{heroZh}决定向四位河谷导师请教，用自己的大脑闯过三阶小试炼！',
+      storyEn: 'Windmills turn softly, yet the stone portal stays asleep. {heroEn} must solve four mentors’ 3-step puzzles with {possEn} own mind to wake it!',
       previewsZh: [
         '🧮 向 4 位导师闯三阶数理棋艺试炼',
         '🌱 打卡整理背包、归位工具与作息小习惯',
@@ -63,8 +90,8 @@
       titleZh: '十里桃花谷',
       titleEn: 'Peach Blossom Valley',
       themeColor: 'linear-gradient(135deg, #b84274, #e3799f)',
-      storyZh: '桃花盛开，山上的灵猿和溪里的锦鲤却莫名焦躁。艾米不靠蛮力，而是采草药、静心倾听它们的心声！',
-      storyEn: 'Peach petals float over restless mountain apes and stream koi. Instead of fighting blindly, Amy brews soothing herbs and listens closely!',
+      storyZh: '桃花盛开，山上的灵猿和溪里的锦鲤却莫名焦躁。{heroZh}不靠蛮力，而是采草药、静心倾听它们的心声！',
+      storyEn: 'Peach petals float over restless mountain apes and stream koi. Instead of fighting blindly, {heroEn} brews soothing herbs and listens closely!',
       previewsZh: [
         '🌺 采摘桃花灵露草，学习辨认山地与水边草药',
         '🐒 遇上山地猿狐与溪水鱼妖，倾听它们的烦恼',
@@ -82,8 +109,8 @@
       titleZh: '驯龙大师世界',
       titleEn: 'Dragon Masters World',
       themeColor: 'linear-gradient(135deg, #3c7d4a, #c78b32)',
-      storyZh: '龙笛声在彩虹瀑布旁回响！艾米学会跟随音乐节拍与小龙做朋友，并展开双翼飞上高空。',
-      storyEn: 'Dragon flutes echo past rainbow waterfalls! Amy learns to match nature’s rhythm, befriend young drakes, and soar through open skies.',
+      storyZh: '龙笛声在彩虹瀑布旁回响！{heroZh}学会跟随音乐节拍与小龙做朋友，并展开双翼飞上高空。',
+      storyEn: 'Dragon flutes echo past rainbow waterfalls! {heroEn} learns to match nature’s rhythm, befriend young drakes, and soar through open skies.',
       previewsZh: [
         '🐉 与驯龙教官、饲养官和学者完成三阶试炼',
         '🌱 采摘龙息炽草，在平坦草地迎战幼地龙',
@@ -101,8 +128,8 @@
       titleZh: '梵高星空小镇',
       titleEn: 'Van Gogh Starry Town',
       themeColor: 'linear-gradient(135deg, #1f4496, #d99b26)',
-      storyZh: '整座小镇像一幅会旋转的油画！文森特之影告诉艾米：机器画得再完美，也比不上人类心里真诚的一笔。',
-      storyEn: 'This swirling town looks like a living oil painting! Here Amy learns why one honest, wobbly brushstroke beats a thousand machine-made pictures.',
+      storyZh: '整座小镇像一幅会旋转的油画！文森特之影告诉{heroZh}：机器画得再完美，也比不上人类心里真诚的一笔。',
+      storyEn: 'This swirling town looks like a living oil painting! Here {heroEn} learns why one honest, wobbly brushstroke beats a thousand machine-made pictures.',
       previewsZh: [
         '🎨 漫步阿尔勒咖啡馆、教堂与金色麦田',
         '🌻 体会暖色与冷色如何表达人类的快乐和勇气',
@@ -120,8 +147,8 @@
       titleZh: '清明上河图',
       titleEn: 'Qingming Ink Scroll',
       themeColor: 'linear-gradient(135deg, #2d5e52, #7aa88c)',
-      storyZh: '汴河两岸船只穿梭，虹桥上热闹又有序。宋代画卷里的古人日出而作、日落而息，让艾米懂得不急不躁的智慧。',
-      storyEn: 'Boats glide under the wooden Rainbow Bridge along Bianhe River. Watching people work by sunrise and rest at sunset teaches Amy calm balance.',
+      storyZh: '汴河两岸船只穿梭，虹桥上热闹又有序。宋代画卷里的古人日出而作、日落而息，让{heroZh}懂得不急不躁的智慧。',
+      storyEn: 'Boats glide under the wooden Rainbow Bridge along Bianhe River. Watching people work by sunrise and rest at sunset teaches {heroEn} calm balance.',
       previewsZh: [
         '🏮 走上木构虹桥，看看古代宋朝的市井百业',
         '🍵 对比 24 小时永不眠的赛博城，学会张弛有度',
@@ -158,7 +185,7 @@
       titleZh: '醇香巧克力世界',
       titleEn: 'Rich Chocolate World',
       themeColor: 'linear-gradient(135deg, #6b3818, #c47d3b)',
-      storyZh: '热可可小河冒着暖气，焦糖齿轮咔嗒作响！艾米发现把齿轮和手工搭在一起，做出来的城堡比芯片更厉害。',
+      storyZh: '热可可小河冒着暖气，焦糖齿轮咔嗒作响！{heroZh}发现把齿轮和手工搭在一起，做出来的城堡比芯片更厉害。',
       storyEn: 'Warm cocoa rivers steam beside clicking caramel gears! Building gadgets and castles with real patience proves hands are sharper than shortcuts.',
       previewsZh: [
         '🍫 穿过黑巧山峦、金箔松露塔与焦糖高架桥',
@@ -177,8 +204,8 @@
       titleZh: '2076 东方赛博世界',
       titleEn: 'Oriental Cyberpunk 2076',
       themeColor: 'linear-gradient(135deg, #1b285c, #00a896)',
-      storyZh: '霓虹高塔直插云霄，地面却见不到一只小动物！人们戴着芯片怕犯错，艾米要飞上高空航道，找回独立思考的勇气。',
-      storyEn: 'Neon towers pierce the clouds, yet zero creatures roam the streets! Amy must strap on flight wings, soar into sky lanes, and think for herself.',
+      storyZh: '霓虹高塔直插云霄，地面却见不到一只小动物！人们戴着芯片怕犯错，{heroZh}要飞上高空航道，找回独立思考的勇气。',
+      storyEn: 'Neon towers pierce the clouds, yet zero creatures roam the streets! {heroEn} must strap on flight wings, soar into sky lanes, and think for {reflEn}.',
       previewsZh: [
         '🛸 地面无小怪！穿飞行翼升空撞击巡逻飞行器开战',
         '🧠 向骇客、技师与研究官闯三阶思辨试炼',
@@ -310,8 +337,8 @@
       titleZh: '九霄天庭',
       titleEn: 'Celestial Palace',
       themeColor: 'linear-gradient(135deg, #2d5aa6, #d99b38)',
-      storyZh: '站在云海玉台上俯瞰地球，艾米终于明白：科技本身不是坏人，人才是故事的主角！她捧起心灯，准备重返人间唤醒大家。',
-      storyEn: 'Looking down at Earth from cloud terraces, Amy realizes technology isn’t the villain—people just forgot their inner anchor. Holding a warm mind-lamp, she prepares to return!',
+      storyZh: '站在云海玉台上俯瞰地球，{heroZh}终于明白：科技本身不是坏人，人才是故事的主角！{pronZh}捧起心灯，准备重返人间唤醒大家。',
+      storyEn: 'Looking down at Earth from cloud terraces, {heroEn} realizes technology isn’t the villain—people just forgot their inner anchor. Holding a warm mind-lamp, {pronEn} prepares to return!',
       previewsZh: [
         '☁️ 漫步南天门与上清金殿，采摘云海仙莲',
         '🧘‍♀️ 向三位仙官完成三阶静心试炼，领悟担当',
@@ -1030,10 +1057,10 @@
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
                   <button type="button" class="amys-age-btn ${selectedGender === 'girl' ? 'selected' : ''}" data-gender-pick="girl">
-                    ${isEn ? '👧 Girl · Candy Clay' : '👧 女孩 · 彩泥糖果'}
+                    ${isEn ? '👧 Girl · Emi (Candy Clay)' : '👧 女孩 · 艾米（彩泥糖果）'}
                   </button>
                   <button type="button" class="amys-age-btn ${selectedGender === 'boy' ? 'selected' : ''}" data-gender-pick="boy">
-                    ${isEn ? '👦 Boy · Chocolate' : '👦 男孩 · 醇香巧克力'}
+                    ${isEn ? '👦 Boy · Fred (Chocolate)' : '👦 男孩 · 弗雷德（醇香巧克力）'}
                   </button>
                 </div>
                 <div class="amys-story-footer" style="justify-content:space-between;">
@@ -1088,6 +1115,8 @@
         const s = ATLAS_SLIDES[slideIdx];
         const isLast = slideIdx >= ATLAS_SLIDES.length - 1;
         const dots = ATLAS_SLIDES.map((_, i) => `<span class="amys-story-dot ${i === slideIdx ? 'active' : ''}"></span>`).join('');
+        const slideTitle = fmtHero(isEn ? s.titleEn : s.titleZh, lang, selectedGender);
+        const slideText = fmtHero(isEn ? s.textEn : s.textZh, lang, selectedGender);
         card.innerHTML = `
           <div class="amys-story-hero" style="background:${s.gradient};">
             <div class="amys-story-top">
@@ -1096,11 +1125,11 @@
             </div>
             <div class="amys-story-title-row">
               <span class="amys-story-icon">${s.icon}</span>
-              <div class="amys-story-title">${isEn ? s.titleEn : s.titleZh}</div>
+              <div class="amys-story-title">${slideTitle}</div>
             </div>
           </div>
           <div class="amys-story-body">
-            <div class="amys-story-text">${isEn ? s.textEn : s.textZh}</div>
+            <div class="amys-story-text">${slideText}</div>
             <div class="amys-story-footer">
               <div class="amys-story-dots">${dots}</div>
               <div class="amys-story-actions">
@@ -1184,8 +1213,10 @@
       function render() {
         const isEn = lang === 'en';
         const card = backdrop.querySelector('.amys-story-card');
-        const items = isEn ? def.previewsEn : def.previewsZh;
+        const items = (isEn ? def.previewsEn : def.previewsZh).map((line) => fmtHero(line, lang));
         const listHtml = items.map((line) => `<li>${line}</li>`).join('');
+        const sceneTitle = fmtHero(isEn ? def.titleEn : def.titleZh, lang);
+        const sceneStory = fmtHero(isEn ? def.storyEn : def.storyZh, lang);
         const hasSceneCg = Boolean(getCgUrl(sceneId, 'opening'));
         card.innerHTML = `
           <div class="amys-story-hero" style="background:${def.themeColor};">
@@ -1194,11 +1225,11 @@
               <button type="button" class="amys-story-lang-btn" id="amys-scene-lang">${isEn ? '中文' : 'EN'}</button>
             </div>
             <div class="amys-story-title-row">
-              <div class="amys-story-title">📖 ${isEn ? def.titleEn : def.titleZh}</div>
+              <div class="amys-story-title">📖 ${sceneTitle}</div>
             </div>
           </div>
           <div class="amys-story-body">
-            <div class="amys-story-text">${isEn ? def.storyEn : def.storyZh}</div>
+            <div class="amys-story-text">${sceneStory}</div>
             <div class="amys-story-preview-title">${isEn ? 'What Awaits Here · Preview' : '本境精彩预告'}</div>
             <ul class="amys-story-list">${listHtml}</ul>
             <div class="amys-story-footer">

@@ -419,7 +419,7 @@
       <button class="hud-btn active" id="btn-labels">房间铭牌</button>
       <button class="hud-btn" id="btn-tour">漫游巡礼</button>
       <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
-      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
     </div>
     <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
   </div>
@@ -491,19 +491,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -718,6 +721,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -746,6 +753,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -757,6 +768,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -766,6 +778,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1031,7 +1049,7 @@
         tour: '漫游巡礼',
         hideHud: '纯净画面',
         restoreHud: '显示界面 (H)',
-        langSwitch: 'EN',
+        langSwitch: 'En',
         camOverview: '全景俯瞰',
         camFoyer: '入口玄关',
         camLiving: '蓝焰起居',
@@ -1097,7 +1115,7 @@
         tour: 'Guided Tour',
         hideHud: 'Clean View',
         restoreHud: 'Show UI (H)',
-        langSwitch: '中文',
+        langSwitch: '中',
         camOverview: 'Overview',
         camFoyer: 'Entry Foyer',
         camLiving: 'Blue Hearth',
@@ -6582,6 +6600,24 @@
       }
     }
 
+    // Hand-drawn dwarf faces (same style as the game NPCs): one cached material per
+    // (variant, skin) pair; the head is turned so the face points toward `facing`.
+    const DWARF_FACE_YAW = { '+x': 0, '+z': -Math.PI / 2, '-x': Math.PI, '-z': Math.PI / 2 };
+    const dwarfFaceMatCache = new Map();
+    function applyDwarfFace(head, { variant = 'villager', skin = 0xf4c4a2, facing = '+z' } = {}) {
+      const BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+      if (!head || !BV || !BV.makeFaceMaterial) return false;
+      const key = `${variant}:${skin}`;
+      let mat = dwarfFaceMatCache.get(key);
+      if (!mat) {
+        mat = BV.makeFaceMaterial(THREE, { variant, skin, roughness: 0.68 });
+        dwarfFaceMatCache.set(key, mat);
+      }
+      head.material = mat;
+      head.rotation.y += DWARF_FACE_YAW[facing] ?? DWARF_FACE_YAW['+z'];
+      return true;
+    }
+
     /* ============================================================================
      * 30. ANIMATED DWARFS & WOODLAND ANIMALS COMPONENT
      * 8 Fairytale Dwarfs (cooking, reading, resting, playing with animals)
@@ -6638,6 +6674,8 @@
           headGroup.position.set(0, bodyY + 0.34, 0);
           const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), skinMat);
           head.castShadow = true;
+          // Face looks +z like the nose/beard/apron; white-bearded dwarfs get the elder brows
+          applyDwarfFace(head, { variant: ((beardHex >> 16) & 0xff) > 0xc0 ? 'elder' : 'villager', skin: 0xf4c4a2 });
           headGroup.add(head);
 
           const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshStandardMaterial({ color: 0xe89a84, roughness: 0.6 }));
@@ -9390,7 +9428,8 @@
           spawnLookAt: [0.0, 2.5, 0.0],
           eyeHeight: 1.25,
           fpTargetDist: 0.28,
-          moveSpeed: 8.5,
+          moveSpeed: 2.5,
+          sprintMult: 3.0,
           vertSpeed: 9.5,
           jumpSpeed: 8.8,
           gravity: 19,
@@ -9516,6 +9555,34 @@
 
         this.renderer.shadowMap.needsUpdate = true;
         this.perfGov = installAdaptivePerfGovernor({ renderer: this.renderer, composer: this.composer, bloomPass: this.bloomPass, bloomScale: 0.30 });
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, cottage rooms, garden bridge, terrace steps & walls.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z) => getWalkableGroundY(x, z),
+          spawnPos: [0.0, getWalkableGroundY(0, 12.5), 12.5],
+          spawnYaw: Math.atan2(0.0 - 0.0, 0.0 - 12.5),
+          bounds: { minX: -95, maxX: 95, minZ: -95, maxZ: 95, maxY: 65 },
+          // Same wall resolver as 1st-person, so the character cannot walk through the walls.
+          resolveCollision: (pos, prevPos) => {
+            const col = this.components?.collision;
+            if (col) pos.copy(col.resolveMove(prevPos, pos));
+          },
+          collisionEyeHeight: 1.25,
+          isBusy: () => Boolean(this.camLerp || this.tourActive),
+          onUserMove: () => {
+            this.camLerp = null;
+            this.tourActive = false;
+            document.getElementById('btn-tour')?.classList.remove('active');
+          }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(CAMERA_PRESETS);
+
         setTimeout(() => {
           document.getElementById('loading-screen').classList.add('hidden');
         }, 280);
@@ -9874,5 +9941,11 @@
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'forest-magic-cottage' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

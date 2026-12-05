@@ -32,11 +32,11 @@
       'herb_peach_dew', 'herb_dragon_grass', 'herb_cyber_cell', 'herb_magma_flower', 'herb_cloud_lotus'
     ],
     essences: ['essence_metal', 'essence_wood', 'essence_water', 'essence_fire', 'essence_earth'],
-    crystals: ['crystal_arcane', 'crystal_star'],
+    crystals: ['crystal_arcane', 'crystal_star', 'crystal_dragon', 'crystal_elf', 'crystal_pyro', 'crystal_celestial'],
     materials: [
       'beast_crystal', 'wolf_pelt', 'bear_amber', 'stag_antler',
       'petal_essence', 'drake_scale',
-      'cyber_chip', 'mars_shard', 'cloud_feather'
+      'cyber_chip', 'mars_shard', 'crystal_prism_core', 'cloud_feather'
     ],
     gear: ['wp_merchant_katana', 'acc_merchant_amulet', 'wp_jade_spear', 'wp_star_greatsword', 'top_amber_plate', 'pants_star_cuisses', 'boot_wing_sandals', 'fly_wind_wings', 'acc_star_circlet']
   };
@@ -46,7 +46,9 @@
     'taohuagu': { icon: '🌸', zh: '十里桃花谷', en: 'Peach Valley' },
     'dragon-masters-world': { icon: '🐉', zh: '驯龙世界', en: 'Dragon World' },
     'oriental-cyberpunk-world': { icon: '🌆', zh: '东方赛博', en: 'Cyberpunk 2076' },
+    'egypt-giza-world': { icon: '🔺', zh: '埃及吉萨', en: 'Giza Pyramids' },
     'mars-world': { icon: '🚀', zh: '火星红岩', en: 'Mars Base' },
+    'rainbow-crystal-world': { icon: '💎', zh: '七彩水晶', en: 'Crystal World' },
     'celestial-palace': { icon: '☁️', zh: '九霄天宫', en: 'Celestial Palace' }
   };
 
@@ -386,6 +388,7 @@
           }
           if (def.hpRestore) tags.push(`<span class="ui-chip is-hp">❤️ +${def.hpRestore}</span>`);
           if (def.mpRestore) tags.push(`<span class="ui-chip is-mp">💧 +${def.mpRestore}</span>`);
+          if (!worldLocked && def.refineProfile) tags.push(`<span class="ui-chip is-relic">⚡ +${def.refineProfile.minPct}~${def.refineProfile.maxPct}%</span>`);
 
           return `
             <div class="ui-card is-hover gm-item${worldLocked ? ' is-unlit' : ''}" data-market-item="${itemId}" title="${esc(I18N.pick(def, 'desc', lang))}">
@@ -559,7 +562,11 @@
     I18N?.subscribe?.(refreshBossLabel);
     Store?.subscribe?.(refreshBossLabel);
     btn.addEventListener('click', () => {
-      const targetUrl = `battle-ghibli.html?beast=${encodeURIComponent(beastId)}&instance=${encodeURIComponent(instanceId || ('boss_' + beastId))}&return=${encodeURIComponent(returnPage || 'ghibli-valley.html')}`;
+      const battlePage = (global.GHIBLI_RPG?.NAV?.getBattlePage?.(returnPage || activeMapId || 'ghibli-valley.html', {
+        beastId,
+        instanceId
+      })) || 'battles/battle-ghibli.html';
+      const targetUrl = `${battlePage}?beast=${encodeURIComponent(beastId)}&instance=${encodeURIComponent(instanceId || ('boss_' + beastId))}&return=${encodeURIComponent(returnPage || 'ghibli-valley.html')}`;
       global.location.href = I18N ? I18N.withLang(targetUrl) : targetUrl;
     });
     document.body.appendChild(btn);

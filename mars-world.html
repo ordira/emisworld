@@ -455,7 +455,7 @@
       <button class="hud-btn" id="btn-orbit">自动巡航</button>
       <button class="hud-btn" id="btn-eco">流畅模式</button>
       <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
-      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
     </div>
     <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
   </div>
@@ -469,6 +469,7 @@
       <div class="hud-divider"></div>
       <button class="hud-btn" data-cam="pyramid" id="cam-pyramid">火星金字塔</button>
       <button class="hud-btn" data-cam="portal" id="cam-portal">时空隧道</button>
+      <button class="hud-btn" data-cam="lightCity" id="cam-lightCity" style="display:none;">光体圣城</button>
       <button class="hud-btn" data-cam="ufo" id="cam-ufo">小飞碟编队</button>
       <button class="hud-btn" data-cam="rover" id="cam-rover">人类探测车</button>
       <button class="hud-btn" data-cam="face" id="cam-face">火星人脸</button>
@@ -512,7 +513,9 @@
       function update() {
         if (triggered) return;
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
-        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
+        const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
@@ -609,19 +612,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -836,6 +842,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -864,6 +874,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -875,6 +889,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -884,6 +899,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1131,10 +1152,11 @@
         eco: '流畅模式',
         hideHud: '纯净画面',
         restoreHud: '显示界面 (H)',
-        langSwitch: 'EN',
+        langSwitch: 'En',
         camOverview: '全景俯瞰',
         camPyramid: '火星金字塔',
         camPortal: '时空隧道',
+        camLightCity: '光体圣城',
         camUfo: '小飞碟编队',
         camRover: '人类探测车',
         camFace: '火星人脸',
@@ -1153,6 +1175,7 @@
           rover: '正在部署人类火星探测车、光谱激光与伴飞旋翼机...',
           outpost: '正在搭建人类科研着陆舱前哨与太阳能阵列...',
           fx: '正在布设风沙微尘雾气与中英双语全息铭牌...',
+          lightCity: '正在编织隐藏于四维穹顶的火星光体圣城...',
           portals: '正在开启金字塔旁与边角秘境的时空隧道...',
           done: '火星世界已就绪，欢迎自由探索！'
         },
@@ -1172,10 +1195,10 @@
             warpSub: '即将抵达 · 七彩水晶世界 3D'
           },
           forest: {
-            label: '🌿 秘境隧道 · Amy 森林小屋',
-            tooltip: '🌿 单击穿越近透明时空隧道 · 前往 Amy 森林小屋',
+            label: '🌿 秘境隧道 · {heroZh}森林小屋',
+            tooltip: '🌿 单击穿越近透明时空隧道 · 前往{heroZh}森林小屋',
             warpTitle: '🌿 正在穿越秘境时空隧道 🌿',
-            warpSub: '即将抵达 · Amy 森林小屋 3D'
+            warpSub: '即将抵达 · {heroZh}森林小屋 3D'
           },
           castle: {
             label: '☁ 秘境隧道 · Alice 天空城堡',
@@ -1200,10 +1223,11 @@
         eco: 'Eco Mode',
         hideHud: 'Clean View',
         restoreHud: 'Show UI (H)',
-        langSwitch: '中文',
+        langSwitch: '中',
         camOverview: 'Overview',
         camPyramid: 'Mars Pyramid',
         camPortal: 'Time Portal',
+        camLightCity: 'Light City',
         camUfo: 'UFO Fleet',
         camRover: 'Mars Rover',
         camFace: 'Face on Mars',
@@ -1222,6 +1246,7 @@
           rover: 'Deploying six-wheel Mars Rover, laser spectrometer & scout copter...',
           outpost: 'Assembling human research habitat lander & solar wing arrays...',
           fx: 'Weaving wind-blown sand haze, dust motes & holographic labels...',
+          lightCity: 'Weaving the hidden 4D Martian Floating Light City...',
           portals: 'Opening dimensional portals beside the Pyramid & Mars corners...',
           done: 'Mars Cydonia ready — free exploration online!'
         },
@@ -1241,10 +1266,10 @@
             warpSub: 'Arriving at Rainbow Crystal World 3D...'
           },
           forest: {
-            label: '🌿 Ethereal Portal · Amy\'s Forest Cottage',
-            tooltip: '🌿 Click to Enter Ethereal Portal · Amy\'s Forest Cottage',
+            label: '🌿 Ethereal Portal · {heroEn}’s Forest Cottage',
+            tooltip: '🌿 Click to Enter Ethereal Portal · {heroEn}’s Forest Cottage',
             warpTitle: '🌿 Entering Ethereal Portal 🌿',
-            warpSub: 'Arriving at Amy\'s Forest Cottage 3D...'
+            warpSub: 'Arriving at {heroEn}’s Forest Cottage 3D...'
           },
           castle: {
             label: '☁ Ethereal Portal · Alice\'s Sky Castle',
@@ -1361,9 +1386,11 @@
 
     const CAMERA_PRESETS = {
       overview:     { pos: new THREE.Vector3(34, 28, 76),     target: new THREE.Vector3(-2, 8.5, -12) },
-      pyramid:      { pos: new THREE.Vector3(29, 25, 31),     target: new THREE.Vector3(0, 17.5, -28) },
-      portal:       { pos: new THREE.Vector3(28, 10.2, 12.0), target: new THREE.Vector3(19.5, 4.8, -6.0) },
-      ufo:          { pos: new THREE.Vector3(27, 34, 22),     target: new THREE.Vector3(5, 22, -11) },
+      pyramid:        { pos: new THREE.Vector3(29, 25, 31),     target: new THREE.Vector3(0, 17.5, -28) },
+      portal:         { pos: new THREE.Vector3(28, 10.2, 12.0), target: new THREE.Vector3(19.5, 4.8, -6.0) },
+      lightCityReveal:{ pos: new THREE.Vector3(14, 28, 108),    target: new THREE.Vector3(0, 58, -28) },
+      lightCity:      { pos: new THREE.Vector3(106, 114, 72),   target: new THREE.Vector3(0, 60, -32) },
+      ufo:            { pos: new THREE.Vector3(27, 34, 22),     target: new THREE.Vector3(5, 22, -11) },
       rover:        { pos: new THREE.Vector3(23, 8.5, 36),    target: new THREE.Vector3(10, 3.2, 22) },
       face:         { pos: new THREE.Vector3(-30, 26, -15),   target: new THREE.Vector3(-56, 6.8, -40) },
       monolith:     { pos: new THREE.Vector3(23, 15.5, 20),   target: new THREE.Vector3(48, 8.5, -12) },
@@ -3825,6 +3852,1180 @@
     }
 
     /* ============================================================================
+     * 12A. FLOATING MARTIAN LIGHT CITY (火星上空四维半透明光体之城 · 初始隐藏)
+     * ----------------------------------------------------------------------------
+     * 包含：悬浮光岛基座、中央晶塔与楼房建筑群、发光梯田田野、宁静光体村落、
+     * 流动光河与光瀑光桥、纵横光路、20位穿梭其中的光之长老，以及柔光光晕与星星点点。
+     * ========================================================================== */
+    class MarsLightCityComponent {
+      constructor() {
+        this.group = new THREE.Group();
+        this.group.name = 'MarsLightCityComponent';
+        this.baseY = 58.0;
+        this.group.position.set(0, this.baseY, -32);
+        this.group.visible = false;
+
+        this.revealed = false;
+        this.revealProgress = 0;
+        this.targetReveal = 0;
+        this.fadeMaterials = [];
+        this.elders = [];
+        this.twinkleStars = [];
+        this.haloSprites = [];
+        this.orbitRings = [];
+        this.cropMatrices = [];
+        this._tmpPos = new THREE.Vector3();
+        this._tmpTan = new THREE.Vector3();
+
+        this.auraTex = this._createStarlightAuraTexture();
+        this.starTex = this._createSoftStarTexture();
+
+        this._initMaterials();
+        this._buildFloatingBase();
+        this._buildCentralSanctuaryAndBuildings();
+        this._buildTerracedFields();
+        this._buildLightVillage();
+        this._buildLightRiverAndBridges();
+        this._buildLightRoads();
+        this._buildGlidingLightElders();
+        this._buildSoftGlowAndStars();
+      }
+
+      _createStarlightAuraTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+        grad.addColorStop(0, 'rgba(232, 244, 255, 0.56)');
+        grad.addColorStop(0.35, 'rgba(185, 206, 255, 0.28)');
+        grad.addColorStop(0.7, 'rgba(160, 178, 255, 0.08)');
+        grad.addColorStop(1, 'rgba(160, 175, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _createSoftStarTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        grad.addColorStop(0.28, 'rgba(216, 236, 255, 0.85)');
+        grad.addColorStop(0.65, 'rgba(176, 198, 255, 0.24)');
+        grad.addColorStop(1, 'rgba(160, 180, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      _regMat(mat, baseOpacity, baseEmissive = 0) {
+        this.fadeMaterials.push({ mat, baseOpacity, baseEmissive });
+        mat.opacity = 0;
+        if ('emissiveIntensity' in mat) mat.emissiveIntensity = 0;
+        return mat;
+      }
+
+      _initMaterials() {
+        this.deckMat = this._regMat(new THREE.MeshStandardMaterial({
+          color: 0xc8c4ff,
+          emissive: 0x7c8cf8,
+          emissiveIntensity: 0.42,
+          roughness: 0.34,
+          metalness: 0.12,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+          fog: false
+        }), 0.48, 0.42);
+
+        this.bodyMat = this._regMat(new THREE.MeshStandardMaterial({
+          color: 0xd8d0ff,
+          emissive: 0x9faeff,
+          emissiveIntensity: 0.65,
+          roughness: 0.24,
+          metalness: 0.10,
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false,
+          fog: false
+        }), 0.62, 0.65);
+
+        this.trimMat = this._regMat(new THREE.MeshStandardMaterial({
+          color: 0xf4f6ff,
+          emissive: 0xdbeafe,
+          emissiveIntensity: 0.78,
+          roughness: 0.20,
+          metalness: 0.12,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+          fog: false
+        }), 0.78, 0.78);
+
+        this.crystalMat = this._regMat(new THREE.MeshStandardMaterial({
+          color: 0xc7e8ff,
+          emissive: 0x9fd8ff,
+          emissiveIntensity: 0.92,
+          roughness: 0.16,
+          metalness: 0.18,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          fog: false
+        }), 0.72, 0.92);
+
+        this.fieldMat = this._regMat(new THREE.MeshStandardMaterial({
+          color: 0xbff6ec,
+          emissive: 0x7fd8e8,
+          emissiveIntensity: 0.55,
+          roughness: 0.35,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 0.56,
+          depthWrite: false,
+          fog: false
+        }), 0.56, 0.55);
+
+        this.villageRoofMat = this._regMat(new THREE.MeshStandardMaterial({
+          color: 0xe6d8ff,
+          emissive: 0xb7a6ff,
+          emissiveIntensity: 0.70,
+          roughness: 0.22,
+          metalness: 0.08,
+          transparent: true,
+          opacity: 0.70,
+          depthWrite: false,
+          fog: false
+        }), 0.70, 0.70);
+
+        this.windowMat = this._regMat(new THREE.MeshBasicMaterial({
+          color: 0xeaf6ff,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false
+        }), 0.85, 0);
+
+        this.roadMat = this._regMat(new THREE.MeshBasicMaterial({
+          color: 0xdbeafe,
+          transparent: true,
+          opacity: 0.62,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: false
+        }), 0.62, 0);
+
+        this.ringMat = this._regMat(new THREE.MeshBasicMaterial({
+          color: 0x9fd8ff,
+          transparent: true,
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false
+        }), 0.42, 0);
+      }
+
+      _buildFloatingBase() {
+        // 主悬浮光岛平台（面积再次倍增至 R=90m · 高度不变）
+        const mainDeck = new THREE.Mesh(new THREE.CylinderGeometry(90.0, 72.0, 2.6, 16), this.deckMat);
+        mainDeck.position.y = -1.1;
+        this.group.add(mainDeck);
+
+        const upperTerrace = new THREE.Mesh(new THREE.CylinderGeometry(68.0, 78.0, 1.2, 16), this.bodyMat);
+        upperTerrace.position.set(4.0, 0.3, -7.0);
+        this.group.add(upperTerrace);
+
+        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(90.8, 0.44, 8, 96), this.trimMat);
+        rimRing.rotation.x = Math.PI / 2;
+        rimRing.position.y = 0.04;
+        this.group.add(rimRing);
+
+        // 岛底倒悬透明水晶根系（保持垂向深度不压低火星金字塔）
+        const rootGeo = new THREE.ConeGeometry(4.0, 11.5, 6);
+        const rootSpots = [
+          [0, -6.5, 0, 1.75], [-32, -5.0, 20, 1.2], [34, -5.2, -18, 1.25],
+          [-20, -4.6, -38, 1.1], [28, -4.8, 34, 1.15], [54, -4.2, 8, 1.0], [-54, -4.4, -10, 1.0],
+          [-44, -4.5, 40, 0.92], [46, -4.5, -40, 0.95], [0, -4.4, 54, 0.95], [0, -4.6, -54, 0.95],
+          [-62, -4.0, 26, 0.85], [62, -4.0, -28, 0.85],
+          [-26, -4.3, 56, 0.88], [26, -4.3, -56, 0.88], [-60, -4.2, -32, 0.82], [60, -4.2, 32, 0.82]
+        ];
+        for (const [rx, ry, rz, sc] of rootSpots) {
+          const cone = new THREE.Mesh(rootGeo, this.crystalMat);
+          cone.position.set(rx, ry, rz);
+          cone.rotation.x = Math.PI;
+          cone.scale.set(sc, Math.min(sc, 1.15), sc);
+          this.group.add(cone);
+        }
+
+        // 岛底环绕柔光光环
+        for (let i = 0; i < 2; i++) {
+          const r = new THREE.Mesh(new THREE.TorusGeometry(97 + i * 14.0, 0.28, 8, 96), this.ringMat);
+          r.rotation.x = Math.PI / 2 + (i === 0 ? 0.04 : -0.05);
+          r.position.y = -2.6 - i * 1.8;
+          this.group.add(r);
+          this.orbitRings.push({ mesh: r, speed: i === 0 ? 0.12 : -0.09 });
+        }
+
+        // 9 座环绕主城的相似浮空岛屿（原有 4 座 + 新增 5 座）
+        const islets = [
+          { x: -108, y: 4.0, z: 14,   r: 20.0, kind: 'garden' },
+          { x: 110,  y: 4.8, z: -12,  r: 21.0, kind: 'towers' },
+          { x: -78,  y: 5.5, z: -78,  r: 18.0, kind: 'sanctuary' },
+          { x: 80,   y: 5.8, z: -74,  r: 19.0, kind: 'towers' },
+          { x: -82,  y: 3.2, z: 74,   r: 18.0, kind: 'village' },
+          { x: 84,   y: 3.6, z: 70,   r: 18.0, kind: 'village' },
+          { x: 4,    y: 7.2, z: -112, r: 19.0, kind: 'sanctuary' },
+          { x: -42,  y: 2.6, z: 104,  r: 16.0, kind: 'village' },
+          { x: 52,   y: 3.0, z: 98,   r: 16.0, kind: 'garden' }
+        ];
+        const isoRoofGeo = new THREE.ConeGeometry(2.0, 1.35, 4);
+        const isoWallGeo = new THREE.BoxGeometry(2.3, 1.7, 2.0);
+        const isoWinGeo = new THREE.PlaneGeometry(0.45, 0.45);
+        for (const il of islets) {
+          const ig = new THREE.Group();
+          ig.position.set(il.x, il.y, il.z);
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(il.r, il.r * 0.68, 1.8, 10), this.deckMat);
+          pad.position.y = -0.9;
+          ig.add(pad);
+          const padRing = new THREE.Mesh(new THREE.TorusGeometry(il.r + 0.35, 0.18, 6, 42), this.trimMat);
+          padRing.rotation.x = Math.PI / 2;
+          padRing.position.y = 0.02;
+          ig.add(padRing);
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(il.r * 0.38, 6.8, 6), this.crystalMat);
+          spire.rotation.x = Math.PI;
+          spire.position.y = -4.6;
+          ig.add(spire);
+          const pavilion = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.8, 4.6, 8), this.bodyMat);
+          pavilion.position.y = 2.3;
+          ig.add(pavilion);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(3.7, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), this.crystalMat);
+          dome.position.y = 4.5;
+          ig.add(dome);
+
+          if (il.kind === 'towers' || il.kind === 'sanctuary') {
+            for (const [ox, oz, h] of [[-5.6, -3.5, 9.2], [5.8, -2.5, 8.0], [1.5, 6.2, 6.8]]) {
+              const tBody = new THREE.Mesh(new THREE.BoxGeometry(2.8, h, 2.8), this.bodyMat);
+              tBody.position.set(ox, h * 0.5, oz);
+              ig.add(tBody);
+              const tTop = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.0, 6), this.crystalMat);
+              tTop.position.set(ox, h + 1.5, oz);
+              ig.add(tTop);
+            }
+          } else {
+            for (const [ox, oz, yaw] of [[-6.0, 3.8, 0.3], [5.6, 4.2, -0.4], [-2.5, -6.2, 0.1]]) {
+              const cg = new THREE.Group();
+              cg.position.set(ox, 0, oz);
+              cg.rotation.y = yaw;
+              const w = new THREE.Mesh(isoWallGeo, this.bodyMat);
+              w.position.y = 0.85;
+              cg.add(w);
+              const r = new THREE.Mesh(isoRoofGeo, this.villageRoofMat);
+              r.position.y = 2.35;
+              r.rotation.y = Math.PI / 4;
+              cg.add(r);
+              const win = new THREE.Mesh(isoWinGeo, this.windowMat);
+              win.position.set(0, 0.95, 1.02);
+              cg.add(win);
+              ig.add(cg);
+            }
+          }
+          if (il.kind === 'garden') {
+            const plot = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.35, 5.2), this.fieldMat);
+            plot.position.set(-4.5, 0.18, -5.0);
+            ig.add(plot);
+          }
+          this.group.add(ig);
+        }
+      }
+
+      _buildCentralSanctuaryAndBuildings() {
+        // 中央四维光体圣殿主塔 (0, 0.85, -14) — 保持原有约 25m 高贵比例
+        const san = new THREE.Group();
+        san.position.set(0, 0.85, -14);
+
+        const baseHall = new THREE.Mesh(new THREE.CylinderGeometry(11.2, 12.8, 3.8, 16), this.bodyMat);
+        baseHall.position.y = 1.9;
+        san.add(baseHall);
+
+        const midHall = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 9.4, 6.6, 12), this.bodyMat);
+        midHall.position.y = 7.0;
+        san.add(midHall);
+
+        const upperSpire = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 5.4, 11.2, 8), this.crystalMat);
+        upperSpire.position.y = 15.6;
+        san.add(upperSpire);
+
+        const crownCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.3, 0), this.trimMat);
+        crownCrystal.position.y = 23.4;
+        san.add(crownCrystal);
+        this.crownCrystal = crownCrystal;
+
+        const colGeo = new THREE.CylinderGeometry(0.36, 0.42, 4.6, 8);
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const col = new THREE.Mesh(colGeo, this.trimMat);
+          col.position.set(Math.cos(a) * 10.6, 2.3, Math.sin(a) * 10.6);
+          san.add(col);
+        }
+
+        const sanRingA = new THREE.Mesh(new THREE.TorusGeometry(10.8, 0.18, 8, 64), this.ringMat);
+        sanRingA.position.y = 14.0;
+        sanRingA.rotation.x = Math.PI * 0.35;
+        san.add(sanRingA);
+        this.orbitRings.push({ mesh: sanRingA, speed: 0.40 });
+
+        const sanRingB = new THREE.Mesh(new THREE.TorusGeometry(13.6, 0.14, 8, 64), this.ringMat);
+        sanRingB.position.y = 11.6;
+        sanRingB.rotation.x = -Math.PI * 0.32;
+        san.add(sanRingB);
+        this.orbitRings.push({ mesh: sanRingB, speed: -0.30 });
+
+        this.group.add(san);
+
+        // 城中 56 座多层光体楼房与建筑群（分布在 2 倍扩建后的 R=90 主城区）
+        const buildings = [
+          // [x, z, w, d, h, style]
+          [20, -28, 5.4, 5.4, 15.2, 'tower'],
+          [34, -22, 6.0, 5.0, 12.6, 'stepped'],
+          [28, -4,  5.0, 5.0, 16.8, 'spire'],
+          [44,  8,  6.4, 5.2, 11.2, 'hall'],
+          [22, -44, 5.2, 5.2, 13.4, 'tower'],
+          [-22, -36, 5.8, 5.2, 14.4, 'stepped'],
+          [-36, -26, 5.0, 5.0, 15.8, 'spire'],
+          [-46, -12, 6.0, 5.2, 10.6, 'hall'],
+          [8, -42,   7.2, 5.4, 11.4, 'hall'],
+          [48, -32,  4.8, 4.8, 14.2, 'spire'],
+          [-14, -50, 5.0, 5.0, 12.2, 'tower'],
+          [52, 22,   5.4, 5.2, 10.4, 'tower'],
+          [38, 28,   6.2, 5.0, 9.4,  'stepped'],
+          [22, 36,   5.2, 4.8, 11.0, 'tower'],
+          [-30, -48, 5.0, 5.0, 11.6, 'spire'],
+          [28, 14,   5.4, 5.4, 12.8, 'stepped'],
+          [60, -16,  5.6, 5.2, 14.8, 'tower'],
+          [66, 2,    5.2, 5.2, 12.4, 'spire'],
+          [64, -38,  5.0, 5.0, 13.4, 'stepped'],
+          [44, -52,  5.8, 5.2, 14.2, 'tower'],
+          [24, -64,  5.2, 4.8, 12.0, 'hall'],
+          [4,  -68,  6.8, 5.4, 15.6, 'spire'],
+          [-22, -66, 5.2, 5.0, 13.2, 'tower'],
+          [-44, -56, 5.8, 5.4, 14.0, 'stepped'],
+          [-60, -36, 5.2, 5.2, 14.8, 'spire'],
+          [-66, -16, 6.0, 5.2, 11.4, 'hall'],
+          [-48, -38, 4.8, 4.8, 12.6, 'tower'],
+          [52, 40,   5.6, 5.0, 10.2, 'hall'],
+          [36, 48,   5.0, 4.8, 11.4, 'tower'],
+          [64, 30,   5.2, 4.8, 12.6, 'stepped'],
+          [72, -24,  4.6, 4.6, 13.0, 'spire'],
+          [14, -26,  4.8, 4.8, 16.4, 'spire'],
+          [-16, -22, 5.0, 4.8, 13.6, 'tower'],
+          [38, -6,   5.2, 5.2, 14.2, 'tower'],
+          [50, -18,  5.6, 5.0, 11.6, 'hall'],
+          [-34, -10, 5.0, 4.8, 12.2, 'stepped'],
+          [58, 50,   5.0, 4.6, 9.6,  'tower'],
+          [18, -54,  4.8, 4.8, 14.6, 'spire'],
+          // 外环新区追加 18 座建筑
+          [76, -6,   4.8, 4.8, 12.8, 'tower'],
+          [74, 14,   5.2, 4.8, 11.0, 'hall'],
+          [68, -50,  4.6, 4.6, 13.6, 'spire'],
+          [34, -68,  5.0, 4.8, 12.2, 'stepped'],
+          [-8, -74,  5.4, 5.0, 13.8, 'tower'],
+          [-38, -68, 4.8, 4.8, 12.4, 'spire'],
+          [-64, -52, 5.2, 4.8, 11.8, 'hall'],
+          [-74, -28, 4.8, 4.8, 13.4, 'tower'],
+          [-76, -4,  5.2, 4.8, 10.8, 'stepped'],
+          [48, 58,   4.6, 4.6, 9.8,  'spire'],
+          [68, 44,   4.8, 4.4, 10.4, 'tower'],
+          [42, 16,   4.8, 4.8, 13.2, 'tower'],
+          [56, 8,    5.0, 4.8, 12.6, 'stepped'],
+          [14, -68,  4.6, 4.6, 15.0, 'spire'],
+          [-24, -54, 4.8, 4.6, 12.8, 'hall'],
+          [-56, -24, 4.8, 4.8, 13.8, 'tower'],
+          [26, -36,  4.8, 4.6, 14.4, 'stepped'],
+          [60, -28,  4.6, 4.6, 14.0, 'tower']
+        ];
+
+        for (const [bx, bz, bw, bd, bh, style] of buildings) {
+          const b = new THREE.Group();
+          const deckY = (Math.hypot(bx - 4.0, bz + 7.0) < 70.0) ? 0.85 : 0.0;
+          b.position.set(bx, deckY, bz);
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), this.bodyMat);
+          body.position.y = bh * 0.5;
+          b.add(body);
+
+          // 发光横向楼层窗带
+          const floors = Math.max(2, Math.floor(bh / 2.4));
+          for (let f = 1; f < floors; f++) {
+            const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.16, 0.26, bd + 0.16), this.windowMat);
+            band.position.y = f * 2.25;
+            b.add(band);
+          }
+
+          if (style === 'spire') {
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(bw * 0.65, 4.4, 6), this.crystalMat);
+            roof.position.y = bh + 2.2;
+            b.add(roof);
+          } else if (style === 'tower') {
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(bw * 0.34, bw * 0.56, 2.6, 8), this.trimMat);
+            crown.position.y = bh + 1.3;
+            b.add(crown);
+            const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.66, 0), this.crystalMat);
+            orb.position.y = bh + 3.4;
+            b.add(orb);
+          } else if (style === 'stepped') {
+            const topTier = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.62, bh * 0.32, bd * 0.62), this.crystalMat);
+            topTier.position.y = bh + bh * 0.16;
+            b.add(topTier);
+          } else {
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(bw * 0.44, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), this.crystalMat);
+            dome.position.y = bh;
+            b.add(dome);
+          }
+
+          this.group.add(b);
+        }
+      }
+
+      _buildTerracedFields() {
+        // 西侧与西南侧 18 片广阔发光灵气梯田田野
+        const fieldsGroup = new THREE.Group();
+        const plots = [
+          { x: -34, y: 0.9, z: 6,   w: 15.0, d: 9.8,  rot: 0.12 },
+          { x: -42, y: 0.9, z: 22,  w: 16.0, d: 9.4,  rot: 0.08 },
+          { x: -32, y: 0.9, z: 38,  w: 14.5, d: 9.0,  rot: -0.06 },
+          { x: -58, y: 0.9, z: 8,   w: 13.0, d: 11.2, rot: 0.15 },
+          { x: -60, y: 0.1, z: 28,  w: 13.5, d: 10.6, rot: 0.05 },
+          { x: -24, y: 0.9, z: -6,  w: 12.5, d: 9.0,  rot: 0.22 },
+          { x: -56, y: 0.1, z: 46,  w: 14.0, d: 9.6,  rot: -0.10 },
+          { x: -38, y: 0.1, z: 54,  w: 13.5, d: 8.6,  rot: 0.06 },
+          { x: -74, y: 0.1, z: 16,  w: 11.5, d: 10.4, rot: 0.18 },
+          { x: -72, y: 0.1, z: -4,  w: 11.8, d: 9.6,  rot: 0.12 },
+          { x: -48, y: 0.9, z: -18, w: 12.0, d: 8.6,  rot: 0.14 },
+          { x: -22, y: 0.9, z: 19,  w: 11.0, d: 8.2,  rot: -0.08 },
+          { x: -74, y: 0.1, z: 36,  w: 11.5, d: 9.2,  rot: 0.04 },
+          { x: -54, y: 0.1, z: 62,  w: 12.0, d: 8.0,  rot: -0.12 },
+          { x: -64, y: 0.9, z: -16, w: 11.5, d: 8.6,  rot: 0.20 },
+          { x: -38, y: 0.9, z: -26, w: 11.0, d: 8.2,  rot: 0.10 },
+          { x: -20, y: 0.1, z: 50,  w: 12.0, d: 7.8,  rot: -0.05 },
+          { x: -42, y: 0.9, z: -4,  w: 12.5, d: 8.4,  rot: 0.16 }
+        ];
+
+        const stalkGeo = new THREE.ConeGeometry(0.14, 1.1, 5);
+        const dummy = new THREE.Object3D();
+        const matrices = [];
+
+        for (let pIdx = 0; pIdx < plots.length; pIdx++) {
+          const p = plots[pIdx];
+          const pg = new THREE.Group();
+          pg.position.set(p.x, p.y, p.z);
+          pg.rotation.y = p.rot;
+
+          const bed = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.40, p.d), this.fieldMat);
+          bed.position.y = 0.20;
+          pg.add(bed);
+
+          const rows = 4;
+          for (let r = 0; r < rows; r++) {
+            const rz = -p.d * 0.34 + (r / (rows - 1)) * p.d * 0.68;
+            const furrow = new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.88, 0.09, 0.28), this.windowMat);
+            furrow.position.set(0, 0.43, rz);
+            pg.add(furrow);
+
+            for (let c = 0; c < 6; c++) {
+              const cx = -p.w * 0.38 + (c / 5) * p.w * 0.76;
+              const wx = p.x + Math.cos(p.rot) * cx + Math.sin(p.rot) * rz;
+              const wz = p.z - Math.sin(p.rot) * cx + Math.cos(p.rot) * rz;
+              dummy.position.set(wx, p.y + 0.92, wz);
+              dummy.rotation.set(0, (r + c) * 0.6, 0);
+              const sc = 0.85 + TerrainMath.hash2(pIdx * 20 + r, c) * 0.55;
+              dummy.scale.set(sc, sc, sc);
+              dummy.updateMatrix();
+              matrices.push(dummy.matrix.clone());
+            }
+          }
+          fieldsGroup.add(pg);
+        }
+
+        if (matrices.length > 0) {
+          const inst = new THREE.InstancedMesh(stalkGeo, this.crystalMat, matrices.length);
+          for (let i = 0; i < matrices.length; i++) inst.setMatrixAt(i, matrices[i]);
+          inst.instanceMatrix.needsUpdate = true;
+          fieldsGroup.add(inst);
+        }
+
+        // 田野与城园间 32 棵发光晶树
+        const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 2.0, 6);
+        const crownAGeo = new THREE.OctahedronGeometry(1.12, 1);
+        const crownBGeo = new THREE.OctahedronGeometry(0.76, 1);
+        const treeSpots = [
+          [-24, 0.9, 10], [-52, 0.9, 16], [-48, 0.1, 42], [-26, 0.9, -15],
+          [-68, 0.1, 4],  [-18, 0.9, 28], [26, 0.1, 48],  [52, 0.1, 36],
+          [-78, 0.1, 28], [-64, 0.1, 56], [-32, 0.1, 64], [-10, 0.1, 68],
+          [18, 0.1, 68],  [42, 0.1, 62],  [64, 0.1, 18],  [76, 0.1, -6],
+          [-52, 0.9, -24],[-30, 0.9, -32],[12, 0.9, 26],  [32, 0.9, 22],
+          [-14, 0.9, 42], [48, 0.9, -34], [-80, 0.1, 10], [-72, 0.1, -18],
+          [-44, 0.1, 72], [0, 0.1, 76],   [36, 0.1, 70],  [60, 0.1, 56],
+          [72, 0.1, 32],  [-16, 0.9, -40],[24, 0.9, -14], [-60, 0.9, 0]
+        ];
+        for (const [tx, ty, tz] of treeSpots) {
+          const tg = new THREE.Group();
+          tg.position.set(tx, ty, tz);
+          const trunk = new THREE.Mesh(trunkGeo, this.trimMat);
+          trunk.position.y = 1.0;
+          tg.add(trunk);
+          const crownA = new THREE.Mesh(crownAGeo, this.fieldMat);
+          crownA.position.y = 2.6;
+          tg.add(crownA);
+          const crownB = new THREE.Mesh(crownBGeo, this.crystalMat);
+          crownB.position.set(0.40, 3.3, 0.24);
+          tg.add(crownB);
+          fieldsGroup.add(tg);
+        }
+
+        this.group.add(fieldsGroup);
+      }
+
+      _buildLightVillage() {
+        // 南部、西南与东南侧 36 座宁静光体村落小屋 + 4 座村落中心光亭
+        const cottages = [
+          [-18, 32, 0.25, 1.08],
+          [-8,  46, -0.15, 1.02],
+          [-24, 52, 0.45, 1.00],
+          [7,   48, 0.12, 1.10],
+          [20,  56, -0.35, 0.98],
+          [-36, 60, 0.20, 0.96],
+          [34,  44, -0.22, 1.04],
+          [44,  46, 0.30, 0.98],
+          [-10, 24, -0.25, 1.02],
+          [14,  30, 0.18, 1.04],
+          [0,   64, 0.0,  1.20],
+          [-22, 66, 0.35, 0.98],
+          [-42, 48, -0.20, 1.00],
+          [-48, 64, 0.15, 0.96],
+          [-14, 72, -0.10, 1.04],
+          [12,  72, 0.22, 1.06],
+          [28,  64, -0.28, 1.00],
+          [42,  62, 0.18, 0.98],
+          [54,  28, -0.40, 0.98],
+          [32,  36, 0.42, 0.96],
+          [20,  42, -0.12, 1.02],
+          [-28, 42, 0.28, 1.00],
+          [-6,  36, -0.30, 1.04],
+          [4,   38, 0.14, 1.06],
+          // 扩建村落外圈追加 12 座小屋
+          [-34, 72, 0.22, 0.96],
+          [-56, 56, -0.18, 0.98],
+          [24,  76, 0.16, 1.00],
+          [48,  68, -0.32, 0.96],
+          [60,  42, 0.24, 0.98],
+          [64,  20, -0.14, 1.00],
+          [-12, 58, 0.36, 1.02],
+          [18,  50, -0.22, 1.02],
+          [-40, 36, 0.12, 0.98],
+          [38,  54, -0.08, 1.00],
+          [-2,  78, 0.05, 1.08],
+          [-24, 76, -0.26, 0.96]
+        ];
+
+        const wallsGeo = new THREE.BoxGeometry(2.9, 2.05, 2.5);
+        const roofGeo = new THREE.ConeGeometry(2.45, 1.6, 4);
+        const doorGeo = new THREE.PlaneGeometry(0.70, 1.15);
+        const winGeo = new THREE.PlaneGeometry(0.52, 0.52);
+
+        for (const [vx, vz, yaw, sc] of cottages) {
+          const cg = new THREE.Group();
+          const dy = (Math.hypot(vx - 4.0, vz + 7.0) < 70.0) ? 0.85 : 0.0;
+          cg.position.set(vx, dy, vz);
+          cg.rotation.y = yaw;
+          cg.scale.setScalar(sc);
+
+          const walls = new THREE.Mesh(wallsGeo, this.bodyMat);
+          walls.position.y = 1.02;
+          cg.add(walls);
+
+          const roof = new THREE.Mesh(roofGeo, this.villageRoofMat);
+          roof.position.y = 2.82;
+          roof.rotation.y = Math.PI / 4;
+          cg.add(roof);
+
+          const door = new THREE.Mesh(doorGeo, this.windowMat);
+          door.position.set(0, 0.62, 1.27);
+          cg.add(door);
+
+          for (const sx of [-0.85, 0.85]) {
+            const win = new THREE.Mesh(winGeo, this.windowMat);
+            win.position.set(sx, 1.24, 1.27);
+            cg.add(win);
+          }
+
+          this.group.add(cg);
+        }
+
+        // 4 座村落光体凉亭
+        for (const [gx, gz] of [[-16, 44], [24, 52], [-44, 58], [46, 42]]) {
+          const gzGroup = new THREE.Group();
+          const gy = (Math.hypot(gx - 4.0, gz + 7.0) < 70.0) ? 0.85 : 0.0;
+          gzGroup.position.set(gx, gy, gz);
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.4, 0.45, 6), this.trimMat);
+          base.position.y = 0.22;
+          gzGroup.add(base);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 2.9, 6), this.trimMat);
+            col.position.set(Math.cos(a) * 2.3, 1.65, Math.sin(a) * 2.3);
+            gzGroup.add(col);
+          }
+          const top = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.0, 6), this.crystalMat);
+          top.position.y = 4.0;
+          gzGroup.add(top);
+          this.group.add(gzGroup);
+        }
+      }
+
+      _buildLightRiverAndBridges() {
+        // 贯穿 R=90 主城的宽阔「星辉光河」与南端悬崖光瀑
+        const riverCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-12, 1.05, -68),
+          new THREE.Vector3(14,  1.05, -38),
+          new THREE.Vector3(12,  1.05, -6),
+          new THREE.Vector3(-16, 1.05, 22),
+          new THREE.Vector3(-8,  0.95, 50),
+          new THREE.Vector3(3,   0.35, 78),
+          new THREE.Vector3(4,   0.18, 88.0),
+          new THREE.Vector3(4,   -3.0, 90.8),
+          new THREE.Vector3(4,   -14.0, 91.6)
+        ]);
+
+        const riverGeo = new THREE.TubeGeometry(riverCurve, 128, 2.8, 8, false);
+        riverGeo.scale(1.0, 0.24, 1.0);
+
+        this.riverUniforms = {
+          uTime: { value: 0 },
+          uReveal: { value: 0 }
+        };
+        this.riverMat = new THREE.ShaderMaterial({
+          uniforms: this.riverUniforms,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: false,
+          vertexShader: /* glsl */`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */`
+            uniform float uTime;
+            uniform float uReveal;
+            varying vec2 vUv;
+            void main() {
+              float flow = sin(vUv.x * 64.0 - uTime * 3.2) * 0.5 + 0.5;
+              float ripple = sin(vUv.x * 96.0 + vUv.y * 12.0 - uTime * 4.5) * 0.5 + 0.5;
+              vec3 cBase = mix(vec3(0.42, 0.78, 1.0), vec3(0.76, 0.68, 1.0), ripple);
+              vec3 col = mix(cBase, vec3(0.95, 0.99, 1.0), flow * 0.55);
+              float edge = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
+              float alpha = (0.48 + flow * 0.34) * edge * uReveal;
+              gl_FragColor = vec4(col, alpha);
+            }
+          `
+        });
+        const riverMesh = new THREE.Mesh(riverGeo, this.riverMat);
+        this.group.add(riverMesh);
+
+        // 跨越光河的 5 座弧形光桥
+        const bridges = [
+          { x: 11.5,  y: 1.05, z: -26.0, yaw: 0.16,  span: 9.8 },
+          { x: 4.5,   y: 1.05, z: 4.5,   yaw: 0.32,  span: 10.2 },
+          { x: -14.0, y: 1.05, z: 33.0,  yaw: -0.25, span: 9.6 },
+          { x: -3.0,  y: 0.55, z: 62.0,  yaw: 0.28,  span: 9.4 },
+          { x: 3.5,   y: 0.35, z: 81.0,  yaw: -0.10, span: 9.2 }
+        ];
+        for (const br of bridges) {
+          const bg = new THREE.Group();
+          bg.position.set(br.x, br.y, br.z);
+          bg.rotation.y = br.yaw;
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(br.span * 0.5, 0.34, 8, 22, Math.PI), this.trimMat);
+          arch.scale.set(1.0, 0.42, 3.8);
+          bg.add(arch);
+          const railA = new THREE.Mesh(new THREE.TorusGeometry(br.span * 0.5, 0.10, 6, 20, Math.PI), this.crystalMat);
+          railA.scale.set(1.0, 0.55, 1.0);
+          railA.position.z = 1.15;
+          bg.add(railA);
+          const railB = railA.clone();
+          railB.position.z = -1.15;
+          bg.add(railB);
+          this.group.add(bg);
+        }
+      }
+
+      _buildLightRoads() {
+        // 10 条纵横光路，串联主城各区与全部 9 座浮空岛屿
+        const roadCurves = [
+          // 东西主干大道（西岛 -> 田野 -> 圣殿 -> 东城区 -> 东岛）
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-104, 4.1, 13),
+            new THREE.Vector3(-64,  1.1, 7),
+            new THREE.Vector3(-28,  1.05, 2),
+            new THREE.Vector3(0,    1.05, 4),
+            new THREE.Vector3(34,   1.05, -7),
+            new THREE.Vector3(68,   1.15, -10),
+            new THREE.Vector3(106,  4.9, -11.5)
+          ]),
+          // 南北景观大道（北圣殿岛 -> 北塔区 -> 中央圣殿 -> 南村落）
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(4,  7.3, -108),
+            new THREE.Vector3(2,  1.1, -68),
+            new THREE.Vector3(0,  1.05, -36),
+            new THREE.Vector3(-2, 1.05, 6),
+            new THREE.Vector3(6,  1.05, 38),
+            new THREE.Vector3(0,  0.25, 72)
+          ]),
+          // 内城村落与田野景观环路
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-50, 1.05, 28),
+            new THREE.Vector3(-28, 1.05, 50),
+            new THREE.Vector3(4,   0.35, 62),
+            new THREE.Vector3(40,  0.35, 48),
+            new THREE.Vector3(54,  1.05, 16),
+            new THREE.Vector3(38,  1.05, -24)
+          ]),
+          // 主城外郭环城光道
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-72, 0.35, 12),
+            new THREE.Vector3(-56, 0.35, 56),
+            new THREE.Vector3(0,   0.35, 76),
+            new THREE.Vector3(56,  0.35, 52),
+            new THREE.Vector3(74,  0.35, 0),
+            new THREE.Vector3(52,  0.35, -56),
+            new THREE.Vector3(0,   0.35, -74),
+            new THREE.Vector3(-56, 0.35, -52)
+          ], true),
+          // 6 条通向西北/东北/西南/东南/西南港/东南园浮空岛的天空光桥路
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-52, 1.1, -46),
+            new THREE.Vector3(-64, 3.4, -62),
+            new THREE.Vector3(-75, 5.6, -74)
+          ]),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(54,  1.1, -44),
+            new THREE.Vector3(67,  3.5, -59),
+            new THREE.Vector3(77,  5.9, -70)
+          ]),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-54, 0.4, 48),
+            new THREE.Vector3(-68, 1.8, 61),
+            new THREE.Vector3(-79, 3.3, 71)
+          ]),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(56,  0.4, 46),
+            new THREE.Vector3(70,  2.0, 58),
+            new THREE.Vector3(81,  3.7, 67)
+          ]),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-26, 0.3, 70),
+            new THREE.Vector3(-34, 1.5, 87),
+            new THREE.Vector3(-40, 2.7, 100)
+          ]),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(34,  0.3, 66),
+            new THREE.Vector3(43,  1.7, 82),
+            new THREE.Vector3(50,  3.1, 94)
+          ])
+        ];
+
+        for (const curve of roadCurves) {
+          const pts = curve.getPoints(64);
+          const positions = [];
+          const indices = [];
+          const halfW = 1.15;
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const tangent = curve.getTangent(i / (pts.length - 1));
+            const nx = -tangent.z;
+            const nz = tangent.x;
+            const len = Math.hypot(nx, nz) || 1;
+            const rx = (nx / len) * halfW;
+            const rz = (nz / len) * halfW;
+            positions.push(p.x - rx, p.y + 0.09, p.z - rz);
+            positions.push(p.x + rx, p.y + 0.09, p.z + rz);
+            if (i < pts.length - 1) {
+              const base = i * 2;
+              indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+            }
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setIndex(indices);
+          geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, this.roadMat);
+          this.group.add(mesh);
+        }
+      }
+
+      _buildMiniLightElder(scale = 1.0) {
+        if (!this._elderGeos) {
+          this._elderGeos = {
+            robe: new THREE.ConeGeometry(0.45, 1.38, 10),
+            collar: new THREE.TorusGeometry(0.24, 0.05, 6, 14),
+            head: new THREE.SphereGeometry(0.26, 10, 8),
+            halo: new THREE.TorusGeometry(0.30, 0.035, 6, 16)
+          };
+          this._elderAuraMat = this._regMat(new THREE.SpriteMaterial({
+            map: this.auraTex,
+            color: 0xb9ccff,
+            transparent: true,
+            opacity: 0.64,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false
+          }), 0.64, 0);
+        }
+
+        const g = new THREE.Group();
+        const robe = new THREE.Mesh(this._elderGeos.robe, this.bodyMat);
+        robe.position.y = 0.69;
+        g.add(robe);
+
+        const collar = new THREE.Mesh(this._elderGeos.collar, this.trimMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 1.30;
+        g.add(collar);
+
+        const head = new THREE.Mesh(this._elderGeos.head, this.trimMat);
+        head.position.y = 1.62;
+        g.add(head);
+
+        const halo = new THREE.Mesh(this._elderGeos.halo, this.crystalMat);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 2.00;
+        g.add(halo);
+
+        const aura = new THREE.Sprite(this._elderAuraMat);
+        aura.position.y = 1.15;
+        aura.scale.set(2.6, 3.3, 1);
+        g.add(aura);
+
+        g.scale.setScalar(scale);
+        return g;
+      }
+
+      _buildGlidingLightElders() {
+        // 110 位光体小人（光之长老）穿梭在主城大道、光桥、村落、梯田、9 座浮空岛与高空之间
+        const paths = [
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-34, 1.2, 4), new THREE.Vector3(0, 1.2, 6),
+            new THREE.Vector3(38, 1.2, -8), new THREE.Vector3(46, 1.2, -34),
+            new THREE.Vector3(0, 1.2, -38), new THREE.Vector3(-40, 1.2, -24)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-50, 1.1, 28), new THREE.Vector3(-26, 1.0, 52),
+            new THREE.Vector3(6, 0.5, 64), new THREE.Vector3(42, 0.5, 50),
+            new THREE.Vector3(24, 1.2, 22), new THREE.Vector3(-16, 1.2, 30)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-102, 4.2, 13), new THREE.Vector3(-54, 1.4, 7),
+            new THREE.Vector3(-2, 1.4, 3), new THREE.Vector3(52, 1.4, -9),
+            new THREE.Vector3(104, 5.0, -11), new THREE.Vector3(52, 2.2, -24),
+            new THREE.Vector3(-34, 2.2, -16)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-72, 0.5, 12), new THREE.Vector3(-56, 0.5, 56),
+            new THREE.Vector3(0, 0.5, 76), new THREE.Vector3(56, 0.5, 52),
+            new THREE.Vector3(74, 0.5, 0), new THREE.Vector3(52, 0.5, -56),
+            new THREE.Vector3(0, 0.5, -74), new THREE.Vector3(-56, 0.5, -52)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-75, 5.7, -74), new THREE.Vector3(-50, 1.3, -44),
+            new THREE.Vector3(0, 1.3, -40), new THREE.Vector3(52, 1.3, -42),
+            new THREE.Vector3(77, 6.0, -70), new THREE.Vector3(34, 1.3, -24),
+            new THREE.Vector3(-34, 1.3, -24)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-79, 3.4, 71), new THREE.Vector3(-48, 0.6, 48),
+            new THREE.Vector3(0, 0.6, 56), new THREE.Vector3(52, 0.6, 46),
+            new THREE.Vector3(81, 3.8, 67), new THREE.Vector3(34, 0.6, 36),
+            new THREE.Vector3(-28, 0.6, 38)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(4, 7.4, -108), new THREE.Vector3(2, 1.3, -64),
+            new THREE.Vector3(-2, 1.3, 6), new THREE.Vector3(2, 0.5, 70),
+            new THREE.Vector3(-40, 2.8, 100), new THREE.Vector3(-12, 0.6, 60),
+            new THREE.Vector3(16, 0.6, 62), new THREE.Vector3(50, 3.2, 94),
+            new THREE.Vector3(20, 1.3, 24)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-36, 1.2, 6), new THREE.Vector3(-58, 1.2, 10),
+            new THREE.Vector3(-60, 0.5, 32), new THREE.Vector3(-34, 0.5, 54),
+            new THREE.Vector3(-20, 1.2, 24)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-18, 0.6, 46), new THREE.Vector3(10, 0.6, 68),
+            new THREE.Vector3(38, 0.6, 60), new THREE.Vector3(52, 0.6, 28),
+            new THREE.Vector3(24, 1.2, 18)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(20, 1.2, -32), new THREE.Vector3(54, 1.2, -26),
+            new THREE.Vector3(64, 1.2, 8), new THREE.Vector3(32, 1.2, 22),
+            new THREE.Vector3(14, 1.2, -4)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-38, 9.5, -40), new THREE.Vector3(26, 12.5, -46),
+            new THREE.Vector3(60, 9.5, 6), new THREE.Vector3(-12, 10.5, 34),
+            new THREE.Vector3(-60, 8.2, -6)
+          ], true),
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, 15.0, -44), new THREE.Vector3(36, 16.8, -12),
+            new THREE.Vector3(0, 15.5, 22), new THREE.Vector3(-36, 16.8, -12)
+          ], true)
+        ];
+
+        for (let i = 0; i < 110; i++) {
+          const curve = paths[i % paths.length];
+          const mesh = this._buildMiniLightElder(1.15 + (i % 4) * 0.12);
+          this.group.add(mesh);
+          this.elders.push({
+            mesh,
+            curve,
+            t: (i / 110 + TerrainMath.hash2(i, 9.1) * 0.05) % 1,
+            speed: 0.011 + (i % 6) * 0.003,
+            phase: i * 0.67,
+            isAerial: (i % paths.length) >= 10
+          });
+        }
+      }
+
+      _buildSoftGlowAndStars() {
+        // 环绕扩建主城与 9 座浮空岛屿的 20 团柔光光晕
+        const haloSpecs = [
+          [0,    6.5, -14, 105, 42, 0xb9ccff, 0.38],
+          [0,    18,  -14, 54,  38, 0x9fd8ff, 0.34],
+          [-54,  5.0, 20,  64,  34, 0xc7e8ff, 0.30],
+          [54,   6.0, -16, 66,  34, 0xd8ccff, 0.32],
+          [0,    3.5, 48,  72,  34, 0xb9ccff, 0.30],
+          [0,    5.0, -52, 72,  34, 0xc7e8ff, 0.30],
+          [0,   -5.5, 0,   124, 42, 0x9faeff, 0.32],
+          [-108, 6.0, 14,  44,  28, 0xc7e8ff, 0.34],
+          [110,  6.8, -12, 46,  28, 0xd8ccff, 0.34],
+          [-78,  7.5, -78, 40,  26, 0xc7e8ff, 0.32],
+          [80,   7.8, -74, 42,  26, 0xd8ccff, 0.32],
+          [-82,  5.2, 74,  40,  26, 0xb9ccff, 0.32],
+          [84,   5.6, 70,  40,  26, 0xd8ccff, 0.32],
+          [4,    9.2, -112,42,  28, 0x9fd8ff, 0.34],
+          [-42,  4.6, 104, 36,  24, 0xc7e8ff, 0.32],
+          [52,   5.0, 98,  36,  24, 0xbff6ec, 0.30],
+          [-38,  4.5, 54,  46,  26, 0xbff6ec, 0.25],
+          [40,   4.5, 48,  46,  26, 0xd8ccff, 0.25],
+          [60,   6.5, 16,  46,  26, 0x9fd8ff, 0.26],
+          [-60,  6.5, -18, 46,  26, 0xc7e8ff, 0.26]
+        ];
+        for (const [hx, hy, hz, sx, sy, col, op] of haloSpecs) {
+          const mat = this._regMat(new THREE.SpriteMaterial({
+            map: this.auraTex,
+            color: col,
+            transparent: true,
+            opacity: op,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false
+          }), op, 0);
+          const sp = new THREE.Sprite(mat);
+          sp.position.set(hx, hy, hz);
+          sp.scale.set(sx, sy, 1);
+          this.group.add(sp);
+          this.haloSprites.push({ sprite: sp, baseSx: sx, baseSy: sy, phase: hx * 0.08 + hz * 0.08 });
+        }
+
+        // 620 颗星星点点柔光星尘粒子
+        const starCount = 620;
+        const posArr = new Float32Array(starCount * 3);
+        const colArr = new Float32Array(starCount * 3);
+        const palette = [
+          new THREE.Color(0xffffff),
+          new THREE.Color(0xc7e8ff),
+          new THREE.Color(0xd8ccff),
+          new THREE.Color(0x9fd8ff)
+        ];
+        for (let i = 0; i < starCount; i++) {
+          const a = TerrainMath.hash2(i, 1.3) * Math.PI * 2;
+          const rad = 14 + TerrainMath.hash2(i, 2.7) * 108;
+          const py = -11 + TerrainMath.hash2(i, 3.9) * 40;
+          posArr[i * 3] = Math.cos(a) * rad;
+          posArr[i * 3 + 1] = py;
+          posArr[i * 3 + 2] = Math.sin(a) * rad - 4;
+          const c = palette[i % palette.length];
+          colArr[i * 3] = c.r;
+          colArr[i * 3 + 1] = c.g;
+          colArr[i * 3 + 2] = c.b;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+        this.starPointsMat = this._regMat(new THREE.PointsMaterial({
+          size: 2.05,
+          map: this.starTex,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false
+        }), 0.88, 0);
+        this.starPoints = new THREE.Points(starGeo, this.starPointsMat);
+        this.group.add(this.starPoints);
+
+        // 76 枚缓缓绕城旋转闪烁的棱晶星点
+        const gemGeo = new THREE.OctahedronGeometry(0.36, 0);
+        for (let i = 0; i < 76; i++) {
+          const mat = this._regMat(new THREE.MeshBasicMaterial({
+            color: palette[i % palette.length],
+            transparent: true,
+            opacity: 0.86,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false
+          }), 0.86, 0);
+          const m = new THREE.Mesh(gemGeo, mat);
+          const ang = (i / 76) * Math.PI * 2;
+          const rad = 62 + (i % 9) * 5.8;
+          const baseY = -3 + (i % 6) * 4.6;
+          this.group.add(m);
+          this.twinkleStars.push({
+            mesh: m,
+            mat,
+            angle: ang,
+            radius: rad,
+            baseY,
+            speed: 0.06 + (i % 4) * 0.025,
+            phase: i * 0.58
+          });
+        }
+
+        // 城心柔和星辉照明（覆盖主城及外围浮空岛）
+        this.cityLightA = new THREE.PointLight(0x9fb8ff, 0, 180, 1.35);
+        this.cityLightA.position.set(0, 16, -12);
+        this.group.add(this.cityLightA);
+
+        this.cityLightB = new THREE.PointLight(0x8be4ff, 0, 160, 1.45);
+        this.cityLightB.position.set(-44, 8, 36);
+        this.group.add(this.cityLightB);
+
+        this.cityLightC = new THREE.PointLight(0xc7b8ff, 0, 160, 1.45);
+        this.cityLightC.position.set(44, 9, -34);
+        this.group.add(this.cityLightC);
+
+        this.cityLightD = new THREE.PointLight(0xb8e0ff, 0, 150, 1.45);
+        this.cityLightD.position.set(0, 8, 52);
+        this.group.add(this.cityLightD);
+      }
+
+      setRevealed(revealed, instant = false) {
+        this.revealed = Boolean(revealed);
+        this.targetReveal = this.revealed ? 1 : 0;
+        if (this.revealed) {
+          this.group.visible = true;
+        }
+        if (instant) {
+          this.revealProgress = this.targetReveal;
+          this.group.visible = this.revealed;
+          this.group.position.y = this.baseY;
+          this._applyRevealFade(this.revealProgress);
+        }
+      }
+
+      _applyRevealFade(p) {
+        const ease = p * p * (3 - 2 * p);
+        for (const item of this.fadeMaterials) {
+          item.mat.opacity = item.baseOpacity * ease;
+          if ('emissiveIntensity' in item.mat && item.baseEmissive > 0) {
+            item.mat.emissiveIntensity = item.baseEmissive * ease;
+          }
+        }
+        if (this.riverUniforms) {
+          this.riverUniforms.uReveal.value = ease;
+        }
+        this.cityLightA.intensity = 13.0 * ease;
+        this.cityLightB.intensity = 9.0 * ease;
+        if (this.cityLightC) this.cityLightC.intensity = 9.0 * ease;
+        if (this.cityLightD) this.cityLightD.intensity = 8.0 * ease;
+      }
+
+      update(elapsed, delta) {
+        if (!this.group.visible) return;
+
+        if (Math.abs(this.targetReveal - this.revealProgress) > 0.001) {
+          const step = delta * 0.34;
+          if (this.revealProgress < this.targetReveal) {
+            this.revealProgress = Math.min(this.targetReveal, this.revealProgress + step);
+          } else {
+            this.revealProgress = Math.max(this.targetReveal, this.revealProgress - step);
+            if (this.revealProgress <= 0.001 && !this.revealed) {
+              this.group.visible = false;
+            }
+          }
+          this._applyRevealFade(this.revealProgress);
+        }
+
+        const ease = this.revealProgress * this.revealProgress * (3 - 2 * this.revealProgress);
+        const riseOffset = (1.0 - ease) * -5.0;
+        this.group.position.y = this.baseY + riseOffset + Math.sin(elapsed * 0.72) * 0.75;
+
+        if (this.riverUniforms) {
+          this.riverUniforms.uTime.value = elapsed;
+        }
+        if (this.crownCrystal) {
+          this.crownCrystal.rotation.y += delta * 0.65;
+          this.crownCrystal.position.y = 23.4 + Math.sin(elapsed * 1.9) * 0.35;
+        }
+        for (const or of this.orbitRings) {
+          or.mesh.rotation.z += delta * or.speed;
+        }
+        for (const hs of this.haloSprites) {
+          const pulse = 1.0 + Math.sin(elapsed * 1.4 + hs.phase) * 0.06;
+          hs.sprite.scale.set(hs.baseSx * pulse, hs.baseSy * pulse, 1);
+        }
+        if (this.starPoints) {
+          this.starPoints.rotation.y = elapsed * 0.035;
+        }
+        for (const st of this.twinkleStars) {
+          const a = st.angle + elapsed * st.speed;
+          const tw = 0.55 + 0.45 * Math.sin(elapsed * 3.1 + st.phase);
+          st.mesh.position.set(
+            Math.cos(a) * st.radius,
+            st.baseY + Math.sin(elapsed * 1.4 + st.phase) * 0.45,
+            Math.sin(a) * st.radius - 4
+          );
+          st.mesh.rotation.y = a * 2.0;
+          st.mesh.scale.setScalar(0.65 + tw * 0.75);
+          st.mat.opacity = (0.32 + tw * 0.62) * ease;
+        }
+
+        // 110 位光体小人在主城、光桥、村落、田野与 9 座浮空岛屿间穿梭漫步
+        const pos = this._tmpPos;
+        const tan = this._tmpTan;
+        for (const el of this.elders) {
+          el.t = (el.t + delta * el.speed) % 1;
+          el.curve.getPointAt(el.t, pos);
+          el.curve.getTangentAt(el.t, tan);
+          const bob = Math.sin(elapsed * 2.4 + el.phase) * (el.isAerial ? 0.45 : 0.16);
+          el.mesh.position.set(pos.x, pos.y + bob, pos.z);
+          el.mesh.rotation.y = Math.atan2(tan.x, tan.z);
+        }
+      }
+    }
+
+    /* ============================================================================
      * 12B. TIME-SPACE PORTALS (金字塔旁梵高时空隧道 & 火星边角近透明秘境隧道)
      * ----------------------------------------------------------------------------
      * 统一在顶部 PORTAL_CONFIGS 中配置位置、朝向、近透明标志、主题色与跳转目标页面。
@@ -4123,7 +5324,30 @@
         this.hovered = state;
       }
 
+      setStoryVisible(visible, instant = false) {
+        this._storyVisible = Boolean(visible);
+        if (this._storyVisible) {
+          this.group.visible = true;
+          this._targetScale = this.cfg.scale;
+          if (instant) {
+            this._revealScale = this.cfg.scale;
+            this.group.scale.setScalar(this.cfg.scale);
+          } else {
+            this._revealScale = Math.max(0.05, this._revealScale || 0.05);
+            this.group.scale.setScalar(this._revealScale);
+          }
+        } else {
+          this.group.visible = false;
+          this._targetScale = 0.05;
+          this._revealScale = 0.05;
+        }
+      }
+
       update(elapsed, delta, mood) {
+        if (this._storyVisible && this._targetScale && Math.abs(this._targetScale - (this._revealScale || this.cfg.scale)) > 0.001) {
+          this._revealScale = THREE.MathUtils.lerp(this._revealScale || 0.05, this._targetScale, Math.min(1, delta * 3.2));
+          this.group.scale.setScalar(this._revealScale);
+        }
         const nf = mood ? mood.nightFactor : 0;
         this.portalUniforms.uTime.value = elapsed;
         const targetHover = this.hovered ? 1.0 : 0.0;
@@ -4239,7 +5463,7 @@
         }
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.06;
-        this.controls.maxDistance = 175;
+        this.controls.maxDistance = 280;
         this.controls.minDistance = 6;
         this.controls.maxPolarAngle = Math.PI * 0.492;
         this.controls.autoRotateSpeed = 0.42;
@@ -4250,8 +5474,9 @@
           spawnPos: [16, TerrainMath.getTerrainHeight(16, 32) + 2.0, 32],
           spawnLookAt: [0, 14, -24],
           eyeHeight: 2.0,
-          bounds: { minX: -170, maxX: 170, minZ: -170, maxZ: 170, minY: 2.0, maxY: 135 },
-          getGroundY: (x, z) => {
+          bounds: { minX: -170, maxX: 170, minZ: -170, maxZ: 170, minY: 2.0, maxY: 170 },
+          // Kept on this.walkGroundY so the 3D character walks the same ridges and ramp.
+          getGroundY: this.walkGroundY = (x, z) => {
             let y = TerrainMath.getTerrainHeight(x, z);
             if (Math.abs(x) <= 3.6 && z >= -16.4 && z <= -4.5) {
               const t = Math.max(0, Math.min(1, (-4.5 - z) / 11.9));
@@ -4352,10 +5577,18 @@
         this.components.fx = new MarsDustFXComponent(this.mats, this.lang);
         this.scene.add(this.components.fx.group);
 
+        this.setProgress(97, 'lightCity');
+        await this.nextFrame();
+        this.components.lightCity = new MarsLightCityComponent();
+        this.scene.add(this.components.lightCity.group);
+
         this.setProgress(98, 'portals');
         await this.nextFrame();
         this.portals = PORTAL_CONFIGS.map((cfg) => {
           const portal = new TimePortalComponent(cfg, this.lang);
+          const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+          const rawLbl = I18N[this.lang]?.portals?.[cfg.key]?.label;
+          if (rawLbl) portal.setLabel(PS && PS.formatHeroText ? PS.formatHeroText(rawLbl, this.lang) : rawLbl);
           portal.setLabelVisible(this.labelsVisible);
           this.scene.add(portal.group);
           const compKey = 'portal' + cfg.key.charAt(0).toUpperCase() + cfg.key.slice(1);
@@ -4366,11 +5599,40 @@
         this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
           THREE,
           mapId: 'mars-world',
+          // The boss stands guard in front of the Time Portal it seals.
+          bossPortal: PORTAL_CONFIGS[0],
           scene: this.scene,
           camera: this.camera,
           renderer: this.renderer,
           getGroundY: (x, z) => TerrainMath.getTerrainHeight(x, z),
           getLang: () => this.lang
+        });
+
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, red-rock ridges, ramps & outpost decks.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z) => this.walkGroundY(x, z),
+          spawnPos: [16, this.walkGroundY(16, 32), 32],
+          spawnYaw: Math.atan2(0 - 16, -24 - 32),
+          bounds: { minX: -170, maxX: 170, minZ: -170, maxZ: 170, maxY: 170 },
+          isBusy: () => Boolean(this.camLerp),
+          onUserMove: () => { this.camLerp = null; }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(CAMERA_PRESETS);
+
+        this.syncMarsStoryVisuals(true);
+        window.GHIBLI_RPG?.MarsStory?.mountMarsWorld?.({
+          getLang: () => this.lang,
+          getWorldRpg: () => this.worldRpg,
+          onRevealLightCity: (instant) => this.revealLightCity(instant),
+          onRevealCrystalPortal: (instant) => this.revealCrystalPortal(instant),
+          onFocusElder: () => this.focusLightElder()
         });
 
         this.renderer.shadowMap.needsUpdate = true;
@@ -4389,6 +5651,9 @@
       flyToPreset(key) {
         const preset = CAMERA_PRESETS[key];
         if (!preset) return;
+        if (window.GHIBLI_RPG?.WorldHero?.isActive?.()) {
+          window.GHIBLI_RPG.WorldHero.setCameraDetached?.(true);
+        }
         this.camLerp = {
           startPos: this.camera.position.clone(),
           endPos: preset.pos.clone(),
@@ -4399,6 +5664,70 @@
         document.querySelectorAll('[data-cam]').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.cam === key);
         });
+      }
+
+      syncMarsStoryVisuals(instant = true) {
+        const storeRef = window.GHIBLI_RPG?.PlayerStore;
+        const ms = (storeRef && typeof storeRef.getMarsStory === 'function')
+          ? storeRef.getMarsStory()
+          : { spiritEyeOpened: false, crystalPortalOpened: false };
+        const showLightCity = Boolean(ms.spiritEyeOpened || ms.crystalPortalOpened);
+        const showCrystalPortal = Boolean(ms.crystalPortalOpened);
+
+        if (this.components.lightCity) {
+          this.components.lightCity.setRevealed(showLightCity, instant);
+        }
+        const lightCityBtn = document.getElementById('cam-lightCity');
+        if (lightCityBtn) {
+          lightCityBtn.style.display = showLightCity ? '' : 'none';
+        }
+        const crystalPortal = (this.portals || []).find((p) => p.key === 'vanGogh');
+        if (crystalPortal) {
+          crystalPortal.setStoryVisible(showCrystalPortal, instant);
+        }
+      }
+
+      revealLightCity(instant = false) {
+        if (this.components.lightCity) {
+          this.components.lightCity.setRevealed(true, instant);
+        }
+        const lightCityBtn = document.getElementById('cam-lightCity');
+        if (lightCityBtn) lightCityBtn.style.display = '';
+        if (!instant) {
+          if (window.GHIBLI_RPG?.WorldHero?.isActive?.()) {
+            window.GHIBLI_RPG.WorldHero.setCameraDetached?.(true);
+          }
+          this.flyToPreset('lightCityReveal');
+        }
+      }
+
+      revealCrystalPortal(instant = false) {
+        const crystalPortal = (this.portals || []).find((p) => p.key === 'vanGogh');
+        if (crystalPortal) {
+          crystalPortal.setStoryVisible(true, instant);
+        }
+        if (!instant) {
+          if (window.GHIBLI_RPG?.WorldHero?.isActive?.()) {
+            window.GHIBLI_RPG.WorldHero.setCameraDetached?.(true);
+          }
+          this.flyToPreset('portal');
+        }
+        this.worldRpg?.refreshHud?.();
+      }
+
+      focusLightElder() {
+        const elderTarget = new THREE.Vector3(-10, TerrainMath.getTerrainHeight(-10, 16) + 1.6, 16);
+        const camPos = new THREE.Vector3(-7, TerrainMath.getTerrainHeight(-7, 23) + 3.4, 23);
+        if (window.GHIBLI_RPG?.WorldHero?.isActive?.()) {
+          window.GHIBLI_RPG.WorldHero.setCameraDetached?.(true);
+        }
+        this.camLerp = {
+          startPos: this.camera.position.clone(),
+          endPos: camPos,
+          startTarget: this.controls.target.clone(),
+          endTarget: elderTarget,
+          progress: 0
+        };
       }
 
       setMood(moodKey) {
@@ -4455,6 +5784,8 @@
         document.getElementById('cam-overview').textContent = t.camOverview;
         document.getElementById('cam-pyramid').textContent = t.camPyramid;
         document.getElementById('cam-portal').textContent = t.camPortal;
+        const lcBtn = document.getElementById('cam-lightCity');
+        if (lcBtn) lcBtn.textContent = t.camLightCity;
         document.getElementById('cam-ufo').textContent = t.camUfo;
         document.getElementById('cam-rover').textContent = t.camRover;
         document.getElementById('cam-face').textContent = t.camFace;
@@ -4465,11 +5796,13 @@
         if (this.components.fx) {
           this.components.fx.refreshLabels(lang);
         }
+        const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        const fmtM = (s) => (PS && typeof PS.formatHeroText === 'function' ? PS.formatHeroText(s, lang) : s);
         for (const portal of this.portals) {
-          portal.setLabel(t.portals[portal.key].label);
+          portal.setLabel(fmtM(t.portals[portal.key].label));
         }
         if (this.hoveredPortal) {
-          document.getElementById('portal-tooltip').textContent = t.portals[this.hoveredPortal.key].tooltip;
+          document.getElementById('portal-tooltip').textContent = fmtM(t.portals[this.hoveredPortal.key].tooltip);
         }
       }
 
@@ -4562,35 +5895,38 @@
           const doWarp = () => {
             isWarping = true;
             portalTooltip.classList.remove('visible');
+            const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+            const fmtM = (s) => (PS && typeof PS.formatHeroText === 'function' ? PS.formatHeroText(s, this.lang) : s);
             const info = I18N[this.lang].portals[hit.key];
             warpTitle.textContent = info.warpTitle;
-            warpSub.textContent = info.warpSub;
+            warpSub.textContent = fmtM(info.warpSub);
             portalTransition.className = `theme-${hit.key} active`;
             setTimeout(() => {
               const target = hit.targetUrl;
               window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
             }, 760);
           };
-          if (hit.key === 'vangogh' && this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+          if (hit.key === 'vanGogh' && this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
             this.worldRpg.tryWarpPortal(doWarp);
             return;
           }
           doWarp();
         };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.portals || []).filter((p) => p.key !== 'vangogh' || !this.worldRpg || this.worldRpg.isPortalUnlocked()),
+          getPortals: () => (this.portals || []).filter((p) => p.group && p.group.visible && (p.key !== 'vanGogh' || !this.worldRpg || this.worldRpg.isPortalUnlocked())),
           getCheckPoints: () => [this.camera.position],
           isBusy: () => Boolean(this.camLerp),
           onTrigger: (portal) => this._triggerPortalWarp(portal)
         });
 
         const hitTestPortals = (clientX, clientY) => {
-          if (!this.portals.length) return null;
+          const visiblePortals = (this.portals || []).filter((p) => p.group && p.group.visible);
+          if (!visiblePortals.length) return null;
           const rect = this.renderer.domElement.getBoundingClientRect();
           pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
           pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNDC, this.camera);
-          const targets = this.portals.map((p) => p.hitTarget);
+          const targets = visiblePortals.map((p) => p.hitTarget);
           const hits = raycaster.intersectObjects(targets, false);
           return hits.length > 0 ? hits[0].object.userData.portal : null;
         };
@@ -4602,9 +5938,11 @@
           for (const p of this.portals) p.setHovered(p === hit);
           this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            portalTooltip.textContent = (hit.key === 'vangogh' && this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function')
-              ? this.worldRpg.getPortalTooltipText(I18N.zh.portals.vangogh.tooltip, I18N.en.portals.vangogh.tooltip)
-              : I18N[this.lang].portals[hit.key].tooltip;
+            const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+            const fmtM = (s) => (PS && typeof PS.formatHeroText === 'function' ? PS.formatHeroText(s, this.lang) : s);
+            portalTooltip.textContent = (hit.key === 'vanGogh' && this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function')
+              ? this.worldRpg.getPortalTooltipText(I18N.zh.portals.vanGogh.tooltip, I18N.en.portals.vanGogh.tooltip)
+              : fmtM(I18N[this.lang].portals[hit.key].tooltip);
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
             portalTooltip.classList.add('visible');
@@ -4688,7 +6026,7 @@
           this.camera.position.y = minCamY;
           this.controls.target.y += dy * 0.6;
         }
-        this.camera.position.y = Math.min(this.camera.position.y, 140);
+        this.camera.position.y = Math.min(this.camera.position.y, 175);
       }
 
       animate() {
@@ -4745,7 +6083,11 @@
       app,
       components: app.components,
       config: { WORLD_CONFIG, LANDMARKS, PORTAL_CONFIGS, CAMERA_PRESETS, MOOD_PRESETS },
-      getTerrainHeight: TerrainMath.getTerrainHeight
+      getTerrainHeight: TerrainMath.getTerrainHeight,
+      revealLightCity: (instant) => app.revealLightCity(instant),
+      revealCrystalPortal: (instant) => app.revealCrystalPortal(instant),
+      syncMarsStoryVisuals: (instant) => app.syncMarsStoryVisuals(instant),
+      focusLightElder: () => app.focusLightElder()
     };
   </script>
 
@@ -4762,7 +6104,17 @@
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/mars-story-system.js"></script>
+  <script src="game/npc-manager.js"></script>
   <script src="game/world-rpg-engine.js"></script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

@@ -31,6 +31,7 @@ export async function onRequestPost(context) {
   const playerId = String(body.playerId || '').trim().slice(0, 64);
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
 
+  const publicHandle = String(body.publicHandle || '').trim().slice(0, 24) || ('peer_' + playerId.slice(-8));
   const roomCode = String(body.roomCode || 'wind-valley').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'wind-valley';
   const nickname = String(body.nickname || '风谷旅人').slice(0, 24);
   const x = Number(body.x) || 42;
@@ -41,9 +42,10 @@ export async function onRequestPost(context) {
   const staleBefore = now - 20000;
 
   await env.DB.prepare(`
-    INSERT INTO room_presence (player_id, room_code, nickname, x, y, z, yaw, last_seen)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO room_presence (player_id, public_handle, room_code, nickname, x, y, z, yaw, last_seen)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(player_id) DO UPDATE SET
+      public_handle = excluded.public_handle,
       room_code = excluded.room_code,
       nickname = excluded.nickname,
       x = excluded.x,
@@ -51,13 +53,14 @@ export async function onRequestPost(context) {
       z = excluded.z,
       yaw = excluded.yaw,
       last_seen = excluded.last_seen
-  `).bind(playerId, roomCode, nickname, x, y, z, yaw, now).run();
+  `).bind(playerId, publicHandle, roomCode, nickname, x, y, z, yaw, now).run();
 
   await env.DB.prepare('DELETE FROM room_presence WHERE last_seen < ?').bind(staleBefore).run();
 
+  // Child safety: return publicHandle as peerKey + nickname ONLY; never expose player_id or unique_id!
   const { results } = await env.DB.prepare(
-    'SELECT player_id AS playerId, nickname, x, y, z, yaw FROM room_presence WHERE room_code = ? AND last_seen >= ? LIMIT 24'
-  ).bind(roomCode, staleBefore).all();
+    'SELECT COALESCE(public_handle, player_id) AS peerKey, nickname, x, y, z, yaw FROM room_presence WHERE room_code = ? AND last_seen >= ? AND player_id != ? LIMIT 24'
+  ).bind(roomCode, staleBefore, playerId).all();
 
   let activeBattles = [];
   try {
@@ -72,7 +75,6 @@ export async function onRequestPost(context) {
         battleId: b.battleId,
         beastId: b.beastId,
         instanceId: b.instanceId,
-        hostId: b.hostId,
         hostName: host ? host.nickname : '旅人',
         partyCount: party.length,
         updatedAt: b.updatedAt

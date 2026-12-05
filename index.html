@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>艾米的奇幻世界 · 3D 立体羊皮卷轴地图 | Amy’s World 3D Parchment Atlas</title>
+  <title>艾米的奇幻世界 · 3D 立体羊皮卷轴地图 | Emi’s World 3D Parchment Atlas</title>
   <style>
     * {
       box-sizing: border-box;
@@ -569,7 +569,7 @@
       <button class="hud-btn hud-layer" id="btn-opening-story">📖 开篇故事</button>
       <button class="hud-btn hud-layer" id="btn-replay">重播展开</button>
       <button class="hud-btn hud-layer" id="btn-orbit">自动巡览</button>
-      <button class="hud-btn hud-layer" id="btn-lang">EN</button>
+      <button class="hud-btn hud-layer" id="btn-lang">En</button>
       <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
     </div>
   </div>
@@ -602,7 +602,7 @@
   <script src="equipment/equipment-manager.js"></script>
   <script src="game/player-store.js"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -668,14 +668,14 @@
         zh: {
           short: '01 风之河谷',
           title: '第一站 · 风之河谷（故事起点）',
-          stratumLabel: '🌊 苍翠海平面 · 艾米的家园',
+          stratumLabel: '🌊 苍翠海平面 · {heroZh}的家园',
           desc: '故事第一站！红蓝风车在翠绿河谷转动，完成四位导师三阶试炼与生活习惯挑战，唤醒石拱！',
           banner: '① 风之河谷'
         },
         en: {
           short: '01 Wind Valley',
           title: 'Stop 01 · Valley of the Wind',
-          stratumLabel: '🌊 Sea Level · Amy’s Sanctuary',
+          stratumLabel: '🌊 Sea Level · {heroEn}’s Sanctuary',
           desc: 'Story Start! Emerald meadows, turning windmills, 3-stage mentor math/Go trials & daily habits.',
           banner: '01 · Wind Valley'
         },
@@ -1167,10 +1167,10 @@
     const ATLAS_I18N = {
       zh: {
         htmlLang: 'zh-CN',
-        pageTitle: '艾米的奇幻世界 · 3D 立体羊皮卷轴地图',
-        loaderTitle: '艾米的奇幻世界 · 3D 立体羊皮卷轴',
+        pageTitle: '{heroWorldZh} · 3D 立体羊皮卷轴地图',
+        loaderTitle: '{heroWorldZh} · 3D 立体羊皮卷轴',
         loaderSubtitle: '先读一段开篇故事，再展开古董羊皮卷轴，从风之河谷出发跨越十三重奇幻时空',
-        hudTitle: '艾米的奇幻世界 · 3D 立体卷轴',
+        hudTitle: '{heroWorldZh} · 3D 立体卷轴',
         hudBadge: '13 界时空卷轴',
         hudSubtitle: '按故事主线从第一站「风之河谷」启程；点击任意世界时空隧道直接穿越，或点击岛屿放大鉴赏',
         entranceCta: '❀ 穿越入口时空隧道 · 进入风之河谷',
@@ -1185,7 +1185,7 @@
         btnStory: '📖 开篇故事',
         btnReplay: '重播展开',
         btnOrbit: '自动巡览',
-        btnLang: 'EN',
+        btnLang: 'En',
         btnHide: '纯净画面',
         btnShow: '显示界面 (H)',
         wcEnter: '穿越时光隧道进入 ✦',
@@ -1202,16 +1202,16 @@
         lockedTag: '🔒 未解锁',
         lockedEnterBtn: '🔒 尚未解锁 · 暂不可进入',
         lockedHintTooltip: '🔒 尚未解锁 · 请先通过上一站试炼',
-        lockedRequireBossTpl: (prevZh, bossZh) => `尚未显形！请先前往「${prevZh}」并击败首领【${bossZh}】（通关 1 次即可，无需 3/3 全收集），下一站与对应时空隧道便会自动展开。`,
-        lockedRequireVisitTpl: (prevZh) => `尚未显形！请先穿过时空隧道探索前一站「${prevZh}」，再归来唤醒这片未知时空。`,
+        lockedRequireBossTpl: (prevZh, bossZh) => `尚未显形！请先在「${prevZh}」集齐全部世界情报、完成全部导师试炼并击败首领【${bossZh}】（通关 1 次即可），下一站与对应时空隧道便会自动展开。`,
+        lockedRequireVisitTpl: (prevZh) => `尚未显形！请先完成「${prevZh}」的全部探索与导师试炼后再来唤醒这片未知时空。`,
         lockedAwaitOpening: '请先阅读完「开篇故事」，展开第一站「风之河谷」后再启程。'
       },
       en: {
         htmlLang: 'en',
-        pageTitle: 'Amy’s World · 3D Relief Parchment Atlas',
-        loaderTitle: 'AMY’S WORLD · 3D RELIEF PARCHMENT ATLAS',
+        pageTitle: '{heroWorldEn} · 3D Relief Parchment Atlas',
+        loaderTitle: '{heroWorldEn} · 3D Relief Parchment Atlas',
         loaderSubtitle: 'Read the opening story, unroll the scroll, and set off from Stop 01 Valley of the Wind',
-        hudTitle: 'Amy’s World · 3D Relief Atlas',
+        hudTitle: '{heroWorldEn} · 3D Relief Atlas',
         hudBadge: '13-Realm Scroll',
         hudSubtitle: 'Start at Stop 01 Valley of the Wind along the story route; click any Time Tunnel to warp in',
         entranceCta: '❀ Enter Time Portal · Wind Valley',
@@ -1226,7 +1226,7 @@
         btnStory: '📖 Story',
         btnReplay: 'Replay Unfurl',
         btnOrbit: 'Auto Orbit',
-        btnLang: '中文',
+        btnLang: '中',
         btnHide: 'Clean View',
         btnShow: 'Show UI (H)',
         wcEnter: 'Enter Time Tunnel ✦',
@@ -1243,67 +1243,62 @@
         lockedTag: '🔒 Locked',
         lockedEnterBtn: '🔒 Locked · Clear Previous Stop First',
         lockedHintTooltip: '🔒 Locked · Clear the previous realm first',
-        lockedRequireBossTpl: (prevEn, bossEn) => `Shrouded in mist! Visit "${prevEn}" and defeat Boss [${bossEn}] once (no 3/3 required) to reveal this realm and its Time Tunnel.`,
-        lockedRequireVisitTpl: (prevEn) => `Shrouded in mist! Step through the portal into "${prevEn}" first to awaken this uncharted realm.`,
+        lockedRequireBossTpl: (prevEn, bossEn) => `Shrouded in mist! Gather all clues, finish every mentor trial, and defeat Boss [${bossEn}] in "${prevEn}" to reveal this realm and its Time Tunnel.`,
+        lockedRequireVisitTpl: (prevEn) => `Shrouded in mist! Complete all clues and mentor trials in "${prevEn}" first to awaken this uncharted realm.`,
         lockedAwaitOpening: 'Please finish reading the Opening Story first to unroll Stop 01 (Valley of the Wind).'
       }
     };
 
     const ATLAS_UNLOCK_RULES = {
       ghibli:     { prevStopId: null },
-      taohuagu:   { prevStopId: 'ghibli',     bossId: 'boss_portal_warden',   bossZh: '苍岚魔龙',     bossEn: 'Zephyr Wyrm' },
-      dragon:     { prevStopId: 'taohuagu',   bossId: 'boss_sylvan_guardian', bossZh: '翠影妖精王',   bossEn: 'Sylvan Elder' },
-      vangogh:    { prevStopId: 'dragon',     bossId: 'boss_dragon_master',   bossZh: '龙域统御者',   bossEn: 'Dragon Master' },
-      qingming:   { prevStopId: 'vangogh',    prevSceneKey: 'van-gogh-world' },
-      candyclay:  { prevStopId: 'qingming',   prevSceneKey: 'qingming-shanghe-tu' },
-      chocolate:  { prevStopId: 'candyclay',  prevSceneKey: 'candy-clay-world' },
-      cyberpunk:  { prevStopId: 'chocolate',  prevSceneKey: 'chocolate-world' },
-      hongyadong: { prevStopId: 'cyberpunk',  bossId: 'boss_cyber_overlord',  bossZh: '赛博机械霸主', bossEn: 'Cyber Overlord' },
-      egypt:      { prevStopId: 'hongyadong', prevSceneKey: 'hongyadong' },
-      mars:       { prevStopId: 'egypt',      prevSceneKey: 'egypt-giza-world' },
-      crystal:    { prevStopId: 'mars',       bossId: 'boss_pyro_overlord',   bossZh: '熔火炎魔君王', bossEn: 'Pyro Overlord' },
-      celestial:  { prevStopId: 'crystal',    prevSceneKey: 'rainbow-crystal-world' }
+      taohuagu:   { prevStopId: 'ghibli',     reqWorldId: 'ghibli-valley',           bossId: 'boss_portal_warden',   bossZh: '苍岚魔龙',     bossEn: 'Zephyr Wyrm' },
+      dragon:     { prevStopId: 'taohuagu',   reqWorldId: 'taohuagu',                bossId: 'boss_sylvan_guardian', bossZh: '翠影妖精王',   bossEn: 'Sylvan Elder' },
+      vangogh:    { prevStopId: 'dragon',     reqWorldId: 'dragon-masters-world',    bossId: 'boss_dragon_master',   bossZh: '龙域统御者',   bossEn: 'Dragon Master' },
+      qingming:   { prevStopId: 'vangogh',    reqWorldId: 'van-gogh-world',          bossId: 'boss_vangogh_spirit',  bossZh: '星月画灵',     bossEn: 'Starlight Muse' },
+      candyclay:  { prevStopId: 'qingming',   reqWorldId: 'qingming-shanghe-tu',     bossId: 'boss_qingming_qilin',  bossZh: '汴水青麟',     bossEn: 'Azure Kirin' },
+      chocolate:  { prevStopId: 'qingming',   reqWorldId: 'qingming-shanghe-tu',     bossId: 'boss_qingming_qilin',  bossZh: '汴水青麟',     bossEn: 'Azure Kirin' },
+      cyberpunk:  { prevStopId: 'qingming',   reqWorldId: 'qingming-shanghe-tu',     bossId: 'boss_qingming_qilin',  bossZh: '汴水青麟',     bossEn: 'Azure Kirin' },
+      hongyadong: { prevStopId: 'cyberpunk',  reqWorldId: 'qingming-shanghe-tu',     requireXuanweizi: true },
+      egypt:      { prevStopId: 'cyberpunk',  reqWorldId: 'oriental-cyberpunk-world', bossId: 'boss_cyber_overlord', bossZh: '零号机皇',     bossEn: 'Zero Sovereign' },
+      mars:       { prevStopId: 'egypt',      reqWorldId: 'egypt-giza-world',        bossId: 'boss_egypt_guardian',  bossZh: '高维星门守护者', bossEn: 'Spirit Gate Guardian' },
+      crystal:    { prevStopId: 'mars',       reqWorldId: 'mars-world',              bossId: 'boss_pyro_overlord',   bossZh: '地心炽焰魔君', bossEn: 'Magma Core Overlord' },
+      celestial:  { prevStopId: 'crystal',    reqWorldId: 'rainbow-crystal-world',   bossId: 'boss_crystal_guardian', bossZh: '千面棱镜幻魔', bossEn: 'Prism Illusion Weaver' }
     };
 
     function computeAtlasUnlockState(openingDoneOverride) {
       const StoryOpenings = window.GHIBLI_RPG && window.GHIBLI_RPG.StoryOpenings;
       const PlayerStore = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
       const state = PlayerStore && typeof PlayerStore.getState === 'function' ? (PlayerStore.getState() || {}) : {};
-      const bossClears = state.bossClears || {};
       const seenOpenings = state.seenOpenings || {};
+      const cyberStory = state.cyberStory || {};
       const openingDone = typeof openingDoneOverride === 'boolean'
         ? openingDoneOverride
         : Boolean((StoryOpenings && StoryOpenings.hasSeen('atlas_intro')) || seenOpenings.atlas_intro);
 
-      const directUnlocked = new Set();
+      const unlockedIds = new Set();
+      let highestIdx = -1;
       if (openingDone) {
-        directUnlocked.add('ghibli');
+        unlockedIds.add('ghibli');
+        highestIdx = 0;
         for (let i = 1; i < WORLD_STOPS.length; i++) {
           const stop = WORLD_STOPS[i];
           const rule = ATLAS_UNLOCK_RULES[stop.id];
           if (!rule) continue;
-          const bossOk = rule.bossId ? ((bossClears[rule.bossId]?.count || 0) >= 1) : false;
-          const visitOk = rule.prevSceneKey
-            ? Boolean(seenOpenings[rule.prevSceneKey] || (StoryOpenings && StoryOpenings.hasSeen(rule.prevSceneKey)))
-            : false;
-          if (bossOk || visitOk) {
-            directUnlocked.add(stop.id);
+          let ok = false;
+          if (rule.reqWorldId && PlayerStore && typeof PlayerStore.isWorldCleared === 'function') {
+            ok = PlayerStore.isWorldCleared(rule.reqWorldId);
           }
-        }
-      }
-
-      // 传递连续性：只要第 k 站已解锁（包含直跳测试或存档进度），0..k 站全部视为解锁
-      let highestIdx = -1;
-      for (let i = WORLD_STOPS.length - 1; i >= 0; i--) {
-        if (directUnlocked.has(WORLD_STOPS[i].id)) {
-          highestIdx = i;
-          break;
-        }
-      }
-      const unlockedIds = new Set();
-      if (openingDone && highestIdx >= 0) {
-        for (let i = 0; i <= highestIdx; i++) {
-          unlockedIds.add(WORLD_STOPS[i].id);
+          if (ok && rule.requireXuanweizi) {
+            const xuanDone = Boolean(
+              cyberStory.hongyadongUnlocked ||
+              (PlayerStore && typeof PlayerStore.isNpcDone === 'function' && PlayerStore.isNpcDone('npc_cyb_xuanweizi'))
+            );
+            ok = xuanDone;
+          }
+          if (ok) {
+            unlockedIds.add(stop.id);
+            highestIdx = i;
+          }
         }
       }
       return {
@@ -1319,6 +1314,11 @@
       const rule = ATLAS_UNLOCK_RULES[stop.id];
       const prev = rule && rule.prevStopId ? WORLD_STOPS.find(w => w.id === rule.prevStopId) : null;
       const prevTitle = prev ? (prev[currentLang].short || prev[currentLang].title) : (currentLang === 'en' ? 'Previous Realm' : '上一站');
+      if (rule && rule.requireXuanweizi) {
+        return currentLang === 'en'
+          ? 'Shrouded in mist! Complete Xuanweizi’s trial in "Oriental Cyberpunk" (38m Sky Garden) to open the Hongyadong Time Tunnel.'
+          : '尚未显形！请先在「东方赛博」登上 38m 空中花园完成「玄微子」三阶试炼，方可开启洪崖洞秘道。';
+      }
       if (rule && rule.bossId) {
         return t.lockedRequireBossTpl(prevTitle, currentLang === 'en' ? rule.bossEn : rule.bossZh);
       }
@@ -3877,13 +3877,19 @@
         updateRouteActive();
       }
 
+      function fmtHeroAtlas(txt, targetLang = lang) {
+        const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        if (PS && typeof PS.formatHeroText === 'function') return PS.formatHeroText(txt, targetLang);
+        return txt;
+      }
+
       function showWorldCard(item, isFuture) {
         const t = ATLAS_I18N[lang];
         const card = document.getElementById('world-card');
         const enterBtn = document.getElementById('wc-enter-btn');
         if (isFuture) {
           document.getElementById('wc-kicker').textContent = item[lang].kicker;
-          document.getElementById('wc-stratum').textContent = item[lang].stratumLabel;
+          document.getElementById('wc-stratum').textContent = fmtHeroAtlas(item[lang].stratumLabel);
           document.getElementById('wc-title').textContent = item[lang].title;
           document.getElementById('wc-desc').textContent = item[lang].desc;
           enterBtn.textContent = t.wcFuture;
@@ -3897,7 +3903,7 @@
           enterBtn.disabled = true;
         } else {
           document.getElementById('wc-kicker').textContent = `#${item.order} · ${item.url}`;
-          document.getElementById('wc-stratum').textContent = item[lang].stratumLabel;
+          document.getElementById('wc-stratum').textContent = fmtHeroAtlas(item[lang].stratumLabel);
           document.getElementById('wc-title').textContent = item[lang].title;
           document.getElementById('wc-desc').textContent = item[lang].desc;
           enterBtn.textContent = t.wcEnter;
@@ -3942,10 +3948,10 @@
         lang = nextLang;
         const t = ATLAS_I18N[lang];
         document.documentElement.lang = t.htmlLang;
-        document.title = t.pageTitle;
-        document.getElementById('loader-title').textContent = t.loaderTitle;
-        document.getElementById('loader-subtitle').textContent = t.loaderSubtitle;
-        document.getElementById('hud-title').textContent = t.hudTitle;
+        document.title = fmtHeroAtlas(t.pageTitle, lang);
+        document.getElementById('loader-title').textContent = fmtHeroAtlas(t.loaderTitle, lang);
+        document.getElementById('loader-subtitle').textContent = fmtHeroAtlas(t.loaderSubtitle, lang);
+        document.getElementById('hud-title').textContent = fmtHeroAtlas(t.hudTitle, lang);
         document.getElementById('hud-badge').textContent = t.hudBadge;
         document.getElementById('hud-subtitle').textContent = t.hudSubtitle;
         document.getElementById('btn-enter-hongyadong').textContent = t.entranceCta;
@@ -3999,11 +4005,14 @@
       applyLanguage(lang);
       refreshUnlockState();
       if (window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore && typeof window.GHIBLI_RPG.PlayerStore.subscribe === 'function') {
-        window.GHIBLI_RPG.PlayerStore.subscribe(() => refreshUnlockState());
+        window.GHIBLI_RPG.PlayerStore.subscribe(() => {
+          applyLanguage(lang);
+          refreshUnlockState();
+        });
       }
-      window.addEventListener('pageshow', () => refreshUnlockState());
-      window.addEventListener('focus', () => refreshUnlockState());
-      window.addEventListener('storage', () => refreshUnlockState());
+      window.addEventListener('pageshow', () => { applyLanguage(lang); refreshUnlockState(); });
+      window.addEventListener('focus', () => { applyLanguage(lang); refreshUnlockState(); });
+      window.addEventListener('storage', () => { applyLanguage(lang); refreshUnlockState(); });
 
       // 按钮交互绑定
       document.getElementById('btn-enter-hongyadong').addEventListener('click', () => enterWorld('entrance'));
@@ -4022,6 +4031,7 @@
           getLang: () => lang,
           onSetLang: (nextL) => applyLanguage(nextL),
           onComplete: () => {
+            applyLanguage(lang);
             refreshUnlockState(true);
             unfurlReady = true;
             triggerReplayUnfurl();
@@ -4096,7 +4106,7 @@
           } else if (hit.hitType === 'future') {
             const f = FUTURE_ANCHORS.find(a => a.id === stopId);
             ttTitleEl.textContent = f[lang].title;
-            ttSubEl.textContent = `${f[lang].stratumLabel} · ${f[lang].desc}`;
+            ttSubEl.textContent = `${fmtHeroAtlas(f[lang].stratumLabel)} · ${f[lang].desc}`;
             ttHintEl.textContent = t.hintFuture;
           } else {
             const s = WORLD_STOPS.find(w => w.id === stopId);
@@ -4106,7 +4116,7 @@
               ttHintEl.textContent = t.lockedHintTooltip;
             } else if (s) {
               ttTitleEl.textContent = s[lang].title;
-              ttSubEl.textContent = `${s[lang].stratumLabel} · ${s[lang].desc}`;
+              ttSubEl.textContent = `${fmtHeroAtlas(s[lang].stratumLabel)} · ${s[lang].desc}`;
               ttHintEl.textContent = hit.hitType === 'portal' ? t.hintPortal : t.hintIsland;
             }
           }
@@ -4166,6 +4176,7 @@
             getLang: () => lang,
             onSetLang: (nextL) => applyLanguage(nextL),
             onComplete: () => {
+              applyLanguage(lang);
               refreshUnlockState(true);
               unfurlReady = true;
               unfurlStartAt = -1;

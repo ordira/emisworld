@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Egypt Giza Plateau · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #402614;
+      --hud-card-bg: rgba(42, 26, 14, 0.78);
+      --hud-card-border: rgba(255, 214, 112, 0.45);
+      --hud-pill-bg: rgba(54, 34, 18, 0.86);
+      --hud-log-bg: rgba(36, 22, 12, 0.82);
+      --hud-accent: #ffcf5c;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createSkyDome, createGlowingArenaRing, createPainterlyTree, createFloatingParticles } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'egypt-giza-world',
+      defaultReturnPage: 'egypt-giza-world.html',
+      defaultBeastId: 'sahara_dune_scorpion',
+      titleEn: 'Egypt Giza · 0.618 Spirit Gate Battle',
+      titleZh: '埃及吉萨 · 黄金分割沙海之战',
+      backgroundColor: 0x87544d,
+      fogColor: 0xdf9e6c,
+      fogDensity: 0.0085,
+      hemiSky: 0xffd7a8,
+      hemiGround: 0x8c6334,
+      sunColor: 0xffc873,
+      sunIntensity: 2.25,
+      pmrem: { topColor: 0x5c4778, horizonColor: 0xffc67d, groundColor: 0x99703b, intensity: 0.9 },
+      buildArena({ THREE, scene }) {
+        scene.add(createSkyDome(THREE, { topColor: 0x3b2c63, midColor: 0xc26e5c, horizonColor: 0xffcf82, bottomColor: 0xb08048, stars: 65 }));
+
+        // Golden Giza desert plateau
+        const sand = new THREE.Mesh(
+          new THREE.CircleGeometry(75, 48),
+          new THREE.MeshStandardMaterial({ color: 0xd9a862, roughness: 0.92 })
+        );
+        sand.rotation.x = -Math.PI / 2;
+        sand.receiveShadow = true;
+        scene.add(sand);
+
+        // 0.618 Golden-Ratio Sand Crop-Circle & Morse-Code Array etched on arena floor
+        const cropGroup = new THREE.Group();
+        const morseMat = new THREE.MeshBasicMaterial({ color: 0x52e8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.68 });
+        const innerGoldRing = new THREE.Mesh(new THREE.RingGeometry(5.85, 6.08, 48), new THREE.MeshBasicMaterial({ color: 0xffe073, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
+        innerGoldRing.rotation.x = -Math.PI / 2;
+        innerGoldRing.position.y = 0.025;
+        cropGroup.add(innerGoldRing);
+        // Morse dots & dashes around 0.618 golden circle
+        for (let m = 0; m < 16; m++) {
+          const a = (m / 16) * Math.PI * 2;
+          const isDash = m % 3 !== 0;
+          const seg = new THREE.Mesh(new THREE.PlaneGeometry(isDash ? 0.95 : 0.32, 0.16), morseMat);
+          seg.rotation.x = -Math.PI / 2;
+          seg.rotation.z = -a;
+          seg.position.set(Math.cos(a) * 7.6, 0.025, Math.sin(a) * 7.6);
+          cropGroup.add(seg);
+        }
+        scene.add(cropGroup);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.5, primaryColor: 0xffd25c, secondaryColor: 0x4ce6ff, runeCount: 16 });
+        scene.add(arenaRing.group);
+
+        // Flanking Carved Stone Obelisks with flickering desert torches
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2985c, roughness: 0.88 });
+        const torches = [];
+        [[-11.8, -6], [11.8, -6]].forEach(([ox, oz]) => {
+          const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.82, 7.2, 4), stoneMat);
+          ob.rotation.y = Math.PI / 4;
+          ob.position.set(ox, 3.6, oz);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.95, 4), new THREE.MeshStandardMaterial({ color: 0xffd052, metalness: 0.65, roughness: 0.25 }));
+          cap.rotation.y = Math.PI / 4;
+          cap.position.set(ox, 7.65, oz);
+          const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshBasicMaterial({ color: 0xff9438 }));
+          flame.position.set(ox, 8.35, oz);
+          torches.push(flame);
+          scene.add(ob, cap, flame);
+        });
+
+        // Deep-blue Alien Spirit Stargate rising behind center
+        const stargate = new THREE.Group();
+        const gateRing = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.42, 12, 40), stoneMat);
+        const gateBlue = new THREE.Mesh(new THREE.CircleGeometry(3.9, 32), new THREE.MeshBasicMaterial({ color: 0x3b8eff, transparent: true, opacity: 0.58, side: THREE.DoubleSide }));
+        const gateInner = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 8, 36), new THREE.MeshBasicMaterial({ color: 0x72f2ff }));
+        stargate.add(gateRing, gateBlue, gateInner);
+        stargate.position.set(0, 4.4, -18.5);
+        scene.add(stargate);
+
+        // Three Monumental Great Pyramids (Khufu, Khafre, Menkaure) on the horizon
+        const pyrMat = new THREE.MeshStandardMaterial({ color: 0xcfa05a, roughness: 0.88, flatShading: true });
+        [[-22, -48, 18, 22], [0, -56, 22, 26], [24, -44, 13, 16]].forEach(([px, pz, pr, ph]) => {
+          const p = new THREE.Mesh(new THREE.ConeGeometry(pr, ph, 4), pyrMat);
+          p.rotation.y = Math.PI / 4;
+          p.position.set(px, ph * 0.5 - 0.5, pz);
+          scene.add(p);
+          // Golden light beam refracting from pyramid apex toward Stargate
+          const beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08, 0.18, 34, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.35 })
+          );
+          beam.position.set(px * 0.5, ph * 0.65, (pz - 18.5) * 0.5);
+          beam.lookAt(0, 5.2, -18.5);
+          beam.rotateX(Math.PI / 2);
+          scene.add(beam);
+        });
+
+        // Great Sphinx silhouette on back-right dune ridge
+        const sphinx = new THREE.Group();
+        const sBody = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 2.6), stoneMat);
+        sBody.position.y = 1.2;
+        const sHead = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), stoneMat);
+        sHead.position.set(-2.6, 3.1, 0);
+        sphinx.add(sBody, sHead);
+        sphinx.position.set(17, 0, -19);
+        sphinx.rotation.y = -0.5;
+        scene.add(sphinx);
+
+        // Oasis date palms on far left
+        [[-17, -9, 1.15], [-20, -2, 1.0]].forEach(([px, pz, sc], idx) => {
+          const palm = createPainterlyTree(THREE, { style: 'palm', trunkColor: 0x7d5333, leafColors: [0x4c8e3d], scale: sc, seed: 1600 + idx });
+          palm.position.set(px, 0, pz);
+          scene.add(palm);
+        });
+
+        const sandMotes = createFloatingParticles(THREE, { count: 90, colors: [0xffe49c, 0x6ce8ff], size: 0.24, speedY: 0.25, driftX: 0.8 });
+        scene.add(sandMotes.points);
+
+        return {
+          update(dt, elapsed) {
+            arenaRing.update(dt, elapsed);
+            sandMotes.update(dt, elapsed);
+            gateInner.rotation.z += dt * 0.5;
+            gateBlue.material.opacity = 0.48 + Math.sin(elapsed * 2.5) * 0.14;
+            torches.forEach((f, i) => { f.scale.y = 1.1 + Math.sin(elapsed * 8 + i) * 0.28; });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

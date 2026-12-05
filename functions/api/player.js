@@ -11,6 +11,17 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+function genUniqueId() {
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  return `AMY-${seg()}-${seg()}`;
+}
+
+function genPublicHandle() {
+  const chars = '23456789abcdefghjkmnpqrstuvwxyz';
+  return 'h_' + Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
@@ -30,6 +41,8 @@ export async function onRequestGet(context) {
   return jsonResponse({
     player: {
       playerId: row.player_id,
+      uniqueId: row.unique_id || undefined,
+      publicHandle: row.public_handle || undefined,
       nickname: row.nickname,
       roomCode: row.room_code,
       level: row.level,
@@ -44,6 +57,8 @@ export async function onRequestGet(context) {
       completedNpcs: JSON.parse(row.completed_npcs_json || '{}'),
       defeatedBeasts: JSON.parse(row.defeated_beasts_json || '{}'),
       battleStats: JSON.parse(row.battle_stats_json || '{}'),
+      backyard: JSON.parse(row.backyard_json || '{}'),
+      cottage: JSON.parse(row.cottage_json || '{}'),
       updatedAt: row.updated_at
     }
   });
@@ -65,17 +80,35 @@ export async function onRequestPost(context) {
   const playerId = String(body.playerId || '').trim().slice(0, 64);
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
 
-  const nickname = String(body.nickname || '风谷旅人').slice(0, 24);
+  const nickname = String(body.nickname || '风谷旅人').trim().slice(0, 16) || '风谷旅人';
+  const nicknameLower = nickname.toLowerCase();
   const roomCode = String(body.roomCode || 'wind-valley').slice(0, 24);
   const now = Date.now();
 
+  // Enforce global nickname uniqueness
+  const dup = await env.DB.prepare(
+    'SELECT player_id FROM players WHERE nickname_lower = ? AND player_id != ? LIMIT 1'
+  ).bind(nicknameLower, playerId).first();
+  if (dup) {
+    return jsonResponse({ ok: false, error: 'NICKNAME_TAKEN', message: '这个昵称已被其他玩家使用，请换一个！' }, 409);
+  }
+
+  const existing = await env.DB.prepare(
+    'SELECT unique_id, public_handle FROM players WHERE player_id = ?'
+  ).bind(playerId).first();
+  const uniqueId = (existing && existing.unique_id) || String(body.uniqueId || genUniqueId()).toUpperCase().slice(0, 24);
+  const publicHandle = (existing && existing.public_handle) || String(body.publicHandle || genPublicHandle()).slice(0, 24);
+
   await env.DB.prepare(`
     INSERT INTO players (
-      player_id, nickname, room_code, level, xp, hp, max_hp, mp, max_mp, gold,
-      inventory_json, clues_json, completed_npcs_json, defeated_beasts_json, battle_stats_json, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      player_id, unique_id, public_handle, nickname, nickname_lower, room_code, level, xp, hp, max_hp, mp, max_mp, gold,
+      inventory_json, clues_json, completed_npcs_json, defeated_beasts_json, battle_stats_json, backyard_json, cottage_json, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(player_id) DO UPDATE SET
+      unique_id = COALESCE(players.unique_id, excluded.unique_id),
+      public_handle = COALESCE(players.public_handle, excluded.public_handle),
       nickname = excluded.nickname,
+      nickname_lower = excluded.nickname_lower,
       room_code = excluded.room_code,
       level = excluded.level,
       xp = excluded.xp,
@@ -89,10 +122,15 @@ export async function onRequestPost(context) {
       completed_npcs_json = excluded.completed_npcs_json,
       defeated_beasts_json = excluded.defeated_beasts_json,
       battle_stats_json = excluded.battle_stats_json,
+      backyard_json = excluded.backyard_json,
+      cottage_json = excluded.cottage_json,
       updated_at = excluded.updated_at
   `).bind(
     playerId,
+    uniqueId,
+    publicHandle,
     nickname,
+    nicknameLower,
     roomCode,
     Number(body.level) || 1,
     Number(body.xp) || 0,
@@ -106,8 +144,10 @@ export async function onRequestPost(context) {
     JSON.stringify(body.completedNpcs || {}),
     JSON.stringify(body.defeatedBeasts || {}),
     JSON.stringify(body.battleStats || {}),
+    JSON.stringify(body.backyard || {}),
+    JSON.stringify(body.cottage || {}),
     Number(body.updatedAt) || now
   ).run();
 
-  return jsonResponse({ ok: true, updatedAt: now });
+  return jsonResponse({ ok: true, uniqueId, publicHandle, updatedAt: now });
 }

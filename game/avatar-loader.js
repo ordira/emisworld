@@ -62,54 +62,6 @@
         cast: 'Attack',
         attack: 'Attack'
       }
-    },
-    'glb_adventure_boy': {
-      id: 'glb_adventure_boy',
-      type: 'glb',
-      name: '冒险男孩 (GLB)',
-      nameEn: 'Adventure Boy (GLB)',
-      icon: '🧭',
-      url: './GLBmodels/advantureBoy.glb',
-      targetHeight: 1.70,
-      rotationY: 0,
-      waistHeightRatio: 0.50,
-      animMap: {}
-    },
-    'glb_chibi_girl': {
-      id: 'glb_chibi_girl',
-      type: 'glb',
-      name: '萌系女孩 (GLB)',
-      nameEn: 'Chibi Girl (GLB)',
-      icon: '🎀',
-      url: './GLBmodels/ChibiCharacter-girl.glb',
-      targetHeight: 1.58,
-      rotationY: 0,
-      waistHeightRatio: 0.46,
-      animMap: {}
-    },
-    'glb_dino_boy': {
-      id: 'glb_dino_boy',
-      type: 'glb',
-      name: '恐龙男孩 (GLB)',
-      nameEn: 'Dino Boy (GLB)',
-      icon: '🦖',
-      url: './GLBmodels/DinoBoy.glb',
-      targetHeight: 1.65,
-      rotationY: 0,
-      waistHeightRatio: 0.48,
-      animMap: {}
-    },
-    'glb_unicorn': {
-      id: 'glb_unicorn',
-      type: 'glb',
-      name: '独角兽 (GLB)',
-      nameEn: 'Unicorn (GLB)',
-      icon: '🦄',
-      url: './GLBmodels/unicorn.glb',
-      targetHeight: 1.50,
-      rotationY: 1.5708,
-      waistHeightRatio: 0.52,
-      animMap: {}
     }
   };
 
@@ -165,6 +117,9 @@
     return instance;
   }
 
+  // Retired characters (removed from the picker); old saves fall back to the default character.
+  const RETIRED_AVATARS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn']);
+
   async function initManifest() {
     if (manifestInitPromise) return manifestInitPromise;
     manifestInitPromise = (async () => {
@@ -173,6 +128,7 @@
       const manifest = await GlbLoader.loadManifest();
       if (manifest && Array.isArray(manifest.avatars)) {
         for (const spec of manifest.avatars) {
+          if (spec && RETIRED_AVATARS.has(spec.id)) continue;
           registerGlbAvatar(spec);
         }
       }

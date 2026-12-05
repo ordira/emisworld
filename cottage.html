@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Cottage · 小屋装修</title>
+  <link rel="stylesheet" id="ui-base-css" href="ui-themes/ui-base.css" />
+  <script src="ui-themes/theme-manager.js"></script>
+  <style>
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    .ct-layout { display: grid; grid-template-columns: minmax(340px, 48%) 1fr; height: 100vh; }
+    @media (max-width: 900px) {
+      .ct-layout { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; }
+    }
+    .ct-stage { position: relative; overflow: hidden; background: var(--ui-stage-bg); border-right: var(--ui-stage-divider); isolation: isolate; }
+    #cottage-canvas { position: absolute; inset: 0; z-index: 1; }
+    .ct-stage-top {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none;
+    }
+    .ct-badge {
+      pointer-events: auto; padding: 6px 12px; font-weight: 800; font-size: 13px;
+      color: var(--ui-stage-hud-text); background: var(--ui-stage-hud-bg);
+      border: var(--ui-stage-hud-bw) solid var(--ui-stage-hud-border);
+      border-radius: var(--ui-stage-hud-radius); backdrop-filter: blur(8px);
+    }
+    .ct-stage-bottom {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; gap: 8px; pointer-events: auto;
+    }
+    .ct-side { height: 100%; overflow-y: auto; padding: 16px 18px 36px; display: flex; flex-direction: column; gap: 14px; }
+    .ct-side > * { flex-shrink: 0; }
+    .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+    .ct-card { display: flex; flex-direction: column; gap: 8px; }
+    .ct-card-top { display: flex; align-items: flex-start; gap: 10px; }
+    .ct-card-title { font-weight: 800; font-size: 14px; }
+    .ct-card-desc { font-size: 12px; color: var(--ui-text-soft); line-height: 1.4; }
+    .ct-card-actions { display: flex; gap: 6px; margin-top: auto; }
+    .ct-card-actions .ui-btn { flex: 1; }
+    .ct-banner {
+      padding: 12px 14px; border-radius: var(--ui-card-radius); background: var(--ui-inset-bg);
+      border: 1px solid var(--ui-card-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="ui-page">
+  <div class="ct-layout">
+    <section class="ct-stage">
+      <div id="cottage-canvas"></div>
+      <div class="ct-stage-top">
+        <div class="ct-badge" id="ct-stage-label">🏠 小屋预览</div>
+        <div class="ct-badge" id="ct-gold-pill">💰 0</div>
+      </div>
+      <div class="ct-stage-bottom">
+        <button type="button" class="ui-btn" id="btn-night-toggle">🌙 暖灯夜景</button>
+        <button type="button" class="ui-btn" id="btn-cam-reset">↻ 重置视角</button>
+      </div>
+    </section>
+
+    <main class="ct-side">
+      <header class="ui-topbar">
+        <h1 class="ui-title" id="ct-heading">🏠 我的小屋</h1>
+        <div class="ui-actions">
+          <span id="theme-picker"></span>
+          <button type="button" class="ui-btn is-icon" id="btn-lang">中</button>
+          <button type="button" class="ui-btn is-warm" id="btn-open-bazaar">🏪 糖巧集市</button>
+          <a class="ui-btn" id="lnk-bag" href="backpack.html?tab=friends">🤝 好友</a>
+          <a class="ui-btn is-primary" id="lnk-back" href="candy-clay-world.html">← 返回后花园</a>
+        </div>
+      </header>
+
+      <div id="ct-banner-host"></div>
+      <nav class="ui-tabs is-big" id="ct-tabs" role="tablist"></nav>
+      <section id="ct-body"></section>
+    </main>
+  </div>
+
+  <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script>
+  <script src="equipment/tops.js"></script>
+  <script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script>
+  <script src="equipment/flyers.js"></script>
+  <script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/backyard-data.js"></script>
+  <script src="game/player-store.js"></script>
+  <script src="game/bazaar-ui.js"></script>
+
+  <script type="module">
+    import { createCottageStage } from './game/cottage-3d.js';
+
+    const Store = window.GHIBLI_RPG.PlayerStore;
+    const I18N = window.GHIBLI_RPG.I18N;
+    const BD = window.GHIBLI_RPG.BACKYARD_DATA;
+    const NAV = window.GHIBLI_RPG.NAV;
+    const Bazaar = window.GHIBLI_RPG.BazaarUI;
+    const UITheme = window.GHIBLI_RPG.UITheme;
+    I18N.initLang();
+
+    const qs = new URLSearchParams(location.search);
+    const visitHandle = qs.get('visit') ? String(qs.get('visit')).trim() : '';
+    const isVisit = Boolean(visitHandle);
+
+    let activeTab = 'houses'; // 'houses' | 'lamp' | 'furniture' | 'ornament'
+    let previewHouseId = null;
+    let isNight = false;
+
+    const stage = createCottageStage(document.getElementById('cottage-canvas'));
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('is-show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('is-show'), 2400);
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+
+    function render() {
+      const lang = I18N.getLang();
+      const isEn = lang === 'en';
+      const st = Store.getState();
+      const retInfo = NAV ? NAV.getReturnInfo(lang, { fallback: 'candy-clay-world.html' }) : {
+        file: 'candy-clay-world.html', zh: '糖果粘土世界', en: 'Candy Clay World',
+        href: I18N.withLang('candy-clay-world.html')
+      };
+
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      document.getElementById('btn-lang').textContent = isEn ? '中' : 'EN';
+      if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
+
+      const backEl = document.getElementById('lnk-back');
+      backEl.href = retInfo.href || 'candy-clay-world.html';
+      backEl.textContent = `← ${isEn ? retInfo.en : retInfo.zh}`;
+      const bagEl = document.getElementById('lnk-bag');
+      bagEl.href = NAV ? NAV.withReturn('backpack.html?tab=friends', retInfo.file, lang) : 'backpack.html?tab=friends';
+      bagEl.textContent = isEn ? '🤝 Friends' : '🤝 好友';
+
+      document.getElementById('btn-open-bazaar').textContent = isEn ? '🏪 Bazaar' : '🏪 糖巧集市';
+      document.getElementById('btn-night-toggle').textContent = isNight
+        ? (isEn ? '☀️ Daytime' : '☀️ 明亮白天')
+        : (isEn ? '🌙 Warm Night' : '🌙 暖灯夜景');
+      document.getElementById('btn-cam-reset').textContent = isEn ? '↻ Reset View' : '↻ 重置视角';
+      document.getElementById('ct-gold-pill').textContent = `💰 ${st.gold}`;
+
+      const bannerEl = document.getElementById('ct-banner-host');
+      const tabsEl = document.getElementById('ct-tabs');
+      const bodyEl = document.getElementById('ct-body');
+
+      if (isVisit) {
+        const friendData = Store.getFriendCottage(visitHandle);
+        document.getElementById('btn-open-bazaar').style.display = 'none';
+        tabsEl.style.display = 'none';
+        if (!friendData) {
+          document.getElementById('ct-heading').textContent = isEn ? '🏠 Cottage Not Found' : '🏠 未找到该好友小屋';
+          stage.applyState({});
+          bannerEl.innerHTML = `<div class="ct-banner">${isEn ? 'Could not locate this friend’s cottage.' : '无法读取该好友的小屋数据。'}</div>`;
+          bodyEl.innerHTML = '';
+          return;
+        }
+        // NEVER display uniqueId — only nickname, level, likes, decor!
+        document.getElementById('ct-heading').textContent = isEn ? `🏠 ${friendData.nickname}’s Cottage` : `🏠 ${friendData.nickname}的小屋`;
+        const hDef = BD.getHouseDef(friendData.cottage.activeHouseId);
+        document.getElementById('ct-stage-label').textContent = hDef ? `${hDef.icon} ${isEn ? hDef.nameEn : hDef.name}` : '🏠 Cottage';
+        stage.applyState(friendData.cottage);
+
+        bannerEl.innerHTML = `
+          <div class="ct-banner">
+            <div>
+              <b>${esc(friendData.nickname)}</b> · Lv.${friendData.level}<br/>
+              <span class="ui-faint">💖 ${isEn ? `Likes: ${friendData.likes}` : `获赞数：${friendData.likes}`}</span>
+            </div>
+            <button type="button" class="ui-btn ${friendData.likedToday ? '' : 'is-warm'}" id="ct-like-btn" ${friendData.likedToday ? 'disabled' : ''}>
+              ${friendData.likedToday ? (isEn ? '💖 Liked Today' : '💖 今日已点赞') : (isEn ? '💖 Like Cottage' : '💖 给小屋点赞')}
+            </button>
+          </div>
+        `;
+        const likeBtn = bannerEl.querySelector('#ct-like-btn');
+        if (likeBtn) {
+          likeBtn.onclick = () => {
+            const r = Store.likeFriendCottage(visitHandle);
+            showToast(r.ok ? (isEn ? '💖 Liked friend’s cottage!' : '💖 点赞成功！好友小屋更闪亮啦') : r.reason);
+            render();
+          };
+        }
+
+        const placedEntries = Object.entries(friendData.cottage.placed || {}).filter(([, id]) => Boolean(id));
+        bodyEl.innerHTML = `
+          <div class="ct-grid">
+            ${placedEntries.map(([, id]) => {
+              const d = BD.getDecorDef(id);
+              if (!d) return '';
+              return `
+                <div class="ui-card ct-card">
+                  <div class="ct-card-top">
+                    <div class="ui-icon">${d.icon}</div>
+                    <div>
+                      <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)}</div>
+                      <div class="ct-card-desc">${esc(isEn ? d.descEn : d.desc)}</div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      // Own Cottage Mode
+      document.getElementById('btn-open-bazaar').style.display = '';
+      tabsEl.style.display = 'flex';
+      document.getElementById('ct-heading').textContent = isEn ? `🏠 ${st.nickname}’s Cottage` : `🏠 ${st.nickname}的小屋`;
+      const cot = st.cottage || {};
+      const ownedHouses = new Set(cot.ownedHouses || []);
+      const ownedDecor = new Set(cot.ownedDecor || []);
+      const placed = cot.placed || {};
+
+      const displayHouseId = previewHouseId || cot.activeHouseId || null;
+      const activeHDef = BD.getHouseDef(displayHouseId);
+      document.getElementById('ct-stage-label').textContent = activeHDef
+        ? `${activeHDef.icon} ${isEn ? activeHDef.nameEn : activeHDef.name}${previewHouseId && previewHouseId !== cot.activeHouseId ? (isEn ? ' (Preview)' : ' (预览中)') : ''}`
+        : (isEn ? '🌱 Empty Plot (Preview any house below!)' : '🌱 空地待建（点击下方可预览 8 套户型）');
+
+      stage.applyState({ activeHouseId: displayHouseId, placed });
+
+      if (!cot.activeHouseId) {
+        bannerEl.innerHTML = `
+          <div class="ct-banner">
+            <span>🌱 ${isEn ? 'You do not own a cottage house yet! Preview styles below and buy your first house in the Bazaar.' : '你还没有属于自己的小屋户型哦！可以先点击下方任意户型 3D 预览，再去糖巧集市用金币买下第一套！'}</span>
+            <button type="button" class="ui-btn is-warm is-sm" id="ct-go-bz-house">${isEn ? '🛒 Buy House' : '🛒 去集市买户型'}</button>
+          </div>
+        `;
+        bannerEl.querySelector('#ct-go-bz-house').onclick = () => Bazaar.open('houses');
+      } else {
+        bannerEl.innerHTML = '';
+      }
+
+      const tabs = [
+        { id: 'houses', label: isEn ? '🏠 Houses (8)' : '🏠 小屋户型 (8)' },
+        { id: 'lamp', label: isEn ? '💡 Lamps (6)' : '💡 灯饰 (6)' },
+        { id: 'furniture', label: isEn ? '🛋️ Furniture (12)' : '🛋️ 家具 (12)' },
+        { id: 'ornament', label: isEn ? '🧸 Ornaments (12)' : '🧸 摆设 (12)' }
+      ];
+      tabsEl.innerHTML = tabs.map((t) => `
+        <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-cttab="${t.id}">${t.label}</button>
+      `).join('');
+      tabsEl.querySelectorAll('[data-cttab]').forEach((b) => {
+        b.onclick = () => { activeTab = b.dataset.cttab; render(); };
+      });
+
+      if (activeTab === 'houses') {
+        bodyEl.innerHTML = `<div class="ct-grid">${BD.COTTAGE_HOUSES.map((h) => {
+          const isOwned = ownedHouses.has(h.id);
+          const isActive = cot.activeHouseId === h.id;
+          return `
+            <div class="ui-card ct-card" style="${isActive ? 'border-color:var(--ui-good);' : ''}">
+              <div class="ct-card-top">
+                <div class="ui-icon">${h.icon}</div>
+                <div>
+                  <div class="ct-card-title">${esc(isEn ? h.nameEn : h.name)}</div>
+                  <div class="ct-card-desc">${esc(isEn ? h.descEn : h.desc)}</div>
+                </div>
+              </div>
+              <div class="ct-card-actions">
+                <button type="button" class="ui-btn" data-ct-preview="${h.id}">${isEn ? '👁️ Preview' : '👁️ 预览'}</button>
+                ${isOwned
+                  ? (isActive
+                    ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Active' : '✓ 住在这'}</button>`
+                    : `<button type="button" class="ui-btn is-primary" data-ct-usehouse="${h.id}">${isEn ? 'Use' : '入住'}</button>`)
+                  : `<button type="button" class="ui-btn is-warm" data-ct-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price}G`}</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('')}</div>`;
+      } else {
+        const list = BD.COTTAGE_DECOR.filter((d) => d.kind === activeTab);
+        const slotNames = {
+          lamp: { zh: '主灯', en: 'Lamp' },
+          seat: { zh: '休息区', en: 'Seating' },
+          table: { zh: '桌椅区', en: 'Table' },
+          rug: { zh: '地毯', en: 'Rug' },
+          cornerL: { zh: '左角', en: 'Left' },
+          cornerR: { zh: '右角', en: 'Right' },
+          window: { zh: '窗台', en: 'Window' }
+        };
+        bodyEl.innerHTML = `<div class="ct-grid">${list.map((d) => {
+          const isOwned = ownedDecor.has(d.id);
+          const isPlaced = placed[d.slot] === d.id;
+          const sn = slotNames[d.slot] || { zh: d.slot, en: d.slot };
+          return `
+            <div class="ui-card ct-card" style="${isPlaced ? 'border-color:var(--ui-good);' : ''}">
+              <div class="ct-card-top">
+                <div class="ui-icon">${d.icon}</div>
+                <div>
+                  <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)} <span class="ui-chip">${esc(isEn ? sn.en : sn.zh)}</span></div>
+                  <div class="ct-card-desc">${esc(isEn ? d.descEn : d.desc)}</div>
+                </div>
+              </div>
+              <div class="ct-card-actions">
+                ${isOwned
+                  ? (isPlaced
+                    ? `<button type="button" class="ui-btn" data-ct-unplace="${d.slot}">${isEn ? 'Remove' : '撤下'}</button>`
+                    : `<button type="button" class="ui-btn is-primary" data-ct-place="${d.id}" data-ct-slot="${d.slot}">${isEn ? 'Place' : '摆上'}</button>`)
+                  : `<button type="button" class="ui-btn is-warm" data-ct-buydecor="${d.id}">${isEn ? `Buy in Bazaar · ${d.price}G` : `集市购买 · ${d.price}G`}</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('')}</div>`;
+      }
+
+      bodyEl.querySelectorAll('[data-ct-preview]').forEach((b) => {
+        b.onclick = () => { previewHouseId = b.dataset.ctPreview; render(); };
+      });
+      bodyEl.querySelectorAll('[data-ct-usehouse]').forEach((b) => {
+        b.onclick = () => { previewHouseId = null; Store.selectCottageHouse(b.dataset.ctUsehouse); showToast(isEn ? 'House switched!' : '✓ 已切换小屋户型'); render(); };
+      });
+      bodyEl.querySelectorAll('[data-ct-buyhouse]').forEach((b) => {
+        b.onclick = () => {
+          const res = Store.buyCottageHouse(b.dataset.ctBuyhouse);
+          if (res.ok) previewHouseId = null;
+          showToast(res.ok ? (isEn ? `Purchased ${res.house.nameEn}!` : `🏠 成功购买「${res.house.name}」！`) : res.reason);
+          render();
+        };
+      });
+      bodyEl.querySelectorAll('[data-ct-place]').forEach((b) => {
+        b.onclick = () => { Store.placeCottageDecor(b.dataset.ctSlot, b.dataset.ctPlace); render(); };
+      });
+      bodyEl.querySelectorAll('[data-ct-unplace]').forEach((b) => {
+        b.onclick = () => { Store.placeCottageDecor(b.dataset.ctUnplace, null); render(); };
+      });
+      bodyEl.querySelectorAll('[data-ct-buydecor]').forEach((b) => {
+        b.onclick = () => {
+          const res = Store.buyCottageDecor(b.dataset.ctBuydecor);
+          showToast(res.ok ? (isEn ? `Bought & placed ${res.decor.nameEn}!` : `✓ 已购入并摆放「${res.decor.name}」！`) : res.reason);
+          render();
+        };
+      });
+    }
+
+    document.getElementById('btn-lang').addEventListener('click', () => { I18N.toggleLang(); render(); });
+    document.getElementById('btn-open-bazaar').addEventListener('click', () => Bazaar.open('decor'));
+    document.getElementById('btn-night-toggle').addEventListener('click', () => {
+      isNight = !isNight;
+      stage.setNightMode(isNight);
+      render();
+    });
+    document.getElementById('btn-cam-reset').addEventListener('click', () => stage.resetCamera());
+
+    I18N.subscribe(render);
+    Store.subscribe(render);
+    Store.syncFromCloud();
+    render();
+  </script>
+</body>
+</html>

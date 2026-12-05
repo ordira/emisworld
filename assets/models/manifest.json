@@ -40,7 +40,7 @@
       "nameEn": "Chun-Li · Fighter (GLB)",
       "icon": "🥋",
       "url": "./GLBmodels/chun-li-trimmed.glb",
-      "targetHeight": 1.70,
+      "targetHeight": 1.7,
       "rotationY": 0,
       "waistHeightRatio": 0.54,
       "animMap": {
@@ -51,46 +51,6 @@
         "cast": "Attack",
         "attack": "Attack"
       }
-    },
-    {
-      "id": "glb_adventure_boy",
-      "name": "冒险男孩 (GLB)",
-      "nameEn": "Adventure Boy (GLB)",
-      "icon": "🧭",
-      "url": "./GLBmodels/advantureBoy.glb",
-      "targetHeight": 1.70,
-      "rotationY": 0,
-      "waistHeightRatio": 0.50
-    },
-    {
-      "id": "glb_chibi_girl",
-      "name": "萌系女孩 (GLB)",
-      "nameEn": "Chibi Girl (GLB)",
-      "icon": "🎀",
-      "url": "./GLBmodels/ChibiCharacter-girl.glb",
-      "targetHeight": 1.58,
-      "rotationY": 0,
-      "waistHeightRatio": 0.46
-    },
-    {
-      "id": "glb_dino_boy",
-      "name": "恐龙男孩 (GLB)",
-      "nameEn": "Dino Boy (GLB)",
-      "icon": "🦖",
-      "url": "./GLBmodels/DinoBoy.glb",
-      "targetHeight": 1.65,
-      "rotationY": 0,
-      "waistHeightRatio": 0.48
-    },
-    {
-      "id": "glb_unicorn",
-      "name": "独角兽 (GLB)",
-      "nameEn": "Unicorn (GLB)",
-      "icon": "🦄",
-      "url": "./GLBmodels/unicorn.glb",
-      "targetHeight": 1.50,
-      "rotationY": 1.5708,
-      "waistHeightRatio": 0.52
     }
   ],
   "beasts": {

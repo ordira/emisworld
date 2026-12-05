@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>Celestial Palace · Battle Encounter</title>
+  <link rel="stylesheet" href="battles/battle-ui.css" />
+  <style>
+    :root {
+      --battle-bg: #1f2b4d;
+      --hud-card-bg: rgba(24, 34, 64, 0.76);
+      --hud-card-border: rgba(255, 224, 138, 0.48);
+      --hud-pill-bg: rgba(32, 46, 82, 0.86);
+      --hud-log-bg: rgba(20, 30, 56, 0.82);
+      --hud-accent: #ffe078;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name">Traveler</span><span id="lbl-player-lv">Lv.1</span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp">100 / 100</span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp">60 / 60</span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp" style="width:100%"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB · Speed 100%</span><span id="lbl-player-atb">85%</span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb" style="width:85%"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats">⚔️ +0 ATK · 🛡️ +0 DEF</div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title">🤝 Co-op Party Raid</span><span class="coop-badge" id="lbl-coop-mode">Local Co-op</span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite">📋 Copy Co-op Invite</button><button class="coop-btn" id="btn-summon-allies">🤝 Summon Allies</button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳ Charging ATB...</div><button class="lang-pill-btn" id="btn-lang">中文</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="combat-log" id="combat-log">Battle encountered!</div><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title">🏆 Victory!</h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley">Return</button><a class="modal-btn" id="btn-open-equip" href="equipment.html">🛡️ Equip Gear</a><a class="modal-btn" id="btn-open-backpack" href="backpack.html">Open Backpack</a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="equipment/weapons.js"></script><script src="equipment/tops.js"></script><script src="equipment/pants.js"></script>
+  <script src="equipment/boots.js"></script><script src="equipment/flyers.js"></script><script src="equipment/accessories.js"></script>
+  <script src="equipment/equipment-manager.js"></script>
+  <script src="game/player-store.js"></script><script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/story-openings.js"></script><script src="game/coop-battle-sync.js"></script>
+  <script src="game/glb-model-loader.js?v=glb7"></script><script src="game/beast-visuals.js?v=1"></script><script src="game/avatar-loader.js?v=glb7"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/battle-engine.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const { initBattleScene, ArenaHelpers } = window.GHIBLI_BATTLE;
+    const { createSkyDome, createGlowingArenaRing, createPagodaPavilion, createCloudSea, createFloatingParticles } = ArenaHelpers;
+
+    initBattleScene({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass }, {
+      sceneId: 'celestial-palace',
+      defaultReturnPage: 'celestial-palace.html',
+      defaultBeastId: 'cloud_guard',
+      titleEn: 'Celestial Palace · Jade Altar Battle',
+      titleZh: '九霄天庭 · 澄明玉台试炼',
+      backgroundColor: 0x3b63a6,
+      fogColor: 0x6b98d8,
+      fogDensity: 0.0032,
+      hemiSky: 0xfff0d4,
+      hemiGround: 0x5c759e,
+      hemiIntensity: 0.85,
+      sunColor: 0xffe2a8,
+      sunIntensity: 1.45,
+      fillColor: 0x9ecaff,
+      fillIntensity: 0.35,
+      exposure: 0.96,
+      bloomStrength: 0.25,
+      bloomThreshold: 0.92,
+      pmrem: { topColor: 0x2c569e, horizonColor: 0x99c2f0, groundColor: 0x48628a, intensity: 0.65 },
+      buildArena({ THREE, scene }) {
+        scene.add(createSkyDome(THREE, { topColor: 0x1c3d7a, midColor: 0x4b82c7, horizonColor: 0xc7def7, bottomColor: 0x7da2d4, stars: 70 }));
+
+        // Celestial Cloud Sea below (kept clear of camera corridor)
+        const cloudSea = createCloudSea(THREE, { count: 28, minRadius: 16, maxRadius: 48, y: -3.2, color: 0xdceafc, emissive: 0x7aa4d6, emissiveIntensity: 0.08 });
+        cloudSea.group.children.forEach((p) => {
+          if (p.position.z > 5 && Math.abs(p.position.x) < 14) {
+            p.position.z = -Math.abs(p.position.z) - 8;
+          }
+        });
+        scene.add(cloudSea.group);
+
+        // Elevated Celadon-Jade Celestial Altar Terrace (九霄玉台, y=0)
+        const jadeAltar = new THREE.Mesh(
+          new THREE.CylinderGeometry(10.3, 9.2, 0.7, 48),
+          new THREE.MeshStandardMaterial({ color: 0x9ebfb6, roughness: 0.58, metalness: 0.08 })
+        );
+        jadeAltar.position.y = -0.35;
+        jadeAltar.receiveShadow = true;
+        scene.add(jadeAltar);
+
+        const arenaRing = createGlowingArenaRing(THREE, { radius: 9.5, primaryColor: 0xffd966, secondaryColor: 0x52d8ff, runeCount: 16 });
+        scene.add(arenaRing.group);
+
+        // White-jade balustrades & golden incense censers around rear rim
+        const jadeMat = new THREE.MeshStandardMaterial({ color: 0xf5f2ea, roughness: 0.35 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c44c, metalness: 0.65, roughness: 0.25 });
+        for (let i = 0; i < 9; i++) {
+          const a = Math.PI * 1.06 + (i / 8) * Math.PI * 0.88;
+          const px = Math.cos(a) * 10.1;
+          const pz = Math.sin(a) * 10.1;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.3, 8), jadeMat);
+          post.position.set(px, 0.65, pz);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), goldMat);
+          orb.position.set(px, 1.4, pz);
+          scene.add(post, orb);
+        }
+
+        // Majestic Shangqing Celestial Palace & South Heaven Gate behind center
+        const palace = createPagodaPavilion(THREE, {
+          width: 7.4,
+          height: 11.2,
+          tiers: 3,
+          pillarColor: 0xc22b2b,
+          roofColor: 0xf0bd48,
+          trimColor: 0xfff3b8,
+          eaveGlowColor: 0xffe485,
+          lanternColor: 0xffe28a
+        });
+        palace.position.set(0, -0.3, -22.5);
+        scene.add(palace);
+
+        // Radiant Golden Sun-Halo behind Shangqing Palace
+        const sunHalo = new THREE.Mesh(
+          new THREE.RingGeometry(6.8, 7.6, 48),
+          new THREE.MeshBasicMaterial({ color: 0xffe88c, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        sunHalo.position.set(0, 8.8, -26.5);
+        scene.add(sunHalo);
+
+        // White-jade arched bridge & floating LingShan peaks on flanks
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 10), jadeMat);
+        bridge.position.set(0, -0.18, -14.5);
+        scene.add(bridge);
+
+        [[-16.5, -13, 6.2], [16.5, -13, 6.2]].forEach(([px, pz, ph]) => {
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(4.5, ph * 2, 7), new THREE.MeshStandardMaterial({ color: 0x7e94a8, roughness: 0.88, flatShading: true }));
+          peak.position.set(px, ph * 0.35 - 1.5, pz);
+          const pav = createPagodaPavilion(THREE, { width: 3.4, height: 3.8, tiers: 1, pillarColor: 0xb82e2e, roofColor: 0xf2bf4b, lanternColor: 0xffe28a });
+          pav.position.set(px, ph * 0.88, pz);
+          scene.add(peak, pav);
+        });
+
+        // Circling White Immortal Cranes with flapping wings
+        const cranes = [];
+        const craneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+        for (let c = 0; c < 4; c++) {
+          const cg = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.4, 6), craneMat);
+          body.rotation.x = Math.PI / 2;
+          const wL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.55), craneMat);
+          wL.position.x = -0.7;
+          const wR = wL.clone();
+          wR.position.x = 0.7;
+          cg.add(body, wL, wR);
+          cg.userData = { angle: c * 1.57, radius: 14 + (c % 2) * 4, y: 8.5 + c * 1.1, wL, wR };
+          scene.add(cg);
+          cranes.push(cg);
+        }
+
+        // Rising Heart-Lantern (心灯) golden motes
+        const heartLights = createFloatingParticles(THREE, { count: 105, colors: [0xffe484, 0x9ef5ff, 0xffffff], size: 0.26, speedY: 0.5, driftX: 0.3 });
+        scene.add(heartLights.points);
+
+        return {
+          update(dt, elapsed) {
+            cloudSea.update(dt, elapsed);
+            arenaRing.update(dt, elapsed);
+            heartLights.update(dt, elapsed);
+            sunHalo.rotation.z += dt * 0.15;
+            cranes.forEach((cr) => {
+              cr.userData.angle += dt * 0.32;
+              const a = cr.userData.angle;
+              cr.position.set(Math.cos(a) * cr.userData.radius, cr.userData.y + Math.sin(elapsed * 1.6 + a) * 0.4, Math.sin(a) * cr.userData.radius - 12);
+              cr.rotation.y = -a;
+              const flap = Math.sin(elapsed * 5.2 + a) * 0.38;
+              cr.userData.wL.rotation.z = flap;
+              cr.userData.wR.rotation.z = -flap;
+            });
+          }
+        };
+      }
+    });
+  </script>
+</body>
+</html>

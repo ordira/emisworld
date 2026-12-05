@@ -347,6 +347,59 @@
         border-radius: 14px;
       }
     }
+
+    #portal-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(20, 28, 46, 0.90);
+      border: 1.2px solid rgba(255, 206, 114, 0.85);
+      color: #fff3da;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      transform: translate(14px, -50%);
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    #portal-tooltip.visible {
+      opacity: 1;
+    }
+    #portal-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      pointer-events: none;
+      opacity: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: radial-gradient(circle at center, rgba(255, 198, 108, 0.88), rgba(145, 58, 34, 0.94) 48%, rgba(16, 12, 24, 0.99));
+      transition: opacity 0.72s ease;
+    }
+    #portal-transition.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .portal-warp-text {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #fff6e6;
+      text-shadow: 0 4px 20px rgba(255, 166, 72, 0.75);
+    }
+    .portal-warp-sub {
+      font-size: 13.5px;
+      color: #ffd8b0;
+      letter-spacing: 0.6px;
+    }
   </style>
   <script type="importmap">
     {
@@ -380,6 +433,11 @@
 
   <!-- ================= 3D 画布容器 ================= -->
   <div id="canvas-container"></div>
+  <div id="portal-tooltip">🔴 单击穿越时空隧道 · 进入火星红岩基地 3D</div>
+  <div id="portal-transition">
+    <div class="portal-warp-text" id="portal-warp-title">🔴 正在穿越星门时空隧道 🔴</div>
+    <div class="portal-warp-sub" id="portal-warp-sub">即将抵达 · 3D 火星红岩基地</div>
+  </div>
 
   <!-- ================= 左上角标题与实时遥测 ================= -->
   <div class="hud-header glass-pill hud-layer">
@@ -401,7 +459,7 @@
       <button class="hud-btn" id="btn-orbit">自动巡航</button>
       <button class="hud-btn" id="btn-eco">流畅模式</button>
       <button class="hud-btn" id="btn-hide-hud" title="H">纯净画面</button>
-      <button class="hud-btn lang-btn" id="btn-lang">EN</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
     </div>
     <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
   </div>
@@ -432,6 +490,89 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    function createPortalAutoEntry(opts) {
+      const {
+        getPortals,
+        getCheckPoints,
+        isBusy = () => false,
+        graceMs = 1500,
+        onTrigger
+      } = opts || {};
+      const mountedAt = performance.now();
+      const prevLocalMap = new WeakMap();
+      const proxHoverSet = new WeakSet();
+      const currLocal = new THREE.Vector3();
+      let triggered = false;
+      const archCenterY = 4.35;
+      const archRadius = 3.55;
+
+      function isInsideArch(lx, ly) {
+        return Math.hypot(lx, ly - archCenterY) <= archRadius * 1.02 ||
+               (Math.abs(lx) <= archRadius * 0.86 && ly >= -0.35 && ly <= archCenterY);
+      }
+
+      function update() {
+        if (triggered || isBusy()) return;
+        const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
+        if (!portals.length) return;
+        const worldAvatar = window.GHIBLI_RPG && window.GHIBLI_RPG.WorldAvatar;
+        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition());
+        if (!points.length) return;
+        const ready = performance.now() - mountedAt >= graceMs;
+
+        for (let pi = 0; pi < portals.length; pi++) {
+          const portal = portals[pi];
+          if (!portal || !portal.group || !portal.group.visible) continue;
+          portal.group.updateMatrixWorld();
+          let prevList = prevLocalMap.get(portal);
+          let nearPortal = false;
+          for (let i = 0; i < points.length; i++) {
+            const wp = points[i];
+            if (!wp) continue;
+            currLocal.copy(wp);
+            portal.group.worldToLocal(currLocal);
+            const prevLocal = prevList ? prevList[i] : null;
+            if (Math.abs(currLocal.z) <= 4.2 && Math.hypot(currLocal.x, currLocal.y - archCenterY) <= archRadius * 1.45) {
+              nearPortal = true;
+            }
+            if (ready) {
+              const insideVolume = Math.abs(currLocal.z) <= 1.35 && isInsideArch(currLocal.x, currLocal.y);
+              let crossedPlane = false;
+              if (prevLocal && Math.abs(currLocal.z) <= 2.6 && Math.abs(prevLocal.z) <= 2.6 && prevLocal.distanceToSquared(currLocal) <= 36) {
+                if ((prevLocal.z > 0 && currLocal.z <= 0) || (prevLocal.z < 0 && currLocal.z >= 0)) {
+                  const denom = Math.abs(currLocal.z - prevLocal.z);
+                  const t = denom > 1e-6 ? Math.abs(prevLocal.z) / denom : 0.5;
+                  const ix = prevLocal.x + (currLocal.x - prevLocal.x) * t;
+                  const iy = prevLocal.y + (currLocal.y - prevLocal.y) * t;
+                  if (isInsideArch(ix, iy)) crossedPlane = true;
+                }
+              }
+              if (insideVolume || crossedPlane) {
+                triggered = true;
+                portal.setHovered?.(true);
+                if (typeof onTrigger === 'function') onTrigger(portal);
+                return;
+              }
+            }
+            if (!prevList) prevList = [];
+            if (!prevList[i]) prevList[i] = new THREE.Vector3();
+            prevList[i].copy(currLocal);
+          }
+          if (prevList) prevLocalMap.set(portal, prevList);
+          if (nearPortal) {
+            if (!proxHoverSet.has(portal)) {
+              proxHoverSet.add(portal);
+              portal.setHovered?.(true);
+            }
+          } else if (proxHoverSet.has(portal)) {
+            proxHoverSet.delete(portal);
+            portal.setHovered?.(false);
+          }
+        }
+      }
+      return { update };
+    }
     function installFirstPersonExplorer(opts) {
       const UP_AXIS = new THREE.Vector3(0, 1, 0);
       const NAV_CODES = new Set([
@@ -460,19 +601,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -687,6 +831,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -715,6 +863,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -726,6 +878,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -735,6 +888,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1097,7 +1256,7 @@
         eco: '流畅模式',
         hideHud: '纯净画面',
         restoreHud: '显示界面 (H)',
-        langSwitch: 'EN',
+        langSwitch: 'En',
         camOverview: '吉萨全景',
         camSphinx: '狮身人面像',
         camKhufu: '胡夫金字塔',
@@ -1120,8 +1279,13 @@
           camels: '正在集结撒哈拉单峰驼队与西部全景台贝都因帐篷营地...',
           cairo: '正在栽种纳兹莱特绿洲椰枣林与开罗城市边缘民居、清真寺宣礼塔...',
           fx: '正在布设金色沙尘漂浮微粒、盘旋沙漠游隼与中英双语 3D 地标铭牌...',
+          portal: '正在唤醒哈夫拉右侧、胡夫大金字塔后方的火星时空隧道...',
           done: '吉萨高原实景已加载完成，欢迎自由浏览！'
         },
+        portalLabel: '🔴 时空隧道 · 前往火星红岩基地',
+        portalTooltip: '🔴 单击穿越时空隧道 · 进入火星红岩基地 3D',
+        warpTitle: '🔴 正在穿越星门时空隧道 🔴',
+        warpSub: '即将抵达 · 3D 火星红岩基地',
         landmarks: {
           khufu: '胡夫大金字塔 · 138.8m',
           khafre: '哈夫拉金字塔 · 136.4m',
@@ -1147,7 +1311,7 @@
         eco: 'Eco Mode',
         hideHud: 'Clean View',
         restoreHud: 'Show UI (H)',
-        langSwitch: '中文',
+        langSwitch: '中',
         camOverview: 'Giza Aerial',
         camSphinx: 'Great Sphinx',
         camKhufu: 'Great Pyramid',
@@ -1170,8 +1334,13 @@
           camels: 'Assembling Sahara dromedary camel caravan & Western Panorama Bedouin camp...',
           cairo: 'Planting eastern date palm oasis, Nazlet El-Semman skyline & mosque minarets...',
           fx: 'Weaving golden desert dust motes, soaring falcons & bilingual 3D landmark labels...',
+          portal: 'Awakening the Martian Time Portal right of Khafre & behind Great Khufu...',
           done: 'Giza Plateau ready — explore freely!'
         },
+        portalLabel: '🔴 Time Portal · Mars Red Rock Base',
+        portalTooltip: '🔴 Click to Enter Time Portal · Mars Red Rock Base 3D',
+        warpTitle: '🔴 Entering Alien Spirit Gate 🔴',
+        warpSub: 'Arriving at 3D Mars Red Rock Base...',
         landmarks: {
           khufu: 'Great Pyramid of Khufu',
           khafre: 'Pyramid of Khafre',
@@ -1201,7 +1370,16 @@
       valleyTemple: { x: 116,  z: 68,  padY: 0.6 },
       sphinxPlaza:  { x: 155,  z: 54,  padY: 0.8 },
       panorama:     { x: -192, z: 62,  padY: 13.5 },
-      cairoCenter:  { x: 220,  z: 10 }
+      cairoCenter:  { x: 220,  z: 10 },
+      portalMars:   { x: -44,  z: -56, padY: 7.6 }
+    };
+
+    const PORTAL_CONFIG = {
+      x: LANDMARKS.portalMars.x,
+      z: LANDMARKS.portalMars.z,
+      yaw: 0.78,
+      scale: 1.35,
+      targetUrl: 'mars-world.html'
     };
 
     const CAMERA_PRESETS = {
@@ -1391,6 +1569,7 @@
         h = blendBoxPad(h, x, z, -58, 28, 39, 39, 19, LANDMARKS.khafre.padY);
         h = blendBoxPad(h, x, z, -130, 124, 21, 21, 15, LANDMARKS.menkaure.padY);
         h = blendBoxPad(h, x, z, -132, 154, 24, 11, 14, LANDMARKS.menkQueens.padY);
+        h = blendBoxPad(h, x, z, LANDMARKS.portalMars.x, LANDMARKS.portalMars.z, 13, 13, 14, LANDMARKS.portalMars.padY);
 
         // 8. 哈夫拉堤道走廊轻微整平，保证堤道与地表平滑衔接
         const cw = distToSegment(x, z, -19, 28, 111, 66);
@@ -3001,6 +3180,21 @@
       }
     }
 
+    /* ----------------------------------------------------------------------------
+     * 手绘人物脸（共享 game/beast-visuals.js）：每种 (variant, 肤色) 只建一张材质
+     * -------------------------------------------------------------------------- */
+    const FACE_YAW_FOR = { '+x': 0, '+z': -Math.PI / 2, '-x': Math.PI, '-z': Math.PI / 2 };
+    const _sharedFaceMats = new Map();
+    function getSharedFaceMaterial(variant, skin, extra = {}) {
+      const BV = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+      if (!BV || !BV.makeFaceMaterial) return null;
+      const key = variant + ':' + skin;
+      if (!_sharedFaceMats.has(key)) {
+        _sharedFaceMats.set(key, BV.makeFaceMaterial(THREE, Object.assign({ variant, skin }, extra)));
+      }
+      return _sharedFaceMats.get(key);
+    }
+
     /* ============================================================================
      * 9. TOURIST INFRASTRUCTURE (环线柏油路、观景露台、景区穿梭车与游客)
      * ========================================================================== */
@@ -3187,11 +3381,14 @@
 
         const n = spots.length;
         const bodyGeo = new THREE.CylinderGeometry(0.18, 0.24, 1.05, 8);
-        const headGeo = new THREE.SphereGeometry(0.17, 8, 8);
+        const touristFaceMat = getSharedFaceMaterial('villager', 0xd6a57c, { roughness: 0.72 });
+        const headGeo = new THREE.SphereGeometry(0.17, touristFaceMat ? 12 : 8, touristFaceMat ? 10 : 8);
+        // 手绘脸朝向游客局部 +Z（与身体同一 rot 旋转，因此各自面朝不同方向）
+        if (touristFaceMat) headGeo.rotateY(FACE_YAW_FOR['+z']);
         const hatGeo = new THREE.CylinderGeometry(0.32, 0.34, 0.06, 10);
 
         const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-        const skinMat = new THREE.MeshStandardMaterial({ color: 0xd6a57c, roughness: 0.72 });
+        const skinMat = touristFaceMat || new THREE.MeshStandardMaterial({ color: 0xd6a57c, roughness: 0.72 });
         const hatMat = new THREE.MeshStandardMaterial({ color: 0xf0dec0, roughness: 0.85 });
 
         const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, n);
@@ -3341,9 +3538,21 @@
           const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.92, 8), robeMat);
           rider.position.set(0, 2.65, -0.05);
           root.add(rider);
-          const turban = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), robeMat);
-          turban.position.set(0, 3.22, -0.05);
-          root.add(turban);
+          const guideFaceMat = getSharedFaceMaterial('villager', 0xc08a5c, { roughness: 0.75 });
+          if (guideFaceMat) {
+            // 驼队向导：手绘脸朝骆驼前进方向 (+Z)，头顶保留白色缠头巾
+            const guideHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), guideFaceMat);
+            guideHead.position.set(0, 3.2, -0.05);
+            guideHead.rotation.y += FACE_YAW_FOR['+z'];
+            root.add(guideHead);
+            const turban = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), robeMat);
+            turban.position.set(0, 3.23, -0.05);
+            root.add(turban);
+          } else {
+            const turban = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), robeMat);
+            turban.position.set(0, 3.22, -0.05);
+            root.add(turban);
+          }
         }
 
         return { root, legs };
@@ -3792,6 +4001,252 @@
     }
 
     /* ============================================================================
+     * 12.5. TIME PORTAL TO MARS RED ROCK BASE (吉萨 · 火星时空隧道)
+     * ========================================================================== */
+    class TimePortalComponent {
+      constructor(cfg, lang = 'zh') {
+        this.cfg = cfg;
+        this.targetUrl = cfg.targetUrl;
+        this.hovered = false;
+
+        this.group = new THREE.Group();
+        this.group.name = 'GizaMarsTimePortal';
+        const gy = TerrainMath.getTerrainHeight(cfg.x, cfg.z);
+        this.group.position.set(cfg.x, gy + 0.05, cfg.z);
+        this.group.rotation.y = cfg.yaw || 0;
+        this.group.scale.setScalar(cfg.scale || 1.35);
+
+        const archMat = new THREE.MeshStandardMaterial({
+          color: 0xd9b378,
+          roughness: 0.58,
+          metalness: 0.12
+        });
+        const runeMat = new THREE.MeshStandardMaterial({
+          color: 0xffd26a,
+          emissive: new THREE.Color(0x3ab8ff),
+          emissiveIntensity: 1.05,
+          roughness: 0.25
+        });
+        this.crystalMat = new THREE.MeshStandardMaterial({
+          color: 0xff9a5c,
+          emissive: new THREE.Color(0xff5a2a),
+          emissiveIntensity: 1.25,
+          roughness: 0.2
+        });
+
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.5, 1.1, 20), archMat);
+        plinth.position.y = -0.25;
+        plinth.receiveShadow = true;
+        plinth.castShadow = true;
+        this.group.add(plinth);
+
+        const stepRing = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.45, 20), archMat);
+        stepRing.position.y = 0.48;
+        stepRing.receiveShadow = true;
+        this.group.add(stepRing);
+
+        this.archCenterY = 4.35;
+        this.archRadius = 3.55;
+        const stoneArch = new THREE.Mesh(new THREE.TorusGeometry(this.archRadius, 0.44, 14, 36), archMat);
+        stoneArch.position.y = this.archCenterY;
+        stoneArch.castShadow = true;
+        this.group.add(stoneArch);
+
+        const gemGeo = new THREE.OctahedronGeometry(0.22, 0);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const gemF = new THREE.Mesh(gemGeo, runeMat);
+          gemF.position.set(Math.cos(a) * this.archRadius, this.archCenterY + Math.sin(a) * this.archRadius, 0.42);
+          this.group.add(gemF);
+          const gemB = new THREE.Mesh(gemGeo, runeMat);
+          gemB.position.set(Math.cos(a) * this.archRadius, this.archCenterY + Math.sin(a) * this.archRadius, -0.42);
+          this.group.add(gemB);
+        }
+
+        this.floatingCrystals = [];
+        for (const side of [-1, 1]) {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 3.6, 8), archMat);
+          pillar.position.set(side * 4.15, 2.35, 0);
+          pillar.castShadow = true;
+          this.group.add(pillar);
+
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.46, 0.32, 8), archMat);
+          cap.position.set(side * 4.15, 4.25, 0);
+          this.group.add(cap);
+
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), this.crystalMat);
+          crystal.position.set(side * 4.15, 5.15, 0);
+          this.group.add(crystal);
+          this.floatingCrystals.push({ mesh: crystal, baseY: 5.15, phase: side > 0 ? 0 : Math.PI });
+        }
+
+        this.portalUniforms = {
+          uTime: { value: 0.0 },
+          uHover: { value: 0.0 }
+        };
+        const vortexMat = new THREE.ShaderMaterial({
+          uniforms: this.portalUniforms,
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          vertexShader: /* glsl */`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv * 2.0 - 1.0;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */`
+            uniform float uTime;
+            uniform float uHover;
+            varying vec2 vUv;
+            void main() {
+              float r = length(vUv);
+              if (r > 1.0) discard;
+              float angle = atan(vUv.y, vUv.x);
+              float speed = 1.0 + uHover * 0.9;
+              float depthCoord = 1.35 / (r + 0.16);
+              float tunnelRings = sin(depthCoord * 5.2 - uTime * 3.6 * speed) * 0.5 + 0.5;
+              float spiralA = sin(angle * 4.0 + depthCoord * 3.2 - uTime * 2.8 * speed) * 0.5 + 0.5;
+              float spiralB = cos(angle * 7.0 - depthCoord * 2.4 - uTime * 2.1 * speed) * 0.5 + 0.5;
+
+              vec3 colInner = vec3(1.0, 0.92, 0.65);
+              vec3 colMid   = vec3(0.95, 0.42, 0.22);
+              vec3 colOuter = vec3(0.14, 0.46, 0.78);
+              vec3 col = mix(colInner, colMid, smoothstep(0.08, 0.62, r));
+              col = mix(col, colOuter, smoothstep(0.55, 0.98, r));
+
+              float energy = spiralA * 0.55 + spiralB * 0.25 + tunnelRings * 0.45;
+              col += colMid * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
+              col += colInner * exp(-r * r * 14.0) * (0.85 + uHover * 0.35);
+
+              float rimGlow = smoothstep(0.80, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
+              col += vec3(1.0, 0.80, 0.36) * rimGlow * 0.95;
+              float alpha = (1.0 - smoothstep(0.93, 1.0, r)) * clamp(0.92 + uHover * 0.06, 0.0, 0.98);
+              gl_FragColor = vec4(col, alpha);
+            }
+          `
+        });
+        const vortexMesh = new THREE.Mesh(new THREE.CircleGeometry(this.archRadius - 0.15, 40), vortexMat);
+        vortexMesh.position.y = this.archCenterY;
+        this.group.add(vortexMesh);
+
+        this.haloA = new THREE.Mesh(
+          new THREE.TorusGeometry(this.archRadius + 0.62, 0.055, 8, 48),
+          new THREE.MeshBasicMaterial({ color: 0xffb36b, transparent: true, opacity: 0.78, depthWrite: false, fog: false })
+        );
+        this.haloA.position.y = this.archCenterY;
+        this.group.add(this.haloA);
+
+        this.haloB = new THREE.Mesh(
+          new THREE.TorusGeometry(this.archRadius + 0.96, 0.04, 8, 48),
+          new THREE.MeshBasicMaterial({ color: 0x62d4ff, transparent: true, opacity: 0.62, depthWrite: false, fog: false })
+        );
+        this.haloB.position.y = this.archCenterY;
+        this.group.add(this.haloB);
+
+        const moteGroup = new THREE.Group();
+        const moteGeo = new THREE.PlaneGeometry(0.22, 0.18);
+        const moteMat = new THREE.MeshBasicMaterial({ color: 0xffd284, side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false });
+        this.swirlMotes = [];
+        for (let i = 0; i < 24; i++) {
+          const p = new THREE.Mesh(moteGeo, moteMat);
+          moteGroup.add(p);
+          const r1 = TerrainMath.hash2(i, 14.3);
+          const r2 = TerrainMath.hash2(i, 52.1);
+          const r3 = TerrainMath.hash2(i, 88.7);
+          this.swirlMotes.push({
+            mesh: p,
+            angle: r1 * Math.PI * 2,
+            radius: 1.8 + r2 * 3.0,
+            zSpread: (r3 - 0.5) * 3.0,
+            speed: 0.65 + r2 * 0.85,
+            phase: r3 * Math.PI * 2
+          });
+        }
+        moteGroup.position.y = this.archCenterY;
+        this.group.add(moteGroup);
+
+        this.labelCanvas = document.createElement('canvas');
+        this.labelCanvas.width = 680;
+        this.labelCanvas.height = 112;
+        this.labelCtx = this.labelCanvas.getContext('2d');
+        this.labelTex = new THREE.CanvasTexture(this.labelCanvas);
+        this.labelTex.colorSpace = THREE.SRGBColorSpace;
+        this.setLabel((I18N[lang] || I18N.zh).portalLabel);
+
+        this.labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: this.labelTex,
+          transparent: true,
+          depthTest: true,
+          depthWrite: false,
+          fog: false
+        }));
+        this.labelSprite.position.set(0, this.archCenterY + this.archRadius + 1.85, 0);
+        this.labelSprite.scale.set(11.2, 1.85, 1);
+        this.group.add(this.labelSprite);
+
+        this.hitTarget = new THREE.Mesh(
+          new THREE.SphereGeometry(this.archRadius + 0.9, 14, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        this.hitTarget.position.y = this.archCenterY;
+        this.hitTarget.userData.portal = this;
+        this.group.add(this.hitTarget);
+
+        this.portalLight = new THREE.PointLight(0xff8c48, 2.8, 20, 1.7);
+        this.portalLight.position.set(0, this.archCenterY, 0.9);
+        this.group.add(this.portalLight);
+      }
+
+      setLabel(text) {
+        const c = this.labelCtx;
+        c.clearRect(0, 0, 680, 112);
+        c.fillStyle = 'rgba(20, 26, 46, 0.86)';
+        c.beginPath();
+        if (c.roundRect) c.roundRect(12, 12, 656, 88, 44);
+        else c.rect(12, 12, 656, 88);
+        c.fill();
+        c.strokeStyle = 'rgba(255, 198, 108, 0.92)';
+        c.lineWidth = 4;
+        c.stroke();
+        c.fillStyle = '#fff9f2';
+        c.font = 'bold 28px "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(text, 340, 57);
+        this.labelTex.needsUpdate = true;
+      }
+
+      setHovered(hovered) {
+        this.hovered = Boolean(hovered);
+      }
+
+      update(elapsed, delta) {
+        this.portalUniforms.uTime.value = elapsed;
+        const targetHover = this.hovered ? 1.0 : 0.0;
+        this.portalUniforms.uHover.value += (targetHover - this.portalUniforms.uHover.value) * Math.min(1, delta * 8.0);
+        this.haloA.rotation.z = elapsed * 0.45;
+        this.haloB.rotation.z = -elapsed * 0.35;
+        this.crystalMat.emissiveIntensity = 1.2 + Math.sin(elapsed * 2.6) * 0.35 + (this.hovered ? 0.6 : 0);
+        this.portalLight.intensity = 2.6 + Math.sin(elapsed * 2.4) * 0.4 + (this.hovered ? 1.5 : 0);
+        for (const fc of this.floatingCrystals) {
+          fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 2.2 + fc.phase) * 0.18;
+          fc.mesh.rotation.y = elapsed * 1.4 + fc.phase;
+        }
+        for (const m of this.swirlMotes) {
+          m.angle += delta * m.speed * (this.hovered ? 1.6 : 1.0);
+          m.mesh.position.set(
+            Math.cos(m.angle) * m.radius,
+            Math.sin(m.angle) * m.radius,
+            m.zSpread + Math.sin(elapsed * 1.8 + m.phase) * 0.35
+          );
+          m.mesh.rotation.z = m.angle;
+        }
+      }
+    }
+
+    /* ============================================================================
      * 13. MAIN APPLICATION, CAMERA TELEMETRY & KEYBOARD/MOUSE NAVIGATION
      * ========================================================================== */
     class EgyptGizaApp {
@@ -3862,9 +4317,11 @@
           spawnPos: [148, TerrainMath.getTerrainHeight(148, 12) + 2.0, 12],
           spawnLookAt: [46, 18, -56],
           eyeHeight: 2.0,
-          moveSpeed: 22,
+          moveSpeed: 2.5,
+          sprintMult: 3.0,
           bounds: { minX: -305, maxX: 305, minZ: -305, maxZ: 305, minY: 2.0, maxY: 240 },
-          getGroundY: (x, z) => Math.max(TerrainMath.getTerrainHeight(x, z), TerrainMath.getPyramidCollisionMinY(x, z) - 1.8),
+          // Kept on this.walkGroundY so the 3D character walks the same dunes, causeway and pyramid steps.
+          getGroundY: this.walkGroundY = (x, z) => Math.max(TerrainMath.getTerrainHeight(x, z), TerrainMath.getPyramidCollisionMinY(x, z) - 1.8),
           onUserMove: () => { this.camLerp = null; },
           getLang: () => this.lang
         });
@@ -3952,6 +4409,12 @@
         this.components.fx = new DesertFXAndLabelsComponent(this.mats, this.lang);
         this.scene.add(this.components.fx.group);
 
+        this.setProgress(99, 'portal');
+        await this.nextFrame();
+        this.portal = new TimePortalComponent(PORTAL_CONFIG, this.lang);
+        this.scene.add(this.portal.group);
+        this.components.portal = this.portal;
+
         const batchedEgypt =
           batchStaticSubtree(this.components.khufu.group, { chunkSize: 80 }) +
           batchStaticSubtree(this.components.khafre.group, { chunkSize: 80 }) +
@@ -3969,6 +4432,7 @@
         this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
           THREE,
           mapId: 'egypt-giza-world',
+          bossPortal: PORTAL_CONFIG,
           scene: this.scene,
           camera: this.camera,
           renderer: this.renderer,
@@ -3977,6 +4441,24 @@
           getGroundY: (x, z) => TerrainMath.getTerrainHeight(x, z),
           getLang: () => this.lang
         });
+
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, dunes, causeway & pyramid steps.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z) => this.walkGroundY(x, z),
+          spawnPos: [148, this.walkGroundY(148, 12), 12],
+          spawnYaw: Math.atan2(46 - 148, -56 - 12),
+          bounds: { minX: -305, maxX: 305, minZ: -305, maxZ: 305, maxY: 240 },
+          isBusy: () => Boolean(this.camLerp),
+          onUserMove: () => { this.camLerp = null; }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(CAMERA_PRESETS);
         this.setProgress(100, 'done');
         await this.nextFrame();
 
@@ -4007,6 +4489,7 @@
       setMood(moodKey) {
         if (this.renderer?.shadowMap) this.renderer.shadowMap.needsUpdate = true;
         this.currentMood = moodKey;
+        window.GHIBLI_RPG?.BgmManager?.setMood?.(moodKey);
         if (this.components.atmosphere) {
           this.components.atmosphere.applyMood(moodKey, this.renderer, this.bloomPass);
         }
@@ -4069,6 +4552,13 @@
         if (this.components.fx) {
           this.components.fx.refreshLabels(lang);
         }
+        const portalTooltipEl = document.getElementById('portal-tooltip');
+        if (portalTooltipEl) portalTooltipEl.textContent = t.portalTooltip;
+        const warpTitle = document.getElementById('portal-warp-title');
+        if (warpTitle) warpTitle.textContent = t.warpTitle;
+        const warpSub = document.getElementById('portal-warp-sub');
+        if (warpSub) warpSub.textContent = t.warpSub;
+        if (this.portal) this.portal.setLabel(t.portalLabel);
         this.worldRpg?.setLang(lang);
         this._updateTelemetry(true);
       }
@@ -4145,6 +4635,75 @@
           this.renderer.setSize(w, h);
           this.composer.setSize(w, h);
           this.bloomPass.setSize(Math.floor(w * 0.35), Math.floor(h * 0.35));
+        });
+
+        // 时空隧道悬停高亮、自动穿越与单击穿越（严格受情报、导师试炼与 Boss 封印门控）
+        const portalRay = new THREE.Raycaster();
+        const portalNDC = new THREE.Vector2();
+        const portalTooltip = document.getElementById('portal-tooltip');
+        const portalTransition = document.getElementById('portal-transition');
+        const dom = this.renderer.domElement;
+        let pointerDownPos = null;
+        let isWarping = false;
+        this._triggerPortalWarp = () => {
+          if (isWarping || !this.portal) return;
+          const doWarp = () => {
+            isWarping = true;
+            portalTooltip.classList.remove('visible');
+            portalTransition.classList.add('active');
+            setTimeout(() => {
+              const target = this.portal.targetUrl;
+              window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
+            }, 760);
+          };
+          if (this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+            this.worldRpg.tryWarpPortal(doWarp);
+            return;
+          }
+          doWarp();
+        };
+        this.portalAutoEntry = createPortalAutoEntry({
+          getPortals: () => (this.portal && (!this.worldRpg || this.worldRpg.isPortalUnlocked()) ? [this.portal] : []),
+          getCheckPoints: () => [this.camera.position],
+          isBusy: () => Boolean(this.camLerp),
+          onTrigger: () => this._triggerPortalWarp()
+        });
+        const hitTestPortal = (clientX, clientY) => {
+          if (!this.portal || !this.portal.group.visible) return false;
+          const rect = dom.getBoundingClientRect();
+          portalNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          portalNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          portalRay.setFromCamera(portalNDC, this.camera);
+          return portalRay.intersectObject(this.portal.hitTarget, false).length > 0;
+        };
+        dom.addEventListener('pointermove', (e) => {
+          if (isWarping || !this.portal) return;
+          const hit = hitTestPortal(e.clientX, e.clientY);
+          this.portal.setHovered(hit);
+          dom.style.cursor = hit ? 'pointer' : '';
+          if (hit) {
+            if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
+              portalTooltip.textContent = this.worldRpg.getPortalTooltipText(I18N.zh.portalTooltip, I18N.en.portalTooltip);
+            } else {
+              portalTooltip.textContent = I18N[this.lang].portalTooltip;
+            }
+            portalTooltip.style.left = `${e.clientX}px`;
+            portalTooltip.style.top = `${e.clientY}px`;
+            portalTooltip.classList.add('visible');
+          } else {
+            portalTooltip.classList.remove('visible');
+          }
+        });
+        dom.addEventListener('pointerdown', (e) => {
+          if (e.button === 0) pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+        dom.addEventListener('pointerup', (e) => {
+          if (e.button !== 0 || !pointerDownPos || isWarping || !this.portal) return;
+          const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+          pointerDownPos = null;
+          if (moved < 6 && hitTestPortal(e.clientX, e.clientY)) {
+            this._triggerPortalWarp();
+          }
         });
       }
 
@@ -4245,6 +4804,7 @@
         }
 
         this.fpExplorer.update(delta);
+        this.portalAutoEntry?.update();
         this.controls.update();
         this.worldRpg?.update(delta, elapsed);
 
@@ -4300,10 +4860,19 @@
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/npc-manager.js"></script>
   <script src="game/world-rpg-engine.js"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'egypt-giza-world' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

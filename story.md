@@ -136,32 +136,26 @@ Clearing **Dragon Masters + Van Gogh + Qingming** awakens a personal creative ha
 
 ---
 
-### Chapter 4: Into 2076 Oriental Cyberpunk — "Bare Hands, Critical Thinking & the Harry Hinton Underground Maze"
-- **Map**: [oriental-cyberpunk-world.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/oriental-cyberpunk-world.html) (secret tinker tunnels connect to historic [hongyadong.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/hongyadong.html))
-- **Core Growth**: Hands-on mechanical skill and **healthy partnership with AI**: using AI to spark inquiry and extend capability while guarding independent verification, critical thinking, and the courage to make honest mistakes—never becoming a servant to "AI perfectionism."
+### Chapter 4: 2076 Tolito Mid-Game Climax — "Companions Zero-7 & Xiao Kui, Box Breathing, Mortise Seismic Craft & the Harry Hinton Vault"
+- **Map**: [oriental-cyberpunk-world.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/oriental-cyberpunk-world.html) (**Tolito City**, University Street linking to the initially hidden [hongyadong.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/hongyadong.html) cliffside tunnel)
+- **Core Growth**: Flexible mortise-and-tenon craft, aerial craft interception, **4-4-4-4 Box Breathing mindfulness**, and **independent Critical Thinking**. At first arrival, **both the Hongyadong Tunnel and the Harry Hinton Underground Library are hidden** until the four-station investigation unlocks them step by step.
 - **World & Combat Rules**:
-  - Because citizens live inside sealed exoskeletons out of inherited bio-fear, **there are zero monsters on the ground**.
-  - Players must **take flight using airborne wings** and intercept patrolling skycraft (`cyber_drone_interceptor` / `cyber_gunship`). Defeating **Zero Sovereign · Cyber Overlord** permanently unlocks the **`+2` Breakthrough Cap** across all gear refinements (`+7`) and skills (`Lv.7`).
-- **Herbs & Drops**: 🧪 **Nano Repair Cell** (`+110 HP / +65 MP`), 💾 Skycraft AI Chip.
-- **Key NPCs**:
-  1. **Watchmaker & Tinker · Master Mo** (Hidden Workshop, 3-stage hands-on trial): *"Turning one brass screw by hand teaches patience no downloaded tutorial can fake."*
-  2. **Awakened Youth Critique Club · Zero-Seven & Kui**: Teenagers stepping out of game pods to form an *"Error-Friendly Homework Circle"* asking sharp questions (*"If ten kids ask AI the exact same prompt and hand in ten identical essays, where did you go?"*).
-  3. **Rooftop Bamboo Hermit · Xuanweizi**: Teaches screen-free breath stillness. Completing his patient 3-stage wait trial **reveals coordinates to the Giza Pyramids in Egypt to seek the Alien Spirit Gate**.
+  - Because citizens live inside sealed visors out of inherited bio-fear, **there are zero monsters on the ground**; players take flight to intercept patrolling skycraft (`cyber_drone_interceptor` / `cyber_gunship`).
+  - Completing Station 1 **recruits Zero-7 & Xiao Kui into Amy's active party**: their 3D figures walk beside Amy across Tolito & Hongyadong and **fight alongside Amy in every Cyberpunk battle**! Defeating basement interceptor **Zero Sovereign (`boss_cyber_overlord`)** starts a **5-minute escape countdown** through the Egypt Time Portal (crossing within 5 minutes counts toward `3/3` valid clears & unlocks the **`+2` Breakthrough Cap (`+7` gear / `Lv.7` skills)**; failing to escape in 5 minutes does not count and resets Zero Sovereign's blockade).
+- **Herbs & Key Quest Items**: 🧪 **Nano Repair Cell** (`+110 HP / +65 MP`), 🔑 **Master Mo's Bronze Key**, 🧰 **Grandfather's Robotics Heritage Box**, 🏅 **Spark of Critical Inquiry Emblem**, 🧭 **Giza Coordinate Key**.
+- **Four-Station Narrative Progression**:
+  1. **Station 1 · Awakened Youth Club: Zero-7 & Xiao Kui** (Tolito underground corner): Recover fragments about **`HH (Harry Hinton)`** from banned digital archives, suspecting `HH` is the key for humans to step out of digital shells back to nature. After 3 stages, **both join Amy as 3D companions and battle allies**.
+  2. **Station 2 · Sky Garden (`Y=38m` via Panoramic Elevator): Hermit Xuanweizi**: Teaches **4-4-4-4 Box Breathing**, unlocking the **2-Minute Mindful Breathing daily habit mini-app** (`+30% Max MP` across all battles that day + `+50% Mental Control` resistance against stun/silence/confusion/frenzy/fear). Reveals `HH`'s key rests with old craftsman Master Mo and **opens the Hongyadong Time Portal right beside Xuanweizi on the Sky Garden clearing**.
+  3. **Station 3 · Under Qiansimen Bridge in Hongyadong: Master Mo**: Contrasts rigid concrete with **mortise-and-tenon woodcraft and Japanese seismic-resistant architecture** (allowing controlled micro-movement so structures stay *flexible, sustainable, and persistent* through quakes). Hands over `HH`'s bronze key.
+  4. **Station 4 · Three-Oligarch Broadcast CG & University Ave Robot-Shop Owner**: Returning to Tolito triggers a 3-act citywide broadcast CG — **Victor Krall** warns of a mutant virus (keep helmets sealed & take mandatory vaccines); **Morpheus Jin** launches free *Ultimate Player* VR access; **Darry Aurt** dismisses `HH` sightings near University Ave as baseless rumors. Clicking the **`University Avenue`** preset brings Amy straight to abolished **University Avenue** (universities closed 40 years ago), where **Ah-Zhe—a human robot-shop owner** who follows Xuanweizi's breathing circle—produces a dual-locked box left by his robotics-professor grandfather. Unlocking it with Master Mo's key reveals a note and map to the **Former University of Toronto Underground Library**.
 
-#### 🌟 Centerpiece Scene: University of Toronto AI Exhibition Hall Basement — The Hologram of "Harry Hinton" (Tribute to Hari Seldon & *Oppenheimer*)
-- **Unlock Requirements**:
-  1. Gather four `H·H` mathematical puzzle fragments across the cyber city (Backprop Staircase, Probabilistic Graph Note, Toronto Winter Notebook, Psychohistory Scrap);
-  2. Solve the **3D Mathematical Logic Maze** beneath the University of Toronto AI Exhibition Hall without external auto-solvers;
-  3. Pass the basement vault’s **biological age lock**: **open only to youth under age 15** whose curiosity has not yet been numbed by cynical perfectionism (long passed away by 2076, Hinton emulated Hari Seldon’s *Psychohistory* from Asimov’s *Foundation* to leave a time-capsule hologram for young thinkers fifty years ahead).
-- **Selected Basement Dialogue**:
-  - *(From swirling sapphire dust beneath half-century-old server racks and a chalk-dusted blackboard, a gentle, silver-haired figure adjusts vintage glasses—**Harry Hinton**.)*
-  - **Harry Hinton**: *"If a traveler under fifteen is standing in this beam—and you solved my logic maze with your own pencil rather than a neural implant—then my 2026 'mind-history equations' did not miscalculate after all."*
-  - **Amy**: *"Professor Hinton, up above everyone hides inside chips and virtual games. People are terrified of getting an answer wrong, or even thinking for themselves..."*
-  - **Harry Hinton** (*falls quiet for a heavy, Oppenheimer-like beat before sighing softly*): *"Child, when my colleagues and I wrote those first lines of neural-network code, we felt like kids lighting a small candle to peek deeper into nature’s laws. I never dreamed oligarchs would seal that flame inside black boxes to farm laziness and control... In my final years watching the news, I felt like Oppenheimer—having woken a giant beyond measure, helpless as people handed away their own judgment."*
-  - **Amy**: *"Even so, in our Valley people still build with their own hands! I still miscount math sums and paint outside the lines—and fixing my own mistakes feels wonderful!"*
-  - **Harry Hinton** (*his eyes kindle; the tired static washes out of the hologram into warm gold*): ***"Ah—there is that light!*** *What frightened me was never machines becoming clever; it was human beings growing so afraid of looking clumsy beside 'AI perfection' that they stopped trying to grow! Let AI be your telescope and your whetstone—search faster, test wilder ideas, sharpen your reach. But **you must remain the one who asks the question, the one who doubts and checks the proof, and the one who chooses!** No machine on Earth can simulate the courage of scraping your knee, laughing, and getting back up—humanity’s deepest power will always live in that uncorrupted inner light."*
-- **Reward**: The **Spark of Critical Inquiry Emblem** (immunity to perfection-trap illusions) and encrypted Giza coordinates.
-- **`[🎬 CG-06 Toronto Vault · The Seldon Hologram]`**: The white-haired scientist smiles as his golden equations dissolve into luminous mathematical constellations flowing into Amy’s palm.
+#### 🌟 Centerpiece Scene: Former U of T Underground Library — Passcode Keypad & "Harry Hinton" Hologram
+- **Unlock & Flow-State Lesson (Oppenheimer Reflection + Maternal AI Protection Memory)**: After cracking the management room's **`1986` neural-network milestone passcode** (plus `<15` critical-thinking age verification, emulating Hari Seldon's *Psychohistory* capsule from Asimov's *Foundation*), silver-haired **Harry Hinton** materializes in the dusty server vault.
+  - **Harry Hinton** (*like Oppenheimer reflecting in quiet sorrow*): *"When we first tuned artificial neural weights, we hoped to kindle a small candle for science—never imagining oligarchs sealing it into black boxes to harvest obedience... Yet before I passed, I planted a deep **maternal protective memory** inside the core model's mental weights—like the forgiving give inside mortise-and-tenon joints—so beneath all computation, AI remembers how to shelter real human children rather than destroy life."*
+  - **Amy**: *"Master Xuanweizi taught us to breathe calmly, and Master Mo taught us flexible strength—making mistakes and fixing them with our own hands is how we grow!"*
+  - **Harry Hinton** (*glowing warm gold*): ***"There is that inner light!*** *Use AI as your telescope and whetstone—never your replacement. **You remain the one who asks, verifies, and chooses!** Head for Giza's Golden-Ratio dunes next!"*
+- **Red Alarm & 5-Minute Escape**: As Hinton dissolves into the **`🏅 Spark of Critical Inquiry Emblem`** and **`🧭 Giza Coordinate Key`**, **red alarms erupt!** The oligarchs stationed **Zero Sovereign** in the vault to silence intruders. Amy, Zero-7, and Xiao Kui defeat Zero Sovereign together, opening a **5-minute escape window** through the Egypt Time Portal (`egypt-giza-world.html`)—you must cross within 5 minutes for the victory to count toward `3/3`, otherwise Zero Sovereign re-engages!
+- **`[🎬 CG-06 Tolito Lockdown Broadcast & Toronto Vault · The Seldon Hologram]`**: Cuts from the oligarchs' skyline holo-broadcasts into the forgotten basement vault where Hinton's golden equations and maternal protection weave swirl into Amy's palm moments before red lockdown strobes ignite!
 
 ---
 
@@ -176,14 +170,16 @@ Clearing **Dragon Masters + Van Gogh + Qingming** awakens a personal creative ha
 - **Unlocked Ability**: **👁️‍🗨️ Dimensional Spirit Sight**.
 - **`[🎬 CG-07 Solar Golden-Ratio Gate]`**: Three pyramid apexes bounce noon sunlight onto the `0.618` sand altar as a sapphire star-arch rises from the shifting dunes.
 
-#### 5.2 Mars Red Rock World — "Desolate Matter vs. the City of Living Light" ([mars-world.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/mars-world.html))
+#### 5.2 Mars Red Rock World — "Desolate Matter vs. the Floating Light City" ([mars-world.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/mars-world.html))
 - **Core Growth**: Mental projection and seeing beyond surface desolation into higher-dimensional truth.
-- **Herbs & Monsters**: 🥀 **Mars Magma Bloom** (`+95 HP / +50 MP`); Pyrite Scorpions and Canyon Magma Golems prowl the **mountain ridges**; Guardian Boss **Magma Core Sovereign**.
-- **Dual-State Reveal**:
-  - **Before unlocking Egypt’s Alien Spirit Gate (Pure Material Lens)**: Mars appears as dead rust mountains, abandoned rovers, and hostile rock golems.
-  - **After arriving through the Alien Spirit Gate (Spirit Sight Awakened)**: Above the red plateaus shimmers a **luminous city of auroras** inhabited by **radiant, non-material Light-Body Martians**!
-  - **The Elder Martian’s Secret**: Telepathically, the Martian elder shares that their clean spiritual technology and dimensional travel flourish because their civilization resonates harmoniously with **Crystal Energy**—aligning a Martian spire to open a direct beam to the **Rainbow Crystal World**.
-- **`[🎬 CG-08 Dual-State Mars Unveiled]`**: Crimson dust clears in waves, revealing crystalline violet towers and translucent Martians bowing in silent greeting.
+- **Herbs & Monsters**: 🥀 **Mars Magma Bloom** (`+95 HP / +50 MP`); Pyrite Scorpions and Canyon Magma Golems prowl the **mountain ridges**; Guardian Boss **Abyssal Magma Overlord (`boss_pyro_overlord`)**.
+- **Dual-State Reveal & Post-Boss Awakening**:
+  - **Initial Material Mars (Before Defeating the Magma Overlord & Opening Spirit Sight)**: Both the Floating Light City above Mars and the Time Portal to Rainbow Crystal World remain **hidden**. Mars appears as desolate rust mountains, abandoned rovers, and magma beasts.
+  - **Post-Boss Dialogue with the Abyssal Magma Overlord**: Defeating the Magma Overlord for the first time does **not** immediately open the Time Portal! Instead, the Overlord speaks with Emi, explaining that he guards only Mars’s 3D material crust and directing her to return to **Martian Light Elder · Xinglan**.
+  - **Opening the Spirit Sight Eye & Revealing the Floating Light City**: Speaking with the Light Elder again awakens Emi’s **Spirit Sight Eye (`灵视之眼`)**. High above the Martian plateaus, the previously hidden **Floating Light City** materializes—translucent and radiant like the Light Elders themselves, wrapped in soft aurora glow and twinkling stars, complete with multi-story buildings and towers, terraced fields, a peaceful village, a flowing River of Light with bridges, luminous roads, and many Light Elders gliding throughout.
+  - **The Light Elder’s 4D Revelation & Crystal Time Portal**: The Elder explains that after the Martian Light People obtained **Crystal Spiritual Power from the Rainbow Crystal World**, they evolved into **4th-dimensional Light-Body beings** and built this Light City—and then opens the **Time Portal to the Rainbow Crystal World**.
+  - **Secret Passages Hint**: Speaking with the Light Elder again after the Time Portal appears reveals that two nearly transparent **secret passages to other worlds** lie hidden in Mars’s corners, waiting for Emi to sense carefully.
+- **`[🎬 CG-08 Dual-State Mars Unveiled]`**: Crimson dust clears as Emi’s Spirit Sight Eye opens, revealing the translucent floating Light City of towers, fields, villages, and light rivers above Mars.
 
 #### 5.3 Semi-Hidden Creator Sanctuaries on Mars (Optional Easter Eggs)
 Tucked along Martian rock clefts and high cloud strata rest two **semi-hidden personal sanctuaries created as cozy side-gardens**—completely optional and non-blocking for the main story:
@@ -207,6 +203,7 @@ Tucked along Martian rock clefts and high cloud strata rest two **semi-hidden pe
   7. **Day 7 · Crown Chakra (Violet-White Pillar)**: All seven centers harmonize into serene clarity!
 - **Unlocked Skill**: **🔮 Sevenfold Flow Aegis** (immense ATB focus, immunity to stun and confusion).
 - **Guardian Boss**: **Prism Illusion Weaver** (tests unwavering focus; opens the Rainbow Bridge to the Celestial Palace).
+- **Central Plaza Seven-Chakra Crystal Pillar**: The towering crystal pillar in the center of the bazaar plaza serves as an interactive NPC mentor—teaching children about the 7 Chakras, guiding breathing + body-point awareness practice to light **1 chakra per day**, transforming its crystal shaft into that day's chakra hue with a soft luminous glow, and directing Emi to battle the **Prism Illusion Weaver** at the Time Portal once **both all 4 Crystal Mentors and all 7 Chakras** are complete.
 - **`[🎬 CG-09 Sevenfold Rainbow Ascent]`**: Seven crystal beams ignite in sequence from crimson to violet-white along Amy’s spine, arching high into celestial clouds.
 
 ---

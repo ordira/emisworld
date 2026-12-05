@@ -305,15 +305,15 @@
   <div id="canvas-container"></div>
 
   <!-- 时空隧道悬停提示与穿越过场 -->
-  <div id="portal-tooltip">❀ 单击穿越时空隧道 · 进入巧克力狂想世界</div>
+  <div id="portal-tooltip">🌀 单击返回 · 托利托东方赛博城</div>
   <div id="portal-transition">
-    <div class="portal-warp-text">❀ 正在穿越时空隧道 ❀</div>
-    <div class="portal-warp-sub">即将抵达 · 3D 巧克力狂想世界</div>
+    <div class="portal-warp-text">🌀 正在穿越时空隧道 🌀</div>
+    <div class="portal-warp-sub">即将返回 · 托利托东方赛博城</div>
   </div>
 
   <!-- 右上角语言切换与隐藏界面按钮 -->
   <div class="hud-top-actions">
-    <button class="hud-top-btn" id="btn-lang" title="Switch to English">English</button>
+    <button class="hud-top-btn" id="btn-lang" title="Switch to English">En</button>
     <button class="hud-top-btn" id="btn-hud-toggle" title="快捷键 H">隐藏界面</button>
   </div>
 
@@ -375,7 +375,9 @@
       function update() {
         if (triggered) return;
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
-        const points = (typeof getCheckPoints === 'function' ? getCheckPoints() : []) || [];
+        const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
+        const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
+        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
@@ -472,19 +474,22 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 16,
-        sprintMult = 2.5,
+        moveSpeed = 2.5,
+        sprintMult = 3.0,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
         gravity = 30,
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
+        isSuspended = null,
         resolveCollision = null,
         onUserMove = null,
         lang = 'zh',
         getLang = null
       } = opts;
+      // Paused while a 3D character (WorldAvatarController) is driving the camera.
+      const suspended = () => (typeof isSuspended === 'function' && Boolean(isSuspended())) || Boolean(window.GHIBLI_RPG?.WorldAvatar?.isActive?.());
 
       const keys = new Set();
       const moveVel = new THREE.Vector3();
@@ -699,6 +704,10 @@
       }
 
       function onKeyDown(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         if (isEditableTarget(e.target)) return;
         const mapped = mapNavKey(e);
         if (!mapped) return;
@@ -727,6 +736,10 @@
       }
 
       function onKeyUp(e) {
+        if (suspended()) {
+          keys.clear();
+          return;
+        }
         const mapped = mapNavKey(e);
         if (!mapped) return;
         e.stopImmediatePropagation();
@@ -738,6 +751,7 @@
       }
 
       function onControlsChange() {
+        if (suspended()) return;
         enforceGroundAndBounds();
       }
 
@@ -747,6 +761,12 @@
       window.addEventListener('blur', onBlur);
 
       function update(delta) {
+        if (suspended()) {
+          keys.clear();
+          moveVel.set(0, 0, 0);
+          yawVel = 0;
+          return;
+        }
         const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.06);
         const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? sprintMult : 1.0;
 
@@ -1010,15 +1030,6 @@
       },
       cruises: {
         count: 4
-      },
-      portal: {
-        x: -50.5,
-        y: 11.2,
-        z: -17.2,
-        yaw: 0.28,
-        scale: 1.32,
-        targetUrl: 'chocolate-world.html',
-        label: '❀ 时空隧道 · 前往巧克力狂想世界'
       }
     };
 
@@ -4036,15 +4047,15 @@
         orbit: '自动环绕',
         bloom: '夜景辉光',
         fogs: ['雾气: 轻薄', '雾气: 适中', '雾气: 山城浓雾'],
-        langBtn: 'English',
+        langBtn: 'En',
         langBtnTitle: 'Switch to English',
         hideHud: '隐藏界面',
         showHud: '显示界面',
         hudToggleTitle: '快捷键 H',
-        portalLabel: '❀ 时空隧道 · 前往巧克力狂想世界',
-        portalTooltip: '❀ 单击穿越时空隧道 · 进入巧克力狂想世界',
-        warpTitle: '❀ 正在穿越时空隧道 ❀',
-        warpSub: '即将抵达 · 3D 巧克力狂想世界'
+        portalLabel: '🌀 返回托利托赛博城',
+        portalTooltip: '🌀 单击返回 · 托利托东方赛博城',
+        warpTitle: '🌀 正在穿越时空隧道 🌀',
+        warpSub: '即将返回 · 托利托东方赛博城'
       },
       en: {
         htmlLang: 'en',
@@ -4065,15 +4076,15 @@
         orbit: 'Auto Orbit',
         bloom: 'Night Bloom',
         fogs: ['Fog: Light', 'Fog: Moderate', 'Fog: Dense Mist'],
-        langBtn: '中文',
+        langBtn: '中',
         langBtnTitle: '切换为中文',
         hideHud: 'Hide UI',
         showHud: 'Show UI',
         hudToggleTitle: 'Shortcut H',
-        portalLabel: '❀ Time Portal · To Chocolate World',
-        portalTooltip: '❀ Click to Enter Time Portal · Chocolate Rhapsody World',
-        warpTitle: '❀ Entering Time-Space Portal ❀',
-        warpSub: 'Arriving at 3D Chocolate Rhapsody World...'
+        portalLabel: '🌀 Return to Tolito Cyber',
+        portalTooltip: '🌀 Click to Return to Tolito Cyber City',
+        warpTitle: '🌀 Entering Time-Space Portal 🌀',
+        warpSub: 'Returning to Tolito Oriental Cyberpunk City...'
       }
     };
 
@@ -4171,7 +4182,8 @@
           spawnLookAt: [-6, 18, -24],
           eyeHeight: 2.0,
           bounds: { minX: -115, maxX: 115, minZ: -78, maxZ: 130, minY: 2.2, maxY: 115 },
-          getGroundY: (x, z, footY) => {
+          // Kept on this.walkGroundY so the 3D character walks the same surfaces.
+          getGroundY: this.walkGroundY = (x, z, footY) => {
             const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
             // 千厮门大桥上层公路与下层轻轨平台
             if (Math.abs(x - SCENE_CONFIG.bridge.x) <= 9.5 && z >= -92 && z <= 138) {
@@ -4241,8 +4253,8 @@
         const warpSub = document.querySelector('#portal-transition .portal-warp-sub');
         if (warpSub) warpSub.textContent = t.warpSub;
 
-        if (this.components.portal) {
-          this.components.portal.setLabel(t.portalLabel);
+        if (this.components.cyberReturnPortal) {
+          this.components.cyberReturnPortal.setLang?.(this.lang);
         }
       }
 
@@ -4294,14 +4306,100 @@
         this.components.river = new JialingRiverComponent(this.scene);
         this.components.cruises = new CruiseFleetComponent(this.scene, textures);
 
-        await this._setProgress(98, '正在点亮渝中、江北嘴天际线与时空隧道传送门');
+        await this._setProgress(98, '正在点亮渝中、江北嘴天际线与返回赛博时空通道');
         this.components.skyline = new CitySkylineComponent(this.scene, textures);
-        this.components.portal = new TimePortalComponent(this.scene);
+
+        // Return tunnel portal back to Tolito Cyber City at far east end of Riverside Road (opposite Master Mo at x=-58)
+        const mkReturnGate = () => {
+          const rg = new THREE.Group();
+          rg.position.set(106, 7.95, -11.5);
+          rg.rotation.y = Math.PI / 2;
+          const arch = new THREE.Mesh(
+            new THREE.TorusGeometry(2.3, 0.24, 12, 32),
+            new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x06b6d4, emissiveIntensity: 1.3 })
+          );
+          arch.position.y = 2.6;
+          const core = new THREE.Mesh(
+            new THREE.CircleGeometry(2.15, 28),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+          );
+          core.position.y = 2.6;
+          const lbCanvas = document.createElement('canvas');
+          lbCanvas.width = 320; lbCanvas.height = 64;
+          const lCtx = lbCanvas.getContext('2d');
+          const lbTex = new THREE.CanvasTexture(lbCanvas);
+          lbTex.colorSpace = THREE.SRGBColorSpace;
+          const drawReturnLabel = (lang) => {
+            lCtx.clearRect(0, 0, 320, 64);
+            lCtx.fillStyle = 'rgba(10,24,42,0.88)';
+            lCtx.beginPath(); lCtx.roundRect(6, 6, 308, 52, 20); lCtx.fill();
+            lCtx.strokeStyle = '#38bdf8'; lCtx.lineWidth = 3; lCtx.stroke();
+            lCtx.fillStyle = '#e0f2fe';
+            lCtx.font = 'bold 21px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+            lCtx.textAlign = 'center'; lCtx.textBaseline = 'middle';
+            lCtx.fillText(lang === 'en' ? '🌀 Return to Tolito Cyber' : '🌀 返回托利托赛博城', 160, 32);
+            lbTex.needsUpdate = true;
+          };
+          drawReturnLabel(this.lang);
+          const lbSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lbTex, transparent: true }));
+          lbSp.position.y = 5.45;
+          lbSp.scale.set(4.1, 0.84, 1);
+          const hit = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 5.2, 12), new THREE.MeshBasicMaterial({ visible: false }));
+          hit.position.y = 2.6;
+          rg.add(arch, core, lbSp, hit);
+          this.scene.add(rg);
+          return {
+            group: rg,
+            hitTarget: hit,
+            targetUrl: 'oriental-cyberpunk-world.html',
+            setLang: drawReturnLabel,
+            setHovered: (h) => { arch.material.emissiveIntensity = h ? 2.2 : 1.3; core.material.opacity = h ? 0.72 : 0.42; }
+          };
+        };
+        this.components.cyberReturnPortal = mkReturnGate();
         this._applyLanguage();
 
         // 预编译着色器，减少进入画面后的首帧卡顿
         this.renderer.compile(this.scene, this.camera);
         await this._setProgress(100, '山城夜色已就绪，欢迎漫游');
+
+        this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
+          THREE,
+          mapId: 'hongyadong',
+          scene: this.scene,
+          camera: this.camera,
+          renderer: this.renderer,
+          getGroundY: this.walkGroundY,
+          getPlayerPos: () => (this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position),
+          getLang: () => this.lang
+        });
+
+        this.cyberCompanions = window.GHIBLI_RPG?.CyberStory?.createCompanionsController({
+          THREE,
+          scene: this.scene,
+          getPlayerPos: () => (this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position),
+          getPlayerYaw: () => (this.worldAvatar?.isActive() ? this.worldAvatar.getYaw() : this.camera.rotation.y),
+          getGroundY: this.walkGroundY,
+          getLang: () => this.lang
+        });
+
+        // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, riverside road, bridge decks & stilt-house stairs.
+        this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controls: this.controls,
+          renderer: this.renderer,
+          getLang: () => this.lang,
+          baseGroundY: (x, z, footY) => this.walkGroundY(x, z, footY),
+          spawnPos: [24, this.walkGroundY(24, -11.0, 7.9), -11.0],
+          spawnYaw: Math.atan2(-6 - 24, -24 - (-11.0)),
+          bounds: { minX: -115, maxX: 115, minZ: -78, maxZ: 130, maxY: 115 },
+          isBusy: () => Boolean(this.cameraTween),
+          onUserMove: () => { this.cameraTween = null; }
+        });
+        // Presets put the character at the landmark directly (game/world-view-options.js).
+        window.GHIBLI_RPG?.WorldViewOptions?.setPresets(this.presets);
 
         setTimeout(() => {
           this.perfGov = installAdaptivePerfGovernor({ renderer: this.renderer, composer: this.composer, bloomPass: this.bloomPass });
@@ -4419,46 +4517,56 @@
           this.keyState = {};
         });
 
-        // 时空隧道悬停高亮与单击穿越至 3D 糖果世界
+        // 时空隧道悬停高亮与单击返回托利托东方赛博城
         const raycaster = new THREE.Raycaster();
         const pointerNDC = new THREE.Vector2();
         const portalTooltip = document.getElementById('portal-tooltip');
         const portalTransition = document.getElementById('portal-transition');
         let pointerDownPos = null;
         let isWarping = false;
-        this._triggerPortalWarp = () => {
-          if (isWarping || !this.components.portal) return;
+        this._triggerPortalWarp = (portalOverride = null) => {
+          const portalObj = portalOverride || this.components.cyberReturnPortal;
+          if (isWarping || !portalObj) return;
           isWarping = true;
           portalTooltip.classList.remove('visible');
           portalTransition.classList.add('active');
           setTimeout(() => {
-            const target = this.components.portal.targetUrl;
-            window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
+            const target = portalObj.targetUrl;
+            const sep = target.includes('?') ? '&' : '?';
+            const extra = target === 'oriental-cyberpunk-world.html' ? `${sep}from=hongyadong&resume=1` : '';
+            window.location.href = this.lang === 'en' ? `${target}${extra ? extra + '&' : sep}lang=en` : `${target}${extra}`;
           }, 760);
         };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.components.portal ? [this.components.portal] : []),
-          getCheckPoints: () => [this.camera.position],
+          getPortals: () => [this.components.cyberReturnPortal].filter(Boolean),
+          getCheckPoints: () => [
+            (this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position),
+            this.camera.position
+          ],
           isBusy: () => Boolean(this.cameraTween),
-          onTrigger: () => this._triggerPortalWarp()
+          onTrigger: (p) => this._triggerPortalWarp(p)
         });
 
         const hitTestPortal = (clientX, clientY) => {
-          const portal = this.components.portal;
-          if (!portal) return false;
+          const candidates = [this.components.cyberReturnPortal].filter(Boolean);
+          if (!candidates.length) return null;
           const rect = this.renderer.domElement.getBoundingClientRect();
           pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
           pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNDC, this.camera);
-          return raycaster.intersectObject(portal.hitTarget, false).length > 0;
+          for (const c of candidates) {
+            if (raycaster.intersectObject(c.hitTarget, false).length > 0) return c;
+          }
+          return null;
         };
 
         this.renderer.domElement.addEventListener('pointermove', (e) => {
-          if (isWarping || !this.components.portal) return;
-          const hit = hitTestPortal(e.clientX, e.clientY);
-          this.components.portal.setHovered(hit);
-          this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
-          if (hit) {
+          if (isWarping) return;
+          const hitPortal = hitTestPortal(e.clientX, e.clientY);
+          this.components.cyberReturnPortal?.setHovered(hitPortal === this.components.cyberReturnPortal);
+          this.renderer.domElement.style.cursor = hitPortal ? 'pointer' : '';
+          if (hitPortal) {
+            portalTooltip.textContent = HONGYA_I18N[this.lang].portalTooltip;
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
             portalTooltip.classList.add('visible');
@@ -4474,11 +4582,12 @@
         });
 
         this.renderer.domElement.addEventListener('pointerup', (e) => {
-          if (e.button !== 0 || !pointerDownPos || isWarping || !this.components.portal) return;
+          if (e.button !== 0 || !pointerDownPos || isWarping) return;
           const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
           pointerDownPos = null;
-          if (moved < 6 && hitTestPortal(e.clientX, e.clientY)) {
-            this._triggerPortalWarp();
+          const hitPortal = moved < 6 ? hitTestPortal(e.clientX, e.clientY) : null;
+          if (hitPortal) {
+            this._triggerPortalWarp(hitPortal);
           }
         });
       }
@@ -4561,7 +4670,8 @@
         this.components.cruises?.update(elapsed);
         this.components.river?.update(elapsed, this.components.cruises?.shipWorldPositions || []);
         this.components.skyline?.update(elapsed);
-        this.components.portal?.update(delta, elapsed);
+        this.worldRpg?.update(delta, elapsed);
+        this.cyberCompanions?.update(delta, elapsed);
 
         if (this.perfGov) this.perfGov.tick(performance.now());
         if (this.perfGov ? this.perfGov.shouldUseComposer(this.bloomEnabled) : (this.composer && this.bloomEnabled && (!this.bloomPass || this.bloomPass.strength > 0.01))) {
@@ -4598,11 +4708,23 @@
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
   <script src="game/player-store.js"></script>
+  <script src="game/habit-widgets.js"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'hongyadong' });
   </script>
+  <script src="game/glb-model-loader.js"></script>
+  <script src="game/avatar-loader.js"></script>
+  <script src="game/world-avatar-controller.js"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/npc-manager.js"></script>
+  <script src="game/world-rpg-engine.js"></script>
+  <script src="game/cyber-story-system.js"></script>
+  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-view-options.js"></script>
 </body>
 </html>

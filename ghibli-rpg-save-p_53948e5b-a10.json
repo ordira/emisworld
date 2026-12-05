@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "playerId": "p_53948e5b-a10",
+  "nickname": "风谷旅人",
+  "playerAge": 11,
+  "playerGender": "girl",
+  "roomCode": "wind-valley",
+  "level": 15,
+  "xp": 150,
+  "hp": 595,
+  "maxHp": 310,
+  "mp": 325,
+  "maxMp": 200,
+  "gold": 2447,
+  "inventory": {
+    "herb_bell": 18,
+    "herb_heal": 28,
+    "herb_mint": 18,
+    "herb_peach_dew": 34,
+    "essence_earth": 15,
+    "essence_fire": 4,
+    "essence_water": 9,
+    "essence_wood": 25,
+    "crystal_elf": 2,
+    "rift_core": 1,
+    "bear_amber": 3,
+    "flame_scroll": 1,
+    "petal_essence": 9,
+    "wind_emblem": 1,
+    "wind_scroll": 1,
+    "wolf_pelt": 6,
+    "herb_dragon_grass": 2
+  },
+  "clues": [
+    {
+      "id": "clue_herbs",
+      "title": "河谷草药与四象限整理图志",
+      "text": "郊区生长着疗伤草、月光薄荷与风铃草；养成背包四象限分区整理的习惯可提升 5% 移速并从容应对恶战。",
+      "source": "微风茶座 · 采药婆婆",
+      "unlockedAt": 1795834207760
+    },
+    {
+      "id": "clue_windmill",
+      "title": "风车工坊与工具归位奥义",
+      "text": "携带烈焰火球卷轴后，「烈焰火球」技能威力永久提升 35%；每日将工具归回原位可稳固获得 +4 攻击加持。",
+      "source": "风车工匠 · 巴鲁大叔",
+      "unlockedAt": 1795834531577
+    },
+    {
+      "id": "clue_beasts",
+      "title": "郊区野兽与棋局时间表手记",
+      "text": "郊区四方各有守护野兽巡游；每日用比例规划「睡眠/数理/运动/留白」24 小时时间表可持久涵养 +15 灵力上限。",
+      "source": "河畔弈棋学者 · 顾清风",
+      "unlockedAt": 1795834882829
+    },
+    {
+      "id": "clue_portal",
+      "title": "时空拱门与规律作息秘闻",
+      "text": "风之河谷西北侧山麓藏有通往十里桃花谷的时空拱门；规律晨昏作息能令旅人气血饱满、步履生风。",
+      "source": "林风向导 · 阿夏",
+      "unlockedAt": 1795835144029
+    },
+    {
+      "id": "clue_thg_1",
+      "title": "桃林古树花灵密语",
+      "titleEn": "Ancient Blossom Whisper",
+      "text": "桃花谷四周翠峰栖息着灵猿与狐妖，而溪流与湖面上潜伏着水魅与红莲锦鲤妖；集齐五道情报即可挑战西崖「翠影妖精王」。",
+      "textEn": "Ridge apes and foxes prowl the hills while spirits swim the waters. Gather 5 clues to face the Sylvan Guardian!",
+      "source": "护花花仙 · 灼华",
+      "sourceEn": "Blossom Fairy · Zhuohua",
+      "unlockedAt": 1795919166895
+    },
+    {
+      "id": "clue_thg_5",
+      "title": "万物共情生灵心语录",
+      "titleEn": "Spirit Whisper & Empathy Codex",
+      "text": "桃花谷的焦躁山猿、花狐与溪鲤背后皆藏不安与求援；静心读懂信号并温柔安抚，即可化解对抗并提前唤醒试炼感悟。",
+      "textEn": "Restless valley apes, foxes, and koi hide fear beneath their warnings; reading their signals gently resolves conflict peacefully.",
+      "source": "白狐灵使 · 霜华",
+      "sourceEn": "White Fox Envoy · Shuanghua",
+      "unlockedAt": 1795919698631
+    },
+    {
+      "id": "clue_thg_4",
+      "title": "山草水草可持续采育录",
+      "titleEn": "Hill & Creek Sustainable Herb Guide",
+      "text": "采摘桃花谷山地与溪畔草药时，只剪成熟花叶、留根护土方能岁岁萌发；配合安抚生灵还能激发生效 +20% 的万物共情药疗。",
+      "textEn": "Clip mature stems and leave roots intact across Peach Valley slopes and creeks; pairing empathy unlocks +20% herbal healing.",
+      "source": "百草药童 · 青芽",
+      "sourceEn": "Herb Apprentice · Qingya",
+      "unlockedAt": 1795920027813
+    },
+    {
+      "id": "clue_thg_3",
+      "title": "翠林圣灵极速传承",
+      "titleEn": "Sylvan Spirit Speed Lore",
+      "text": "精灵族 6 件套主打极高移动与行动速度加成，收集古林灵核还能在装备工坊直接锻造缺失部位。",
+      "textEn": "Sylvan Spirit 6pc relics grant unmatched speed; use Sylvan Cores to forge missing pieces.",
+      "source": "盲眼琴师 · 听澜",
+      "sourceEn": "Blind Guqin Master · Tinglan",
+      "unlockedAt": 1795977546414
+    },
+    {
+      "id": "clue_thg_2",
+      "title": "落英灵露采撷术",
+      "titleEn": "Peach Dew Foraging Guide",
+      "text": "沿岸与山脚盛放的桃花灵露草按 F 即可采摘，配合青冥草药可稳步克制精灵圣卫的藤蔓汲取。",
+      "textEn": "Press F near Peach Dew Herbs along banks and slopes to counter Sylvan Regeneration.",
+      "source": "采药渔翁 · 柳青",
+      "sourceEn": "Valley Angler · Liuqing",
+      "unlockedAt": 1795982008285
+    }
+  ],
+  "completedNpcs": {
+    "npc_herbalist": true,
+    "npc_engineer": true,
+    "npc_scholar": true,
+    "npc_guide": true,
+    "npc_thg_fairy": true,
+    "npc_thg_fox_envoy": true,
+    "npc_thg_herbalist": true,
+    "npc_thg_bard": true,
+    "npc_thg_angler": true
+  },
+  "npcStages": {
+    "npc_guide": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 1,
+      "habitDoneStages": {
+        "1": true,
+        "2": true,
+        "3": true
+      },
+      "courageRewardedStages": {
+        "0": true,
+        "1": true,
+        "2": true
+      },
+      "finalRewarded": true
+    },
+    "npc_herbalist": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 1,
+      "habitDoneStages": {
+        "1": true,
+        "2": true,
+        "3": true
+      },
+      "courageRewardedStages": {
+        "0": true,
+        "1": true,
+        "2": true
+      },
+      "finalRewarded": true
+    },
+    "npc_engineer": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 0,
+      "habitDoneStages": {
+        "1": true,
+        "2": true,
+        "3": true
+      },
+      "courageRewardedStages": {},
+      "finalRewarded": true
+    },
+    "npc_scholar": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 0,
+      "habitDoneStages": {
+        "1": true,
+        "2": true,
+        "3": true
+      },
+      "courageRewardedStages": {},
+      "finalRewarded": true
+    },
+    "npc_thg_fairy": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 0,
+      "habitDoneStages": {},
+      "courageRewardedStages": {},
+      "finalRewarded": true
+    },
+    "npc_thg_fox_envoy": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 0,
+      "habitDoneStages": {},
+      "courageRewardedStages": {},
+      "finalRewarded": true
+    },
+    "npc_thg_bard": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 1,
+      "habitDoneStages": {},
+      "courageRewardedStages": {
+        "0": true,
+        "1": true,
+        "2": true
+      },
+      "finalRewarded": true
+    },
+    "npc_thg_angler": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 0,
+      "habitDoneStages": {},
+      "courageRewardedStages": {},
+      "finalRewarded": true
+    },
+    "npc_thg_herbalist": {
+      "stage": 3,
+      "cooldownUntil": 0,
+      "cooldownActions": {
+        "herbs": 0,
+        "calms": 0,
+        "battles": 0
+      },
+      "cooldownReason": null,
+      "lastMistakeHint": "",
+      "lastMistakeHintZh": "",
+      "lastMistakeHintEn": "",
+      "lastMistakePickedIndex": -1,
+      "mistakes": 0,
+      "habitDoneStages": {},
+      "courageRewardedStages": {},
+      "finalRewarded": true
+    }
+  },
+  "seenOpenings": {
+    "atlas_intro": true,
+    "taohuagu": true,
+    "ghibli-valley": true
+  },
+  "visitedWorlds": {
+    "ghibli-valley": true,
+    "taohuagu": true
+  },
+  "empathyCalms": {
+    "stream_water_spirit": 2,
+    "peach_mountain_ape": 12,
+    "lotus_koi_fiend": 3
+  },
+  "habitState": {
+    "habitDate": "2026-11-29",
+    "bagOrganized": false,
+    "bagSortedAt": 0,
+    "sortedItemIds": {},
+    "toolsTidy": false,
+    "toolsReturnedCount": 7,
+    "toolsSlots": {
+      "measure": null,
+      "strike": null,
+      "nav": null,
+      "prune": null
+    },
+    "scheduleActive": false,
+    "scheduleBlocks": {
+      "sleep": null,
+      "study": null,
+      "outdoor": null,
+      "creative": null
+    },
+    "routineAligned": false,
+    "routineConfig": {
+      "wakeTime": "",
+      "sleepTime": "",
+      "moodKey": "morning"
+    },
+    "dailyClaimed": {
+      "backpack": false,
+      "tools": false,
+      "schedule": false,
+      "routine": false
+    },
+    "habitStreak": 6
+  },
+  "defeatedBeasts": {
+    "beast_se_wolf": 1795891479172,
+    "beast_n_stag": 1795833995476,
+    "beast_sw_bear": 1795897270111,
+    "beast_ne_boar": 1795833866331,
+    "boss_portal_warden": 1795835567694,
+    "thg_water_koi": 1795978785356,
+    "thg_water_spirit": 1795919396150,
+    "thg_hill_ape2": 1795976898514,
+    "thg_hill_ape": 1795976870171,
+    "thg_hill_fox": 1795982387401
+  },
+  "battleStats": {
+    "wins": 26,
+    "totalHerbs": 119,
+    "worldKills": {
+      "taohuagu": 12
+    }
+  },
+  "avatarId": "glb_zelda",
+  "ownedEquip": [
+    "wp_wind_saber",
+    "fly_glider",
+    "acc_jade_ring",
+    "top_starlight_robe",
+    "pants_star_cuisses",
+    "wp_jade_spear",
+    "acc_merchant_amulet",
+    "top_chrono_aegis",
+    "top_ranger_tunic",
+    "fly_wind_wings",
+    "boot_cloud_striders"
+  ],
+  "equipped": {
+    "weapon": "wp_jade_spear",
+    "top": "top_chrono_aegis",
+    "pants": "pants_star_cuisses",
+    "boots": "boot_cloud_striders",
+    "flyer": "fly_wind_wings",
+    "accessory": "acc_merchant_amulet"
+  },
+  "skillLevels": {
+    "fire-orb": 2,
+    "herb-heal": 2,
+    "thunder-gale": 3
+  },
+  "unlockedSkills": [],
+  "equipRefines": {
+    "fly_wind_wings": {
+      "level": 1,
+      "bonusPct": 9,
+      "lastRollPct": 9,
+      "crystalId": "crystal_arcane"
+    },
+    "top_chrono_aegis": {
+      "level": 1,
+      "bonusPct": 22,
+      "lastRollPct": 22,
+      "crystalId": "crystal_dragon"
+    },
+    "wp_jade_spear": {
+      "level": 1,
+      "bonusPct": 8,
+      "lastRollPct": 8,
+      "crystalId": "crystal_arcane"
+    },
+    "pants_star_cuisses": {
+      "level": 1,
+      "bonusPct": 14,
+      "lastRollPct": 14,
+      "crystalId": "crystal_arcane"
+    },
+    "top_starlight_robe": {
+      "level": 2,
+      "bonusPct": 20,
+      "lastRollPct": 11,
+      "crystalId": "crystal_arcane"
+    },
+    "acc_merchant_amulet": {
+      "level": 1,
+      "bonusPct": 15,
+      "lastRollPct": 15,
+      "crystalId": "crystal_arcane"
+    }
+  },
+  "bossClears": {
+    "boss_portal_warden": {
+      "count": 1,
+      "lastClearedAt": 1795835567694,
+      "portalUnlockedUntil": 1796094767694,
+      "permanentUnlocked": false
+    }
+  },
+  "returnState": {
+    "x": -80.5207911334167,
+    "y": 1.782948927609611,
+    "z": 59.29674709320763,
+    "tx": -80.5207911334167,
+    "ty": 3.1629489276096105,
+    "tz": 59.29674709320764,
+    "savedAt": 1795897256377,
+    "graceUntil": 1795897263377
+  },
+  "updatedAt": 1795983709119
+}
