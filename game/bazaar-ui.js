@@ -9,6 +9,7 @@
   let activeTab = 'exchange';      // 'exchange' | 'rods' | 'houses' | 'decor'
   let activeExchangeSub = 'browse'; // 'browse' | 'sell' | 'mine'
   let activeDecorSub = 'all';       // 'all' | 'lamp' | 'furniture' | 'ornament'
+  let activeFurnitureSub = 'all';   // 'all' | 'rest' | 'desk' | 'cabinet' | 'rug'
   const sliderDrafts = {};          // key -> discountPct (50..95)
   let tickTimer = null;
   let toastTimer = null;
@@ -214,6 +215,8 @@
               if (o.kind === 'rod') {
                 const rod = BD.getRodDef(o.rodId);
                 const owned = (st.backyard && st.backyard.ownedRods || []).includes(o.rodId);
+                const reqLv = (rod && rod.reqLevel) || 1;
+                const lvLocked = (st.level || 1) < reqLv;
                 return `
                   <div class="ui-card bz-card">
                     <div class="bz-head-row">
@@ -224,7 +227,8 @@
                       </div>
                     </div>
                     <div class="bz-tags">
-                      <span class="ui-chip is-good">15m → ${rod ? rod.fishCount : 1}${isEn ? ' ess' : '精魄'}</span>
+                      <span class="ui-chip is-good">25m → ${rod ? rod.fishCount : 1}${isEn ? ' ess' : '精魄'}</span>
+                      <span class="ui-chip ${lvLocked ? '' : 'is-good'}">${lvLocked ? '🔒 ' : ''}Lv.${reqLv}+</span>
                       <span class="ui-chip is-gold">${o.discountPct}%</span>
                     </div>
                     <div class="bz-price-row">
@@ -232,8 +236,8 @@
                       <span class="bz-strike">${o.marketPrice}G</span>
                     </div>
                     <div class="bz-actions">
-                      <button type="button" class="ui-btn is-primary" data-bz-buyoffer="${o.offerId}" ${owned ? 'disabled' : ''}>
-                        ${owned ? (isEn ? '✓ Owned' : '✓ 已有同款') : (isEn ? 'Buy Now' : '金币买下')}
+                      <button type="button" class="ui-btn is-primary" data-bz-buyoffer="${o.offerId}" ${(owned || lvLocked) ? 'disabled' : ''}>
+                        ${owned ? (isEn ? '✓ Owned' : '✓ 已有同款') : (lvLocked ? (isEn ? `🔒 Lv.${reqLv}+` : `🔒 需 Lv.${reqLv}`) : (isEn ? 'Buy Now' : '金币买下'))}
                       </button>
                     </div>
                   </div>
@@ -337,7 +341,7 @@
                 <div class="ui-icon bz-ico">${r.icon}</div>
                 <div>
                   <div class="bz-name">${esc(isEn ? r.nameEn : r.name)}</div>
-                  <div class="bz-sub">🎣 ${r.fishCount} ${isEn ? 'essences / 15m' : '精魄 / 15分钟'}</div>
+                  <div class="bz-sub">🎣 ${r.fishCount} ${isEn ? 'essences / 25m' : '精魄 / 25分钟'}</div>
                 </div>
               </div>
               <div class="bz-sub">${isEn ? `Market Price: <b>${r.price}G</b>` : `渔具原价：<b>${r.price}G</b>`}</div>
@@ -408,14 +412,17 @@
       subEl.style.display = 'none';
       const ownedRods = new Set((st.backyard && st.backyard.ownedRods) || ['rod_1_bamboo']);
       const activeRodId = st.backyard && st.backyard.activeRodId;
+      const curLv = st.level || 1;
       bodyEl.innerHTML = `
         <div class="bz-banner">
-          <span>🎣 ${isEn ? 'Higher-tier rods multiply fish & guaranteed essences every 15m! Purchased rods can also be resold on the Bazaar.' : '渔具价格成倍数提升，15 分钟固定钓起 1–8 条鱼 = 1–8 个精魄！买到的渔具闲置时还能挂牌卖给其他玩家！'}</span>
+          <span>🎣 ${isEn ? 'Tier 2–9 rods unlock from Lv.50 (+10 levels/tier up to Lv.120), scale 1.5× in price (400G → 6,836G) & guarantee 1–9 essences every 25m!' : '渔具阶位自 Lv.50 解锁 2 阶起，每升 10 级解锁 1 阶直至 Lv.120（9 阶）；价格按 1.5 倍递增（400G → 6,836G），25 分钟固定出 1–9 个精魄！'}</span>
         </div>
         <div class="bz-grid">
           ${BD.FISHING_RODS.map((r) => {
             const isOwned = ownedRods.has(r.id);
             const isActive = activeRodId === r.id;
+            const reqLv = r.reqLevel || 1;
+            const lvLocked = !r.starter && curLv < reqLv;
             return `
               <div class="ui-card bz-card">
                 <div class="bz-head-row">
@@ -426,15 +433,19 @@
                   </div>
                 </div>
                 <div class="bz-tags">
-                  <span class="ui-chip is-good">15m → ${r.fishCount} ${isEn ? 'Essences' : '精魄'}</span>
-                  ${r.starter ? `<span class="ui-chip">${isEn ? 'Starter' : '自带'}</span>` : `<span class="ui-chip is-gold">💰 ${r.price}</span>`}
+                  <span class="ui-chip is-good">25m → ${r.fishCount} ${isEn ? 'Essences' : '精魄'}</span>
+                  ${r.starter
+                    ? `<span class="ui-chip">${isEn ? 'Starter' : '自带'}</span>`
+                    : `<span class="ui-chip">${lvLocked ? '🔒 ' : ''}Lv.${reqLv}+</span><span class="ui-chip is-gold">💰 ${r.price}</span>`}
                 </div>
                 <div class="bz-actions">
                   ${isActive
                     ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Equipped' : '✓ 装备中'}</button>`
                     : (isOwned
                       ? `<button type="button" class="ui-btn" data-bz-equiprod="${r.id}">${isEn ? 'Equip Rod' : '换上此竿'}</button>`
-                      : `<button type="button" class="ui-btn is-warm" data-bz-buyrod="${r.id}">${isEn ? `Buy · ${r.price}G` : `购买 · ${r.price} 💰`}</button>`)
+                      : (lvLocked
+                        ? `<button type="button" class="ui-btn" disabled>${isEn ? `🔒 Lv.${reqLv} · ${r.price}G` : `🔒 需 Lv.${reqLv} · ${r.price} 💰`}</button>`
+                        : `<button type="button" class="ui-btn is-warm" data-bz-buyrod="${r.id}">${isEn ? `Buy · ${r.price}G` : `购买 · ${r.price} 💰`}</button>`))
                   }
                 </div>
               </div>
@@ -483,11 +494,15 @@
       `;
     } else if (activeTab === 'decor') {
       subEl.style.display = 'flex';
+      const allDec = BD.COTTAGE_DECOR;
+      const lampCnt = allDec.filter((d) => d.kind === 'lamp').length;
+      const furnList = allDec.filter((d) => d.kind === 'furniture');
+      const ornCnt = allDec.filter((d) => d.kind === 'ornament').length;
       const dSubs = [
-        { id: 'all', label: isEn ? 'All (30)' : '全部 (30)' },
-        { id: 'lamp', label: isEn ? '💡 Lamps (6)' : '💡 灯饰 (6)' },
-        { id: 'furniture', label: isEn ? '🛋️ Furniture (12)' : '🛋️ 家具 (12)' },
-        { id: 'ornament', label: isEn ? '🧸 Ornaments (12)' : '🧸 摆设 (12)' }
+        { id: 'all', label: isEn ? `All (${allDec.length})` : `全部 (${allDec.length})` },
+        { id: 'lamp', label: isEn ? `💡 Lamps (${lampCnt})` : `💡 灯饰 (${lampCnt})` },
+        { id: 'furniture', label: isEn ? `🛋️ Furniture (${furnList.length})` : `🛋️ 家具 (${furnList.length})` },
+        { id: 'ornament', label: isEn ? `🧸 Ornaments (${ornCnt})` : `🧸 摆设 (${ornCnt})` }
       ];
       subEl.innerHTML = dSubs.map((t) => `
         <button type="button" role="tab" class="ui-tab ${activeDecorSub === t.id ? 'is-active' : ''}" data-bzdecsub="${t.id}">${t.label}</button>
@@ -497,28 +512,73 @@
       });
 
       const cot = st.cottage || {};
-      const ownedD = new Set(cot.ownedDecor || []);
-      const placedVals = new Set(Object.values(cot.placed || {}).filter(Boolean));
-      const list = BD.COTTAGE_DECOR.filter((d) => activeDecorSub === 'all' || d.kind === activeDecorSub);
+      const ownedCounts = (cot.ownedDecorCounts && typeof cot.ownedDecorCounts === 'object') ? cot.ownedDecorCounts : {};
+      const placedCounts = (Store && typeof Store.getTotalPlacedDecorCounts === 'function')
+        ? Store.getTotalPlacedDecorCounts()
+        : (() => {
+            const out = {};
+            if (Array.isArray(cot.placedItems)) {
+              for (const it of cot.placedItems) {
+                if (it && it.decorId) out[it.decorId] = (out[it.decorId] || 0) + 1;
+              }
+            } else {
+              for (const id of Object.values(cot.placed || {})) {
+                if (id) out[id] = (out[id] || 0) + 1;
+              }
+            }
+            return out;
+          })();
+      const ownedFallback = new Set(cot.ownedDecor || []);
+      let list = allDec.filter((d) => activeDecorSub === 'all' || d.kind === activeDecorSub);
+      let furnSubHtml = '';
+      if (activeDecorSub === 'furniture') {
+        const fSubs = [
+          { id: 'all', zh: '全部家具', en: 'All' },
+          { id: 'rest', zh: '🛋️ 休息区', en: '🛋️ Rest & Lounge' },
+          { id: 'desk', zh: '🪑 桌椅区', en: '🪑 Desks & Chairs' },
+          { id: 'cabinet', zh: '🗄️ 柜子区', en: '🗄️ Cabinets' },
+          { id: 'rug', zh: '🧶 地毯', en: '🧶 Rugs' }
+        ];
+        furnSubHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${fSubs.map((fs) => {
+          const c = fs.id === 'all' ? furnList.length : furnList.filter((x) => x.subKind === fs.id).length;
+          return `<button type="button" class="ui-btn is-sm ${activeFurnitureSub === fs.id ? 'is-primary' : ''}" data-bzfurnsub="${fs.id}">${isEn ? fs.en : fs.zh} (${c})</button>`;
+        }).join('')}</div>`;
+        if (activeFurnitureSub !== 'all') {
+          list = list.filter((d) => d.subKind === activeFurnitureSub);
+        }
+      }
       const slotLabels = {
         lamp: { zh: '主灯饰', en: 'Ceiling Lamp' },
         seat: { zh: '休息区', en: 'Seating' },
-        table: { zh: '桌椅区', en: 'Table' },
+        wardrobe: { zh: '柜子区·衣柜', en: 'Wardrobe' },
+        nightstand: { zh: '柜子区·床头柜', en: 'Nightstand' },
+        bookcase: { zh: '柜子区·书柜', en: 'Bookcase' },
+        table: { zh: '桌椅区', en: 'Desk & Chair' },
         rug: { zh: '地毯区', en: 'Rug' },
+        bedlamp: { zh: '摆设·床头灯', en: 'Bedside Lamp' },
         cornerL: { zh: '左角摆设', en: 'Left Corner' },
         cornerR: { zh: '右角摆设', en: 'Right Corner' },
         window: { zh: '窗台摆设', en: 'Window Decor' }
       };
       bodyEl.innerHTML = `
         <div class="bz-banner">
-          <span>🛋️ ${isEn ? 'All lamps, furniture & ornaments use Gold. Unused items resell at 50%.' : '所有灯饰、家具和摆设全部用金币购买，闲置家居可半价回售！'}</span>
+          <span>🛋️ ${isEn ? 'All lamps, furniture & ornaments use Gold. You can buy multiple copies; spare items in storage resell at 50%.' : '所有灯饰、家具和摆设全部用金币购买，支持同一类别买多件搭配；已收起的闲置家居可半价回售！'}</span>
           <a class="ui-btn is-primary is-sm" href="${esc(getCottageHref(lang))}">${isEn ? '🏠 Place in Cottage ↗' : '🏠 回小屋摆放 ↗'}</a>
         </div>
+        ${furnSubHtml}
         <div class="bz-grid">
           ${list.map((d) => {
-            const isOwned = ownedD.has(d.id);
-            const isPlaced = placedVals.has(d.id);
+            const isBundle = Array.isArray(d.bundleIds) && d.bundleIds.length > 0;
+            const bundleOwned = isBundle
+              ? Math.min(...d.bundleIds.map((cid) => Math.max(0, Math.floor(Number(ownedCounts[cid]) || 0))))
+              : 0;
+            const ownedCount = isBundle ? 0 : Math.max(ownedFallback.has(d.id) ? 1 : 0, Math.floor(Number(ownedCounts[d.id]) || 0));
+            const placedCount = isBundle ? 0 : (placedCounts[d.id] || 0);
+            const storedCount = Math.max(0, ownedCount - placedCount);
             const sl = slotLabels[d.slot] || { zh: d.slot, en: d.slot };
+            const buyText = isBundle
+              ? (isEn ? `Buy Set · ${d.price}G` : `购买套装 · ${d.price} 💰`)
+              : (ownedCount > 0 ? (isEn ? `Buy More · ${d.price}G` : `再买 · ${d.price} 💰`) : (isEn ? `Buy · ${d.price}G` : `购买 · ${d.price} 💰`));
             return `
               <div class="ui-card bz-card">
                 <div class="bz-head-row">
@@ -530,15 +590,14 @@
                 </div>
                 <div class="bz-tags">
                   <span class="ui-chip">${esc(isEn ? sl.en : sl.zh)}</span>
+                  ${isBundle ? `<span class="ui-chip" style="background:rgba(245,176,65,0.22);color:#7a4800;">${isEn ? `Set ${100 - (d.bundleDiscount || 85)}% Off` : `套装 ${((d.bundleDiscount || 85) / 10).toFixed(1).replace(/\.0$/, '')}折`}</span>` : ''}
                   <span class="ui-chip is-gold">💰 ${d.price}</span>
+                  ${isBundle && bundleOwned > 0 ? `<span class="ui-chip">${isEn ? `Sets owned: ${bundleOwned}` : `已购套装 ×${bundleOwned}`}</span>` : ''}
+                  ${!isBundle && ownedCount > 0 ? `<span class="ui-chip">${isEn ? `Owned ${ownedCount} (Placed ${placedCount} / Stored ${storedCount})` : `已拥有 ${ownedCount}（摆 ${placedCount} / 存 ${storedCount}）`}</span>` : ''}
                 </div>
                 <div class="bz-actions">
-                  ${isOwned
-                    ? (isPlaced
-                      ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Placed' : '✓ 摆放中'}</button>`
-                      : `<button type="button" class="ui-btn" data-bz-selldecor="${d.id}">${isEn ? `Resell +${Math.floor(d.price / 2)}G` : `半价卖出 +${Math.floor(d.price / 2)}G`}</button>`)
-                    : `<button type="button" class="ui-btn is-warm" data-bz-buydecor="${d.id}">${isEn ? `Buy · ${d.price}G` : `购买 · ${d.price} 💰`}</button>`
-                  }
+                  <button type="button" class="ui-btn is-warm" data-bz-buydecor="${d.id}">${buyText}</button>
+                  ${!isBundle && storedCount > 0 ? `<button type="button" class="ui-btn" data-bz-selldecor="${d.id}">${isEn ? `Sell 1 +${Math.floor(d.price / 2)}G` : `半价卖出1件 +${Math.floor(d.price / 2)}G`}</button>` : ''}
                 </div>
               </div>
             `;
@@ -548,6 +607,9 @@
     }
 
     // Bind dynamic handlers
+    bodyEl.querySelectorAll('[data-bzfurnsub]').forEach((b) => {
+      b.onclick = () => { activeFurnitureSub = b.dataset.bzfurnsub; render(); };
+    });
     bodyEl.querySelectorAll('[data-bz-slider]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const key = inp.dataset.bzSlider;
@@ -655,7 +717,11 @@
     bodyEl.querySelectorAll('[data-bz-buydecor]').forEach((b) => {
       b.onclick = () => {
         const res = Store.buyCottageDecor(b.dataset.bzBuydecor);
-        flashToast(res.ok ? (isEn ? `Bought & placed ${res.decor.nameEn}!` : `✓ 已购买并摆放入小屋「${res.decor.name}」！`) : res.reason);
+        flashToast(res.ok
+          ? (res.isBundle
+            ? (isEn ? `Bought ${res.decor.nameEn} (single + double placed)!` : `✓ 已购入「${res.decor.name}」（单人+双人沙发已入屋）！`)
+            : (isEn ? `Bought & placed ${res.decor.nameEn}!` : `✓ 已购买并摆放入小屋「${res.decor.name}」！`))
+          : res.reason);
         render();
       };
     });
@@ -666,6 +732,21 @@
         flashToast(res.ok ? (isEn ? `Sold +${res.gained}G` : `💰 回售成功 +${res.gained} 金币`) : res.reason);
         render();
       };
+    });
+
+    bodyEl.querySelectorAll('a[href*="cottage.html"]').forEach((a) => {
+      a.addEventListener('click', () => {
+        if (global.GHIBLI_RPG && typeof global.GHIBLI_RPG.saveCurrentWorldPosition === 'function') {
+          const snap = global.GHIBLI_RPG.saveCurrentWorldPosition();
+          if (snap && Number.isFinite(snap.px) && Number.isFinite(snap.pz)) {
+            const href = a.getAttribute('href') || '';
+            const sep = href.includes('?') ? '&' : '?';
+            if (!href.includes('px=')) {
+              a.setAttribute('href', `${href}${sep}px=${snap.px}&py=${snap.py}&pz=${snap.pz}&pyaw=${snap.pyaw}`);
+            }
+          }
+        }
+      });
     });
   }
 

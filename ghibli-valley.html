@@ -666,8 +666,8 @@
   <div id="loading-screen">
     <div class="loader-card">
       <div class="loader-emblem">☀</div>
-      <div class="loader-title">Valley of the Wind · Ghibli 3D</div>
-      <div class="loader-subtitle">Procedural watercolor textures, rolling emerald hills, river voyages &amp; bustling market</div>
+      <div class="loader-title" id="loader-title">Valley of the Wind · Ghibli 3D</div>
+      <div class="loader-subtitle" id="loader-subtitle">Procedural watercolor textures, rolling emerald hills, river voyages &amp; bustling market</div>
       <div class="progress-track">
         <div class="progress-bar" id="progress-bar"></div>
       </div>
@@ -8389,8 +8389,10 @@
     }
 
     async function bootstrap() {
+      const I18N = window.GHIBLI_RPG.I18N;
+      let currentLang = I18N.initLang();
       const container = document.getElementById('canvas-container');
-      setProgress(8, '初始化 3D 渲染画布与镜头');
+      setProgress(8, currentLang === 'en' ? 'Initializing 3D renderer & camera...' : '初始化 3D 渲染画布与镜头');
       await yieldFrame();
 
       const scene = new THREE.Scene();
@@ -8473,31 +8475,31 @@
       // 集中注册所有独立组件，方便开发者在控制台或后续二次开发直接访问 window.GHIBLI_WORLD
       const components = {};
 
-      setProgress(20, '绘制宫崎骏晴空、积雨云与暖阳氛围');
+      setProgress(20, currentLang === 'en' ? 'Painting Ghibli sky, cumulus clouds & warm sunlight...' : '绘制宫崎骏晴空、积雨云与暖阳氛围');
       await yieldFrame();
       components.sky = createSkyAtmosphereComponent(scene, renderer, sharedUniforms);
 
-      setProgress(34, '塑造连绵绿色群山、广袤平原与集市河堤');
+      setProgress(34, currentLang === 'en' ? 'Sculpting rolling green hills, valley plains & riverbanks...' : '塑造连绵绿色群山、广袤平原与集市河堤');
       await yieldFrame();
       components.terrain = createTerrainComponent(scene);
 
-      setProgress(48, '注入蜿蜒大河水波、石拱桥与木码头');
+      setProgress(48, currentLang === 'en' ? 'Flowing winding river waves, stone arches & wooden piers...' : '注入蜿蜒大河水波、石拱桥与木码头');
       await yieldFrame();
       components.river = createRiverComponent(scene, sharedUniforms);
 
-      setProgress(62, '栽种蓬松绿树、随风草浪与平原野花');
+      setProgress(62, currentLang === 'en' ? 'Planting fluffy trees, swaying grass & wildflowers...' : '栽种蓬松绿树、随风草浪与平原野花');
       await yieldFrame();
       components.vegetation = createVegetationComponent(scene, sharedUniforms);
 
-      setProgress(74, '搭建错落平原小屋、山坡风车与袅袅炊烟');
+      setProgress(74, currentLang === 'en' ? 'Building plains cottages, hillside windmills & chimney smoke...' : '搭建错落平原小屋、山坡风车与袅袅炊烟');
       await yieldFrame();
       components.village = createVillageComponent(scene);
 
-      setProgress(86, '开张河两岸繁华集市、各式小铺与彩旗灯笼');
+      setProgress(86, currentLang === 'en' ? 'Opening riverside bazaars, stalls, pennants & lanterns...' : '开张河两岸繁华集市、各式小铺与彩旗灯笼');
       await yieldFrame();
       components.market = createMarketComponent(scene, sharedUniforms);
 
-      setProgress(93, '起航蒸汽大船、货船与游船，迎来熙攘人潮与河畔垂钓者');
+      setProgress(93, currentLang === 'en' ? 'Launching steamboats, cargo vessels & riverside townsfolk...' : '起航蒸汽大船、货船与游船，迎来熙攘人潮与河畔垂钓者');
       await yieldFrame();
       components.boats = createBoatsComponent(scene);
       components.crowd = createCrowdComponent(
@@ -8728,8 +8730,6 @@
       };
 
       /* ================= 氛围切换、多语言与交互控制 ================= */
-      const I18N = window.GHIBLI_RPG.I18N;
-      let currentLang = I18N.initLang();
 
       const moodOrder = ['summer', 'golden', 'morning'];
       let moodIndex = 0;
@@ -10311,7 +10311,10 @@
 
     bootstrap().catch((err) => {
       console.error(err);
-      loaderStatus.textContent = '场景加载遇到问题，请检查网络或浏览器 WebGL 支持';
+      const _i18nErr = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+      loaderStatus.textContent = (_i18nErr && _i18nErr.getLang && _i18nErr.getLang() === 'en')
+        ? 'Failed to load scene. Please check network or browser WebGL support.'
+        : '场景加载遇到问题，请检查网络或浏览器 WebGL 支持';
     });
   </script>
   <script src="game/world-view-options.js"></script>

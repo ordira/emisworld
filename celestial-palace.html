@@ -5121,7 +5121,10 @@
      * ========================================================================== */
     class CelestialWorldApp {
       constructor() {
-        this.lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
         this.currentMood = 'dawn';
         this.bloomEnabled = true;
         this.labelsVisible = true;

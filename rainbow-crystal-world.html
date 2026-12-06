@@ -5396,7 +5396,7 @@
             this.autoTour = false;
             document.getElementById('btn-tour')?.classList.remove('active');
           },
-          lang: new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh'
+          lang: (window.GHIBLI_RPG?.I18N?.initLang?.()) || (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh')
         });
       }
 
@@ -5719,7 +5719,10 @@
      * ========================================================================== */
     class RainbowCrystalWorldApp {
       constructor() {
-        this.lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
         this.showLabels = true;
         this.useBloom = true;
         this.highQuality = true;
@@ -6088,7 +6091,10 @@
         });
 
         $('btn-lang').addEventListener('click', () => {
-          this.lang = this.lang === 'zh' ? 'en' : 'zh';
+          const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+          this.lang = (_i18n && typeof _i18n.toggleLang === 'function')
+            ? _i18n.toggleLang()
+            : (this.lang === 'zh' ? 'en' : 'zh');
           this._applyLanguage();
         });
 

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌬️ 风谷木质阁楼 · Wind Valley Timber Loft (2层复式)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: linear-gradient(155deg, #eef9f2 0%, #dcf2e6 100%); color: #1d3c2b; }
+    body.embed-mode { background: transparent !important; }
+    #canvas-container { width: 100%; height: 100%; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+    .hud-top { position: fixed; top: 14px; left: 16px; right: 16px; z-index: 20; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none; }
+    .hud-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); border: 1.5px solid rgba(75, 156, 110, 0.45); box-shadow: 0 8px 24px rgba(30, 80, 50, 0.12); font-size: 13.5px; font-weight: 800; backdrop-filter: blur(8px); }
+    .hud-actions { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+    .hud-btn { appearance: none; border: 1.5px solid rgba(75, 156, 110, 0.5); background: rgba(255, 255, 255, 0.92); color: #1d3c2b; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none; box-shadow: 0 6px 18px rgba(30, 80, 50, 0.1); white-space: nowrap; }
+    .hud-btn.is-primary { background: #4b9c6e; color: #fff; border-color: transparent; }
+    .hud-bottom { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: calc(100% - 20px); pointer-events: auto; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="hud-top" id="hud-top">
+    <div class="hud-pill">🌬️ 风谷木质阁楼 · 二层复式（1F厨卫客厅 · 2F卧室浴室）</div>
+    <div class="hud-actions">
+      <a class="hud-btn is-primary" href="../cottage.html">← 返回我的小屋</a>
+    </div>
+  </div>
+  <div class="hud-bottom" id="hud-bottom">
+    <button type="button" class="hud-btn is-primary" data-floor="all">🏠 全景</button>
+    <button type="button" class="hud-btn" data-floor="1f">1F 客厅厨房</button>
+    <button type="button" class="hud-btn" data-floor="2f">2F 卧室浴室</button>
+    <button type="button" class="hud-btn" id="btn-night">🌙 暖灯夜景</button>
+    <button type="button" class="hud-btn" id="btn-rotate">↻ 自动旋转</button>
+    <button type="button" class="hud-btn" id="btn-reset">⌖ 重置视角</button>
+  </div>
+
+  <script id="cottage-house-factory">
+/* === COTTAGE_FACTORY_START === */
+(function (globalScope) {
+  'use strict';
+
+  function create(THREE, options) {
+    const opts = Object.assign({ nightMode: false }, options || {});
+    let nightMode = Boolean(opts.nightMode);
+    const root = new THREE.Group();
+    root.name = 'HouseWindLoft2F';
+
+    const pal = {
+      wall: 0xf6eedb,
+      roof: 0x4b9c6e,
+      trim: 0x8b5e3c,
+      floor: 0xd8b482,
+      kitchenCab: 0x67a87e,
+      bathAccent: 0x7bc298,
+      bedBlanket: 0x5ab07e
+    };
+    const mat = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({
+      color, roughness: 0.68, metalness: 0.06
+    }, extra || {}));
+    const addBox = (parent, w, h, d, x, y, z, material, shadow = true) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      m.position.set(x, y, z);
+      m.castShadow = shadow; m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+
+    const W = 6.2, D = 5.0, H1 = 2.65, H2 = 2.65, T = 0.22;
+    const y1 = 0.16, y2 = 3.01, roofY = 5.66;
+    const wallMat = mat(pal.wall);
+    const trimMat = mat(pal.trim);
+    const winGlassMat = mat(nightMode ? 0x1c2b59 : 0xbbeaff, {
+      transparent: true, opacity: 0.56,
+      emissive: nightMode ? 0x243b78 : 0x8ad8ff, emissiveIntensity: nightMode ? 0.55 : 0.25
+    });
+
+    addBox(root, W, 0.20, D, 0, 0.06, 0, mat(pal.floor, { roughness: 0.78 }));
+    addBox(root, W - 0.1, 0.14, 0.08, 0, y1 + 0.07, -D / 2 + T + 0.02, trimMat, false);
+    addBox(root, 0.08, 0.14, D - 0.1, -W / 2 + T + 0.02, y1 + 0.07, 0, trimMat, false);
+
+    addBox(root, T, H1, D, -W / 2 + T / 2, y1 + H1 / 2, 0, wallMat);
+    addBox(root, 3.75, H1, T, -1.225, y1 + H1 / 2, -D / 2 + T / 2, wallMat);
+    addBox(root, 0.85, H1, T, 2.675, y1 + H1 / 2, -D / 2 + T / 2, wallMat);
+    addBox(root, 1.60, 0.865, T, 1.45, y1 + 0.4325, -D / 2 + T / 2, wallMat);
+    addBox(root, 1.60, 0.535, T, 1.45, y1 + 2.3825, -D / 2 + T / 2, wallMat);
+
+    const win1 = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.22), winGlassMat);
+    win1.position.set(1.45, 1.65, -D / 2 + T / 2);
+    root.add(win1);
+    addBox(root, 1.76, 0.10, 0.36, 1.45, 1.03, -D / 2 + 0.22, trimMat);
+    addBox(root, 0.07, 1.24, 0.08, 1.45, 1.65, -D / 2 + T / 2, trimMat, false);
+    addBox(root, 1.58, 0.07, 0.08, 1.45, 1.65, -D / 2 + T / 2, trimMat, false);
+
+    // 1F Kitchen
+    const cabMat = mat(pal.kitchenCab);
+    const topMat = mat(0xfdf8ec, { roughness: 0.4 });
+    const steelMat = mat(0xd8e0e8, { metalness: 0.65, roughness: 0.25 });
+    addBox(root, 1.90, 0.72, 0.04, -1.85, 1.38, -2.26, mat(0xe3f2e8), false);
+    addBox(root, 2.02, 0.84, 0.62, -1.85, y1 + 0.42, -1.96, cabMat);
+    addBox(root, 2.06, 0.06, 0.66, -1.85, y1 + 0.87, -1.96, topMat);
+    addBox(root, 0.54, 0.84, 1.35, -2.62, y1 + 0.42, -0.98, cabMat);
+    addBox(root, 0.58, 0.06, 1.38, -2.62, y1 + 0.87, -0.98, topMat);
+    addBox(root, 0.68, 0.04, 0.50, -2.35, y1 + 0.91, -1.96, mat(0x2a2f3a, { roughness: 0.3 }), false);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.14, 12), steelMat);
+    pot.position.set(-2.42, y1 + 0.99, -1.96);
+    root.add(pot);
+    addBox(root, 0.54, 0.03, 0.40, -1.35, y1 + 0.905, -1.96, mat(0xeef6ff), false);
+    const kFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), steelMat);
+    kFaucet.position.set(-1.35, y1 + 1.02, -2.14);
+    root.add(kFaucet);
+    addBox(root, 0.64, 1.72, 0.64, -2.55, y1 + 0.86, 0.52, mat(0xf8f4e8, { roughness: 0.38 }));
+    addBox(root, 0.04, 0.34, 0.04, -2.21, y1 + 1.34, 0.68, steelMat, false);
+    addBox(root, 1.75, 0.56, 0.36, -1.85, y1 + 2.06, -2.08, cabMat);
+    [0x67a87e, 0xffe066, 0xd8b482].forEach((jc, idx) => {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 8), mat(jc));
+      jar.position.set(-2.2 + idx * 0.28, y1 + 1.70, -2.02);
+      root.add(jar);
+    });
+    addBox(root, 1.10, 0.02, 0.85, -1.62, y1 + 0.01, -0.82, mat(0x82c991, { roughness: 0.92 }), false);
+
+    // Staircase
+    const stairMat = mat(0xb5865a);
+    for (let i = 0; i < 10; i++) {
+      addBox(root, 0.76, 0.09, 0.32, -0.30, 0.32 + i * 0.28, 1.30 - i * 0.29, stairMat);
+      if (i % 2 === 0) {
+        addBox(root, 0.05, 0.72, 0.05, 0.06, 0.68 + i * 0.28, 1.30 - i * 0.29, trimMat, false);
+      }
+    }
+    const railSlope = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 3.85), trimMat);
+    railSlope.position.set(0.06, 2.28, 0.0);
+    railSlope.rotation.x = 0.76;
+    root.add(railSlope);
+
+    // 2F Deck
+    const floor2Mat = mat(pal.floor, { roughness: 0.78 });
+    addBox(root, 2.36, 0.20, D, -1.92, 2.91, 0, floor2Mat);
+    addBox(root, 2.96, 0.20, D, 1.62, 2.91, 0, floor2Mat);
+    addBox(root, 0.88, 0.20, 0.95, -0.30, 2.91, -2.025, floor2Mat);
+    addBox(root, 0.06, 0.06, 2.95, 0.18, 3.68, -0.02, trimMat, false);
+    for (const pz of [-1.45, -0.70, 0.05, 0.75, 1.42]) {
+      addBox(root, 0.05, 0.68, 0.05, 0.18, 3.35, pz, trimMat, false);
+    }
+
+    // 2F Walls
+    addBox(root, T, H2, D, -W / 2 + T / 2, y2 + H2 / 2, 0, wallMat);
+    addBox(root, 0.75, H2, T, -2.725, y2 + H2 / 2, -D / 2 + T / 2, wallMat);
+    addBox(root, 2.00, H2, T, -0.35, y2 + H2 / 2, -D / 2 + T / 2, wallMat);
+    addBox(root, 0.85, H2, T, 2.675, y2 + H2 / 2, -D / 2 + T / 2, wallMat);
+    addBox(root, 1.00, 1.065, T, -1.85, y2 + 0.5325, -D / 2 + T / 2, wallMat);
+    addBox(root, 1.00, 0.635, T, -1.85, y2 + 2.3325, -D / 2 + T / 2, wallMat);
+    addBox(root, 1.60, 0.815, T, 1.45, y2 + 0.4075, -D / 2 + T / 2, wallMat);
+    addBox(root, 1.60, 0.585, T, 1.45, y2 + 2.3575, -D / 2 + T / 2, wallMat);
+
+    const bathGlassMat = mat(0xdff4ff, { transparent: true, opacity: 0.68, emissive: 0x99dcff, emissiveIntensity: 0.18 });
+    const winBath = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.92), bathGlassMat);
+    winBath.position.set(-1.85, 4.55, -D / 2 + T / 2);
+    const winBed = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.22), winGlassMat);
+    winBed.position.set(1.45, 4.45, -D / 2 + T / 2);
+    root.add(winBath, winBed);
+    addBox(root, 1.76, 0.10, 0.36, 1.45, 3.83, -D / 2 + 0.22, trimMat);
+    addBox(root, 0.07, 1.24, 0.08, 1.45, 4.45, -D / 2 + T / 2, trimMat, false);
+    addBox(root, 1.58, 0.07, 0.08, 1.45, 4.45, -D / 2 + T / 2, trimMat, false);
+
+    // 2F Bathroom
+    addBox(root, 0.14, 1.35, 3.25, -0.78, y2 + 0.675, -0.72, wallMat);
+    addBox(root, 0.06, 1.05, 3.10, -0.78, y2 + 1.875, -0.72, bathGlassMat, false);
+    addBox(root, 0.14, 0.25, 3.25, -0.78, y2 + 2.525, -0.72, trimMat);
+    addBox(root, 1.96, 0.03, 4.10, -1.86, y2 + 0.015, -0.25, mat(0xf6faf7, { roughness: 0.45 }), false);
+    addBox(root, 0.96, 0.54, 1.72, -2.28, y2 + 0.27, 0.80, mat(0xffffff));
+    addBox(root, 0.78, 0.06, 1.52, -2.28, y2 + 0.52, 0.80, mat(0x8be2ff, { transparent: true, opacity: 0.75 }), false);
+    const duck = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mat(0xffd93d));
+    duck.position.set(-2.25, y2 + 0.58, 0.95);
+    root.add(duck);
+    addBox(root, 0.84, 0.80, 0.52, -1.46, y2 + 0.40, -2.00, cabMat);
+    addBox(root, 0.52, 0.08, 0.40, -1.46, y2 + 0.84, -2.00, mat(0xffffff));
+    addBox(root, 0.72, 0.78, 0.05, -1.46, y2 + 1.38, -2.25, mat(0xd8f3ff, { metalness: 0.55, roughness: 0.15 }), false);
+    addBox(root, 0.46, 0.40, 0.56, -2.52, y2 + 0.20, -1.86, mat(0xffffff));
+    addBox(root, 0.46, 0.42, 0.22, -2.52, y2 + 0.54, -2.08, mat(0xffffff));
+    addBox(root, 0.72, 0.03, 1.10, -1.48, y2 + 0.025, 0.78, mat(pal.bathAccent, { roughness: 0.92 }), false);
+
+    // 2F Bedroom
+    const builtInBedGroup = new THREE.Group();
+    builtInBedGroup.position.set(1.55, y2, -1.15);
+    addBox(builtInBedGroup, 1.48, 0.92, 0.12, 0, 0.46, -0.78, trimMat);
+    addBox(builtInBedGroup, 1.46, 0.28, 1.62, 0, 0.14, 0, trimMat);
+    addBox(builtInBedGroup, 1.36, 0.22, 1.50, 0, 0.34, 0, mat(0xffffff));
+    addBox(builtInBedGroup, 1.38, 0.24, 0.98, 0, 0.36, 0.26, mat(pal.bedBlanket));
+    for (const px of [-0.34, 0.34]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.30), mat(0xfffaf0));
+      pil.position.set(px, 0.50, -0.52);
+      builtInBedGroup.add(pil);
+    }
+    root.add(builtInBedGroup);
+
+    // Pillars & Flush Ceiling Cornice
+    addBox(root, 0.18, H1 + H2 + 0.2, 0.18, -W / 2 + 0.12, 2.91, D / 2 - 0.12, trimMat);
+    addBox(root, 0.18, H1 + H2 + 0.2, 0.18, W / 2 - 0.12, 2.91, -D / 2 + 0.12, trimMat);
+    addBox(root, 6.55, 0.22, 5.35, 0, roofY + 0.09, 0, trimMat);
+
+    // Windmill Roof + Spinning 4-Blade Windmill on 2F exterior wall
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.55, 2.15, 4), mat(pal.roof));
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = roofY + 1.18;
+    roof.castShadow = true;
+
+    const hub = new THREE.Group();
+    hub.position.set(-3.26, 4.35, 0.55);
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.36, 10), trimMat);
+    axle.rotation.z = Math.PI / 2;
+    hub.add(axle);
+    for (let b = 0; b < 4; b++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 0.28), mat(0xfff4d8));
+      const wrap = new THREE.Group();
+      wrap.rotation.x = (b * Math.PI) / 2;
+      blade.position.y = 0.72;
+      wrap.add(blade);
+      hub.add(wrap);
+    }
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), mat(0xffe082));
+    finial.position.set(0, roofY + 2.35, 0);
+    root.add(roof, hub, finial);
+
+    function setNightMode(enabled) {
+      nightMode = Boolean(enabled);
+      winGlassMat.color.setHex(nightMode ? 0x1c2b59 : 0xbbeaff);
+      winGlassMat.emissiveIntensity = nightMode ? 0.55 : 0.25;
+    }
+
+    return {
+      root,
+      setNightMode,
+      setBuiltInBedVisible: (v) => { builtInBedGroup.visible = Boolean(v); },
+      update(dt) { hub.rotation.x += dt * 0.9; }
+    };
+  }
+
+  const api = { id: 'house_wind_loft', version: '2.0.0', create };
+  globalScope.COTTAGE_REGISTRY = globalScope.COTTAGE_REGISTRY || {};
+  globalScope.COTTAGE_REGISTRY['house_wind_loft'] = api;
+})(window);
+/* === COTTAGE_FACTORY_END === */
+  </script>
+
+  <script>
+    (function () {
+      if (!window.parent || window.parent === window) return;
+      function send(targetWin) {
+        var el = document.getElementById('cottage-house-factory');
+        if (!el) return;
+        try {
+          (targetWin || window.parent).postMessage({
+            type: 'COTTAGE_FACTORY_SOURCE',
+            id: 'house_wind_loft',
+            code: el.textContent
+          }, '*');
+        } catch (_) {}
+      }
+      send(window.parent);
+      window.addEventListener('message', function (ev) {
+        var d = ev && ev.data;
+        if (d && d.type === 'REQUEST_COTTAGE_FACTORY' && (!d.id || d.id === 'house_wind_loft')) {
+          send(ev.source || window.parent);
+        }
+      });
+    })();
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const isEmbed = params.get('embed') === '1';
+    if (isEmbed) {
+      document.body.classList.add('embed-mode');
+      document.getElementById('hud-top').style.display = 'none';
+      document.getElementById('hud-bottom').style.display = 'none';
+    } else {
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xeef8f2);
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(9.8, 7.6, 11.2);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.shadowMap.enabled = true;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      container.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.target.set(0, 2.9, 0);
+      controls.update();
+
+      const hemi = new THREE.HemisphereLight(0xfff8f0, 0xd8c6b8, 0.95);
+      const sun = new THREE.DirectionalLight(0xfff5e4, 1.35);
+      sun.position.set(8, 14, 10);
+      sun.castShadow = true;
+      const fill1 = new THREE.PointLight(0xffe7b8, 0.95, 11, 1.4);
+      fill1.position.set(1.2, 2.35, 0.3);
+      const fill2 = new THREE.PointLight(0xffe7b8, 0.95, 11, 1.4);
+      fill2.position.set(1.2, 5.2, 0.2);
+      scene.add(hemi, sun, fill1, fill2);
+
+      const grass = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.5, 5.9, 0.36, 40),
+        new THREE.MeshStandardMaterial({ color: 0xaee8ba, roughness: 0.9 })
+      );
+      grass.position.y = -0.22;
+      grass.receiveShadow = true;
+      scene.add(grass);
+
+      const house = window.COTTAGE_REGISTRY['house_wind_loft'].create(THREE, { nightMode: false });
+      scene.add(house.root);
+
+      const floorViews = {
+        all: { pos: [9.8, 7.6, 11.2], target: [0, 2.9, 0] },
+        '1f': { pos: [7.4, 3.3, 8.2], target: [0.2, 1.35, -0.1] },
+        '2f': { pos: [7.4, 6.3, 8.2], target: [0.2, 4.2, -0.1] }
+      };
+      document.querySelectorAll('[data-floor]').forEach((b) => {
+        b.onclick = () => {
+          const v = floorViews[b.dataset.floor] || floorViews.all;
+          camera.position.set(...v.pos);
+          controls.target.set(...v.target);
+          controls.update();
+          document.querySelectorAll('[data-floor]').forEach((x) => x.classList.toggle('is-primary', x === b));
+        };
+      });
+
+      let isNight = false;
+      document.getElementById('btn-night').onclick = (e) => {
+        isNight = !isNight;
+        scene.background.setHex(isNight ? 0x161b33 : 0xeef8f2);
+        hemi.intensity = isNight ? 0.38 : 0.95;
+        sun.intensity = isNight ? 0.3 : 1.35;
+        fill1.intensity = isNight ? 1.65 : 0.95;
+        fill2.intensity = isNight ? 1.65 : 0.95;
+        house.setNightMode(isNight);
+        e.target.textContent = isNight ? '☀️ 明亮白天' : '🌙 暖灯夜景';
+      };
+      document.getElementById('btn-rotate').onclick = () => { controls.autoRotate = !controls.autoRotate; };
+      document.getElementById('btn-reset').onclick = () => {
+        camera.position.set(9.8, 7.6, 11.2); controls.target.set(0, 2.9, 0); controls.update();
+        document.querySelectorAll('[data-floor]').forEach((x) => x.classList.toggle('is-primary', x.dataset.floor === 'all'));
+      };
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      (function tick() {
+        requestAnimationFrame(tick);
+        house.update(Math.min(clock.getDelta(), 0.05), clock.elapsedTime);
+        controls.update();
+        renderer.render(scene, camera);
+      })();
+    }
+  </script>
+</body>
+</html>

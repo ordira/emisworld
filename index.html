@@ -3604,7 +3604,19 @@
        7. 主控制器与交互逻辑 (AtlasApp)
        ======================================================================== */
     async function initAtlasApp() {
-      let lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+      const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+      let lang = (_i18n && typeof _i18n.initLang === 'function')
+        ? _i18n.initLang()
+        : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
+      if (lang === 'en') {
+        const tInit = ATLAS_I18N.en;
+        document.documentElement.lang = tInit.htmlLang;
+        document.title = fmtHeroAtlas(tInit.pageTitle, 'en');
+        const lt = document.getElementById('loader-title');
+        const ls = document.getElementById('loader-subtitle');
+        if (lt) lt.textContent = fmtHeroAtlas(tInit.loaderTitle, 'en');
+        if (ls) ls.textContent = fmtHeroAtlas(tInit.loaderSubtitle, 'en');
+      }
       let isWarping = false;
       let selectedStopId = null;
       let currentViewMode = 'panorama';
@@ -3612,7 +3624,7 @@
       const isStopUnlocked = (stopId) => Boolean(unlockState.openingDone && unlockState.unlockedIds.has(stopId));
       window.GHIBLI_RPG?.BgmManager?.init?.('atlas', { getLang: () => lang, position: 'atlas' });
 
-      setProgress(12, '展开古董航海羊皮卷轴...');
+      setProgress(12, lang === 'en' ? 'Unrolling the antique nautical parchment scroll...' : '展开古董航海羊皮卷轴...');
       await nextFrame();
 
       const container = document.getElementById('canvas-container');
@@ -3676,17 +3688,17 @@
       const clipRight = new THREE.Plane(new THREE.Vector3(-1, 0, 0), SCROLL_SPEC.startHalfW);
       const clipPlanes = [clipLeft, clipRight];
 
-      setProgress(35, '铺设悬架式古董羊皮卷轴与碧海...');
+      setProgress(35, lang === 'en' ? 'Laying out the suspended parchment scroll & azure seas...' : '铺设悬架式古董羊皮卷轴与碧海...');
       await nextFrame();
       const mapTable = createScrollMapTableComponent(clipPlanes);
       scene.add(mapTable.group);
 
-      setProgress(52, '雕琢深海海沟与地心晶脉垂域...');
+      setProgress(52, lang === 'en' ? 'Sculpting abyssal trenches & Earth-core crystal veins...' : '雕琢深海海沟与地心晶脉垂域...');
       await nextFrame();
       const subStrata = createSubSurfaceStrataComponent();
       scene.add(subStrata.group);
 
-      setProgress(68, '点亮入口时空隧道与洪崖洞引桥...');
+      setProgress(68, lang === 'en' ? 'Lighting the gateway Time Portal & Hongyadong causeway...' : '点亮入口时空隧道与洪崖洞引桥...');
       await nextFrame();
       // 入口观景崖台 + 时空隧道 + 连通 ① 洪崖洞的弧形引桥
       const entranceRoot = new THREE.Group();
@@ -3736,12 +3748,12 @@
       entranceRoot.scale.setScalar(0.001);
       scene.add(entranceRoot);
 
-      setProgress(82, '雕琢十三大奇幻世界立体微缩模型...');
+      setProgress(82, lang === 'en' ? 'Crafting 3D miniature dioramas of all thirteen fantasy realms...' : '雕琢十三大奇幻世界立体微缩模型...');
       await nextFrame();
       const worldIslands = createWorldIslandsComponent();
       scene.add(worldIslands.group);
 
-      setProgress(95, '连结跨越海陆天穹的 3D 时空航线...');
+      setProgress(95, lang === 'en' ? 'Connecting 3D space-time routes across sea, land & sky...' : '连结跨越海陆天穹的 3D 时空航线...');
       await nextFrame();
       const routePaths = createRoutePathsComponent();
       scene.add(routePaths.group);
@@ -4044,7 +4056,11 @@
         e.currentTarget.classList.toggle('active', controls.autoRotate);
       });
       document.getElementById('btn-lang').addEventListener('click', () => {
-        applyLanguage(lang === 'zh' ? 'en' : 'zh');
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+        const nextLang = (_i18n && typeof _i18n.toggleLang === 'function')
+          ? _i18n.toggleLang()
+          : (lang === 'zh' ? 'en' : 'zh');
+        applyLanguage(nextLang);
       });
       const toggleHud = () => document.body.classList.toggle('hud-hidden');
       document.getElementById('btn-hide-hud').addEventListener('click', toggleHud);
@@ -4163,7 +4179,7 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
 
-      setProgress(100, '十三界卷轴准备完毕！');
+      setProgress(100, lang === 'en' ? 'All thirteen-realm scroll landmarks ready!' : '十三界卷轴准备完毕！');
       await nextFrame();
       setTimeout(() => {
         document.getElementById('loading-screen').classList.add('hidden');
@@ -4245,7 +4261,10 @@
     }
 
     initAtlasApp().catch((err) => {
-      document.getElementById('loader-status').textContent = '加载失败: ' + err.message;
+      const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+      document.getElementById('loader-status').textContent = (_i18n && _i18n.getLang && _i18n.getLang() === 'en')
+        ? 'Failed to load: ' + err.message
+        : '加载失败: ' + err.message;
       console.error(err);
     });
   </script>

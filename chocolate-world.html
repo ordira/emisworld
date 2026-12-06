@@ -341,8 +341,8 @@
   <div id="loading-screen">
     <div class="loader-card">
       <div class="loader-emblem">🍫</div>
-      <div class="loader-title">巧克力狂想世界 · 奇幻可可乐园</div>
-      <div class="loader-subtitle">纯代码程序化打造露天巧克力宇航馆、科技馆、狂想城堡与流动热巧河</div>
+      <div class="loader-title" id="loader-title">巧克力狂想世界 · 奇幻可可乐园</div>
+      <div class="loader-subtitle" id="loader-subtitle">纯代码程序化打造露天巧克力宇航馆、科技馆、狂想城堡与流动热巧河</div>
       <div class="progress-track">
         <div class="progress-bar" id="progress-bar"></div>
       </div>
@@ -386,6 +386,7 @@
     <button class="hud-btn" data-preset="castle">巧克力城堡</button>
     <button class="hud-btn" data-preset="river">热巧游船</button>
     <button class="hud-btn" data-preset="portal">时空隧道</button>
+    <button class="hud-btn" data-preset="qingmingPortal">清明金色隧道</button>
     <button class="hud-btn" data-preset="bazaarPlaza">可可集市广场</button>
     <button class="hud-btn" data-preset="crystalGarden">晶石园</button>
     <button class="hud-btn" data-preset="herbGarden">草药园</button>
@@ -395,6 +396,7 @@
     <button class="hud-btn" id="btn-mood">色调: 可可金昼</button>
     <button class="hud-btn" id="btn-fog">巧雾: 醇香</button>
     <button class="hud-btn active" id="btn-bloom">柔光辉映</button>
+    <button class="hud-btn" id="btn-quality">画质: 高清</button>
     <button class="hud-btn" id="btn-orbit">自动环绕</button>
   </div>
 
@@ -979,7 +981,14 @@
     }
 
     function installAdaptivePerfGovernor(opts = {}) {
-      const { renderer, composer = null, bloomPass = null, bloomScale = 0.35 } = opts;
+      const {
+        renderer,
+        composer = null,
+        bloomPass = null,
+        bloomScale = 0.45,
+        getBaseTier = null,
+        onApplyRenderParams = null
+      } = opts;
       const state = {
         level: 0,
         allowComposer: Boolean(composer),
@@ -991,9 +1000,62 @@
       };
       if (typeof window !== 'undefined') window.__PERF_GOVERNOR__ = state;
 
+      const tierBase = () => (typeof getBaseTier === 'function' ? getBaseTier() : {
+        maxDpr: 1.75, msaaSamples: 4, bloomScale, shadowMapSize: 2048
+      });
+
+      function applyCurrentTierParams() {
+        const base = tierBase();
+        const baseDpr = Math.min(window.devicePixelRatio || 1, base.maxDpr || 1.75);
+        const baseBloom = base.bloomScale || bloomScale;
+        const baseMsaa = base.msaaSamples !== undefined ? base.msaaSamples : 4;
+        const baseShadow = base.shadowMapSize || 2048;
+        let targetDpr = baseDpr;
+        let targetBloom = baseBloom;
+        let targetMsaa = baseMsaa;
+        let targetShadow = baseShadow;
+        if (state.level === 0) {
+          state.allowComposer = Boolean(composer);
+        } else if (state.level === 1) {
+          state.allowComposer = Boolean(composer);
+          targetMsaa = Math.min(baseMsaa, 2);
+          targetBloom = Math.max(0.25, baseBloom * 0.65);
+          targetShadow = Math.min(baseShadow, 2048);
+        } else if (state.level === 2) {
+          state.allowComposer = false;
+          targetMsaa = 0;
+          targetDpr = Math.min(baseDpr, 1.35);
+          targetShadow = Math.min(baseShadow, 1024);
+        } else if (state.level === 3) {
+          state.allowComposer = false;
+          targetMsaa = 0;
+          targetDpr = Math.min(baseDpr, 1.0);
+          targetShadow = Math.min(baseShadow, 1024);
+        } else {
+          state.allowComposer = false;
+          targetMsaa = 0;
+          targetDpr = 0.80;
+          targetShadow = 1024;
+        }
+        if (typeof onApplyRenderParams === 'function') {
+          onApplyRenderParams({ dpr: targetDpr, bloomScale: targetBloom, msaaSamples: targetMsaa, shadowMapSize: targetShadow });
+        } else if (renderer) {
+          renderer.setPixelRatio(targetDpr);
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
+        }
+      }
+
+      function resetForTier() {
+        state.level = 0;
+        state.lowStreak = 0;
+        state.frames = 0;
+        state.lastCheck = performance.now();
+        applyCurrentTierParams();
+      }
+
       function tick(now = performance.now()) {
         state.frames++;
-        if (now - state.startTime < 900) {
+        if (now - state.startTime < 1200) {
           if (now - state.lastCheck >= 1000) {
             state.frames = 0;
             state.lastCheck = now;
@@ -1001,28 +1063,16 @@
           return state;
         }
         const elapsedMs = now - state.lastCheck;
-        if (elapsedMs >= 700) {
+        if (elapsedMs >= 800) {
           const fps = (state.frames * 1000) / elapsedMs;
           state.frames = 0;
           state.lastCheck = now;
-          if (fps < 30) {
+          if (fps < 24) {
             state.lowStreak++;
-            if (state.lowStreak >= 1 && state.level < 4) {
+            if (state.lowStreak >= 2 && state.level < 4) {
               state.level++;
               state.lowStreak = 0;
-              if (state.level === 1) {
-                state.allowComposer = false;
-                if (bloomPass) bloomPass.setSize(Math.floor(window.innerWidth * 0.25), Math.floor(window.innerHeight * 0.25));
-              } else if (state.level === 2 && renderer) {
-                renderer.setPixelRatio(0.85);
-                renderer.setSize(window.innerWidth, window.innerHeight, false);
-              } else if (state.level === 3 && renderer) {
-                renderer.setPixelRatio(0.72);
-                renderer.setSize(window.innerWidth, window.innerHeight, false);
-              } else if (state.level === 4 && renderer) {
-                renderer.setPixelRatio(0.60);
-                renderer.setSize(window.innerWidth, window.innerHeight, false);
-              }
+              applyCurrentTierParams();
             }
           } else if (fps >= 34) {
             state.lowStreak = 0;
@@ -1040,11 +1090,11 @@
       function createComposer(ren) {
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
-        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
+        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: tierBase().msaaSamples || 4 });
         return new EffectComposer(ren, rt);
       }
 
-      return { state, tick, shouldUseComposer, bloomScale, createComposer };
+      return { state, tick, shouldUseComposer, bloomScale, createComposer, resetForTier };
     }
 
 
@@ -1053,6 +1103,12 @@
        ======================================================================== */
     const SCENE_CONFIG = {
       waterLevel: 0,
+      qualityOrder: ['high', 'ultra', 'balanced'],
+      qualityPresets: {
+        high: { key: 'high', label: '画质: 高清', labelEn: 'Quality: High', maxDpr: 1.75, msaaSamples: 4, bloomScale: 0.45, shadowMapSize: 2048 },
+        ultra: { key: 'ultra', label: '画质: 极清', labelEn: 'Quality: Ultra', maxDpr: 2.0, msaaSamples: 4, bloomScale: 0.60, shadowMapSize: 4096 },
+        balanced: { key: 'balanced', label: '画质: 均衡', labelEn: 'Quality: Balanced', maxDpr: 1.25, msaaSamples: 2, bloomScale: 0.35, shadowMapSize: 1024 }
+      },
       fogLevels: [
         { density: 0.0009 },
         { density: 0.0017 },
@@ -1121,14 +1177,23 @@
       },
       workshops: [
         { key: 'darkWorkshop', x: -42, z: 30, yaw: 0.48, wallColor: 0x4b2615, roofColor: 0xd99b52, labelZh: '黑巧工坊', labelEn: 'Dark Cocoa Workshop' },
-        { key: 'trufflePavilion', x: 46, z: 48, yaw: -0.52, wallColor: 0x7c4627, roofColor: 0xf7dfc2, labelZh: '松露茶轩', labelEn: 'Truffle Tea House' }
+        { key: 'trufflePavilion', x: 46, z: 48, yaw: -0.52, wallColor: 0x7c4627, roofColor: 0xf7dfc2, labelZh: '🏪 糖巧互通集市', labelEn: '🏪 Candy-Choco Bazaar' }
       ],
       portal: {
         x: -26,
         z: 16,
         yaw: 0.65,
+        theme: 'candy',
         targetUrl: 'candy-clay-world.html',
         label: '❀ 时空隧道 · 前往彩泥糖果世界'
+      },
+      qingmingPortal: {
+        x: -38.0,
+        z: 19.2,
+        yaw: 0.72,
+        theme: 'qingmingGold',
+        targetUrl: 'qingming-shanghe-tu.html',
+        label: '📜 金色隧道 · 返回清明上河图'
       }
     };
 
@@ -1223,23 +1288,13 @@
         }
       }
 
-      // 5. 西岸时空隧道广场 (-26, 16)
-      const dPortal = Math.hypot(x - SCENE_CONFIG.portal.x, z - SCENE_CONFIG.portal.z);
-      if (dPortal < 13) {
-        const m = 1.0 - smoothstep(6.0, 12.6, dPortal);
-        h = lerp(h, 4.2, m);
-      }
-
-      // 5b. 后花园集市小广场 (26, 30) 与热巧鱼塘 (30, 52) 平整台地
-      const dBazaar = Math.hypot(x - 26, z - 30);
-      if (dBazaar < 11.5) {
-        const m = 1.0 - smoothstep(6.0, 11.5, dBazaar);
-        h = lerp(h, 3.3, m);
-      }
-      const dPond = Math.hypot(x - 30, z - 52);
-      if (dPond < 11.5) {
-        const m = 1.0 - smoothstep(6.2, 11.5, dPond);
-        h = lerp(h, 3.1, m);
+      // 5. 西岸时空隧道广场 (-26, 16 与 左侧金色隧道 -38, 19.2)
+      for (const pt of [SCENE_CONFIG.portal, SCENE_CONFIG.qingmingPortal]) {
+        const dPortal = Math.hypot(x - pt.x, z - pt.z);
+        if (dPortal < 13) {
+          const m = 1.0 - smoothstep(6.0, 12.6, dPortal);
+          h = lerp(h, 4.2, m);
+        }
       }
 
       // 6. 沿河东岸高速公路平滑路基通道 (-124 <= z <= 124)：放在各台地土堆之后按法向距离平滑修坡，确保路面与护栏完全不被山体掩埋
@@ -1267,7 +1322,7 @@
         this.cache = {};
       }
 
-      buildAll() {
+      buildAll(anisotropy = 8) {
         this.cache.chocoBar = this._createChocoBarTexture('#4b2514', '#66341d', '#291208');
         this.cache.milkChocoBar = this._createChocoBarTexture('#844926', '#9e5a32', '#522913');
         this.cache.whiteChocoBar = this._createChocoBarTexture('#f3dec2', '#fff1db', '#c7a47b');
@@ -1279,6 +1334,9 @@
         this.cache.helipad = this._createHelipadTexture();
         this.cache.chocoHighway = this._createHighwayRoadTexture();
         this.cache.glow = this._createGlowTexture();
+        for (const tex of Object.values(this.cache)) {
+          if (tex && tex !== this.cache.glow) tex.anisotropy = anisotropy;
+        }
         return this.cache;
       }
 
@@ -1536,18 +1594,33 @@
 
       function draw(str) {
         ctx.clearRect(0, 0, 512, 112);
-        ctx.fillStyle = style === 'techCyan' ? 'rgba(36, 18, 11, 0.88)' : 'rgba(48, 22, 11, 0.88)';
-        ctx.beginPath();
-        ctx.roundRect(10, 10, 492, 92, 26);
-        ctx.fill();
-        ctx.strokeStyle = style === 'techCyan' ? '#7fe6ff' : '#ffd27a';
-        ctx.lineWidth = 5;
-        ctx.stroke();
-        ctx.fillStyle = '#fff5e2';
-        ctx.font = 'bold 31px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(str, 256, 57);
+        if (style === 'qingmingGold') {
+          ctx.fillStyle = 'rgba(42, 28, 8, 0.86)';
+          ctx.beginPath();
+          ctx.roundRect(12, 12, 488, 88, 44);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 214, 78, 0.95)';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.fillStyle = '#fff6d6';
+          ctx.font = 'bold 29px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(str, 256, 57);
+        } else {
+          ctx.fillStyle = style === 'techCyan' ? 'rgba(36, 18, 11, 0.88)' : 'rgba(48, 22, 11, 0.88)';
+          ctx.beginPath();
+          ctx.roundRect(10, 10, 492, 92, 26);
+          ctx.fill();
+          ctx.strokeStyle = style === 'techCyan' ? '#7fe6ff' : '#ffd27a';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.fillStyle = '#fff5e2';
+          ctx.font = 'bold 31px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(str, 256, 57);
+        }
         tex.needsUpdate = true;
       }
 
@@ -1637,7 +1710,7 @@
         this.sunLight = new THREE.DirectionalLight(m.sunColor, m.sunIntensity);
         this.sunLight.position.copy(m.sunDir).multiplyScalar(140);
         this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.set(1024, 1024);
+        this.sunLight.shadow.mapSize.set(2048, 2048);
         this.sunLight.shadow.camera.near = 20;
         this.sunLight.shadow.camera.far = 310;
         this.sunLight.shadow.camera.left = -105;
@@ -1790,6 +1863,16 @@
         this.sunLight.color.setHex(m.sunColor);
         this.sunLight.intensity = m.sunIntensity;
         this.sunLight.position.copy(m.sunDir).multiplyScalar(140);
+      }
+
+      setShadowMapSize(size) {
+        if (!this.sunLight || !this.sunLight.shadow) return;
+        const s = Math.max(512, Math.min(4096, Math.round(Number(size) || 2048)));
+        this.sunLight.shadow.mapSize.set(s, s);
+        if (this.sunLight.shadow.map) {
+          this.sunLight.shadow.map.dispose();
+          this.sunLight.shadow.map = null;
+        }
       }
 
       update(elapsed, delta) {
@@ -3627,6 +3710,7 @@
         if (Math.hypot(x - SCENE_CONFIG.tech.x, z - SCENE_CONFIG.tech.z) < 25) return true;
         if (Math.hypot(x - SCENE_CONFIG.castle.x, z - SCENE_CONFIG.castle.z) < 35) return true;
         if (Math.hypot(x - SCENE_CONFIG.portal.x, z - SCENE_CONFIG.portal.z) < 11) return true;
+        if (Math.hypot(x - SCENE_CONFIG.qingmingPortal.x, z - SCENE_CONFIG.qingmingPortal.z) < 11) return true;
         for (const c of SCENE_CONFIG.workshops) {
           if (Math.hypot(x - c.x, z - c.z) < 9.5) return true;
         }
@@ -3817,8 +3901,10 @@
         // Arms
         const armL = new THREE.Group();
         armL.position.set(-0.29, 0.92, 0);
+        armL.rotation.z = -0.22;
         const armR = new THREE.Group();
         armR.position.set(0.29, 0.92, 0);
+        armR.rotation.z = 0.22;
         const armGeo = new THREE.CapsuleGeometry(0.065, 0.24, 4, 8);
         const handGeo = new THREE.SphereGeometry(0.068, 8, 6);
         for (const arm of [armL, armR]) {
@@ -3891,6 +3977,7 @@
         }
 
         // Accessories
+        let balloonPivot = null;
         if (accessory === 'backpack') {
           const pack = new THREE.Mesh(
             new THREE.BoxGeometry(0.3, 0.34, 0.16),
@@ -3914,21 +4001,25 @@
           rkt.rotation.x = Math.PI * 0.35;
           armR.add(rkt);
         } else if (accessory === 'balloon') {
+          balloonPivot = new THREE.Group();
+          balloonPivot.position.set(0, -0.3, 0.04);
+          balloonPivot.rotation.order = 'ZYX';
           const str = new THREE.Mesh(
             new THREE.CylinderGeometry(0.01, 0.01, 1.0, 4),
             new THREE.MeshBasicMaterial({ color: 0xf6e7d0 })
           );
-          str.position.set(0.04, 0.22, 0.08);
+          str.position.set(0, 0.5, 0);
           const bal = new THREE.Mesh(
             new THREE.SphereGeometry(0.24, 10, 8),
             new THREE.MeshStandardMaterial({ color: 0xffa83c, roughness: 0.22, metalness: 0.15 })
           );
           bal.scale.set(1, 1.15, 1);
-          bal.position.set(0.04, 0.82, 0.08);
-          armR.add(str, bal);
+          bal.position.set(0, 1.12, 0);
+          balloonPivot.add(str, bal);
+          armR.add(balloonPivot);
         }
 
-        g.userData = { legL, legR, armL, armR };
+        g.userData = { legL, legR, armL, armR, balloonPivot };
         return g;
       }
 
@@ -4050,23 +4141,29 @@
       update(elapsed) {
         for (const a of this.actors) {
           const m = a.mesh;
-          const { legL, legR, armL, armR } = m.userData;
+          const { legL, legR, armL, armR, balloonPivot } = m.userData;
           if (a.type === 'wave') {
             m.lookAt(a.lookAt.x, a.basePos.y, a.lookAt.z);
-            armR.rotation.z = -2.2 + Math.sin(elapsed * 4.8 + a.phase) * 0.45;
-            armL.rotation.z = 0.25;
+            armL.rotation.x = 0;
+            armR.rotation.x = 0;
+            armR.rotation.z = 2.15 + Math.sin(elapsed * 4.8 + a.phase) * 0.38;
+            armL.rotation.z = -0.22;
             m.position.y = a.basePos.y + Math.abs(Math.sin(elapsed * 2.2 + a.phase)) * 0.06;
           } else if (a.type === 'cheer') {
             m.lookAt(a.lookAt.x, a.basePos.y, a.lookAt.z);
             const s = Math.sin(elapsed * 4.2 + a.phase);
             m.position.y = a.basePos.y + Math.max(0, s) * 0.28;
-            armL.rotation.z = 2.0 + s * 0.35;
-            armR.rotation.z = -2.0 - s * 0.35;
+            armL.rotation.x = 0;
+            armR.rotation.x = 0;
+            armL.rotation.z = -2.0 - s * 0.35;
+            armR.rotation.z = 2.0 + s * 0.35;
           } else if (a.type === 'bounce') {
             m.lookAt(a.lookAt.x, a.basePos.y, a.lookAt.z);
             m.position.y = a.basePos.y + Math.abs(Math.sin(elapsed * 3.8 + a.phase)) * (a.height || 0.25);
-            armL.rotation.z = 1.6;
-            armR.rotation.z = -1.6;
+            armL.rotation.x = 0;
+            armR.rotation.x = 0;
+            armL.rotation.z = -1.6;
+            armR.rotation.z = 1.6;
           } else if (a.type === 'stroll') {
             const u = (elapsed * a.speed + a.phase) % 1;
             a.curve.getPointAt(u, this._tmpPos);
@@ -4079,6 +4176,11 @@
             legR.rotation.x = -stride * 0.55;
             armL.rotation.x = -stride * 0.48;
             armR.rotation.x = stride * 0.48;
+            armL.rotation.z = -0.18;
+            armR.rotation.z = 0.18;
+          }
+          if (balloonPivot) {
+            balloonPivot.rotation.set(-armR.rotation.x, -armR.rotation.y, -armR.rotation.z);
           }
         }
         for (const tb of this.tossBalls) {
@@ -4095,26 +4197,34 @@
        黑巧鎏金石台 + Ghibli 同款 GLSL 漩涡，点击可传送回十里桃花仙谷 (index.html)
        ======================================================================== */
     class TimePortalComponent {
-      constructor(scene, textures) {
+      constructor(scene, textures, cfg = SCENE_CONFIG.portal, portalKey = 'portal') {
         this.scene = scene;
         this.textures = textures;
-        const cfg = SCENE_CONFIG.portal;
+        this.cfg = cfg;
+        this.portalKey = portalKey;
+        const isGold = cfg.theme === 'qingmingGold';
         this.targetUrl = cfg.targetUrl;
 
         this.group = new THREE.Group();
-        this.group.name = 'TimePortalComponent';
+        this.group.name = isGold ? 'QingmingGoldPortalComponent' : 'TimePortalComponent';
         const py = getChocoTerrainHeight(cfg.x, cfg.z);
         this.group.position.set(cfg.x, py, cfg.z);
         this.group.rotation.y = cfg.yaw;
 
-        const stoneMat = new THREE.MeshStandardMaterial({
-          map: this.textures.chocoBar,
-          roughness: 0.48
-        });
+        const stoneMat = isGold
+          ? new THREE.MeshStandardMaterial({
+              map: this.textures.chocoBrick,
+              color: 0xf2dfaa,
+              roughness: 0.65
+            })
+          : new THREE.MeshStandardMaterial({
+              map: this.textures.chocoBar,
+              roughness: 0.48
+            });
         const runeGoldMat = new THREE.MeshStandardMaterial({
-          color: 0xffd580,
-          emissive: new THREE.Color(0xff9c38),
-          emissiveIntensity: 0.9,
+          color: isGold ? 0xffe67a : 0xffd580,
+          emissive: new THREE.Color(isGold ? 0xffb72b : 0xff9c38),
+          emissiveIntensity: isGold ? 1.3 : 0.9,
           roughness: 0.3
         });
 
@@ -4126,6 +4236,16 @@
         const stepRing = new THREE.Mesh(new THREE.CylinderGeometry(4.15, 4.45, 0.45, 18), stoneMat);
         stepRing.position.y = 0.45;
         this.group.add(stepRing);
+
+        if (isGold) {
+          const circuitRing = new THREE.Mesh(
+            new THREE.TorusGeometry(4.32, 0.055, 8, 42),
+            new THREE.MeshBasicMaterial({ color: 0xffd24a })
+          );
+          circuitRing.rotation.x = Math.PI / 2;
+          circuitRing.position.y = 0.72;
+          this.group.add(circuitRing);
+        }
 
         this.archCenterY = 4.35;
         this.archRadius = 3.55;
@@ -4150,12 +4270,18 @@
           pillar.position.set(side * 4.15, 2.35, 0);
           this.group.add(pillar);
 
+          if (isGold) {
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.46, 0.32, 8), stoneMat);
+            cap.position.set(side * 4.15, 4.25, 0);
+            this.group.add(cap);
+          }
+
           const crystal = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.38, 0),
             new THREE.MeshStandardMaterial({
-              color: 0xffe09c,
-              emissive: new THREE.Color(0xff9a3a),
-              emissiveIntensity: 1.25,
+              color: isGold ? 0xffe98a : 0xffe09c,
+              emissive: new THREE.Color(isGold ? 0xffb830 : 0xff9a3a),
+              emissiveIntensity: isGold ? 1.35 : 1.25,
               roughness: 0.2
             })
           );
@@ -4166,7 +4292,8 @@
 
         this.portalUniforms = {
           uTime: { value: 0 },
-          uHover: { value: 0 }
+          uHover: { value: 0 },
+          uGoldMode: { value: isGold ? 1.0 : 0.0 }
         };
 
         const vortexMat = new THREE.ShaderMaterial({
@@ -4184,6 +4311,7 @@
           fragmentShader: `
             uniform float uTime;
             uniform float uHover;
+            uniform float uGoldMode;
             varying vec2 vUv;
             void main() {
               float r = length(vUv);
@@ -4195,15 +4323,21 @@
               float spiralA = sin(angle * 4.0 + depthCoord * 3.2 - uTime * 2.8 * speed) * 0.5 + 0.5;
               float spiralB = cos(angle * 7.0 - depthCoord * 2.4 - uTime * 2.1 * speed) * 0.5 + 0.5;
 
-              vec3 colOuter = vec3(0.28, 0.24, 0.72);
-              vec3 colMid = vec3(0.96, 0.58, 0.34);
-              vec3 colInner = vec3(1.0, 0.95, 0.80);
+              vec3 colOuter = mix(vec3(0.28, 0.24, 0.72), vec3(0.72, 0.42, 0.05), uGoldMode);
+              vec3 colMid   = mix(vec3(0.96, 0.58, 0.34), vec3(1.00, 0.80, 0.22), uGoldMode);
+              vec3 colInner = mix(vec3(1.0, 0.95, 0.80),  vec3(1.00, 0.98, 0.84), uGoldMode);
               vec3 col = mix(colInner, colMid, smoothstep(0.08, 0.62, r));
               col = mix(col, colOuter, smoothstep(0.55, 0.98, r));
 
               float energy = spiralA * 0.55 + spiralB * 0.25 + tunnelRings * 0.45;
-              col += vec3(1.0, 0.78, 0.48) * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
-              col += vec3(1.0, 0.97, 0.90) * exp(-r * r * 14.0) * (0.85 + uHover * 0.35);
+              vec3 energyTint = mix(vec3(1.0, 0.78, 0.48), vec3(1.00, 0.88, 0.36), uGoldMode);
+              col += energyTint * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
+              col += mix(vec3(1.0, 0.97, 0.90), vec3(1.0, 0.96, 0.82), uGoldMode) * exp(-r * r * 14.0) * (0.85 + uHover * 0.35);
+
+              if (uGoldMode > 0.5) {
+                float rimGlow = smoothstep(0.82, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
+                col += vec3(1.0, 0.84, 0.28) * rimGlow * 0.95;
+              }
 
               float alpha = (1.0 - smoothstep(0.93, 1.0, r)) * 0.95;
               gl_FragColor = vec4(col, alpha);
@@ -4217,25 +4351,26 @@
 
         this.haloA = new THREE.Mesh(
           new THREE.TorusGeometry(this.archRadius + 0.62, 0.055, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0xffd178, transparent: true, opacity: 0.82 })
+          new THREE.MeshBasicMaterial({ color: isGold ? 0xffd85c : 0xffd178, transparent: true, opacity: isGold ? 0.78 : 0.82 })
         );
         this.haloA.position.y = this.archCenterY;
         this.group.add(this.haloA);
 
         this.haloB = new THREE.Mesh(
-          new THREE.TorusGeometry(this.archRadius + 0.96, 0.04, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0x8ce8ff, transparent: true, opacity: 0.65 })
+          new THREE.TorusGeometry(this.archRadius + 0.96, 0.045, 8, 48),
+          new THREE.MeshBasicMaterial({ color: isGold ? 0xffb429 : 0x8ce8ff, transparent: true, opacity: isGold ? 0.72 : 0.65 })
         );
         this.haloB.position.y = this.archCenterY;
         this.group.add(this.haloB);
 
-        const rng = createSeededRandom(9988);
+        const rng = createSeededRandom(isGold ? 7731 : 9988);
         const petalGroup = new THREE.Group();
         const petalGeo = new THREE.PlaneGeometry(0.24, 0.18);
-        const petalMat = new THREE.MeshBasicMaterial({ color: 0xffcf78, side: THREE.DoubleSide });
+        const petalMatA = new THREE.MeshBasicMaterial({ color: isGold ? 0xffe270 : 0xffcf78, side: THREE.DoubleSide });
+        const petalMatB = new THREE.MeshBasicMaterial({ color: isGold ? 0xffbe3b : 0xffcf78, side: THREE.DoubleSide });
         this.swirlPetals = [];
         for (let i = 0; i < 36; i++) {
-          const p = new THREE.Mesh(petalGeo, petalMat);
+          const p = new THREE.Mesh(petalGeo, i % 2 === 0 ? petalMatA : petalMatB);
           petalGroup.add(p);
           this.swirlPetals.push({
             mesh: p,
@@ -4249,12 +4384,12 @@
         petalGroup.position.y = this.archCenterY;
         this.group.add(petalGroup);
 
-        this.signControl = createBilingualSign(cfg.label, 'darkGold');
+        this.signControl = createBilingualSign(cfg.label, isGold ? 'qingmingGold' : 'darkGold');
         this.labelSprite = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: this.signControl.tex, transparent: true, depthTest: true })
         );
         this.labelSprite.position.set(0, this.archCenterY + this.archRadius + 1.85, 0);
-        this.labelSprite.scale.set(7.8, 1.7, 1);
+        this.labelSprite.scale.set(isGold ? 8.6 : 7.8, isGold ? 1.88 : 1.7, 1);
         this.group.add(this.labelSprite);
 
         this.hitTarget = new THREE.Mesh(
@@ -4265,7 +4400,7 @@
         this.hitTarget.name = 'TimePortalHitTarget';
         this.group.add(this.hitTarget);
 
-        this.portalLight = new THREE.PointLight(0xffb862, 3.6, 24, 1.7);
+        this.portalLight = new THREE.PointLight(isGold ? 0xffd24a : 0xffb862, 3.6, 24, 1.7);
         this.portalLight.position.set(0, this.archCenterY, 0.8);
         this.group.add(this.portalLight);
 
@@ -4327,7 +4462,8 @@
           tech: '露天科技馆',
           castle: '巧克力城堡',
           river: '热巧游船',
-          portal: '时空隧道',
+          portal: '糖果隧道',
+          qingmingPortal: '清明金色隧道',
           bazaarPlaza: '可可集市广场',
           crystalGarden: '晶石园',
           herbGarden: '草药园',
@@ -4349,7 +4485,11 @@
         portalLabel: '❀ 时空隧道 · 前往彩泥糖果世界',
         portalTooltip: '❀ 单击穿越时空隧道 · 进入彩泥糖果世界',
         warpTitle: '❀ 正在穿越时空隧道 ❀',
-        warpSub: '即将抵达 · 3D 彩泥糖果世界'
+        warpSub: '即将抵达 · 3D 彩泥糖果世界',
+        qingmingPortalLabel: '📜 金色隧道 · 返回清明上河图',
+        qingmingPortalTooltip: '📜 单击穿越金色时空隧道 · 返回清明上河图世界',
+        qingmingWarpTitle: '✦ 正在穿越金色时空隧道 ✦',
+        qingmingWarpSub: '离开巧克力狂想世界 · 即将返回北宋汴京清明上河图'
       },
       en: {
         htmlLang: 'en',
@@ -4365,7 +4505,8 @@
           tech: 'Tech Museum',
           castle: 'Grand Castle',
           river: 'Choco Highway & River',
-          portal: 'Time Portal',
+          portal: 'Candy Portal',
+          qingmingPortal: 'Qingming Gold Portal',
           bazaarPlaza: 'Cocoa Bazaar Plaza',
           crystalGarden: 'Crystal Garden',
           herbGarden: 'Herb Garden',
@@ -4387,7 +4528,11 @@
         portalLabel: '❀ Time Portal · To Candy Clay World',
         portalTooltip: '❀ Click to Enter Time Portal · Candy Clay World',
         warpTitle: '❀ Entering Time-Space Portal ❀',
-        warpSub: 'Arriving at 3D Candy Clay World...'
+        warpSub: 'Arriving at 3D Candy Clay World...',
+        qingmingPortalLabel: '📜 Golden Portal · Qingming Scroll',
+        qingmingPortalTooltip: '📜 Click to Enter Golden Portal · Return to Qingming Scroll',
+        qingmingWarpTitle: '✦ ENTERING GOLDEN TIME PORTAL ✦',
+        qingmingWarpSub: 'Leaving Chocolate World · Returning to Qingming Scroll...'
       }
     };
 
@@ -4399,11 +4544,20 @@
         this.loaderStatus = document.getElementById('loader-status');
         this.perfLabel = document.getElementById('hud-perf');
 
-        this.lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+        this.lang = (window.GHIBLI_RPG && window.GHIBLI_RPG.I18N && window.GHIBLI_RPG.I18N.initLang)
+          ? window.GHIBLI_RPG.I18N.initLang()
+          : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
         this.hudHidden = false;
         this.lastFps = null;
         this.currentMood = 'daylight';
         this.fogIndex = 1;
+        this.qualityOrder = SCENE_CONFIG.qualityOrder || ['high', 'ultra', 'balanced'];
+        this.qualityIndex = 0;
+        const initTier = SCENE_CONFIG.qualityPresets[this.qualityOrder[this.qualityIndex]];
+        this.activeDpr = Math.min(window.devicePixelRatio || 1, initTier.maxDpr);
+        this.activeBloomScale = initTier.bloomScale;
+        this.activeMsaaSamples = initTier.msaaSamples;
+        this.activeShadowSize = initTier.shadowMapSize;
         this.keyState = {};
 
         this.scene = new THREE.Scene();
@@ -4416,12 +4570,13 @@
         this.camera.position.set(62, 50, 96);
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+        this.maxHardwareAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy?.() || 8, 16);
+        this.renderer.setPixelRatio(this.activeDpr);
         this.renderer.setSize(window.innerWidth, window.innerHeight);
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = SCENE_CONFIG.moods.daylight.exposure;
         this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFShadowMap;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.shadowMap.autoUpdate = false;
         this.renderer.shadowMap.needsUpdate = true;
         this.container.appendChild(this.renderer.domElement);
@@ -4469,54 +4624,95 @@
             pos: new THREE.Vector3(-8, 12, 32),
             target: new THREE.Vector3(-26, 9, 16)
           },
+          qingmingPortal: {
+            pos: new THREE.Vector3(-20, 13, 38),
+            target: new THREE.Vector3(-34, 9, 18)
+          },
           bazaarPlaza: {
-            pos: new THREE.Vector3(36, 12, 41),
-            target: new THREE.Vector3(26, 4, 30)
+            pos: new THREE.Vector3(36, 13, 62),
+            target: new THREE.Vector3(46, 6, 48)
           },
           crystalGarden: {
-            pos: new THREE.Vector3(41, 12, 26),
-            target: new THREE.Vector3(32, 4, 16)
+            pos: new THREE.Vector3(53, 12, 40),
+            target: new THREE.Vector3(44, 4, 31)
           },
           herbGarden: {
-            pos: new THREE.Vector3(57, 12, 43),
-            target: new THREE.Vector3(49, 4, 34)
+            pos: new THREE.Vector3(62, 12, 48),
+            target: new THREE.Vector3(54, 4, 39)
           },
           fishPond: {
-            pos: new THREE.Vector3(41, 12, 62),
-            target: new THREE.Vector3(30, 4, 52)
+            pos: new THREE.Vector3(31, 13, 19),
+            target: new THREE.Vector3(21, 1.5, 27.5)
           },
           myCottage: {
-            pos: new THREE.Vector3(47, 11, 35),
-            target: new THREE.Vector3(40, 5, 26)
+            pos: new THREE.Vector3(52, 12, 68),
+            target: new THREE.Vector3(43, 5, 59)
           }
         };
 
         this._setupPostProcessing();
         this._bindEvents();
+        this.walkGroundY = (x, z, footY) => {
+          const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
+          let bridgeY = -Infinity;
+          for (const bz of [15, -24]) {
+            const cx = getChocoRiverCenterX(bz) + 5.0;
+            const lx = x - cx;
+            if (Math.abs(lx) <= 20.5 && Math.abs(z - bz) <= 2.95) {
+              const t = Math.max(0, Math.min(1, lx / 40.0 + 0.5));
+              const py = 1.2 + Math.pow(Math.sin(t * Math.PI), 0.55) * 5.6 + 0.35;
+              if (t <= 0.15 || t >= 0.85 || refFoot >= py - 2.4) {
+                if (py > bridgeY) bridgeY = py;
+              }
+            }
+          }
+          return Math.max(getChocoTerrainHeight(x, z), bridgeY, 1.2);
+        };
+        const chocoRestore = (() => {
+          const nav = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
+          const qs = new URLSearchParams(window.location.search || '');
+          const from = (qs.get('from') || '').toLowerCase();
+          if (from === 'portal' || from === 'map') {
+            nav?.clearWorldPosition?.('chocolate-world.html');
+            return null;
+          }
+          const saved = nav?.consumeWorldPosition?.('chocolate-world.html') || null;
+          if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.z)) return saved;
+          const px = qs.get('px') !== null ? Number(qs.get('px')) : NaN;
+          const py = qs.get('py') !== null ? Number(qs.get('py')) : NaN;
+          const pz = qs.get('pz') !== null ? Number(qs.get('pz')) : NaN;
+          const pyaw = qs.get('pyaw') !== null ? Number(qs.get('pyaw')) : NaN;
+          if (Number.isFinite(px) && Number.isFinite(pz)) {
+            return { x: px, y: Number.isFinite(py) ? py : this.walkGroundY(px, pz, 4.0), z: pz, yaw: Number.isFinite(pyaw) ? pyaw : undefined };
+          }
+          return null;
+        })();
+        this._initAvatarPos = chocoRestore
+          ? [chocoRestore.x, Number.isFinite(chocoRestore.y) ? chocoRestore.y : this.walkGroundY(chocoRestore.x, chocoRestore.z, 4.0), chocoRestore.z]
+          : [38, this.walkGroundY(38, 42, 4.0), 42];
+        this._initAvatarYaw = (chocoRestore && Number.isFinite(chocoRestore.yaw))
+          ? chocoRestore.yaw
+          : Math.atan2(0 - 38, -14 - 42);
+        const initChocoFpPos = chocoRestore
+          ? [chocoRestore.x, Math.max(this.walkGroundY(chocoRestore.x, chocoRestore.z, 4.0), Number.isFinite(chocoRestore.y) ? chocoRestore.y : 0) + 2.0, chocoRestore.z]
+          : [38, Math.max(getChocoTerrainHeight(38, 42), 2.5) + 2.0, 42];
+        const initChocoFpLook = chocoRestore
+          ? [
+              Number.isFinite(chocoRestore.tx) ? chocoRestore.tx : (chocoRestore.x + Math.sin(this._initAvatarYaw) * 4),
+              Number.isFinite(chocoRestore.ty) ? chocoRestore.ty : (initChocoFpPos[1] - 0.5),
+              Number.isFinite(chocoRestore.tz) ? chocoRestore.tz : (chocoRestore.z + Math.cos(this._initAvatarYaw) * 4)
+            ]
+          : [0, 12, -14];
+
         this.fpExplorer = installFirstPersonExplorer({
           camera: this.camera,
           controls: this.controls,
-          spawnPos: [38, Math.max(getChocoTerrainHeight(38, 42), 2.5) + 2.0, 42],
-          spawnLookAt: [0, 12, -14],
+          spawnPos: initChocoFpPos,
+          spawnLookAt: initChocoFpLook,
           eyeHeight: 2.0,
           bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.5, maxY: 115 },
           // Kept on this.walkGroundY so the 3D character walks the same surfaces.
-          getGroundY: this.walkGroundY = (x, z, footY) => {
-            const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
-            let bridgeY = -Infinity;
-            for (const bz of [15, -24]) {
-              const cx = getChocoRiverCenterX(bz) + 5.0;
-              const lx = x - cx;
-              if (Math.abs(lx) <= 20.5 && Math.abs(z - bz) <= 2.95) {
-                const t = Math.max(0, Math.min(1, lx / 40.0 + 0.5));
-                const py = 1.2 + Math.pow(Math.sin(t * Math.PI), 0.55) * 5.6 + 0.35;
-                if (t <= 0.15 || t >= 0.85 || refFoot >= py - 2.4) {
-                  if (py > bridgeY) bridgeY = py;
-                }
-              }
-            }
-            return Math.max(getChocoTerrainHeight(x, z), bridgeY, 1.2);
-          },
+          getGroundY: this.walkGroundY,
           onUserMove: () => { this.cameraTween = null; },
           getLang: () => this.lang
         });
@@ -4525,10 +4721,21 @@
 
       _setupPostProcessing() {
         try {
-          this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), { type: THREE.HalfFloatType, samples: 0 }));
+          this.composer = new EffectComposer(
+            this.renderer,
+            new THREE.WebGLRenderTarget(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), {
+              type: THREE.HalfFloatType,
+              samples: this.activeMsaaSamples || 4
+            })
+          );
+          this.composer.setPixelRatio(this.activeDpr || 1.5);
+          this.composer.setSize(window.innerWidth, window.innerHeight);
           const renderPass = new RenderPass(this.scene, this.camera);
           this.bloomPass = new UnrealBloomPass(
-            new THREE.Vector2(Math.floor(window.innerWidth * 0.35), Math.floor(window.innerHeight * 0.35)),
+            new THREE.Vector2(
+              Math.max(1, Math.floor(window.innerWidth * (this.activeBloomScale || 0.45))),
+              Math.max(1, Math.floor(window.innerHeight * (this.activeBloomScale || 0.45)))
+            ),
             SCENE_CONFIG.bloom.strength,
             SCENE_CONFIG.bloom.radius,
             SCENE_CONFIG.bloom.threshold
@@ -4544,6 +4751,37 @@
         }
       }
 
+      _applyRenderQuality(params = {}) {
+        const nextDpr = params.dpr || this.activeDpr;
+        const nextBloomScale = params.bloomScale || this.activeBloomScale;
+        const nextMsaa = params.msaaSamples !== undefined ? params.msaaSamples : this.activeMsaaSamples;
+        const nextShadowSize = params.shadowMapSize || this.activeShadowSize;
+        this.activeDpr = nextDpr;
+        this.activeBloomScale = nextBloomScale;
+        this.activeShadowSize = nextShadowSize;
+
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        if (this.composer && nextMsaa !== this.activeMsaaSamples) {
+          this.activeMsaaSamples = nextMsaa;
+          const nextRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.activeMsaaSamples });
+          this.composer.reset(nextRT);
+        } else {
+          this.activeMsaaSamples = nextMsaa;
+        }
+        this.renderer.setPixelRatio(this.activeDpr);
+        this.renderer.setSize(w, h);
+        if (this.composer) {
+          this.composer.setPixelRatio(this.activeDpr);
+          this.composer.setSize(w, h);
+        }
+        if (this.bloomPass) {
+          this.bloomPass.setSize(Math.max(1, Math.floor(w * this.activeBloomScale)), Math.max(1, Math.floor(h * this.activeBloomScale)));
+        }
+        this.components.sky?.setShadowMapSize?.(this.activeShadowSize);
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+
       async _setProgress(percent, text) {
         this.progressBar.style.width = `${percent}%`;
         this.loaderStatus.textContent = `${text} (${percent}%)`;
@@ -4555,6 +4793,10 @@
         const t = CHOCO_I18N[this.lang];
         document.documentElement.lang = t.htmlLang;
         document.title = t.pageTitle;
+        const lTitle = document.getElementById('loader-title');
+        const lSub = document.getElementById('loader-subtitle');
+        if (lTitle) lTitle.textContent = this.lang === 'en' ? 'Chocolate Fantasia · Cocoa Wonderland' : '巧克力狂想世界 · 奇幻可可乐园';
+        if (lSub) lSub.textContent = this.lang === 'en' ? 'Procedural open-air Chocolate Space Hall, Tech Museum, Grand Cocoa Castle & flowing Hot-Cocoa River' : '纯代码程序化打造露天巧克力宇航馆、科技馆、狂想城堡与流动热巧河';
 
         document.getElementById('hud-title').textContent = t.hudTitle;
         document.getElementById('hud-subtitle').textContent = t.hudSubtitle;
@@ -4569,6 +4811,9 @@
         document.getElementById('btn-mood').textContent = t.moods[this.currentMood];
         document.getElementById('btn-fog').textContent = t.fogs[this.fogIndex] || t.fogs[1];
         document.getElementById('btn-bloom').textContent = t.bloom;
+        const curTier = SCENE_CONFIG.qualityPresets[this.qualityOrder[this.qualityIndex]];
+        const qBtn = document.getElementById('btn-quality');
+        if (qBtn && curTier) qBtn.textContent = this.lang === 'en' ? curTier.labelEn : curTier.label;
         document.getElementById('btn-orbit').textContent = t.orbit;
 
         const langBtn = document.getElementById('btn-lang');
@@ -4587,33 +4832,38 @@
         this.components.tech?.setLanguage(this.lang);
         this.components.castle?.setLanguage(this.lang);
         this.components.portal?.setLabel(t.portalLabel);
+        this.components.qingmingPortal?.setLabel(t.qingmingPortalLabel);
+        this.backyardScene?.setLanguage?.(this.lang);
+        window.GHIBLI_RPG?.WorldHudLayout?.refreshLabels?.();
       }
 
       async init() {
-        await this._setProgress(15, '正在用代码绘制黑巧砖格、华夫格、金箔与可可地形贴图');
-        const textures = new ProceduralTextures().buildAll();
+        const isEn = this.lang === 'en';
+        await this._setProgress(15, isEn ? 'Synthesizing dark chocolate, waffle, gold-leaf & cocoa terrain textures...' : '正在用代码绘制黑巧砖格、华夫格、金箔与可可地形贴图');
+        const textures = new ProceduralTextures().buildAll(this.maxHardwareAniso);
 
-        await this._setProgress(30, '正在唤醒焦糖晴空、奶油泡芙云与松露热气球');
+        await this._setProgress(30, isEn ? 'Awakening caramel sky, cream-puff clouds & truffle hot-air balloons...' : '正在唤醒焦糖晴空、奶油泡芙云与松露热气球');
         this.components.sky = new CocoaSkyAndAtmosphereComponent(this.scene, textures);
 
-        await this._setProgress(48, '正在浇筑巧克力丘陵、热巧长河与沿河高速公路车流');
+        await this._setProgress(48, isEn ? 'Pouring cocoa hills, hot-chocolate river & riverside expressway...' : '正在浇筑巧克力丘陵、热巧长河与沿河高速公路车流');
         this.components.terrain = new ChocolateHillsAndRiverComponent(this.scene, textures);
         this.components.highway = new ChocolateHighwayComponent(this.scene, textures);
 
-        await this._setProgress(66, '正在建造露天巧克力宇航馆（火箭、飞船与多形态 UFO 舰队）');
+        await this._setProgress(66, isEn ? 'Constructing open-air Chocolate Space Hall (rockets & UFO fleet)...' : '正在建造露天巧克力宇航馆（火箭、飞船与多形态 UFO 舰队）');
         this.components.aerospace = new ChocolateAerospaceMuseumComponent(this.scene, textures);
 
-        await this._setProgress(82, '正在建造露天巧克力科技馆（跑车、皮卡与无人机编队）');
+        await this._setProgress(82, isEn ? 'Constructing open-air Chocolate Tech Museum (supercars & drones)...' : '正在建造露天巧克力科技馆（跑车、皮卡与无人机编队）');
         this.components.tech = new ChocolateTechMuseumComponent(this.scene, textures);
 
-        await this._setProgress(94, '正在落成宏大巧克力城堡、松露树林、巧克力小男孩们与彩泥时空隧道');
+        await this._setProgress(94, isEn ? 'Finishing Grand Cocoa Castle, truffle groves, chocolate boys & portals...' : '正在落成宏大巧克力城堡、松露树林、巧克力小男孩们与彩泥时空隧道');
         this.components.castle = new ChocolateCastleAndForestComponent(this.scene, textures);
         this.components.boys = new ChocolateBoysComponent(this.scene, textures);
-        this.components.portal = new TimePortalComponent(this.scene, textures);
+        this.components.portal = new TimePortalComponent(this.scene, textures, SCENE_CONFIG.portal, 'portal');
+        this.components.qingmingPortal = new TimePortalComponent(this.scene, textures, SCENE_CONFIG.qingmingPortal, 'qingmingPortal');
         this._applyLanguage();
 
         this.renderer.compile(this.scene, this.camera);
-        await this._setProgress(100, '巧克力狂想世界已就绪，欢迎步入奇幻可可乐园');
+        await this._setProgress(100, this.lang === 'en' ? 'Chocolate Fantasia is ready — welcome to Cocoa Wonderland!' : '巧克力狂想世界已就绪，欢迎步入奇幻可可乐园');
 
         // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, cocoa bridges & castle paths.
         this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
@@ -4624,8 +4874,8 @@
           renderer: this.renderer,
           getLang: () => this.lang,
           baseGroundY: (x, z, footY) => this.walkGroundY(x, z, footY),
-          spawnPos: [38, this.walkGroundY(38, 42, 4.0), 42],
-          spawnYaw: Math.atan2(0 - 38, -14 - 42),
+          spawnPos: this._initAvatarPos || [38, this.walkGroundY(38, 42, 4.0), 42],
+          spawnYaw: Number.isFinite(this._initAvatarYaw) ? this._initAvatarYaw : Math.atan2(0 - 38, -14 - 42),
           bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, maxY: 115 },
           isBusy: () => Boolean(this.cameraTween),
           onUserMove: () => { this.cameraTween = null; }
@@ -4636,15 +4886,24 @@
           THREE,
           scene: this.scene,
           camera: this.camera,
+          controls: this.controls,
           renderer: this.renderer,
           worldId: 'chocolate-world',
           getGroundY: (x, z, footY) => this.walkGroundY(x, z, footY),
+          getRiverCenterX: (z) => getChocoRiverCenterX(z),
           getLang: () => this.lang
         });
 
         setTimeout(() => {
           this.renderer.shadowMap.needsUpdate = true;
-          this.perfGov = installAdaptivePerfGovernor({ renderer: this.renderer, composer: this.composer, bloomPass: this.bloomPass });
+          this.perfGov = installAdaptivePerfGovernor({
+            renderer: this.renderer,
+            composer: this.composer,
+            bloomPass: this.bloomPass,
+            bloomScale: this.activeBloomScale,
+            getBaseTier: () => SCENE_CONFIG.qualityPresets[this.qualityOrder[this.qualityIndex]],
+            onApplyRenderParams: (params) => this._applyRenderQuality(params)
+          });
           this.loadingScreen.classList.add('hidden');
         }, 320);
 
@@ -4718,6 +4977,17 @@
           bloomBtn.classList.toggle('active', this.bloomEnabled);
         });
 
+        const qualityBtn = document.getElementById('btn-quality');
+        if (qualityBtn) {
+          qualityBtn.addEventListener('click', () => {
+            this.qualityIndex = (this.qualityIndex + 1) % this.qualityOrder.length;
+            const tier = SCENE_CONFIG.qualityPresets[this.qualityOrder[this.qualityIndex]];
+            if (this.perfGov) this.perfGov.resetForTier();
+            else this._applyRenderQuality({ dpr: Math.min(window.devicePixelRatio || 1, tier.maxDpr), bloomScale: tier.bloomScale, msaaSamples: tier.msaaSamples, shadowMapSize: tier.shadowMapSize });
+            qualityBtn.textContent = this.lang === 'en' ? tier.labelEn : tier.label;
+          });
+        }
+
         const orbitBtn = document.getElementById('btn-orbit');
         orbitBtn.addEventListener('click', () => {
           this.controls.autoRotate = !this.controls.autoRotate;
@@ -4734,8 +5004,17 @@
         hudToggleBtn.addEventListener('click', toggleHud);
 
         document.getElementById('btn-lang').addEventListener('click', () => {
-          this.lang = this.lang === 'zh' ? 'en' : 'zh';
+          const I18N = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+          this.lang = (I18N && typeof I18N.toggleLang === 'function')
+            ? I18N.toggleLang()
+            : (this.lang === 'zh' ? 'en' : 'zh');
           this._applyLanguage();
+        });
+        window.GHIBLI_RPG?.I18N?.subscribe?.((next) => {
+          if (next && next !== this.lang) {
+            this.lang = next;
+            this._applyLanguage();
+          }
         });
 
         const navKeys = new Set([
@@ -4762,45 +5041,58 @@
           this.keyState = {};
         });
 
-        // 时空隧道悬停与单击穿越至彩泥糖果世界
+        // 时空隧道悬停与单击穿越（糖果世界 / 清明上河图金色隧道）
         const raycaster = new THREE.Raycaster();
         const pointerNDC = new THREE.Vector2();
         const portalTooltip = document.getElementById('portal-tooltip');
         const portalTransition = document.getElementById('portal-transition');
         let pointerDownPos = null;
         let isWarping = false;
-        this._triggerPortalWarp = () => {
-          if (isWarping || !this.components.portal) return;
+        const getActivePortals = () => [this.components.portal, this.components.qingmingPortal].filter(Boolean);
+        this._triggerPortalWarp = (portal) => {
+          if (isWarping || !portal) return;
           isWarping = true;
+          const t = CHOCO_I18N[this.lang] || CHOCO_I18N.zh;
+          const isQingming = portal.portalKey === 'qingmingPortal';
+          portalTransition.querySelector('.portal-warp-text').textContent = isQingming ? t.qingmingWarpTitle : t.warpTitle;
+          portalTransition.querySelector('.portal-warp-sub').textContent = isQingming ? t.qingmingWarpSub : t.warpSub;
           portalTooltip.classList.remove('visible');
           portalTransition.classList.add('active');
           setTimeout(() => {
-            window.location.href = this.components.portal.targetUrl;
+            const I18N = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+            window.GHIBLI_RPG?.NAV?.clearWorldPosition?.(portal.targetUrl);
+            window.location.href = (I18N && I18N.withLang) ? I18N.withLang(portal.targetUrl, this.lang) : portal.targetUrl;
           }, 760);
         };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.components.portal ? [this.components.portal] : []),
+          getPortals: getActivePortals,
           getCheckPoints: () => [this.camera.position],
           isBusy: () => Boolean(this.cameraTween),
-          onTrigger: () => this._triggerPortalWarp()
+          onTrigger: (portal) => this._triggerPortalWarp(portal)
         });
 
         const hitTestPortal = (clientX, clientY) => {
-          const portal = this.components.portal;
-          if (!portal) return false;
+          const portals = getActivePortals();
+          if (!portals.length) return null;
           const rect = this.renderer.domElement.getBoundingClientRect();
           pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
           pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNDC, this.camera);
-          return raycaster.intersectObject(portal.hitTarget, false).length > 0;
+          const hits = raycaster.intersectObjects(portals.map((p) => p.hitTarget), false);
+          if (!hits.length) return null;
+          return portals.find((p) => p.hitTarget === hits[0].object) || null;
         };
 
         this.renderer.domElement.addEventListener('pointermove', (e) => {
-          if (isWarping || !this.components.portal) return;
-          const hit = hitTestPortal(e.clientX, e.clientY);
-          this.components.portal.setHovered(hit);
-          this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
-          if (hit) {
+          if (isWarping) return;
+          const portals = getActivePortals();
+          if (!portals.length) return;
+          const hitPortal = hitTestPortal(e.clientX, e.clientY);
+          for (const p of portals) p.setHovered(p === hitPortal);
+          this.renderer.domElement.style.cursor = hitPortal ? 'pointer' : '';
+          if (hitPortal) {
+            const t = CHOCO_I18N[this.lang] || CHOCO_I18N.zh;
+            portalTooltip.textContent = hitPortal.portalKey === 'qingmingPortal' ? t.qingmingPortalTooltip : t.portalTooltip;
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
             portalTooltip.classList.add('visible');
@@ -4814,11 +5106,12 @@
         });
 
         this.renderer.domElement.addEventListener('pointerup', (e) => {
-          if (e.button !== 0 || !pointerDownPos || isWarping || !this.components.portal) return;
+          if (e.button !== 0 || !pointerDownPos || isWarping) return;
           const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
           pointerDownPos = null;
-          if (moved < 6 && hitTestPortal(e.clientX, e.clientY)) {
-            this._triggerPortalWarp();
+          if (moved < 6) {
+            const hitPortal = hitTestPortal(e.clientX, e.clientY);
+            if (hitPortal) this._triggerPortalWarp(hitPortal);
           }
         });
       }
@@ -4898,6 +5191,7 @@
         this.components.castle?.update(elapsed);
         this.components.boys?.update(elapsed);
         this.components.portal?.update(delta, elapsed);
+        this.components.qingmingPortal?.update(delta, elapsed);
         this.backyardScene?.update(elapsed, delta);
 
         const nowMs = performance.now();
@@ -4946,6 +5240,7 @@
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
+  <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'chocolate-world' });
   </script>

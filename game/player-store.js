@@ -156,12 +156,20 @@
 
   function createDefaultBackyard() {
     return {
+      rulesLearned: false,
+      starterPlotsClaimed: false,
       crystalPlots: 0,
       crystalSlots: [],
       herbPlots: 0,
       herbSlots: [],
       pondSpots: 0,
       pondSlots: [],
+      pondDailyDate: '',
+      pondDailyCasts: 0,
+      friendStealDailyDate: '',
+      friendStealCrystalUsed: 0,
+      friendStealHerbUsed: 0,
+      simFriendSteals: {},
       ownedRods: ['rod_1_bamboo'],
       activeRodId: 'rod_1_bamboo'
     };
@@ -172,6 +180,7 @@
       ownedHouses: [],
       activeHouseId: null,
       ownedDecor: [],
+      ownedDecorCounts: {},
       placed: {
         lamp: null,
         seat: null,
@@ -179,10 +188,302 @@
         rug: null,
         cornerL: null,
         cornerR: null,
-        window: null
+        window: null,
+        wardrobe: null
       },
+      transforms: {},
+      placedItems: [],
+      houseLayouts: {},
+      guestbook: [],
+      friendGuestbooks: {},
+      seededGuestbookFriends: [],
       likesReceived: 0,
       likedToday: {}
+    };
+  }
+
+  function sanitizeGuestbookMessage(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const text = String(raw.text || '').replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f]/g, '').trim().slice(0, 120);
+    if (!text) return null;
+    const id = String(raw.id || '').trim().slice(0, 48);
+    const authorHandle = String(raw.authorHandle || '').trim().slice(0, 32);
+    if (!id || !authorHandle) return null;
+    const parentId = raw.parentId ? String(raw.parentId).trim().slice(0, 48) : '';
+    const replyToNickname = (parentId && raw.replyToNickname)
+      ? String(raw.replyToNickname).trim().slice(0, 24)
+      : '';
+    return {
+      id,
+      parentId,
+      replyToNickname,
+      authorHandle,
+      authorNickname: String(raw.authorNickname || authorHandle).trim().slice(0, 24) || authorHandle,
+      authorLevel: Math.max(1, Math.floor(Number(raw.authorLevel) || 1)),
+      text,
+      textEn: raw.textEn ? String(raw.textEn).slice(0, 140) : '',
+      createdAt: Math.max(0, Math.floor(Number(raw.createdAt) || Date.now()))
+    };
+  }
+
+  function inferDecorSlot(decorId, explicitSlot) {
+    if (explicitSlot) return explicitSlot;
+    const bd = (global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA) || null;
+    const def = bd && bd.getDecorDef && bd.getDecorDef(decorId);
+    if (def && def.slot) return def.slot;
+    const id = String(decorId || '');
+    if (id.startsWith('lamp_')) return 'lamp';
+    if (id.startsWith('wardrobe_')) return 'wardrobe';
+    if (id.startsWith('nightstand_')) return 'nightstand';
+    if (id.startsWith('bookcase_')) return 'bookcase';
+    if (id.startsWith('bedlamp_')) return 'bedlamp';
+    if (id === 'chair_swivel_light' || id.startsWith('desk_')) return 'table';
+    if (id.startsWith('sofa_') || id.startsWith('bed_') || id.startsWith('swing_') || id.startsWith('chair_')) return 'seat';
+    if (id.startsWith('rug_')) return 'rug';
+    return 'cornerL';
+  }
+
+  function getDecorSlotCandidates(slotKey, decorId) {
+    if (slotKey === 'lamp') {
+      return [
+        { x: 1.45, y: 2.81, z: 0.10, scale: 1.0, rotY: 0 },
+        { x: 1.55, y: 5.65, z: -0.10, scale: 1.0, rotY: 0 },
+        { x: -1.65, y: 2.81, z: -0.35, scale: 1.0, rotY: 0 },
+        { x: -1.65, y: 5.65, z: -0.35, scale: 1.0, rotY: 0 },
+        { x: 0.45, y: 2.81, z: 0.95, scale: 1.0, rotY: 0 },
+        { x: 0.55, y: 5.65, z: 0.85, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'seat') {
+      return String(decorId || '').startsWith('bed_')
+        ? [
+            { x: 1.55, y: 3.01, z: -1.15, scale: 1.0, rotY: 0 },
+            { x: 1.25, y: 0.16, z: -0.25, scale: 1.0, rotY: 0 },
+            { x: 1.55, y: 3.01, z: 0.85, scale: 1.0, rotY: 0 }
+          ]
+        : [
+            { x: 1.05, y: 0.16, z: -0.25, scale: 1.0, rotY: 0 },
+            { x: 1.55, y: 0.16, z: 1.15, scale: 1.0, rotY: 0 },
+            { x: 1.45, y: 3.01, z: 0.95, scale: 1.0, rotY: 0 },
+            { x: -1.75, y: 0.16, z: 1.45, scale: 1.0, rotY: 0 }
+          ];
+    }
+    if (slotKey === 'wardrobe') {
+      const id = String(decorId || '');
+      const isSlim = id === 'wardrobe_starter_classic' || id.startsWith('wardrobe_1d_');
+      return isSlim
+        ? [
+            { x: 0.58, y: 3.01, z: -1.96, scale: 1.0, rotY: 0 },
+            { x: 2.55, y: 3.01, z: -1.85, scale: 1.0, rotY: 0 },
+            { x: 2.45, y: 0.16, z: -1.95, scale: 1.0, rotY: 0 },
+            { x: -2.25, y: 0.16, z: 1.55, scale: 1.0, rotY: 1.57 }
+          ]
+        : [
+            { x: 2.55, y: 3.01, z: -1.85, scale: 1.0, rotY: 0 },
+            { x: 2.45, y: 0.16, z: -1.95, scale: 1.0, rotY: 0 },
+            { x: 2.55, y: 3.01, z: 0.95, scale: 1.0, rotY: 0 },
+            { x: -2.25, y: 0.16, z: 1.55, scale: 1.0, rotY: 1.57 }
+          ];
+    }
+    if (slotKey === 'nightstand') {
+      return [
+        { x: 2.58, y: 3.01, z: -1.72, scale: 1.0, rotY: 0 },
+        { x: 0.58, y: 3.01, z: -1.72, scale: 1.0, rotY: 0 },
+        { x: 2.58, y: 0.16, z: -1.72, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'bookcase') {
+      return [
+        { x: 2.52, y: 0.16, z: -0.45, scale: 1.0, rotY: -1.57 },
+        { x: 2.52, y: 3.01, z: 0.85, scale: 1.0, rotY: -1.57 },
+        { x: -0.30, y: 0.16, z: -2.02, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'bedlamp') {
+      return [
+        { x: 2.58, y: 3.57, z: -1.72, scale: 1.0, rotY: 0 },
+        { x: 0.58, y: 3.57, z: -1.72, scale: 1.0, rotY: 0 },
+        { x: 2.18, y: 0.88, z: -1.78, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'table') {
+      if (decorId === 'chair_swivel_light') {
+        return [
+          { x: 2.05, y: 0.16, z: -1.05, scale: 1.0, rotY: 0 },
+          { x: 1.05, y: 0.16, z: 0.95, scale: 1.0, rotY: 0 },
+          { x: 2.05, y: 3.01, z: 0.95, scale: 1.0, rotY: 0 }
+        ];
+      }
+      return [
+        { x: 2.18, y: 0.16, z: -1.78, scale: 1.0, rotY: 0 },
+        { x: 0.95, y: 0.16, z: 0.95, scale: 1.0, rotY: 0 },
+        { x: 2.05, y: 3.01, z: 0.95, scale: 1.0, rotY: 0 },
+        { x: -1.65, y: 0.16, z: 1.55, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'rug') {
+      return [
+        { x: 1.45, y: 0.16, z: 1.08, scale: 0.84, rotY: 0 },
+        { x: 1.55, y: 3.01, z: 0.55, scale: 0.78, rotY: 0 },
+        { x: 0.85, y: 0.16, z: -0.55, scale: 0.78, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'cornerL') {
+      return [
+        { x: -2.15, y: 0.16, z: 1.68, scale: 1.0, rotY: 0 },
+        { x: -1.25, y: 0.16, z: 1.75, scale: 1.0, rotY: 0 },
+        { x: 0.55, y: 3.01, z: 1.55, scale: 1.0, rotY: 0 },
+        { x: 2.45, y: 3.01, z: 1.55, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'cornerR') {
+      return [
+        { x: 2.52, y: 0.16, z: 1.72, scale: 1.0, rotY: 0 },
+        { x: 2.52, y: 0.16, z: 0.35, scale: 1.0, rotY: 0 },
+        { x: 2.52, y: 3.01, z: 1.55, scale: 1.0, rotY: 0 },
+        { x: 0.55, y: 0.16, z: 1.75, scale: 1.0, rotY: 0 }
+      ];
+    }
+    if (slotKey === 'window') {
+      return [
+        { x: 1.45, y: 1.08, z: -2.18, scale: 1.0, rotY: 0 },
+        { x: 1.45, y: 3.93, z: -2.18, scale: 1.0, rotY: 0 },
+        { x: 0.75, y: 1.08, z: -2.18, scale: 1.0, rotY: 0 },
+        { x: 2.15, y: 3.93, z: -2.18, scale: 1.0, rotY: 0 }
+      ];
+    }
+    return [{ x: 0, y: 0.16, z: 0, scale: 1.0, rotY: 0 }];
+  }
+
+  function getDefaultDecorTransform(slotKey, decorId) {
+    const resolvedSlot = inferDecorSlot(decorId, slotKey);
+    const list = getDecorSlotCandidates(resolvedSlot, decorId);
+    return Object.assign({}, list[0]);
+  }
+
+  function findNonOverlappingDecorTransform(slotKey, decorId, existingItems) {
+    const resolvedSlot = inferDecorSlot(decorId, slotKey);
+    const candidates = getDecorSlotCandidates(resolvedSlot, decorId);
+    const items = Array.isArray(existingItems) ? existingItems : [];
+    const dist3 = (a, b) => {
+      const dx = (Number(a.x) || 0) - (Number(b.x) || 0);
+      const dy = (Number(a.y) || 0) - (Number(b.y) || 0);
+      const dz = (Number(a.z) || 0) - (Number(b.z) || 0);
+      return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    };
+    for (const c of candidates) {
+      if (items.every((it) => dist3(c, it) >= 0.55)) {
+        return Object.assign({}, c);
+      }
+    }
+    const base = Object.assign({}, candidates[0]);
+    for (let step = 1; step <= 16; step++) {
+      const angle = step * 0.9;
+      const rad = 0.65 + (step % 3) * 0.35;
+      const trial = {
+        x: Math.max(-2.6, Math.min(2.6, Math.round((base.x + Math.cos(angle) * rad) * 100) / 100)),
+        y: base.y,
+        z: Math.max(-2.1, Math.min(2.1, Math.round((base.z + Math.sin(angle) * rad) * 100) / 100)),
+        scale: base.scale,
+        rotY: base.rotY
+      };
+      if (items.every((it) => dist3(trial, it) >= 0.45)) return trial;
+    }
+    return base;
+  }
+
+  function resolveTargetHouseId(cot, targetHouseId) {
+    const owned = Array.isArray(cot && cot.ownedHouses) ? cot.ownedHouses : [];
+    if (targetHouseId && owned.includes(String(targetHouseId))) return String(targetHouseId);
+    if (cot && cot.activeHouseId && (!owned.length || owned.includes(String(cot.activeHouseId)))) {
+      return String(cot.activeHouseId);
+    }
+    return owned[0] ? String(owned[0]) : '__unassigned__';
+  }
+
+  function getTotalPlacedDecorCountsFromCottage(cot) {
+    const out = {};
+    if (!cot || typeof cot !== 'object') return out;
+    const layouts = (cot.houseLayouts && typeof cot.houseLayouts === 'object' && !Array.isArray(cot.houseLayouts))
+      ? cot.houseLayouts
+      : null;
+    if (layouts && Object.keys(layouts).length > 0) {
+      for (const list of Object.values(layouts)) {
+        if (!Array.isArray(list)) continue;
+        for (const it of list) {
+          if (it && it.decorId) out[it.decorId] = (out[it.decorId] || 0) + 1;
+        }
+      }
+      return out;
+    }
+    const items = Array.isArray(cot.placedItems) ? cot.placedItems : [];
+    for (const it of items) {
+      if (it && it.decorId) out[it.decorId] = (out[it.decorId] || 0) + 1;
+    }
+    return out;
+  }
+
+  function getTotalPlacedDecorCount(cot, decorId) {
+    return getTotalPlacedDecorCountsFromCottage(cot)[decorId] || 0;
+  }
+
+  function syncLegacyCottageMirrors(cot) {
+    if (!cot || typeof cot !== 'object') return;
+    if (!cot.houseLayouts || typeof cot.houseLayouts !== 'object' || Array.isArray(cot.houseLayouts)) {
+      cot.houseLayouts = {};
+    }
+    const owned = Array.isArray(cot.ownedHouses) ? cot.ownedHouses : [];
+    const activeKey = (cot.activeHouseId && (!owned.length || owned.includes(String(cot.activeHouseId))))
+      ? String(cot.activeHouseId)
+      : (owned[0] ? String(owned[0]) : '__unassigned__');
+    if (!Array.isArray(cot.houseLayouts[activeKey])) {
+      cot.houseLayouts[activeKey] = Array.isArray(cot.placedItems)
+        ? cot.placedItems.map((it) => Object.assign({}, it))
+        : [];
+    }
+    cot.placedItems = cot.houseLayouts[activeKey].map((it) => Object.assign({}, it));
+    const counts = (cot.ownedDecorCounts && typeof cot.ownedDecorCounts === 'object') ? cot.ownedDecorCounts : {};
+    cot.ownedDecor = Object.keys(counts).filter((id) => Number(counts[id]) > 0);
+    const placed = { lamp: null, seat: null, table: null, rug: null, cornerL: null, cornerR: null, window: null, wardrobe: null };
+    const transforms = {};
+    for (const it of cot.placedItems) {
+      if (!it || !it.decorId) continue;
+      const slotKey = inferDecorSlot(it.decorId);
+      if (Object.prototype.hasOwnProperty.call(placed, slotKey) && !placed[slotKey]) {
+        placed[slotKey] = it.decorId;
+        transforms[slotKey] = {
+          x: it.x,
+          y: it.y,
+          z: it.z,
+          scale: it.scale,
+          rotY: it.rotY
+        };
+      }
+    }
+    cot.placed = placed;
+    cot.transforms = transforms;
+  }
+
+  function sanitizeCottageTransform(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const x = Number(raw.x);
+    const y = Number(raw.y);
+    const z = Number(raw.z);
+    const scale = raw.scale === undefined ? 1 : Number(raw.scale);
+    const rotY = raw.rotY === undefined ? 0 : Number(raw.rotY);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(scale) || !Number.isFinite(rotY)) {
+      return null;
+    }
+    const clampRound = (val, min, max, factor) => {
+      const clamped = Math.max(min, Math.min(max, val));
+      return Math.round(clamped * factor) / factor;
+    };
+    return {
+      x: clampRound(x, -3.0, 3.0, 100),
+      y: clampRound(y, 0.0, 5.8, 100),
+      z: clampRound(z, -2.4, 2.4, 100),
+      scale: clampRound(scale, 0.4, 2.2, 100),
+      rotY: clampRound(rotY, -Math.PI * 2, Math.PI * 2, 1000)
     };
   }
 
@@ -700,28 +1001,51 @@
     const pSpots = Math.max(0, Math.min(5, Math.floor(Number(rawBy.pondSpots) || 0)));
     const ownedRodsSet = new Set(['rod_1_bamboo', ...(Array.isArray(rawBy.ownedRods) ? rawBy.ownedRods.map(String) : [])]);
     const activeRod = ownedRodsSet.has(String(rawBy.activeRodId || '')) ? String(rawBy.activeRodId) : 'rod_1_bamboo';
+    const hasStarterAlready = cPlots >= 1 && hPlots >= 1 && pSpots >= 1;
     base.backyard = {
+      rulesLearned: Boolean(rawBy.rulesLearned || hasStarterAlready),
+      starterPlotsClaimed: Boolean(rawBy.starterPlotsClaimed || hasStarterAlready),
       crystalPlots: cPlots,
       crystalSlots: normSlotArr(rawBy.crystalSlots, 5, (s) => ({
         cropId: String(s.cropId || ''),
         qty: Math.max(1, Math.min(3, Math.floor(Number(s.qty) || 1))),
         plantedAt: Number(s.plantedAt) || 0,
-        durationMs: Math.max(60000, Number(s.durationMs) || 24 * 3600000)
+        durationMs: Math.max(60000, Number(s.durationMs) || 24 * 3600000),
+        stolenCount: Math.max(0, Math.floor(Number(s.stolenCount) || 0)),
+        stolenBy: Array.isArray(s.stolenBy) ? s.stolenBy.slice(0, 10).map(String) : []
       })),
       herbPlots: hPlots,
       herbSlots: normSlotArr(rawBy.herbSlots, 5, (s) => ({
         cropId: String(s.cropId || ''),
         qty: Math.max(1, Math.min(5, Math.floor(Number(s.qty) || 1))),
         plantedAt: Number(s.plantedAt) || 0,
-        durationMs: Math.max(60000, Number(s.durationMs) || 8 * 3600000)
+        durationMs: Math.max(60000, Number(s.durationMs) || 8 * 3600000),
+        stolenCount: Math.max(0, Math.floor(Number(s.stolenCount) || 0)),
+        stolenBy: Array.isArray(s.stolenBy) ? s.stolenBy.slice(0, 10).map(String) : []
       })),
       pondSpots: pSpots,
       pondSlots: normSlotArr(rawBy.pondSlots, 5, (s) => ({
         rodId: String(s.rodId || 'rod_1_bamboo'),
-        fishCount: Math.max(1, Math.min(8, Math.floor(Number(s.fishCount) || 1))),
+        fishCount: Math.max(1, Math.min(9, Math.floor(Number(s.fishCount) || 1))),
         startedAt: Number(s.startedAt) || 0,
-        durationMs: Math.max(60000, Number(s.durationMs) || 15 * 60000)
+        durationMs: Math.max(60000, Number(s.durationMs) || 25 * 60000)
       })),
+      pondDailyDate: typeof rawBy.pondDailyDate === 'string' ? rawBy.pondDailyDate.slice(0, 10) : '',
+      pondDailyCasts: Math.max(0, Math.floor(Number(rawBy.pondDailyCasts) || 0)),
+      friendStealDailyDate: typeof rawBy.friendStealDailyDate === 'string' ? rawBy.friendStealDailyDate.slice(0, 10) : '',
+      friendStealCrystalUsed: Math.max(0, Math.floor(Number(rawBy.friendStealCrystalUsed) || 0)),
+      friendStealHerbUsed: Math.max(0, Math.floor(Number(rawBy.friendStealHerbUsed) || 0)),
+      simFriendSteals: (() => {
+        const out = {};
+        const src = rawBy.simFriendSteals;
+        if (src && typeof src === 'object') {
+          for (const [k, v] of Object.entries(src)) {
+            const n = Math.floor(Number(v) || 0);
+            if (n > 0) out[String(k)] = n;
+          }
+        }
+        return out;
+      })(),
       ownedRods: Array.from(ownedRodsSet),
       activeRodId: activeRod
     };
@@ -734,27 +1058,132 @@
     const activeHouseId = (rawCot.activeHouseId && ownedHouses.includes(String(rawCot.activeHouseId)))
       ? String(rawCot.activeHouseId)
       : (ownedHouses[0] || null);
-    const ownedDecor = Array.isArray(rawCot.ownedDecor) ? Array.from(new Set(rawCot.ownedDecor.map(String).filter(Boolean))) : [];
-    const rawPlaced = (rawCot.placed && typeof rawCot.placed === 'object') ? rawCot.placed : {};
-    const placed = {};
-    for (const k of Object.keys(defCot.placed)) {
-      const val = rawPlaced[k] ? String(rawPlaced[k]) : null;
-      placed[k] = (val && ownedDecor.includes(val)) ? val : null;
+    const legacyOwnedDecor = Array.isArray(rawCot.ownedDecor) ? Array.from(new Set(rawCot.ownedDecor.map(String).filter(Boolean))) : [];
+    const ownedDecorCounts = {};
+    if (rawCot.ownedDecorCounts && typeof rawCot.ownedDecorCounts === 'object') {
+      for (const [k, v] of Object.entries(rawCot.ownedDecorCounts)) {
+        const cleanId = String(k || '').trim();
+        const cnt = Math.floor(Number(v) || 0);
+        if (cleanId && cnt > 0) ownedDecorCounts[cleanId] = Math.min(50, cnt);
+      }
     }
+    for (const id of legacyOwnedDecor) {
+      if (!ownedDecorCounts[id]) ownedDecorCounts[id] = 1;
+    }
+
+    const seenInst = new Set();
+    const usedCounts = {};
+    const sanitizeRawItemList = (rawList, prefix) => {
+      const outList = [];
+      if (!Array.isArray(rawList)) return outList;
+      for (let i = 0; i < rawList.length && outList.length < 60; i++) {
+        const rawIt = rawList[i];
+        if (!rawIt || typeof rawIt !== 'object') continue;
+        const decorId = String(rawIt.decorId || '').trim();
+        if (!decorId || !ownedDecorCounts[decorId]) continue;
+        const alreadyUsed = usedCounts[decorId] || 0;
+        if (alreadyUsed >= ownedDecorCounts[decorId]) continue;
+        let instId = String(rawIt.instanceId || '').trim();
+        if (!instId || seenInst.has(instId)) {
+          instId = `${prefix}_${i}_${decorId}`;
+        }
+        seenInst.add(instId);
+        usedCounts[decorId] = alreadyUsed + 1;
+        const defT = getDefaultDecorTransform(inferDecorSlot(decorId), decorId);
+        const cleanT = sanitizeCottageTransform(rawIt) || defT;
+        outList.push(Object.assign({ instanceId: instId, decorId }, cleanT));
+      }
+      return outList;
+    };
+
+    const houseLayouts = {};
+    if (rawCot.houseLayouts && typeof rawCot.houseLayouts === 'object' && !Array.isArray(rawCot.houseLayouts)) {
+      const allowedKeys = ownedHouses.length ? ownedHouses.slice() : ['__unassigned__'];
+      for (const hKey of allowedKeys) {
+        houseLayouts[hKey] = sanitizeRawItemList(rawCot.houseLayouts[hKey], `hl_${hKey}`);
+      }
+      if (ownedHouses.length && activeHouseId && Array.isArray(rawCot.houseLayouts.__unassigned__) && rawCot.houseLayouts.__unassigned__.length && (!houseLayouts[activeHouseId] || !houseLayouts[activeHouseId].length)) {
+        houseLayouts[activeHouseId] = sanitizeRawItemList(rawCot.houseLayouts.__unassigned__, `hl_${activeHouseId}`);
+      }
+    } else {
+      let legacyItems = [];
+      if (Array.isArray(rawCot.placedItems)) {
+        legacyItems = sanitizeRawItemList(rawCot.placedItems, 'mig_item');
+      } else {
+        const rawPlaced = (rawCot.placed && typeof rawCot.placed === 'object') ? rawCot.placed : {};
+        const rawTransforms = (rawCot.transforms && typeof rawCot.transforms === 'object') ? rawCot.transforms : {};
+        for (const k of Object.keys(defCot.placed)) {
+          const val = rawPlaced[k] ? String(rawPlaced[k]) : null;
+          if (!val || !ownedDecorCounts[val]) continue;
+          const alreadyUsed = usedCounts[val] || 0;
+          if (alreadyUsed >= ownedDecorCounts[val]) continue;
+          usedCounts[val] = alreadyUsed + 1;
+          const cleanT = sanitizeCottageTransform(rawTransforms[k]) || getDefaultDecorTransform(k, val);
+          const instId = seenInst.has(`mig_${k}`) ? `mig_${k}_${legacyItems.length}` : `mig_${k}`;
+          seenInst.add(instId);
+          legacyItems.push(Object.assign({ instanceId: instId, decorId: val }, cleanT));
+        }
+      }
+      const targetKey = activeHouseId || '__unassigned__';
+      houseLayouts[targetKey] = legacyItems;
+      for (const hid of ownedHouses) {
+        if (!Array.isArray(houseLayouts[hid])) houseLayouts[hid] = [];
+      }
+    }
+    const activeLayoutKey = activeHouseId || '__unassigned__';
+    if (!Array.isArray(houseLayouts[activeLayoutKey])) houseLayouts[activeLayoutKey] = [];
+    const placedItems = houseLayouts[activeLayoutKey].map((it) => Object.assign({}, it));
+
     const rawLiked = (rawCot.likedToday && typeof rawCot.likedToday === 'object') ? rawCot.likedToday : {};
     const todayKey = getLocalDateKey();
     const likedToday = {};
     for (const [k, d] of Object.entries(rawLiked)) {
       if (d === todayKey) likedToday[String(k)] = d;
     }
+    const rawGuestbook = Array.isArray(rawCot.guestbook) ? rawCot.guestbook : [];
+    const guestbook = [];
+    const seenGbIds = new Set();
+    for (let i = 0; i < rawGuestbook.length && guestbook.length < 60; i++) {
+      const msg = sanitizeGuestbookMessage(rawGuestbook[i]);
+      if (!msg || seenGbIds.has(msg.id)) continue;
+      seenGbIds.add(msg.id);
+      guestbook.push(msg);
+    }
+    const rawFriendGb = (rawCot.friendGuestbooks && typeof rawCot.friendGuestbooks === 'object') ? rawCot.friendGuestbooks : {};
+    const friendGuestbooks = {};
+    for (const [targetH, list] of Object.entries(rawFriendGb)) {
+      const h = String(targetH || '').trim();
+      if (!h || !Array.isArray(list)) continue;
+      const cleanList = [];
+      const seenF = new Set();
+      for (let i = 0; i < list.length && cleanList.length < 40; i++) {
+        const msg = sanitizeGuestbookMessage(list[i]);
+        if (!msg || seenF.has(msg.id)) continue;
+        seenF.add(msg.id);
+        cleanList.push(msg);
+      }
+      if (cleanList.length) friendGuestbooks[h] = cleanList;
+    }
+    const seededGuestbookFriends = Array.isArray(rawCot.seededGuestbookFriends)
+      ? Array.from(new Set(rawCot.seededGuestbookFriends.map(String).filter(Boolean)))
+      : [];
+
     base.cottage = {
       ownedHouses,
       activeHouseId,
-      ownedDecor,
-      placed,
+      ownedDecor: [],
+      ownedDecorCounts,
+      placed: Object.assign({}, defCot.placed),
+      transforms: {},
+      placedItems,
+      houseLayouts,
+      guestbook,
+      friendGuestbooks,
+      seededGuestbookFriends,
       likesReceived: Math.max(0, Math.floor(Number(rawCot.likesReceived) || 0)),
       likedToday
     };
+    syncLegacyCottageMirrors(base.cottage);
 
     const rawBaz = (raw.bazaar && typeof raw.bazaar === 'object')
       ? raw.bazaar
@@ -2872,14 +3301,63 @@
     if (!Array.isArray(state.backyard.pondSlots)) state.backyard.pondSlots = [null, null, null, null, null];
     if (!Array.isArray(state.backyard.ownedRods) || !state.backyard.ownedRods.length) state.backyard.ownedRods = ['rod_1_bamboo'];
     if (!state.backyard.activeRodId) state.backyard.activeRodId = 'rod_1_bamboo';
+    if (!state.backyard.simFriendSteals || typeof state.backyard.simFriendSteals !== 'object') state.backyard.simFriendSteals = {};
     if (!state.cottage || typeof state.cottage !== 'object') state.cottage = createDefaultCottage();
+    if (!state.cottage.ownedDecorCounts || typeof state.cottage.ownedDecorCounts !== 'object') state.cottage.ownedDecorCounts = {};
+    if (!Array.isArray(state.cottage.placedItems)) state.cottage.placedItems = [];
+    if (!state.cottage.houseLayouts || typeof state.cottage.houseLayouts !== 'object' || Array.isArray(state.cottage.houseLayouts)) {
+      state.cottage.houseLayouts = {};
+    }
+    if (!Array.isArray(state.cottage.guestbook)) state.cottage.guestbook = [];
+    if (!state.cottage.friendGuestbooks || typeof state.cottage.friendGuestbooks !== 'object') state.cottage.friendGuestbooks = {};
+    if (!Array.isArray(state.cottage.seededGuestbookFriends)) state.cottage.seededGuestbookFriends = [];
     if (!state.bazaar || typeof state.bazaar !== 'object') state.bazaar = createDefaultBazaar();
     if (!Array.isArray(state.friends)) state.friends = [];
   }
 
   function getMaxPlotCap(levelOpt) {
     const lv = Math.max(1, Math.floor(Number(levelOpt !== undefined ? levelOpt : state.level) || 1));
-    return Math.min(5, 1 + Math.floor(lv / 20));
+    if (lv < 50) return 0;
+    return Math.min(5, 1 + Math.floor((lv - 50) / 20));
+  }
+
+  function markBackyardRulesLearned() {
+    ensureSocialContainers();
+    if (!state.backyard.rulesLearned) {
+      state.backyard.rulesLearned = true;
+      commit(true);
+    }
+    return { ok: true };
+  }
+
+  function claimStarterBackyardPlots() {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (!state.backyard.rulesLearned) {
+      return {
+        ok: false,
+        reason: isEn
+          ? 'Please read all 3 garden rule chapters with the guide NPC first!'
+          : '请先听完晶石园、草药园和鱼塘的 3 段规则介绍哦！'
+      };
+    }
+    if (state.backyard.starterPlotsClaimed) {
+      return { ok: false, reason: isEn ? 'Starter plots already claimed!' : '已经领取过新手赠送的第一块地啦！' };
+    }
+    if (state.level < 50) {
+      return {
+        ok: false,
+        reason: isEn
+          ? `Reach Lv.50 to claim your free starter Crystal Plot, Herb Plot & Fishing Spot (current Lv.${state.level}).`
+          : `需要角色达到 Lv.50 才能领取免费赠送的第一块晶地、药地和钓鱼位（当前 Lv.${state.level}）！`
+      };
+    }
+    state.backyard.crystalPlots = Math.max(1, state.backyard.crystalPlots || 0);
+    state.backyard.herbPlots = Math.max(1, state.backyard.herbPlots || 0);
+    state.backyard.pondSpots = Math.max(1, state.backyard.pondSpots || 0);
+    state.backyard.starterPlotsClaimed = true;
+    commit(true);
+    return { ok: true };
   }
 
   function getBackyardZoneMeta(zone) {
@@ -2897,7 +3375,7 @@
     const owned = state.backyard[meta.countKey] || 0;
     if (owned >= 5) return null;
     const arr = bd.PLOT_RULES && bd.PLOT_RULES.prices && bd.PLOT_RULES.prices[meta.priceKey];
-    return Array.isArray(arr) ? (arr[owned] || null) : null;
+    return Array.isArray(arr) ? (arr[owned] !== undefined ? arr[owned] : null) : null;
   }
 
   function buyBackyardPlot(zone) {
@@ -2908,15 +3386,23 @@
     const owned = state.backyard[meta.countKey] || 0;
     const cap = getMaxPlotCap();
     if (owned >= 5) return { ok: false, reason: isEn ? 'Max 5 plots reached' : '已达 5 块地封顶上限' };
+    if (owned === 0) {
+      return {
+        ok: false,
+        reason: isEn
+          ? 'Your 1st plot is a FREE gift at Lv.50 after learning the rules from Peach / Uncle Brown!'
+          : '第一块地由向导 NPC 免费赠送！请达到 Lv.50 并与蜜桃姐姐/布朗大叔对话了解规则后领取。'
+      };
+    }
     if (owned >= cap) {
-      const needLv = owned * 20;
+      const needLv = 50 + owned * 20;
       return {
         ok: false,
         reason: isEn ? `Reach Lv.${needLv} to unlock plot #${owned + 1}` : `需升级到 Lv.${needLv} 才可加购第 ${owned + 1} 块`
       };
     }
     const price = getNextPlotPrice(zone);
-    if (!price) return { ok: false, reason: isEn ? 'Unavailable' : '不可购买' };
+    if (!price || price <= 0) return { ok: false, reason: isEn ? 'Unavailable' : '不可购买' };
     if (state.gold < price) return { ok: false, reason: isEn ? `Need ${price} Gold` : `需要 ${price} 金币` };
     state.gold -= price;
     state.backyard[meta.countKey] = owned + 1;
@@ -2933,7 +3419,7 @@
     const rec = state.backyard[meta.slotsKey][slotIdx];
     if (!rec) return { status: 'empty' };
     const startTs = zone === 'pond' ? Number(rec.startedAt) : Number(rec.plantedAt);
-    const dur = Math.max(60000, Number(rec.durationMs) || 15 * 60000);
+    const dur = Math.max(60000, Number(rec.durationMs) || 25 * 60000);
     const elapsed = Math.max(0, nowMs - startTs);
     const spoilAt = dur * 2;
     if (elapsed > spoilAt) {
@@ -3021,22 +3507,56 @@
     return { ok: true, slotIdx, crop, qty: q };
   }
 
+  function getPondDailyUsage() {
+    ensureSocialContainers();
+    const bd = getByData();
+    const limit = Math.max(1, Number(bd && bd.POND_DAILY_LIMIT) || 4);
+    const durationMin = Math.max(1, Math.round(((bd && bd.POND_DURATION_MS) || (25 * 60000)) / 60000));
+    const today = getLocalDateKey();
+    if (state.backyard.pondDailyDate !== today) {
+      state.backyard.pondDailyDate = today;
+      state.backyard.pondDailyCasts = 0;
+    }
+    const used = Math.max(0, Math.floor(Number(state.backyard.pondDailyCasts) || 0));
+    const remaining = Math.max(0, limit - used);
+    return {
+      date: today,
+      used,
+      limit,
+      remaining,
+      usedMin: used * durationMin,
+      maxMin: limit * durationMin
+    };
+  }
+
   function startFishing(slotIdx) {
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const bd = getByData();
     const st = getPlotStatus('pond', slotIdx);
     if (st.status !== 'empty') return { ok: false, reason: isEn ? 'Fishing spot is busy' : '该钓位当前不可下竿' };
+    const daily = getPondDailyUsage();
+    if (daily.remaining <= 0) {
+      return {
+        ok: false,
+        dailyLimitReached: true,
+        reason: isEn
+          ? `Daily fishing limit reached (${daily.limit} casts / ${daily.maxMin} min per day). Come back tomorrow!`
+          : `今日钓鱼已达上限（每天最多 ${daily.limit} 次，共 ${daily.maxMin} 分钟），明天再来挂机吧！`
+      };
+    }
     const rod = (bd && bd.getRodDef && bd.getRodDef(state.backyard.activeRodId)) || { id: 'rod_1_bamboo', fishCount: 1 };
-    const dur = (bd && bd.POND_DURATION_MS) || (15 * 60000);
+    const dur = (bd && bd.POND_DURATION_MS) || (25 * 60000);
     state.backyard.pondSlots[slotIdx] = {
       rodId: rod.id,
-      fishCount: Math.max(1, Math.min(8, Number(rod.fishCount) || 1)),
+      fishCount: Math.max(1, Math.min(9, Number(rod.fishCount) || 1)),
       startedAt: Date.now(),
       durationMs: dur
     };
+    state.backyard.pondDailyDate = daily.date;
+    state.backyard.pondDailyCasts = daily.used + 1;
     commit(true);
-    return { ok: true, slotIdx, rodId: rod.id, fishCount: state.backyard.pondSlots[slotIdx].fishCount };
+    return { ok: true, slotIdx, rodId: rod.id, fishCount: state.backyard.pondSlots[slotIdx].fishCount, daily: getPondDailyUsage() };
   }
 
   function harvestPlot(zone, slotIdx) {
@@ -3058,17 +3578,20 @@
     state.backyard[meta.slotsKey][slotIdx] = null;
 
     if (zone === 'crystal' || zone === 'herb') {
-      const qty = Math.max(1, Number(rec.qty) || 1);
+      const origQty = Math.max(1, Number(rec.qty) || 1);
+      const stolen = Math.max(0, Math.floor(Number(rec.stolenCount) || 0));
+      const minKeep = Math.ceil(origQty * 0.5);
+      const qty = Math.max(minKeep, origQty - stolen);
       state.inventory[rec.cropId] = (state.inventory[rec.cropId] || 0) + qty;
       if (zone === 'crystal') markItemUnsortedIfNonHerb(rec.cropId);
       else state.battleStats.totalHerbs = (state.battleStats.totalHerbs || 0) + qty;
       commit(true);
       const itemDef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS && global.GHIBLI_RPG.DATA.ITEMS[rec.cropId];
-      return { ok: true, zone, itemId: rec.cropId, qty, item: itemDef };
+      return { ok: true, zone, itemId: rec.cropId, qty, origQty, stolenCount: origQty - qty, item: itemDef };
     }
 
-    // Pond: deterministic 1..8 fish -> 1..8 random five-element essences
-    const fishCount = Math.max(1, Math.min(8, Number(rec.fishCount) || 1));
+    // Pond: deterministic 1..9 fish -> 1..9 random five-element essences
+    const fishCount = Math.max(1, Math.min(9, Number(rec.fishCount) || 1));
     const essIds = (bd && bd.ESSENCE_IDS) || ['essence_metal', 'essence_wood', 'essence_water', 'essence_fire', 'essence_earth'];
     const gainedEssences = {};
     for (let i = 0; i < fishCount; i++) {
@@ -3117,6 +3640,16 @@
     const rod = bd && bd.getRodDef && bd.getRodDef(rodId);
     if (!rod) return { ok: false, reason: isEn ? 'Unknown fishing rod' : '未知渔具' };
     if (state.backyard.ownedRods.includes(rodId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该渔具' };
+    const reqLv = Math.max(1, Number(rod.reqLevel) || 1);
+    const curLv = Math.max(1, Number(state.level) || 1);
+    if (curLv < reqLv) {
+      return {
+        ok: false,
+        reason: isEn
+          ? `Requires Lv.${reqLv} to buy this rod (currently Lv.${curLv})`
+          : `需达到 Lv.${reqLv} 才可购买此阶鱼竿（当前 Lv.${curLv}）`
+      };
+    }
     if (state.gold < rod.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     state.gold -= rod.price;
     state.backyard.ownedRods.push(rodId);
@@ -3128,6 +3661,11 @@
   function equipFishingRod(rodId) {
     ensureSocialContainers();
     if (!state.backyard.ownedRods.includes(rodId)) return false;
+    const bd = getByData();
+    const rod = bd && bd.getRodDef && bd.getRodDef(rodId);
+    const reqLv = Math.max(1, Number(rod && rod.reqLevel) || 1);
+    const curLv = Math.max(1, Number(state.level) || 1);
+    if (curLv < reqLv) return false;
     state.backyard.activeRodId = rodId;
     commit(true);
     return true;
@@ -3344,6 +3882,18 @@
     if (!offer) return { ok: false, reason: isEn ? 'Offer no longer available' : '该商品已被买走或下架' };
     if (state.gold < offer.askPrice) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     if (offer.kind === 'rod') {
+      const bd = getByData();
+      const rodDef = bd && bd.getRodDef && bd.getRodDef(offer.rodId);
+      const reqLv = Math.max(1, Number(rodDef && rodDef.reqLevel) || 1);
+      const curLv = Math.max(1, Number(state.level) || 1);
+      if (curLv < reqLv) {
+        return {
+          ok: false,
+          reason: isEn
+            ? `Requires Lv.${reqLv} to buy this rod (currently Lv.${curLv})`
+            : `需达到 Lv.${reqLv} 才可购买此阶鱼竿（当前 Lv.${curLv}）`
+        };
+      }
       if (state.backyard.ownedRods.includes(offer.rodId)) {
         return { ok: false, reason: isEn ? 'You already own this rod' : '你已经拥有同款渔具啦' };
       }
@@ -3373,7 +3923,14 @@
     if (state.gold < house.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     state.gold -= house.price;
     state.cottage.ownedHouses.push(houseId);
+    if (state.cottage.ownedHouses.length === 1 && Array.isArray(state.cottage.houseLayouts.__unassigned__) && state.cottage.houseLayouts.__unassigned__.length) {
+      state.cottage.houseLayouts[houseId] = state.cottage.houseLayouts.__unassigned__.map((it) => Object.assign({}, it));
+      delete state.cottage.houseLayouts.__unassigned__;
+    } else if (!Array.isArray(state.cottage.houseLayouts[houseId])) {
+      state.cottage.houseLayouts[houseId] = [];
+    }
     state.cottage.activeHouseId = houseId;
+    syncLegacyCottageMirrors(state.cottage);
     commit(true);
     return { ok: true, house, gold: state.gold };
   }
@@ -3381,24 +3938,106 @@
   function selectCottageHouse(houseId) {
     ensureSocialContainers();
     if (!state.cottage.ownedHouses.includes(houseId)) return false;
+    if (!Array.isArray(state.cottage.houseLayouts[houseId])) {
+      state.cottage.houseLayouts[houseId] = [];
+    }
     state.cottage.activeHouseId = houseId;
+    syncLegacyCottageMirrors(state.cottage);
     commit(true);
     return true;
   }
 
-  function buyCottageDecor(decorId) {
+  function makeDecorInstanceId() {
+    return `dec_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function buyCottageDecor(decorId, initialTransform, targetHouseId) {
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const bd = getByData();
     const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
     if (!decor) return { ok: false, reason: isEn ? 'Unknown decor item' : '未知家居道具' };
-    if (state.cottage.ownedDecor.includes(decorId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该家居' };
+    const hKey = resolveTargetHouseId(state.cottage, targetHouseId);
+    if (!Array.isArray(state.cottage.houseLayouts[hKey])) {
+      state.cottage.houseLayouts[hKey] = [];
+    }
+    const targetList = state.cottage.houseLayouts[hKey];
+
+    if (Array.isArray(decor.bundleIds) && decor.bundleIds.length > 0) {
+      const childDefs = [];
+      for (const cid of decor.bundleIds) {
+        const cDef = bd && bd.getDecorDef && bd.getDecorDef(cid);
+        if (!cDef) return { ok: false, reason: isEn ? 'Unknown bundle item' : '未知套装子件' };
+        const ownedChild = Math.max(0, Math.floor(Number(state.cottage.ownedDecorCounts[cid]) || 0));
+        if (ownedChild >= 30) {
+          return { ok: false, reason: isEn ? `Max 30 copies of ${cDef.nameEn}` : `单件家居「${cDef.name}」最多拥有 30 件哦` };
+        }
+        childDefs.push(cDef);
+      }
+      if (state.gold < decor.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+      state.gold -= decor.price;
+      const baseT = sanitizeCottageTransform(initialTransform);
+      const placedIds = [];
+      childDefs.forEach((cDef, idx) => {
+        const prev = Math.max(0, Math.floor(Number(state.cottage.ownedDecorCounts[cDef.id]) || 0));
+        state.cottage.ownedDecorCounts[cDef.id] = prev + 1;
+        if (targetList.length < 60) {
+          const cidInst = makeDecorInstanceId();
+          let t = null;
+          if (baseT && childDefs.length === 2) {
+            const localOff = idx === 1
+              ? { x: -0.35, z: -0.25, ry: 0 }
+              : { x: 0.95, z: 0.35, ry: -Math.PI * 0.32 };
+            const cosY = Math.cos(baseT.rotY);
+            const sinY = Math.sin(baseT.rotY);
+            const s = baseT.scale || 1;
+            t = sanitizeCottageTransform({
+              x: baseT.x + (localOff.x * cosY + localOff.z * sinY) * s,
+              y: baseT.y,
+              z: baseT.z + (-localOff.x * sinY + localOff.z * cosY) * s,
+              scale: s,
+              rotY: baseT.rotY + localOff.ry
+            });
+          }
+          if (!t) {
+            t = findNonOverlappingDecorTransform(cDef.slot, cDef.id, targetList);
+          }
+          targetList.push(Object.assign({ instanceId: cidInst, decorId: cDef.id }, t));
+          placedIds.push(cidInst);
+        }
+      });
+      syncLegacyCottageMirrors(state.cottage);
+      commit(true);
+      return {
+        ok: true,
+        decor,
+        gold: state.gold,
+        instanceId: placedIds[0] || null,
+        instanceIds: placedIds,
+        placedNow: placedIds.length > 0,
+        isBundle: true,
+        houseId: hKey
+      };
+    }
+
+    const curOwned = Math.max(0, Math.floor(Number(state.cottage.ownedDecorCounts[decorId]) || 0));
+    if (curOwned >= 30) return { ok: false, reason: isEn ? 'Max 30 copies of one item' : '单件家居最多拥有 30 件哦' };
     if (state.gold < decor.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     state.gold -= decor.price;
-    state.cottage.ownedDecor.push(decorId);
-    state.cottage.placed[decor.slot] = decorId;
+    state.cottage.ownedDecorCounts[decorId] = curOwned + 1;
+
+    let instanceId = null;
+    let placedNow = false;
+    if (targetList.length < 60) {
+      instanceId = makeDecorInstanceId();
+      const t = sanitizeCottageTransform(initialTransform)
+        || findNonOverlappingDecorTransform(decor.slot, decorId, targetList);
+      targetList.push(Object.assign({ instanceId, decorId }, t));
+      placedNow = true;
+    }
+    syncLegacyCottageMirrors(state.cottage);
     commit(true);
-    return { ok: true, decor, gold: state.gold };
+    return { ok: true, decor, gold: state.gold, instanceId, placedNow, houseId: hKey };
   }
 
   function sellCottageDecor(decorId) {
@@ -3406,33 +4045,128 @@
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const bd = getByData();
     const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
-    if (!decor || !state.cottage.ownedDecor.includes(decorId)) {
+    const owned = Math.max(0, Math.floor(Number(state.cottage.ownedDecorCounts[decorId]) || 0));
+    if (!decor || owned <= 0) {
       return { ok: false, reason: isEn ? 'Item not owned' : '尚未拥有该家居' };
     }
-    if (state.cottage.placed[decor.slot] === decorId) {
-      return { ok: false, reason: isEn ? 'Remove from cottage before selling' : '请先从小屋撤下再出售' };
+    const placedCount = getTotalPlacedDecorCount(state.cottage, decorId);
+    if (owned <= placedCount) {
+      return { ok: false, reason: isEn ? 'Pack away an item from your cottage before selling' : '请先在小屋中收起一件再出售' };
     }
     const gained = Math.max(1, Math.floor(decor.price / 2));
-    state.cottage.ownedDecor = state.cottage.ownedDecor.filter((id) => id !== decorId);
+    if (owned <= 1) delete state.cottage.ownedDecorCounts[decorId];
+    else state.cottage.ownedDecorCounts[decorId] = owned - 1;
     state.gold += gained;
+    syncLegacyCottageMirrors(state.cottage);
     commit(true);
     return { ok: true, gained, gold: state.gold };
   }
 
-  function placeCottageDecor(slotKey, decorId) {
+  function placeCottageDecorItem(decorId, initialTransform, targetHouseId) {
     ensureSocialContainers();
-    if (!Object.prototype.hasOwnProperty.call(state.cottage.placed, slotKey)) return false;
-    if (!decorId) {
-      state.cottage.placed[slotKey] = null;
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
+    if (!decor) return { ok: false, reason: isEn ? 'Unknown decor item' : '未知家居道具' };
+    const owned = Math.max(0, Math.floor(Number(state.cottage.ownedDecorCounts[decorId]) || 0));
+    const placedCount = getTotalPlacedDecorCount(state.cottage, decorId);
+    if (owned <= placedCount) {
+      return { ok: false, reason: isEn ? 'No spare copies in storage' : '收纳箱里没有多余可摆件数啦（请先从其他小屋收起或再购买）' };
+    }
+    const hKey = resolveTargetHouseId(state.cottage, targetHouseId);
+    if (!Array.isArray(state.cottage.houseLayouts[hKey])) {
+      state.cottage.houseLayouts[hKey] = [];
+    }
+    const targetList = state.cottage.houseLayouts[hKey];
+    if (targetList.length >= 60) {
+      return { ok: false, reason: isEn ? 'Cottage item limit reached (60)' : '当前小屋最多同时摆放 60 件家居，请先收起部分物品' };
+    }
+    const t = sanitizeCottageTransform(initialTransform)
+      || findNonOverlappingDecorTransform(decor.slot, decorId, targetList);
+    const instance = Object.assign({ instanceId: makeDecorInstanceId(), decorId }, t);
+    targetList.push(instance);
+    syncLegacyCottageMirrors(state.cottage);
+    commit(true);
+    return { ok: true, instance, houseId: hKey };
+  }
+
+  function removeCottageDecorInstance(instanceId, targetHouseId) {
+    ensureSocialContainers();
+    if (!instanceId) return false;
+    const layouts = state.cottage.houseLayouts || {};
+    const searchKeys = targetHouseId && Array.isArray(layouts[targetHouseId])
+      ? [targetHouseId, ...Object.keys(layouts).filter((k) => k !== targetHouseId)]
+      : Object.keys(layouts);
+    for (const hKey of searchKeys) {
+      const list = layouts[hKey];
+      if (!Array.isArray(list)) continue;
+      const before = list.length;
+      const next = list.filter((it) => it && it.instanceId !== instanceId);
+      if (next.length !== before) {
+        layouts[hKey] = next;
+        syncLegacyCottageMirrors(state.cottage);
+        commit(true);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function setCottageInstanceTransform(instanceId, transform, targetHouseId) {
+    ensureSocialContainers();
+    if (!instanceId) return false;
+    const layouts = state.cottage.houseLayouts || {};
+    const searchKeys = targetHouseId && Array.isArray(layouts[targetHouseId])
+      ? [targetHouseId, ...Object.keys(layouts).filter((k) => k !== targetHouseId)]
+      : Object.keys(layouts);
+    for (const hKey of searchKeys) {
+      const list = layouts[hKey];
+      if (!Array.isArray(list)) continue;
+      const idx = list.findIndex((it) => it && it.instanceId === instanceId);
+      if (idx < 0) continue;
+      const item = list[idx];
+      const cleanT = transform
+        ? sanitizeCottageTransform(transform)
+        : getDefaultDecorTransform(inferDecorSlot(item.decorId), item.decorId);
+      if (!cleanT) return false;
+      list[idx] = Object.assign({}, item, cleanT);
+      syncLegacyCottageMirrors(state.cottage);
       commit(true);
       return true;
     }
-    const bd = getByData();
-    const decor = bd && bd.getDecorDef && bd.getDecorDef(decorId);
-    if (!decor || decor.slot !== slotKey || !state.cottage.ownedDecor.includes(decorId)) return false;
-    state.cottage.placed[slotKey] = decorId;
-    commit(true);
-    return true;
+    return false;
+  }
+
+  function getCottageLayout(houseId) {
+    ensureSocialContainers();
+    const hKey = resolveTargetHouseId(state.cottage, houseId);
+    const list = state.cottage.houseLayouts && Array.isArray(state.cottage.houseLayouts[hKey])
+      ? state.cottage.houseLayouts[hKey]
+      : [];
+    return list.map((it) => Object.assign({}, it));
+  }
+
+  function getTotalPlacedDecorCounts() {
+    ensureSocialContainers();
+    return getTotalPlacedDecorCountsFromCottage(state.cottage);
+  }
+
+  function placeCottageDecor(slotKey, decorId, initialTransform) {
+    ensureSocialContainers();
+    if (!decorId) {
+      const target = state.cottage.placedItems.find((it) => it && inferDecorSlot(it.decorId) === slotKey);
+      if (!target) return true;
+      return removeCottageDecorInstance(target.instanceId);
+    }
+    const res = placeCottageDecorItem(decorId, initialTransform);
+    return Boolean(res && res.ok);
+  }
+
+  function setCottageDecorTransform(slotKey, transform) {
+    ensureSocialContainers();
+    const target = state.cottage.placedItems.find((it) => it && inferDecorSlot(it.decorId) === slotKey);
+    if (!target) return false;
+    return setCottageInstanceTransform(target.instanceId, transform);
   }
 
   function sanitizeFriendMatch(sim) {
@@ -3478,6 +4212,7 @@
       addedAt: Date.now()
     };
     state.friends.push(entry);
+    ensureSimFriendGreetingsSeeded();
     commit(true);
     return { ok: true, friend: entry };
   }
@@ -3537,6 +4272,436 @@
     state.cottage.likedToday[publicHandle] = today;
     commit(true);
     return { ok: true };
+  }
+
+  function ensureSimFriendGreetingsSeeded() {
+    ensureSocialContainers();
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const seededSet = new Set(state.cottage.seededGuestbookFriends || []);
+    let changed = false;
+    for (const f of (state.friends || [])) {
+      if (!f || !f.publicHandle || seededSet.has(f.publicHandle)) continue;
+      const sim = sims.find((s) => s.publicHandle === f.publicHandle);
+      if (sim && sim.greetingNote) {
+        const msgId = `sim_greet_${sim.publicHandle}`;
+        if (!state.cottage.guestbook.some((m) => m && m.id === msgId)) {
+          state.cottage.guestbook.unshift({
+            id: msgId,
+            authorHandle: sim.publicHandle,
+            authorNickname: sim.nickname,
+            authorLevel: sim.level || 1,
+            text: sim.greetingNote,
+            textEn: sim.greetingNoteEn || '',
+            createdAt: Number(f.addedAt) || Date.now()
+          });
+          if (state.cottage.guestbook.length > 60) state.cottage.guestbook.length = 60;
+        }
+        seededSet.add(f.publicHandle);
+        state.cottage.seededGuestbookFriends.push(f.publicHandle);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function getMyCottageGuestbook() {
+    ensureSocialContainers();
+    if (ensureSimFriendGreetingsSeeded()) {
+      commit(true);
+    }
+    return state.cottage.guestbook
+      .slice()
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .map((m) => Object.assign({}, m));
+  }
+
+  function resolveGuestbookRootId(list, parentId) {
+    const pid = String(parentId || '').trim().slice(0, 48);
+    if (!pid || !Array.isArray(list)) return '';
+    const target = list.find((m) => m && m.id === pid);
+    if (!target) return '';
+    if (target.parentId) {
+      const root = list.find((m) => m && m.id === target.parentId);
+      return root ? root.id : '';
+    }
+    return target.id;
+  }
+
+  function postMyCottageMessage(text, opts) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const clean = String(text || '').replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f]/g, '').trim().slice(0, 120);
+    if (!clean) {
+      return { ok: false, reason: isEn ? 'Please enter a message first' : '请先输入留言内容哦！' };
+    }
+    const reqParentId = opts && opts.parentId ? String(opts.parentId).trim().slice(0, 48) : '';
+    const parentId = reqParentId ? resolveGuestbookRootId(state.cottage.guestbook, reqParentId) : '';
+    const replyToNickname = (parentId && opts && opts.replyToNickname)
+      ? String(opts.replyToNickname).trim().slice(0, 24)
+      : '';
+    const msg = {
+      id: `gb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      parentId,
+      replyToNickname,
+      authorHandle: state.publicHandle,
+      authorNickname: state.nickname,
+      authorLevel: state.level || 1,
+      text: clean,
+      textEn: '',
+      createdAt: Date.now()
+    };
+    state.cottage.guestbook.unshift(msg);
+    if (state.cottage.guestbook.length > 120) state.cottage.guestbook.length = 120;
+    commit(true);
+    return { ok: true, message: Object.assign({}, msg) };
+  }
+
+  function deleteMyCottageMessage(messageId) {
+    ensureSocialContainers();
+    if (!messageId) return false;
+    const before = state.cottage.guestbook.length;
+    state.cottage.guestbook = state.cottage.guestbook.filter((m) => m && m.id !== messageId && m.parentId !== messageId);
+    if (state.cottage.guestbook.length === before) return false;
+    commit(true);
+    return true;
+  }
+
+  function getFriendCottageMessages(targetHandle) {
+    ensureSocialContainers();
+    const h = String(targetHandle || '').trim();
+    const myFriendSet = new Set((state.friends || []).map((f) => f && f.publicHandle).filter(Boolean));
+    const isFriendWithHost = Boolean(h && myFriendSet.has(h));
+    if (!h || !isFriendWithHost) {
+      return { messages: [], isFriendWithHost: false };
+    }
+
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const sim = sims.find((s) => s.publicHandle === h);
+    const seedList = (sim && sim.cottage && Array.isArray(sim.cottage.guestbook))
+      ? sim.cottage.guestbook.map((g) => ({
+          id: g.id,
+          parentId: g.parentId || '',
+          replyToNickname: g.replyToNickname || '',
+          authorHandle: g.authorHandle,
+          authorNickname: g.authorNickname,
+          authorLevel: g.authorLevel || 1,
+          text: g.text,
+          textEn: g.textEn || '',
+          createdAt: SIM_GARDEN_SESSION_ANCHOR - Math.round((Number(g.agoHours) || 1) * 3600000)
+        }))
+      : [];
+
+    const userList = Array.isArray(state.cottage.friendGuestbooks[h]) ? state.cottage.friendGuestbooks[h] : [];
+    const merged = [...userList, ...seedList];
+    const visibleRaw = [];
+    const seen = new Set();
+    for (const m of merged) {
+      if (!m || !m.id || seen.has(m.id)) continue;
+      seen.add(m.id);
+      const isSelf = m.authorHandle === state.publicHandle;
+      const isHost = m.authorHandle === h;
+      const isMutual = myFriendSet.has(m.authorHandle);
+      // Strict privacy: non-friends' messages are NEVER exposed.
+      if (!isSelf && !isHost && !isMutual) continue;
+      visibleRaw.push(Object.assign({}, m, {
+        parentId: m.parentId || '',
+        replyToNickname: m.replyToNickname || '',
+        relation: isSelf ? 'self' : (isHost ? 'host' : 'mutual')
+      }));
+    }
+    const visibleRootIds = new Set(visibleRaw.filter((m) => !m.parentId).map((m) => m.id));
+    const visible = visibleRaw.filter((m) => !m.parentId || visibleRootIds.has(m.parentId));
+    visible.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return { messages: visible, isFriendWithHost: true };
+  }
+
+  function postFriendCottageMessage(targetHandle, text, opts) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const h = String(targetHandle || '').trim();
+    const isFriendWithHost = Boolean(h && (state.friends || []).some((f) => f && f.publicHandle === h));
+    if (!h || !isFriendWithHost) {
+      return { ok: false, reason: isEn ? 'Add as mutual friends first to leave a message!' : '请先互加好友再来给 Ta 留言哦！' };
+    }
+    const clean = String(text || '').replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f]/g, '').trim().slice(0, 120);
+    if (!clean) {
+      return { ok: false, reason: isEn ? 'Please enter a message first' : '请先输入留言内容哦！' };
+    }
+    if (!Array.isArray(state.cottage.friendGuestbooks[h])) {
+      state.cottage.friendGuestbooks[h] = [];
+    }
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const sim = sims.find((s) => s.publicHandle === h);
+    const seedList = (sim && sim.cottage && Array.isArray(sim.cottage.guestbook)) ? sim.cottage.guestbook : [];
+    const reqParentId = opts && opts.parentId ? String(opts.parentId).trim().slice(0, 48) : '';
+    const parentId = reqParentId
+      ? resolveGuestbookRootId([...state.cottage.friendGuestbooks[h], ...seedList], reqParentId)
+      : '';
+    const replyToNickname = (parentId && opts && opts.replyToNickname)
+      ? String(opts.replyToNickname).trim().slice(0, 24)
+      : '';
+    const msg = {
+      id: `gb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      parentId,
+      replyToNickname,
+      authorHandle: state.publicHandle,
+      authorNickname: state.nickname,
+      authorLevel: state.level || 1,
+      text: clean,
+      textEn: '',
+      createdAt: Date.now()
+    };
+    state.cottage.friendGuestbooks[h].unshift(msg);
+    if (state.cottage.friendGuestbooks[h].length > 80) state.cottage.friendGuestbooks[h].length = 80;
+    commit(true);
+
+    if (!cloudDisabled && global.location && global.location.protocol !== 'file:' && typeof global.fetch === 'function') {
+      try {
+        global.fetch('/api/cottage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'message',
+            targetHandle: h,
+            parentId,
+            replyToNickname,
+            authorHandle: state.publicHandle,
+            authorNickname: state.nickname,
+            authorLevel: state.level || 1,
+            content: clean
+          })
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
+    return { ok: true, message: Object.assign({}, msg, { relation: 'self' }) };
+  }
+
+  function deleteFriendCottageMessage(targetHandle, messageId) {
+    ensureSocialContainers();
+    const h = String(targetHandle || '').trim();
+    const list = state.cottage.friendGuestbooks[h];
+    if (!h || !Array.isArray(list) || !messageId) return false;
+    const before = list.length;
+    state.cottage.friendGuestbooks[h] = list.filter((m) => !(m && (m.id === messageId || m.parentId === messageId) && m.authorHandle === state.publicHandle));
+    if (state.cottage.friendGuestbooks[h].length === before) return false;
+    commit(true);
+    return true;
+  }
+
+  const SIM_GARDEN_SESSION_ANCHOR = Date.now();
+
+  function getFriendStealDailyQuota() {
+    ensureSocialContainers();
+    const bd = getByData();
+    const rules = (bd && bd.FRIEND_STEAL_RULES) || { dailyCrystalLimit: 1, dailyHerbLimit: 1 };
+    const today = getLocalDateKey();
+    if (state.backyard.friendStealDailyDate !== today) {
+      state.backyard.friendStealDailyDate = today;
+      state.backyard.friendStealCrystalUsed = 0;
+      state.backyard.friendStealHerbUsed = 0;
+    }
+    const crystalLimit = Math.max(1, Number(rules.dailyCrystalLimit) || 1);
+    const herbLimit = Math.max(1, Number(rules.dailyHerbLimit) || 1);
+    const crystalUsed = Math.max(0, Math.floor(Number(state.backyard.friendStealCrystalUsed) || 0));
+    const herbUsed = Math.max(0, Math.floor(Number(state.backyard.friendStealHerbUsed) || 0));
+    return {
+      date: today,
+      crystalUsed,
+      crystalLimit,
+      crystalRemaining: Math.max(0, crystalLimit - crystalUsed),
+      herbUsed,
+      herbLimit,
+      herbRemaining: Math.max(0, herbLimit - herbUsed)
+    };
+  }
+
+  function buildFriendPlotView(publicHandle, zone, slotIdx, rawSlot, owned, today, nowMs) {
+    if (slotIdx >= owned) return { slotIdx, status: 'locked' };
+    if (!rawSlot || !rawSlot.cropId) return { slotIdx, status: 'empty' };
+    const bd = getByData();
+    const crop = zone === 'crystal'
+      ? (bd && bd.getCrystalCropDef && bd.getCrystalCropDef(rawSlot.cropId))
+      : (bd && bd.getHerbCropDef && bd.getHerbCropDef(rawSlot.cropId));
+    const durationMs = Math.max(60000, Number(rawSlot.durationMs) || (crop && crop.durationMs) || (zone === 'crystal' ? 24 * 3600000 : 8 * 3600000));
+    const hourMs = (bd && bd.HOUR_MS) || 3600000;
+    let plantedAt = Number(rawSlot.plantedAt) || 0;
+    if (!plantedAt) {
+      if (rawSlot.maturedAgoHours !== undefined) {
+        plantedAt = SIM_GARDEN_SESSION_ANCHOR - durationMs - Number(rawSlot.maturedAgoHours) * hourMs;
+      } else if (rawSlot.remainingGrowHours !== undefined) {
+        plantedAt = SIM_GARDEN_SESSION_ANCHOR - Math.max(0, durationMs - Number(rawSlot.remainingGrowHours) * hourMs);
+      } else {
+        plantedAt = SIM_GARDEN_SESSION_ANCHOR - durationMs - 3 * hourMs;
+      }
+    }
+    const origQty = Math.max(1, Math.floor(Number(rawSlot.qty) || 1));
+    const baseStolen = Math.max(0, Math.floor(Number(rawSlot.stolenCount) || 0));
+    const stealKey = `${today}:${publicHandle}:${zone}:${slotIdx}`;
+    const mySteal = Math.max(0, Math.floor(Number((state.backyard.simFriendSteals && state.backyard.simFriendSteals[stealKey]) || 0)));
+    const stolenCount = baseStolen + mySteal;
+    const minKeep = Math.ceil(origQty * 0.5);
+    const maxStealable = Math.max(0, origQty - minKeep);
+    const remainingQty = Math.max(minKeep, origQty - stolenCount);
+    const delayMs = (bd && bd.FRIEND_STEAL_RULES && bd.FRIEND_STEAL_RULES.delayAfterMatureMs) || (2 * hourMs);
+    const elapsed = Math.max(0, nowMs - plantedAt);
+    const spoilAt = durationMs * 2;
+    const stealOpenAt = durationMs + delayMs;
+
+    let status = 'stealable';
+    if (elapsed > spoilAt) status = 'spoiled';
+    else if (elapsed < durationMs) status = 'growing';
+    else if (elapsed < stealOpenAt) status = 'protect_2h';
+    else if (stolenCount >= maxStealable) status = 'protected_50';
+    else if (mySteal > 0) status = 'already_stole_plot';
+
+    return {
+      slotIdx,
+      zone,
+      cropId: rawSlot.cropId,
+      crop,
+      origQty,
+      stolenCount,
+      remainingQty,
+      minKeep,
+      maxStealable,
+      mySteal,
+      plantedAt,
+      durationMs,
+      status,
+      remainingGrowMs: Math.max(0, durationMs - elapsed),
+      stealOpenInMs: Math.max(0, stealOpenAt - elapsed),
+      spoilRemainingMs: Math.max(0, spoilAt - elapsed)
+    };
+  }
+
+  function getFriendBackyard(publicHandle, nowMs = Date.now()) {
+    ensureSocialContainers();
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const sim = sims.find((s) => s.publicHandle === publicHandle);
+    if (!sim || !sim.backyard) return null;
+    const quota = getFriendStealDailyQuota();
+    const by = sim.backyard;
+    const cPlots = Math.max(0, Math.min(5, Math.floor(Number(by.crystalPlots) || 0)));
+    const hPlots = Math.max(0, Math.min(5, Math.floor(Number(by.herbPlots) || 0)));
+    const crystalSlots = [];
+    const herbSlots = [];
+    for (let i = 0; i < 5; i++) {
+      crystalSlots.push(buildFriendPlotView(sim.publicHandle, 'crystal', i, (by.crystalSlots || [])[i], cPlots, quota.date, nowMs));
+      herbSlots.push(buildFriendPlotView(sim.publicHandle, 'herb', i, (by.herbSlots || [])[i], hPlots, quota.date, nowMs));
+    }
+    return {
+      publicHandle: sim.publicHandle,
+      nickname: sim.nickname,
+      level: sim.level,
+      crystalPlots: cPlots,
+      herbPlots: hPlots,
+      crystalSlots,
+      herbSlots,
+      quota
+    };
+  }
+
+  function stealFromFriendGarden(publicHandle, zone, slotIdx, nowMs = Date.now()) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (zone !== 'crystal' && zone !== 'herb') {
+      return { ok: false, reason: isEn ? 'Only Crystal & Herb plots can be visited.' : '仅可前往晶石园与草药园串门采摘。' };
+    }
+    if (!state.friends.some((f) => f.publicHandle === publicHandle)) {
+      return { ok: false, reason: isEn ? 'Add this friend first before visiting their garden!' : '需先成为好友，才可以互相串门采摘哦！' };
+    }
+    const garden = getFriendBackyard(publicHandle, nowMs);
+    if (!garden) {
+      return { ok: false, reason: isEn ? 'Friend backyard not found.' : '未找到好友的后花园档案。' };
+    }
+    const slots = zone === 'crystal' ? garden.crystalSlots : garden.herbSlots;
+    const slot = slots[slotIdx];
+    if (!slot || slot.status === 'locked' || slot.status === 'empty') {
+      return { ok: false, reason: isEn ? 'Nothing planted in this plot.' : '这块地还是空的，没有作物可采。' };
+    }
+    if (slot.status === 'spoiled') {
+      return { ok: false, reason: isEn ? 'This crop has already expired/reset.' : '这块地已经逾期重置啦，下次早点来串门吧！' };
+    }
+    if (slot.status === 'growing') {
+      return { ok: false, reason: isEn ? 'Still growing — come back 2 hours after maturity!' : '作物还在生长中，需等成熟满 2 小时后才能采摘哦！' };
+    }
+    if (slot.status === 'protect_2h') {
+      return {
+        ok: false,
+        code: 'PROTECT_2H',
+        reason: isEn
+          ? 'This plot matured less than 2 hours ago — come back after the 2h grace period!'
+          : '这块地刚成熟不久，需等种植完成满 2 小时后才能串门采摘哦！'
+      };
+    }
+    if (slot.status === 'protected_50') {
+      return {
+        ok: false,
+        code: 'PROTECTED_50',
+        reason: isEn
+          ? '💛 This plot has reached the 50% Friend Protection Limit! Leave the rest for your friend to harvest!'
+          : '💛 这块地的产量已被采摘至 50% 好友守护线啦，留一半给好朋友自己收吧，不能再偷咯~'
+      };
+    }
+    if (slot.status === 'already_stole_plot') {
+      return {
+        ok: false,
+        code: 'ALREADY_STOLE_PLOT',
+        reason: isEn ? 'You already picked 1 from this plot today!' : '你今天已经从这块地串门采过 1 份啦！'
+      };
+    }
+    const quota = getFriendStealDailyQuota();
+    if (zone === 'crystal' && quota.crystalRemaining <= 0) {
+      return {
+        ok: false,
+        code: 'DAILY_LIMIT',
+        reason: isEn
+          ? 'Daily crystal steal limit reached (1/day). Come back tomorrow!'
+          : '今天已经偷过 1 颗晶石啦（每天限偷 1 颗），明天再来串门吧！'
+      };
+    }
+    if (zone === 'herb' && quota.herbRemaining <= 0) {
+      return {
+        ok: false,
+        code: 'DAILY_LIMIT',
+        reason: isEn
+          ? 'Daily herb steal limit reached (1/day). Come back tomorrow!'
+          : '今天已经偷过 1 棵草药啦（每天限偷 1 棵），明天再来串门吧！'
+      };
+    }
+
+    state.inventory[slot.cropId] = (state.inventory[slot.cropId] || 0) + 1;
+    if (zone === 'crystal') {
+      markItemUnsortedIfNonHerb(slot.cropId);
+      state.backyard.friendStealCrystalUsed = quota.crystalUsed + 1;
+    } else {
+      state.battleStats.totalHerbs = (state.battleStats.totalHerbs || 0) + 1;
+      state.backyard.friendStealHerbUsed = quota.herbUsed + 1;
+    }
+    state.backyard.friendStealDailyDate = quota.date;
+    const stealKey = `${quota.date}:${publicHandle}:${zone}:${slotIdx}`;
+    state.backyard.simFriendSteals[stealKey] = 1;
+    commit(true);
+
+    const hitFiftyAfter = (slot.stolenCount + 1) >= slot.maxStealable;
+    const itemDef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS && global.GHIBLI_RPG.DATA.ITEMS[slot.cropId];
+    return {
+      ok: true,
+      zone,
+      cropId: slot.cropId,
+      crop: slot.crop,
+      item: itemDef,
+      qty: 1,
+      friendNickname: garden.nickname,
+      remainingQty: slot.remainingQty - 1,
+      hitFiftyAfter,
+      quota: getFriendStealDailyQuota()
+    };
   }
 
   function reset() {
@@ -3776,11 +4941,14 @@
     getCounts,
     subscribe,
     getMaxPlotCap,
+    markBackyardRulesLearned,
+    claimStarterBackyardPlots,
     getNextPlotPrice,
     buyBackyardPlot,
     getPlotStatus,
     plantCrystal,
     plantHerb,
+    getPondDailyUsage,
     startFishing,
     harvestPlot,
     clearSpoiledPlot,
@@ -3800,12 +4968,28 @@
     selectCottageHouse,
     buyCottageDecor,
     sellCottageDecor,
+    placeCottageDecorItem,
+    removeCottageDecorInstance,
+    setCottageInstanceTransform,
+    getCottageLayout,
+    getTotalPlacedDecorCounts,
+    findNonOverlappingDecorTransform,
     placeCottageDecor,
+    setCottageDecorTransform,
     lookupFriendByUniqueId,
     addFriendByUniqueId,
     removeFriend,
     getFriendsList,
     getFriendCottage,
-    likeFriendCottage
+    likeFriendCottage,
+    getMyCottageGuestbook,
+    postMyCottageMessage,
+    deleteMyCottageMessage,
+    getFriendCottageMessages,
+    postFriendCottageMessage,
+    deleteFriendCottageMessage,
+    getFriendStealDailyQuota,
+    getFriendBackyard,
+    stealFromFriendGarden
   };
 })(window);

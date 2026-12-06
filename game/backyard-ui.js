@@ -221,7 +221,7 @@
     const bodyEl = modal.querySelector('#by-body');
     const zone = activeTab;
     const ownedCount = zone === 'crystal' ? (by.crystalPlots || 0) : (zone === 'herb' ? (by.herbPlots || 0) : (by.pondSpots || 0));
-    const nextUnlockLv = ownedCount < 5 ? (ownedCount === 0 ? 1 : ownedCount * 20) : null;
+    const nextUnlockLv = ownedCount === 0 ? 50 : (ownedCount < 5 ? 50 + ownedCount * 20 : null);
 
     let topRightHtml = '';
     if (zone === 'crystal') {
@@ -237,7 +237,7 @@
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <label style="font-size:12px;font-weight:700;">🎣 ${isEn ? 'Rod' : '当前渔具'}:</label>
           <select id="by-rod-sel" class="ui-input" style="padding:4px 8px;font-size:12.5px;width:auto;">
-            ${ownedRods.map((r) => `<option value="${r.id}" ${r.id === activeRod.id ? 'selected' : ''}>${r.icon} ${esc(isEn ? r.nameEn : r.name)} (${r.fishCount}${isEn ? ' ess/15m' : '精魄/15m'})</option>`).join('')}
+            ${ownedRods.map((r) => `<option value="${r.id}" ${r.id === activeRod.id ? 'selected' : ''}>${r.icon} ${esc(isEn ? r.nameEn : r.name)} (${r.fishCount}${isEn ? ' ess/25m' : '精魄/25m'})</option>`).join('')}
           </select>
           <button type="button" class="ui-btn is-sm is-warm" id="by-goto-rods">${isEn ? '🛒 Buy Rods' : '🛒 买渔具'}</button>
         </div>
@@ -245,6 +245,7 @@
     }
 
     let selectorHtml = '';
+    let pondDaily = null;
     if (zone === 'crystal') {
       const curCrop = BD.getCrystalCropDef(selectedCrystalId) || BD.CRYSTAL_CROPS[0];
       selectorHtml = `
@@ -285,11 +286,13 @@
       `;
     } else {
       const activeRod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
+      pondDaily = Store.getPondDailyUsage ? Store.getPondDailyUsage() : { used: 0, limit: 4, remaining: 4, usedMin: 0, maxMin: 100 };
       selectorHtml = `
         <div class="by-selector-box">
           <span style="font-size:13px;font-weight:800;">${activeRod.icon} ${esc(isEn ? activeRod.nameEn : activeRod.name)}</span>
-          <span class="ui-chip is-good">${isEn ? `15m → ${activeRod.fishCount} Fish = ${activeRod.fishCount} Essences (100% Guaranteed)` : `15分钟必钓 ${activeRod.fishCount} 条鱼 = ${activeRod.fishCount} 个五行精魄（零概率 · 无需种子）`}</span>
-          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? 'Spoils if left > 30m.' : '超过 30 分钟未收鱼儿会拽断鱼线逃走哦。'}</span>
+          <span class="ui-chip is-good">${isEn ? `25m → ${activeRod.fishCount} Fish = ${activeRod.fishCount} Essences (100% Guaranteed)` : `25分钟必钓 ${activeRod.fishCount} 条鱼 = ${activeRod.fishCount} 个五行精魄（零概率 · 无需种子）`}</span>
+          <span class="ui-chip ${pondDaily.remaining > 0 ? 'is-gold' : 'is-bad'}">${isEn ? `⏱️ Today: ${pondDaily.used}/${pondDaily.limit} (${pondDaily.usedMin}/${pondDaily.maxMin}m)` : `⏱️ 今日钓鱼：${pondDaily.used}/${pondDaily.limit} 次（${pondDaily.usedMin}/${pondDaily.maxMin} 分钟）`}</span>
+          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? 'Max 4 casts (100m) per day; spoils if left > 50m.' : '每天总计最多 4 次（共 100 分钟）；单次超过 50 分钟未收鱼儿会逃走。'}</span>
         </div>
       `;
     }
@@ -300,10 +303,25 @@
       const ps = Store.getPlotStatus(zone, i, now);
       const plotNum = `#${i + 1}`;
       if (ps.status === 'unbought') {
+        if (i === 0 && ownedCount === 0) {
+          plotsHtml.push(`
+            <div class="ui-card by-plot">
+              <span class="by-plot-num">${plotNum}</span>
+              <div class="by-plot-icon">🎁</div>
+              <div class="by-plot-title">${isEn ? '1st Plot FREE Gift' : '向导免费赠送第 1 块'}</div>
+              <div class="by-plot-meta">${isEn
+                ? 'Requires Lv.50 & reading all 3 garden rules with Peach / Uncle Brown!'
+                : '需达到 Lv.50 并与蜜桃姐姐/布朗大叔对话了解 3 段规则后免费领取！'
+              }</div>
+              <button type="button" class="ui-btn is-warm" data-by-talknpc="${zone}">${isEn ? '💬 Talk & Claim' : '💬 去听规则领地'}</button>
+            </div>
+          `);
+          continue;
+        }
         const isNext = i === ownedCount;
         const canBuyByLevel = i < cap;
         const price = BD.PLOT_RULES.prices[zone][i];
-        const reqLv = i === 0 ? 1 : i * 20;
+        const reqLv = i === 0 ? 50 : (50 + i * 20);
         if (isNext && canBuyByLevel) {
           plotsHtml.push(`
             <div class="ui-card by-plot">
@@ -321,7 +339,7 @@
               <div class="by-plot-icon">🔒</div>
               <div class="by-plot-title">${isEn ? `Plot ${i + 1} Locked` : `第 ${i + 1} 块未解锁`}</div>
               <div class="by-plot-meta">${canBuyByLevel
-                ? (isEn ? 'Buy previous plot first' : '请先购买上一块地')
+                ? (isEn ? 'Claim / buy previous plot first' : '请先领取或购买上一块地')
                 : (isEn ? `Requires Lv.${reqLv}` : `角色达到 Lv.${reqLv} 可加购`)
               }</div>
               <button type="button" class="ui-btn" disabled>${isEn ? `Lv.${reqLv} · ${price}G` : `Lv.${reqLv} · ${price}G`}</button>
@@ -353,13 +371,16 @@
           `);
         } else {
           const rod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
+          const dailyCapped = pondDaily && pondDaily.remaining <= 0;
           plotsHtml.push(`
             <div class="ui-card by-plot">
               <span class="by-plot-num">${plotNum}</span>
               <div class="by-plot-icon">🎣</div>
               <div class="by-plot-title">${isEn ? 'Open Fishing Spot' : '空闲钓鱼位'}</div>
-              <div class="by-plot-meta">${rod.icon} ${esc(isEn ? rod.nameEn : rod.name)}<br/>${isEn ? `15m → ${rod.fishCount} Essences` : `15分钟 → 必得 ${rod.fishCount} 精魄`}</div>
-              <button type="button" class="ui-btn is-primary" data-by-plant="${i}">${isEn ? 'Cast Line (Free)' : '免费下竿挂机'}</button>
+              <div class="by-plot-meta">${rod.icon} ${esc(isEn ? rod.nameEn : rod.name)}<br/>${isEn ? `25m → ${rod.fishCount} Essences` : `25分钟 → 必得 ${rod.fishCount} 精魄`}</div>
+              ${dailyCapped
+                ? `<button type="button" class="ui-btn" disabled>${isEn ? `🌙 Daily Limit (${pondDaily.limit}/${pondDaily.limit})` : `🌙 今日已满 ${pondDaily.limit}/${pondDaily.limit} 次（${pondDaily.maxMin}分钟）`}</button>`
+                : `<button type="button" class="ui-btn is-primary" data-by-plant="${i}">${isEn ? 'Cast Line (Free)' : '免费下竿挂机'}</button>`}
             </div>
           `);
         }
@@ -454,7 +475,7 @@
       ${isOfflineDebug ? `
         <div class="by-debug">
           <strong>🧪 ${isEn ? 'Local Test Time Skip:' : '单机测试时间快进：'}</strong>
-          <button type="button" class="ui-btn is-sm" data-by-skip="${15 * 60000}">+15m</button>
+          <button type="button" class="ui-btn is-sm" data-by-skip="${25 * 60000}">+25m</button>
           <button type="button" class="ui-btn is-sm" data-by-skip="${8 * 3600000}">+8h</button>
           <button type="button" class="ui-btn is-sm" data-by-skip="${24 * 3600000}">+24h</button>
           <button type="button" class="ui-btn is-sm is-danger" data-by-skip="${72 * 3600000}">${isEn ? '+72h (Test Spoil)' : '+72h (测试逾期)'}</button>
@@ -489,6 +510,18 @@
     bodyEl.querySelectorAll('[data-pick-hqty]').forEach((b) => {
       b.onclick = () => { selectedHerbQty = Number(b.dataset.pickHqty) || 5; render(); };
     });
+    bodyEl.querySelectorAll('[data-by-talknpc]').forEach((b) => {
+      b.onclick = () => {
+        const stepMap = { crystal: 0, herb: 1, pond: 2 };
+        const step = stepMap[b.dataset.byTalknpc] || 0;
+        close();
+        if (global.GHIBLI_RPG && global.GHIBLI_RPG.BackyardWorldScene && typeof global.GHIBLI_RPG.BackyardWorldScene.openHostDialog === 'function') {
+          global.GHIBLI_RPG.BackyardWorldScene.openHostDialog(step);
+        } else {
+          flashToast(isEn ? 'Talk to Peach or Uncle Brown near spawn!' : '请前往出生点前方与蜜桃姐姐/布朗大叔对话哦！');
+        }
+      };
+    });
     bodyEl.querySelectorAll('[data-by-buyplot]').forEach((b) => {
       b.onclick = () => {
         const res = Store.buyBackyardPlot(b.dataset.byBuyplot);
@@ -505,7 +538,7 @@
         else res = Store.startFishing(idx);
         if (res.ok) {
           flashToast(zone === 'pond'
-            ? (isEn ? `Cast line! Guaranteed ${res.fishCount} essences in 15m.` : `🎣 下竿成功！15分钟后必收 ${res.fishCount} 个精魄！`)
+            ? (isEn ? `Cast line! Guaranteed ${res.fishCount} essences in 25m.` : `🎣 下竿成功！25分钟后必收 ${res.fishCount} 个精魄！`)
             : (isEn ? `Planted ×${res.qty}!` : `🌱 种植成功 ×${res.qty}！`));
         } else {
           flashToast(res.reason);
@@ -523,11 +556,14 @@
             const summary = Object.entries(res.gainedEssences).map(([eid, q]) => {
               const def = items[eid];
               return `${def ? def.icon : '✨'}${def ? (isEn ? def.nameEn : def.name) : eid} ×${q}`;
-            }).join('、');
+            }).join(isEn ? ', ' : '、');
             flashToast(isEn ? `Caught ${res.fishCount} fish (${res.sampleFish}) → ${summary}` : `🐟 钓起 ${res.fishCount} 条${res.sampleFish}！获得：${summary}`);
           } else {
             const nm = res.item ? (isEn ? res.item.nameEn : res.item.name) : res.itemId;
-            flashToast(isEn ? `Harvested ${nm} ×${res.qty}!` : `✨ 成功收获 ${nm} ×${res.qty}！`);
+            const stolenNote = res.stolenCount > 0
+              ? (isEn ? ` (${res.stolenCount} shared with friends, ≥50% protected!)` : `（期间有好友顺走了 ${res.stolenCount} 份，已为你贴心守护至少 50% 收成）`)
+              : '';
+            flashToast(isEn ? `Harvested ${nm} ×${res.qty}!${stolenNote}` : `✨ 成功收获 ${nm} ×${res.qty}！${stolenNote}`);
           }
         } else if (res.spoiled) {
           flashToast(res.story);
@@ -561,8 +597,12 @@
     if (['crystal', 'herb', 'pond'].includes(tab)) activeTab = tab;
     const modal = ensureModal();
     modal.classList.add('is-open');
-    const { Store } = getRefs();
+    const { Store, I18N } = getRefs();
     if (Store && !unsubFn) unsubFn = Store.subscribe(() => { if (isOpen()) render(); });
+    if (I18N && typeof I18N.subscribe === 'function' && !modal.dataset.i18nBound) {
+      modal.dataset.i18nBound = '1';
+      I18N.subscribe(() => { if (isOpen()) render(); });
+    }
     clearInterval(tickTimer);
     tickTimer = setInterval(() => { if (isOpen()) render(); }, 1000);
     render();

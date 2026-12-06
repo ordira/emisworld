@@ -293,8 +293,8 @@
 <body>
   <!-- 加载界面 -->
   <div id="loading-screen">
-    <div class="loader-title">山城夜色 · 洪崖洞</div>
-    <div class="loader-subtitle">程序化三维几何与实时光影正在构建中</div>
+    <div class="loader-title" id="loader-title">山城夜色 · 洪崖洞</div>
+    <div class="loader-subtitle" id="loader-subtitle">程序化三维几何与实时光影正在构建中</div>
     <div class="progress-track">
       <div class="progress-bar" id="progress-bar"></div>
     </div>
@@ -4096,7 +4096,10 @@
         this.loadingScreen = document.getElementById('loading-screen');
         this.perfLabel = document.getElementById('hud-perf');
 
-        this.lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
         this.hudHidden = false;
         this.lastFps = null;
         this.keyState = {};
@@ -4211,6 +4214,10 @@
         const t = HONGYA_I18N[this.lang];
         document.documentElement.lang = t.htmlLang;
         document.title = t.pageTitle;
+        const lTitle = document.getElementById('loader-title');
+        const lSub = document.getElementById('loader-subtitle');
+        if (lTitle) lTitle.textContent = this.lang === 'en' ? 'Mountain City Night · Hongyadong 3D' : '山城夜色 · 洪崖洞';
+        if (lSub) lSub.textContent = this.lang === 'en' ? 'Procedural 3D stilted architecture, riverfront glow & real-time night lighting' : '程序化三维几何与实时光影正在构建中';
 
         const titleEl = document.getElementById('hud-title');
         if (titleEl) titleEl.textContent = t.hudTitle;
@@ -4286,27 +4293,28 @@
       }
 
       async init() {
-        await this._setProgress(12, '正在生成巴渝窗格、霓虹招牌与摩天大楼贴图');
+        const isEn = this.lang === 'en';
+        await this._setProgress(12, isEn ? 'Generating Bayu lattice, neon sign & skyscraper textures...' : '正在生成巴渝窗格、霓虹招牌与摩天大楼贴图');
         const texGen = new ProceduralTextures();
         const textures = texGen.buildAll();
 
-        await this._setProgress(26, '正在营造夜空弯月、山城雾气与灯光氛围');
+        await this._setProgress(26, isEn ? 'Shaping crescent moon sky, mountain mist & evening glow...' : '正在营造夜空弯月、山城雾气与灯光氛围');
         this.components.sky = new SkyAndAtmosphereComponent(this.scene, textures);
 
-        await this._setProgress(42, '正在雕刻渝中半岛崖壁与嘉陵江滨江路');
+        await this._setProgress(42, isEn ? 'Sculpting Yuzhong cliffs & Jialing Riverside Road...' : '正在雕刻渝中半岛崖壁与嘉陵江滨江路');
         this.components.cliff = new CliffAndRoadwayComponent(this.scene, textures);
 
-        await this._setProgress(62, '正在搭建洪崖洞十层吊脚楼、飞檐与红灯笼');
+        await this._setProgress(62, isEn ? 'Constructing 10-story Hongyadong stilts, eaves & red lanterns...' : '正在搭建洪崖洞十层吊脚楼、飞檐与红灯笼');
         this.components.hongya = new HongyaCaveComponent(this.scene, textures);
 
-        await this._setProgress(78, '正在架设千厮门大桥与六号线过江轻轨');
+        await this._setProgress(78, isEn ? 'Building Qiansimen Bridge & Line-6 riverfront monorail...' : '正在架设千厮门大桥与六号线过江轻轨');
         this.components.bridge = new QiansimenBridgeComponent(this.scene);
 
-        await this._setProgress(90, '正在绘制嘉陵江倒影水波与两江夜游船队');
+        await this._setProgress(90, isEn ? 'Rendering Jialing River reflections & evening cruise fleet...' : '正在绘制嘉陵江倒影水波与两江夜游船队');
         this.components.river = new JialingRiverComponent(this.scene);
         this.components.cruises = new CruiseFleetComponent(this.scene, textures);
 
-        await this._setProgress(98, '正在点亮渝中、江北嘴天际线与返回赛博时空通道');
+        await this._setProgress(98, isEn ? 'Lighting Yuzhong & Jiangbeizui skylines and return portal...' : '正在点亮渝中、江北嘴天际线与返回赛博时空通道');
         this.components.skyline = new CitySkylineComponent(this.scene, textures);
 
         // Return tunnel portal back to Tolito Cyber City at far east end of Riverside Road (opposite Master Mo at x=-58)
@@ -4361,7 +4369,7 @@
 
         // 预编译着色器，减少进入画面后的首帧卡顿
         this.renderer.compile(this.scene, this.camera);
-        await this._setProgress(100, '山城夜色已就绪，欢迎漫游');
+        await this._setProgress(100, this.lang === 'en' ? 'Mountain City night is ready — enjoy exploring!' : '山城夜色已就绪，欢迎漫游');
 
         this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
           THREE,
@@ -4488,7 +4496,10 @@
         hudToggleBtn.addEventListener('click', toggleHud);
 
         document.getElementById('btn-lang').addEventListener('click', () => {
-          this.lang = this.lang === 'zh' ? 'en' : 'zh';
+          const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+          this.lang = (_i18n && typeof _i18n.toggleLang === 'function')
+            ? _i18n.toggleLang()
+            : (this.lang === 'zh' ? 'en' : 'zh');
           this._applyLanguage();
         });
 

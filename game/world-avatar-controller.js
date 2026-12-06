@@ -1065,7 +1065,7 @@
       camera,
       controls,
       spawnPos: useResume ? [resume.x, resume.y, resume.z] : spawnPos,
-      spawnYaw,
+      spawnYaw: (useResume && Number.isFinite(resume.yaw)) ? resume.yaw : spawnYaw,
       bounds,
       getGroundY: groundY,
       isBlockedPos,

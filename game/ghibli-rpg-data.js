@@ -259,18 +259,33 @@
   const POS_MAX_AGE_MS = 4 * 60 * 60 * 1000;
 
   function readPosMap() {
-    try {
-      const raw = global.sessionStorage ? global.sessionStorage.getItem(WORLD_POS_MAP_KEY) : '';
-      const parsed = raw ? JSON.parse(raw) : {};
-      return (parsed && typeof parsed === 'object') ? parsed : {};
-    } catch (_) {
-      return {};
-    }
+    const merged = {};
+    const absorb = (storeObj) => {
+      try {
+        const raw = storeObj ? storeObj.getItem(WORLD_POS_MAP_KEY) : '';
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (!parsed || typeof parsed !== 'object') return;
+        for (const [k, rec] of Object.entries(parsed)) {
+          if (!rec || typeof rec !== 'object') continue;
+          const prev = merged[k];
+          if (!prev || (Number(rec.savedAt) || 0) >= (Number(prev.savedAt) || 0)) {
+            merged[k] = rec;
+          }
+        }
+      } catch (_) {}
+    };
+    absorb(global.localStorage);
+    absorb(global.sessionStorage);
+    return merged;
   }
 
   function writePosMap(map) {
+    const serialized = JSON.stringify(map || {});
     try {
-      if (global.sessionStorage) global.sessionStorage.setItem(WORLD_POS_MAP_KEY, JSON.stringify(map || {}));
+      if (global.sessionStorage) global.sessionStorage.setItem(WORLD_POS_MAP_KEY, serialized);
+    } catch (_) {}
+    try {
+      if (global.localStorage) global.localStorage.setItem(WORLD_POS_MAP_KEY, serialized);
     } catch (_) {}
   }
 
@@ -358,6 +373,137 @@
   }
 
   applyInstantLoaderSuppression();
+
+  const WORLD_LOADER_EN = {
+    'index.html': {
+      title: "Emi's Fantasy World · 3D Antique Scroll",
+      subtitle: 'Unroll the antique parchment atlas from Valley of the Wind across thirteen magical realms',
+      status: 'Unrolling the antique nautical parchment scroll... 0%'
+    },
+    'ghibli-valley.html': {
+      title: 'Valley of the Wind · Ghibli 3D',
+      subtitle: 'Procedural watercolor textures, rolling emerald hills, river voyages & bustling market',
+      status: 'Unfolding watercolor panorama... (0%)'
+    },
+    'taohuagu.html': {
+      title: 'Ten Miles of Peach Blossoms · 3D Valley',
+      subtitle: 'Procedural emerald peaks, waterside pavilions, cascades, spirit birds & blooming peach groves',
+      status: 'Awakening the valley mists... (0%)'
+    },
+    'dragon-masters-world.html': {
+      title: 'Dragon Masters · 3D Fantasy World',
+      subtitle: "Kingdom of Bracken · King Roland's Castle · Underground Dragon Cavern · Ten Dragon Sanctuaries",
+      status: 'Awakening Dragon Stone magic, initializing 3D world...'
+    },
+    'van-gogh-world.html': {
+      title: "Van Gogh's World · Starry Night Town",
+      subtitle: 'Procedural impasto starry sky, stepped lanes, Arles promenade, church spire & Rhone starlight',
+      status: 'Mixing Prussian blue and cadmium yellow oils...'
+    },
+    'qingming-shanghe-tu.html': {
+      title: 'Along the River During the Qingming Festival · 3D',
+      subtitle: 'Song-dynasty ink-wash scroll · Rainbow Bridge market · Bianhe barges · camel caravans · misty peaks',
+      status: 'Grinding ink and unrolling the 3D Song scroll...',
+      emblemLetters: ['S', 'O', 'N', 'G']
+    },
+    'candy-clay-world.html': {
+      title: 'Macaron Air-Dry Clay Candy World',
+      subtitle: 'Procedural Air-Dry Clay textures & miniature pastel macaron candy kingdom',
+      status: 'Sculpting pastel macaron clay... 0%'
+    },
+    'chocolate-world.html': {
+      title: 'Chocolate Fantasia · Cocoa Wonderland',
+      subtitle: 'Procedural open-air Chocolate Space Hall, Tech Museum, Grand Cocoa Castle & flowing Hot-Cocoa River',
+      status: 'Tempering dark cocoa & golden glaze... (0%)'
+    },
+    'oriental-cyberpunk-world.html': {
+      title: 'Oriental Cyberpunk World 3D',
+      subtitle: 'Cloudtop Five-Tier Pagoda · Sky-Axis Palace · Multi-Tier Maglev · Sky Garden & Neon Walkways',
+      status: 'Initializing Oriental Cyberpunk skyline...',
+      emblemText: 'CYBER'
+    },
+    'oriental-cyberpunk-underground-library.html': {
+      title: 'Former U of T Underground Library 3D',
+      subtitle: '100% Procedural Geometry & Textures · Prof. Harry Hinton AI Hologram Chamber',
+      status: 'Initializing WebGL renderer...',
+      emblemText: 'LIB'
+    },
+    'oriental-cyberpunk-underground-bunker.html': {
+      title: 'AI Oligarch Doomsday Bunker 3D',
+      subtitle: '100% Procedural Geometry & Textures · -180m Sealed Abyss, Surveillance Wall & Three Oligarchs',
+      status: 'Initializing WebGL renderer...',
+      emblemText: 'ARK'
+    },
+    'hongyadong.html': {
+      title: 'Mountain City Night · Hongyadong 3D',
+      subtitle: 'Procedural 3D stilted architecture, riverfront glow & real-time night lighting',
+      status: 'Initializing renderer... (0%)'
+    },
+    'egypt-giza-world.html': {
+      title: 'Egypt Giza Plateau · 3D Pyramids',
+      subtitle: 'True-scale Khufu, Khafre & Menkaure Pyramids, Great Sphinx, Causeway & Nile Oasis edge',
+      status: 'Initializing Giza Plateau procedural textures... (0%)'
+    },
+    'mars-world.html': {
+      title: 'Mars Cydonia · Red Planet 3D',
+      subtitle: 'Procedural iron-oxide dunes, Martian pyramids, Face Mesa, obsidian obelisk, UFO fleet & rovers',
+      status: 'Initializing Martian orbital atmosphere... (0%)'
+    },
+    'rainbow-crystal-world.html': {
+      title: 'Rainbow Crystal World · Prism Realm',
+      subtitle: 'Translucent crystal castles · prismatic bazaar · crystal folk & creatures · sky dragons',
+      status: 'Crystallizing seven-chakra prisms for the 3D world...'
+    },
+    'celestial-palace.html': {
+      title: 'Celestial Palace · Nine-Heavens Cloud Sea',
+      subtitle: 'Procedural white-jade halls, prismatic halos, sky waterfalls, cloud seas & celestials',
+      status: 'Gathering celestial clouds... (0%)'
+    },
+    'fairy-cloud-castle.html': {
+      title: 'Cloud Wonderland · Pink Fairy Castle',
+      subtitle: 'Procedural rose-gold marble castle, grand hall, starlight spiral stairs, sky council & ballroom',
+      status: 'Blending white marble, rose-gold reliefs & stardust textures...'
+    },
+    'forest-magic-cottage.html': {
+      title: 'Enchanted Woods · Magic Forest Cottage',
+      subtitle: 'Procedural arched timber cottages, blue-flame hearth, vine study, moonlit conservatory & firefly garden',
+      status: 'Blending aged oak, mossy forest stone & brass textures...'
+    }
+  };
+
+  function applyInstantLoaderLocalization() {
+    if (typeof global.document === 'undefined' || currentLang !== 'en') return false;
+    const doc = global.document;
+    const run = () => {
+      const file = getCurrentWorldFile();
+      const cfg = WORLD_LOADER_EN[file];
+      const ls = doc.getElementById && doc.getElementById('loading-screen');
+      if (!ls || !cfg) return;
+      if (doc.documentElement) doc.documentElement.lang = 'en';
+      const titleEl = ls.querySelector('#loader-title, .loader-title');
+      if (titleEl && cfg.title) titleEl.textContent = cfg.title;
+      const subEl = ls.querySelector('#loader-subtitle, .loader-subtitle');
+      if (subEl && cfg.subtitle) subEl.textContent = cfg.subtitle;
+      const statEl = ls.querySelector('#loader-status, #loader-step');
+      if (statEl && cfg.status) statEl.textContent = cfg.status;
+      if (Array.isArray(cfg.emblemLetters)) {
+        const spans = ls.querySelectorAll('.loader-seal span');
+        spans.forEach((sp, idx) => {
+          if (cfg.emblemLetters[idx] !== undefined) sp.textContent = cfg.emblemLetters[idx];
+        });
+      }
+      if (cfg.emblemText) {
+        const emSp = ls.querySelector('.cyber-seal-emblem span, .loader-emblem span');
+        if (emSp) emSp.textContent = cfg.emblemText;
+      }
+    };
+    const lsNow = doc.getElementById && doc.getElementById('loading-screen');
+    if (lsNow) run();
+    else if (doc.addEventListener) doc.addEventListener('DOMContentLoaded', run, { once: true });
+    return true;
+  }
+
+  applyInstantLoaderLocalization();
 
   function getReturnInfo(langOverride, opts = {}) {
     const l = normalizeLang(langOverride || currentLang);
@@ -1076,10 +1222,10 @@
       category: 'loot',
       worldId: 'rainbow-crystal-world',
       usable: false,
-      buyPrice: 350,
-      rarity: 'legendary',
-      desc: '七彩晶灵赠予的七脉轮共鸣圣晶，凝结澄澈无躁的专注定力。',
-      descEn: 'Radiant seven-chakra crystal gifted by the Rainbow Prism Spirit for steady focus.'
+      buyPrice: 92,
+      rarity: 'epic',
+      desc: '七彩水晶世界怪物掉落及集市可购的共鸣材料（亦可用于炼制九阶「虹光凝神露」）。',
+      descEn: 'Resonant material dropped by Crystal World foes and sold in the Market (used to brew T9 Prismatic Focus Dew).'
     },
     aurora_spark_core: {
       id: 'aurora_spark_core',
@@ -2377,7 +2523,7 @@
       scale: 2.02,
       bossSkills: ['prism_focus_beam', 'chrono_silence', 'rift_slow'],
       enrageHpPct: 0.45,
-      lootItemId: 'crystal_prism_core',
+      lootItemId: 'celestial_core',
       essenceDrops: { essence_water: 2, essence_wood: 2, essence_metal: 2, crystal_celestial: 1 },
       bossEquipDrops: ['wp_celestial_halberd', 'top_celestial_aegis', 'pants_celestial_greaves', 'boot_celestial_treads', 'fly_celestial_wings', 'acc_celestial_halo'],
       herbDrops: { herb_bell: 4, herb_heal: 4 },
@@ -3972,13 +4118,15 @@
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
   global.GHIBLI_RPG.I18N = {
     initLang,
+    resolveWorldLang: () => initLang(),
     getLang,
     setLang,
     toggleLang,
     withLang,
     pick,
     subscribe,
-    resolveMistakeHint
+    resolveMistakeHint,
+    applyLoaderLocalization: applyInstantLoaderLocalization
   };
   global.GHIBLI_RPG.NAV = {
     WORLD_PAGES,

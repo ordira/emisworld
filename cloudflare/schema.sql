@@ -94,3 +94,35 @@ CREATE TABLE IF NOT EXISTS cottage_likes (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (target_handle, liker_handle, day_key)
 );
+
+-- 好友后花园串门采摘记录（每人每天晶石限采 1 次、草药限采 1 次，仅记录 public_handle，绝不存储或暴露 unique_id）
+CREATE TABLE IF NOT EXISTS backyard_steals (
+  steal_id TEXT PRIMARY KEY,
+  thief_handle TEXT NOT NULL,
+  owner_handle TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  slot_idx INTEGER NOT NULL,
+  planted_at INTEGER NOT NULL,
+  day_key TEXT NOT NULL,
+  crop_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_zone ON backyard_steals (thief_handle, zone, day_key);
+CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at);
+
+-- 小屋留言板（互为好友可见，非好友之间彼此隐藏，绝不暴露 unique_id；支持在原留言框内嵌套回复）
+CREATE TABLE IF NOT EXISTS cottage_messages (
+  message_id TEXT PRIMARY KEY,
+  target_handle TEXT NOT NULL,
+  parent_id TEXT NOT NULL DEFAULT '',
+  reply_to_nickname TEXT NOT NULL DEFAULT '',
+  author_handle TEXT NOT NULL,
+  author_nickname TEXT NOT NULL,
+  author_level INTEGER NOT NULL DEFAULT 1,
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cottage_msg_target ON cottage_messages (target_handle, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cottage_msg_parent ON cottage_messages (target_handle, parent_id, created_at ASC);

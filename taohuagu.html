@@ -391,8 +391,8 @@
   <div id="loading-screen">
     <div class="loader-card">
       <div class="loader-emblem">❀</div>
-      <div class="loader-title">三生三世 · 十里桃花</div>
-      <div class="loader-subtitle">纯代码构建程序化山水、亭台楼阁、飞瀑灵禽与十里桃林</div>
+      <div class="loader-title" id="loader-title">三生三世 · 十里桃花</div>
+      <div class="loader-subtitle" id="loader-subtitle">纯代码构建程序化山水、亭台楼阁、飞瀑灵禽与十里桃林</div>
       <div class="progress-track">
         <div class="progress-bar" id="progress-bar"></div>
       </div>
@@ -5154,7 +5154,10 @@
         this.loaderStatus = document.getElementById('loader-status');
         this.perfLabel = document.getElementById('hud-perf');
 
-        this.lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
         this.hudHidden = false;
         this.lastFps = null;
         this.activeQualityKey = 'high';
@@ -5428,6 +5431,10 @@
         const t = PEACH_I18N[this.lang];
         document.documentElement.lang = t.htmlLang;
         document.title = t.pageTitle;
+        const lTitle = document.getElementById('loader-title');
+        const lSub = document.getElementById('loader-subtitle');
+        if (lTitle) lTitle.textContent = this.lang === 'en' ? 'Ten Miles of Peach Blossoms · 3D Valley' : '三生三世 · 十里桃花';
+        if (lSub) lSub.textContent = this.lang === 'en' ? 'Procedural emerald peaks, waterside pavilions, cascades, spirit birds & blooming peach groves' : '纯代码构建程序化山水、亭台楼阁、飞瀑灵禽与十里桃林';
 
         const titleEl = document.getElementById('hud-title');
         if (titleEl) titleEl.textContent = t.hudTitle;
@@ -5597,26 +5604,27 @@
       }
 
       async init() {
-        await this._setProgress(12, '正在用代码绘制桃花瓣、枫叶、山岩与瀑布贴图');
+        const isEn = this.lang === 'en';
+        await this._setProgress(12, isEn ? 'Generating procedural peach petal, maple, cliff & waterfall textures...' : '正在用代码绘制桃花瓣、枫叶、山岩与瀑布贴图');
         const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy ? this.renderer.capabilities.getMaxAnisotropy() : 4);
         const textures = new ProceduralTextures(maxAniso).buildAll();
 
-        await this._setProgress(26, '正在营造澄澈天穹、环境光与丁达尔光束');
+        await this._setProgress(26, isEn ? 'Shaping clear sky, ambient glow & crepuscular sunlight beams...' : '正在营造澄澈天穹、环境光与丁达尔光束');
         this.components.sky = new SkyAndAtmosphereComponent(this.scene, textures, this.renderer);
 
-        await this._setProgress(42, '正在雕刻喀斯特群峰、桃花峡谷与青山崖壁');
+        await this._setProgress(42, isEn ? 'Sculpting karst peaks, peach blossom gorge & emerald ridges...' : '正在雕刻喀斯特群峰、桃花峡谷与青山崖壁');
         this.components.mountains = new MountainsAndValleyComponent(this.scene, textures);
 
-        await this._setProgress(58, '正在建造层叠亭台楼阁、西崖红亭与高架石廊桥');
+        await this._setProgress(58, isEn ? 'Constructing tiered lakeside pavilions & stone bridges...' : '正在建造层叠亭台楼阁、西崖红亭与高架石廊桥');
         this.components.pavilions = new PavilionComplexComponent(this.scene, textures);
 
-        await this._setProgress(72, '正在注入碧湖溪流、三处飞瀑与氤氲水气');
+        await this._setProgress(72, isEn ? 'Filling jade streams, three waterfalls & rising valley mist...' : '正在注入碧湖溪流、三处飞瀑与氤氲水气');
         this.components.water = new WaterAndWaterfallComponent(this.scene, textures);
 
-        await this._setProgress(86, '正在种植十里桃花林、山上彩叶枫林与林中小木屋');
+        await this._setProgress(86, isEn ? 'Planting ten-mile peach groves, maple woods & hillside cottages...' : '正在种植十里桃花林、山上彩叶枫林与林中小木屋');
         this.components.forest = new PeachForestAndCabinsComponent(this.scene, textures, this.components.mountains.karstPeaks);
 
-        await this._setProgress(95, '正在唤醒白、灰、浅蓝飞鸟群、小松鼠、桃花谷生灵与时空隧道');
+        await this._setProgress(95, isEn ? 'Awakening spirit birds, squirrels, valley mentors & the Time Portal...' : '正在唤醒白、灰、浅蓝飞鸟群、小松鼠、桃花谷生灵与时空隧道');
         this.components.birds = new BirdsFlockComponent(this.scene);
         this.components.squirrels = new SquirrelsComponent(this.scene, this.components.forest.climbingTrees);
         this.components.portal = new TimePortalComponent(this.scene, textures);
@@ -5754,7 +5762,7 @@
 
         // 预编译着色器，保证进入画面即流畅
         this.renderer.compile(this.scene, this.camera);
-        await this._setProgress(100, '十里桃花仙谷已就绪，请自由漫游');
+        await this._setProgress(100, this.lang === 'en' ? 'Peach Blossom Valley is ready — explore freely!' : '十里桃花仙谷已就绪，请自由漫游');
 
         const finishEntry = () => {
           this.renderer.shadowMap.needsUpdate = true;
@@ -5890,7 +5898,10 @@
         hudToggleBtn.addEventListener('click', toggleHud);
 
         document.getElementById('btn-lang').addEventListener('click', () => {
-          this.lang = this.lang === 'zh' ? 'en' : 'zh';
+          const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+          this.lang = (_i18n && typeof _i18n.toggleLang === 'function')
+            ? _i18n.toggleLang()
+            : (this.lang === 'zh' ? 'en' : 'zh');
           this._applyLanguage();
         });
 

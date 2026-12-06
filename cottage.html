@@ -26,21 +26,91 @@
     }
     .ct-stage-bottom {
       position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
-      display: flex; gap: 8px; pointer-events: auto;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+      max-width: calc(100% - 16px); pointer-events: auto;
     }
+    .ct-stage-bottom .hb-btn { white-space: nowrap; }
     .ct-side { height: 100%; overflow-y: auto; padding: 16px 18px 36px; display: flex; flex-direction: column; gap: 14px; }
     .ct-side > * { flex-shrink: 0; }
-    .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+    .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 10px; }
     .ct-card { display: flex; flex-direction: column; gap: 8px; }
     .ct-card-top { display: flex; align-items: flex-start; gap: 10px; }
     .ct-card-title { font-weight: 800; font-size: 14px; }
     .ct-card-desc { font-size: 12px; color: var(--ui-text-soft); line-height: 1.4; }
-    .ct-card-actions { display: flex; gap: 6px; margin-top: auto; }
-    .ct-card-actions .ui-btn { flex: 1; }
+    .ct-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .ct-card-actions .ui-btn { flex: 1; white-space: nowrap; }
+    .ct-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .ct-banner {
       padding: 12px 14px; border-radius: var(--ui-card-radius); background: var(--ui-inset-bg);
       border: 1px solid var(--ui-card-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
     }
+    .ct-editor-panel {
+      position: fixed; right: 20px; bottom: 20px; width: 256px; max-width: calc(100vw - 16px); z-index: 60;
+      padding: 10px 12px; border-radius: var(--ui-stage-hud-radius);
+      background: var(--ui-stage-hud-bg); color: var(--ui-stage-hud-text);
+      border: var(--ui-stage-hud-bw) solid var(--ui-stage-hud-border);
+      backdrop-filter: blur(10px); box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+      display: flex; flex-direction: column; gap: 7px; font-size: 12px; pointer-events: auto;
+    }
+    .ct-ed-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-weight: 800; font-size: 13px; cursor: grab; user-select: none; touch-action: none;
+      padding-bottom: 5px; border-bottom: 1px dashed rgba(128, 128, 128, 0.28);
+    }
+    .ct-editor-panel.is-dragging { box-shadow: 0 14px 36px rgba(15, 23, 42, 0.3); }
+    .ct-editor-panel.is-dragging .ct-ed-head { cursor: grabbing; }
+    .ct-ed-grip { font-size: 13px; opacity: 0.55; letter-spacing: -1px; flex-shrink: 0; }
+    .ct-ed-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+    .ct-ed-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ct-ed-close {
+      border: 0; background: transparent; color: inherit; cursor: pointer; font-weight: 900;
+      font-size: 14px; line-height: 1; padding: 2px 6px; border-radius: 6px; opacity: 0.78;
+    }
+    .ct-ed-close:hover { opacity: 1; background: rgba(128, 128, 128, 0.16); }
+    .ct-ed-hint { font-size: 11px; opacity: 0.82; line-height: 1.3; }
+    .ct-ed-floors { display: flex; gap: 6px; }
+    .ct-ed-floors .ui-btn { flex: 1; padding: 4px 8px; font-size: 11px; }
+    .ct-ed-row { display: grid; grid-template-columns: 52px 1fr 42px; align-items: center; gap: 6px; }
+    .ct-ed-label { font-weight: 700; font-size: 11px; white-space: nowrap; }
+    .ct-ed-val { text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 700; }
+    .ct-ed-range { width: 100%; accent-color: #ff9f43; cursor: pointer; margin: 0; }
+    .ct-ed-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .ct-ed-actions .ui-btn { flex: 1; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+    .ct-gb-card {
+      padding: 12px 14px; border-radius: var(--ui-card-radius); background: var(--ui-card-bg);
+      border: 1px solid var(--ui-card-border); display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;
+    }
+    .ct-gb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-weight: 800; font-size: 14px; }
+    .ct-gb-form { display: flex; gap: 8px; }
+    .ct-gb-input {
+      flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 13px;
+      border: 1px solid var(--ui-card-border); background: var(--ui-inset-bg); color: var(--ui-text);
+    }
+    .ct-gb-list { display: flex; flex-direction: column; gap: 8px; }
+    .ct-gb-item {
+      padding: 9px 11px; border-radius: 10px; background: var(--ui-inset-bg);
+      border: 1px solid var(--ui-card-border); display: flex; flex-direction: column; gap: 4px;
+    }
+    .ct-gb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .ct-gb-time { margin-left: auto; font-size: 11px; color: var(--ui-text-soft); }
+    .ct-gb-text { font-size: 13px; line-height: 1.45; word-break: break-word; }
+    .ct-gb-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+    .ct-gb-actions-right { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+    .ct-gb-replies {
+      margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--ui-card-border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ct-gb-reply-item {
+      padding: 7px 9px; border-radius: 8px; background: var(--ui-card-bg);
+      border: 1px solid var(--ui-card-border); display: flex; flex-direction: column; gap: 3px;
+    }
+    .ct-gb-reply-to { font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
+    .ct-gb-reply-form {
+      margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--ui-card-border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ct-gb-reply-row { display: flex; gap: 6px; align-items: center; }
+    .ct-gb-note { font-size: 11px; color: var(--ui-text-soft); }
   </style>
   <script type="importmap">
     {
@@ -60,6 +130,9 @@
         <div class="ct-badge" id="ct-gold-pill">💰 0</div>
       </div>
       <div class="ct-stage-bottom">
+        <button type="button" class="ui-btn is-primary" data-cam-floor="all">🏠 全景</button>
+        <button type="button" class="ui-btn" data-cam-floor="1f">1F 一楼</button>
+        <button type="button" class="ui-btn" data-cam-floor="2f">2F 二楼</button>
         <button type="button" class="ui-btn" id="btn-night-toggle">🌙 暖灯夜景</button>
         <button type="button" class="ui-btn" id="btn-cam-reset">↻ 重置视角</button>
       </div>
@@ -83,6 +156,32 @@
     </main>
   </div>
 
+  <aside class="ct-editor-panel" id="ct-editor-panel" style="display:none;">
+    <div class="ct-ed-head" id="ct-ed-drag-handle" title="按住标题栏可拖动到界面任意位置">
+      <div class="ct-ed-title-wrap">
+        <span class="ct-ed-grip" aria-hidden="true">⋮⋮</span>
+        <span class="ct-ed-title" id="ct-ed-title"></span>
+        <span class="ui-chip" id="ct-ed-status"></span>
+      </div>
+      <button type="button" class="ct-ed-close" id="ct-ed-close" aria-label="Close">✕</button>
+    </div>
+    <div class="ct-ed-hint" id="ct-ed-hint"></div>
+    <div class="ct-ed-floors">
+      <button type="button" class="ui-btn" id="ct-ed-f1">1F 一楼</button>
+      <button type="button" class="ui-btn" id="ct-ed-f2">2F 二楼</button>
+    </div>
+    <label class="ct-ed-row"><span class="ct-ed-label" id="ct-ed-lbl-scale">大小</span><input class="ct-ed-range" id="ct-ed-scale" type="range" min="0.5" max="2.0" step="0.05" value="1" /><span class="ct-ed-val" id="ct-ed-scale-v">100%</span></label>
+    <label class="ct-ed-row"><span class="ct-ed-label" id="ct-ed-lbl-x">左右 X</span><input class="ct-ed-range" id="ct-ed-x" type="range" min="-2.75" max="2.75" step="0.05" value="0" /><span class="ct-ed-val" id="ct-ed-x-v">0.00</span></label>
+    <label class="ct-ed-row"><span class="ct-ed-label" id="ct-ed-lbl-z">前后 Z</span><input class="ct-ed-range" id="ct-ed-z" type="range" min="-2.20" max="2.20" step="0.05" value="0" /><span class="ct-ed-val" id="ct-ed-z-v">0.00</span></label>
+    <label class="ct-ed-row"><span class="ct-ed-label" id="ct-ed-lbl-y">高度 Y</span><input class="ct-ed-range" id="ct-ed-y" type="range" min="0.16" max="5.70" step="0.05" value="0.16" /><span class="ct-ed-val" id="ct-ed-y-v">0.16</span></label>
+    <label class="ct-ed-row"><span class="ct-ed-label" id="ct-ed-lbl-rot">旋转</span><input class="ct-ed-range" id="ct-ed-rot" type="range" min="0" max="360" step="5" value="0" /><span class="ct-ed-val" id="ct-ed-rot-v">0°</span></label>
+    <div class="ct-ed-actions">
+      <button type="button" class="ui-btn" id="ct-ed-reset">↺ 还原</button>
+      <button type="button" class="ui-btn is-primary" id="ct-ed-primary">✓ 完成</button>
+      <button type="button" class="ui-btn" id="ct-ed-exit" style="display:none;">✕ 退出预览</button>
+    </div>
+  </aside>
+
   <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="game/ghibli-rpg-data.js"></script>
@@ -96,277 +195,1416 @@
   <script src="game/backyard-data.js"></script>
   <script src="game/player-store.js"></script>
   <script src="game/bazaar-ui.js"></script>
+  <script src="game/cottage-loader.js"></script>
+  <script src="game/cottage-3d.js"></script>
 
-  <script type="module">
-    import { createCottageStage } from './game/cottage-3d.js';
+  <script>
+    (function () {
+      'use strict';
+      const Store = window.GHIBLI_RPG.PlayerStore;
+      const I18N = window.GHIBLI_RPG.I18N;
+      const BD = window.GHIBLI_RPG.BACKYARD_DATA;
+      const NAV = window.GHIBLI_RPG.NAV;
+      const Bazaar = window.GHIBLI_RPG.BazaarUI;
+      const CottageLoader = window.GHIBLI_RPG.CottageLoader;
+      const UITheme = window.GHIBLI_RPG.UITheme;
+      I18N.initLang();
 
-    const Store = window.GHIBLI_RPG.PlayerStore;
-    const I18N = window.GHIBLI_RPG.I18N;
-    const BD = window.GHIBLI_RPG.BACKYARD_DATA;
-    const NAV = window.GHIBLI_RPG.NAV;
-    const Bazaar = window.GHIBLI_RPG.BazaarUI;
-    const UITheme = window.GHIBLI_RPG.UITheme;
-    I18N.initLang();
-
-    const qs = new URLSearchParams(location.search);
-    const visitHandle = qs.get('visit') ? String(qs.get('visit')).trim() : '';
-    const isVisit = Boolean(visitHandle);
-
-    let activeTab = 'houses'; // 'houses' | 'lamp' | 'furniture' | 'ornament'
-    let previewHouseId = null;
-    let isNight = false;
-
-    const stage = createCottageStage(document.getElementById('cottage-canvas'));
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('is-show');
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove('is-show'), 2400);
-    }
-
-    function esc(s) {
-      return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    }
-
-    function render() {
-      const lang = I18N.getLang();
-      const isEn = lang === 'en';
-      const st = Store.getState();
-      const retInfo = NAV ? NAV.getReturnInfo(lang, { fallback: 'candy-clay-world.html' }) : {
-        file: 'candy-clay-world.html', zh: '糖果粘土世界', en: 'Candy Clay World',
-        href: I18N.withLang('candy-clay-world.html')
+      const qs = new URLSearchParams(location.search);
+      const visitHandle = qs.get('visit') ? String(qs.get('visit')).trim() : '';
+      const isVisit = Boolean(visitHandle);
+      const parseFiniteParam = (name) => {
+        const raw = qs.get(name);
+        if (raw === null || raw === '') return NaN;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : NaN;
       };
+      const retPx = parseFiniteParam('px');
+      const retPy = parseFiniteParam('py');
+      const retPz = parseFiniteParam('pz');
+      const retPyaw = parseFiniteParam('pyaw');
 
-      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
-      document.getElementById('btn-lang').textContent = isEn ? '中' : 'EN';
-      if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
+      let activeTab = 'houses'; // 'houses' | 'lamp' | 'furniture' | 'ornament' | 'storage'
+      let activeFurnitureSub = 'all'; // 'all' | 'rest' | 'desk' | 'cabinet' | 'rug'
+      let previewHouseId = null;
+      let editingHouseId = null;
+      let previewItems = [];
+      let previewSeq = 0;
+      let selectedInstanceId = null;
+      let isNight = false;
+      let stage = null;
+      let latestStageState = { activeHouseId: null, items: [], selectedInstanceId: null };
+      const collapsedReplyThreads = new Set();
+      let activeReplyTarget = null; // { mode: 'my' | 'friend', rootId, replyToNickname }
 
-      const backEl = document.getElementById('lnk-back');
-      backEl.href = retInfo.href || 'candy-clay-world.html';
-      backEl.textContent = `← ${isEn ? retInfo.en : retInfo.zh}`;
-      const bagEl = document.getElementById('lnk-bag');
-      bagEl.href = NAV ? NAV.withReturn('backpack.html?tab=friends', retInfo.file, lang) : 'backpack.html?tab=friends';
-      bagEl.textContent = isEn ? '🤝 Friends' : '🤝 好友';
+      function getDefaultSlotTransform(slotKey, decorId) {
+        if (stage && typeof stage.getDefaultTransform === 'function') {
+          return stage.getDefaultTransform(slotKey, decorId);
+        }
+        if (slotKey === 'lamp') return { x: 1.45, y: 2.81, z: 0.10, scale: 1.0, rotY: 0 };
+        if (slotKey === 'seat') {
+          return String(decorId || '').startsWith('bed_')
+            ? { x: 1.55, y: 3.01, z: -1.15, scale: 1.0, rotY: 0 }
+            : { x: 1.05, y: 0.16, z: -0.25, scale: 1.0, rotY: 0 };
+        }
+        if (slotKey === 'wardrobe') {
+          const id = String(decorId || '');
+          const isSlim = id === 'wardrobe_starter_classic' || id.startsWith('wardrobe_1d_');
+          return isSlim
+            ? { x: 0.58, y: 3.01, z: -1.96, scale: 1.0, rotY: 0 }
+            : { x: 2.55, y: 3.01, z: -1.85, scale: 1.0, rotY: 0 };
+        }
+        if (slotKey === 'nightstand') return { x: 2.58, y: 3.01, z: -1.72, scale: 1.0, rotY: 0 };
+        if (slotKey === 'bookcase') return { x: 2.52, y: 0.16, z: -0.45, scale: 1.0, rotY: -1.57 };
+        if (slotKey === 'bedlamp') return { x: 2.58, y: 3.57, z: -1.72, scale: 1.0, rotY: 0 };
+        if (slotKey === 'table') {
+          if (decorId === 'chair_swivel_light') return { x: 2.05, y: 0.16, z: -1.05, scale: 1.0, rotY: 0 };
+          return { x: 2.18, y: 0.16, z: -1.78, scale: 1.0, rotY: 0 };
+        }
+        if (slotKey === 'rug') return { x: 1.45, y: 0.16, z: 1.08, scale: 0.84, rotY: 0 };
+        if (slotKey === 'cornerL') return { x: -2.15, y: 0.16, z: 1.68, scale: 1.0, rotY: 0 };
+        if (slotKey === 'cornerR') return { x: 2.52, y: 0.16, z: 1.72, scale: 1.0, rotY: 0 };
+        if (slotKey === 'window') return { x: 1.45, y: 1.08, z: -2.18, scale: 1.0, rotY: 0 };
+        return { x: 0, y: 0.16, z: 0, scale: 1.0, rotY: 0 };
+      }
 
-      document.getElementById('btn-open-bazaar').textContent = isEn ? '🏪 Bazaar' : '🏪 糖巧集市';
-      document.getElementById('btn-night-toggle').textContent = isNight
-        ? (isEn ? '☀️ Daytime' : '☀️ 明亮白天')
-        : (isEn ? '🌙 Warm Night' : '🌙 暖灯夜景');
-      document.getElementById('btn-cam-reset').textContent = isEn ? '↻ Reset View' : '↻ 重置视角';
-      document.getElementById('ct-gold-pill').textContent = `💰 ${st.gold}`;
+      function getWorkHouseId(st) {
+        const cot = (st && st.cottage) || {};
+        const owned = Array.isArray(cot.ownedHouses) ? cot.ownedHouses : [];
+        if (editingHouseId && owned.includes(editingHouseId)) return editingHouseId;
+        return cot.activeHouseId || owned[0] || null;
+      }
 
-      const bannerEl = document.getElementById('ct-banner-host');
-      const tabsEl = document.getElementById('ct-tabs');
-      const bodyEl = document.getElementById('ct-body');
+      function getHousePlacedItems(st, houseId) {
+        const cot = (st && st.cottage) || {};
+        const layouts = (cot.houseLayouts && typeof cot.houseLayouts === 'object') ? cot.houseLayouts : null;
+        if (layouts) {
+          if (houseId && Array.isArray(layouts[houseId])) return layouts[houseId];
+          if (!houseId && Array.isArray(layouts.__unassigned__)) return layouts.__unassigned__;
+        }
+        if (!houseId || houseId === cot.activeHouseId) {
+          return Array.isArray(cot.placedItems) ? cot.placedItems : [];
+        }
+        return [];
+      }
 
-      if (isVisit) {
-        const friendData = Store.getFriendCottage(visitHandle);
-        document.getElementById('btn-open-bazaar').style.display = 'none';
-        tabsEl.style.display = 'none';
-        if (!friendData) {
-          document.getElementById('ct-heading').textContent = isEn ? '🏠 Cottage Not Found' : '🏠 未找到该好友小屋';
-          stage.applyState({});
-          bannerEl.innerHTML = `<div class="ct-banner">${isEn ? 'Could not locate this friend’s cottage.' : '无法读取该好友的小屋数据。'}</div>`;
-          bodyEl.innerHTML = '';
+      function getTotalPlacedMap(st) {
+        if (Store && typeof Store.getTotalPlacedDecorCounts === 'function') {
+          return Store.getTotalPlacedDecorCounts();
+        }
+        const out = {};
+        const cot = (st && st.cottage) || {};
+        const layouts = (cot.houseLayouts && typeof cot.houseLayouts === 'object') ? cot.houseLayouts : null;
+        if (layouts && Object.keys(layouts).length) {
+          for (const arr of Object.values(layouts)) {
+            if (!Array.isArray(arr)) continue;
+            for (const it of arr) {
+              if (it && it.decorId) out[it.decorId] = (out[it.decorId] || 0) + 1;
+            }
+          }
+        } else if (Array.isArray(cot.placedItems)) {
+          for (const it of cot.placedItems) {
+            if (it && it.decorId) out[it.decorId] = (out[it.decorId] || 0) + 1;
+          }
+        }
+        return out;
+      }
+
+      function getItemHousesMap(st) {
+        const out = {};
+        const cot = (st && st.cottage) || {};
+        const layouts = (cot.houseLayouts && typeof cot.houseLayouts === 'object') ? cot.houseLayouts : null;
+        if (!layouts) return out;
+        for (const [hid, arr] of Object.entries(layouts)) {
+          if (!Array.isArray(arr) || hid === '__unassigned__') continue;
+          const countsHere = {};
+          for (const it of arr) {
+            if (it && it.decorId) countsHere[it.decorId] = (countsHere[it.decorId] || 0) + 1;
+          }
+          for (const [decId, cnt] of Object.entries(countsHere)) {
+            if (!out[decId]) out[decId] = [];
+            out[decId].push({ houseId: hid, count: cnt });
+          }
+        }
+        return out;
+      }
+
+      function getAllStageItems(st) {
+        const cot = (st && st.cottage) || {};
+        const owned = Array.isArray(cot.ownedHouses) ? cot.ownedHouses : [];
+        if (previewHouseId) {
+          const items = owned.includes(previewHouseId) ? getHousePlacedItems(st, previewHouseId) : [];
+          return items.map((it) => Object.assign({}, it, { isPreview: false }));
+        }
+        const workHid = getWorkHouseId(st);
+        const placedList = getHousePlacedItems(st, workHid);
+        return placedList.map((it) => Object.assign({}, it, { isPreview: false }))
+          .concat(previewItems.map((it) => Object.assign({}, it, { isPreview: true })));
+      }
+
+      function findStageItem(instanceId, st) {
+        if (!instanceId) return null;
+        const p = previewItems.find((it) => it.instanceId === instanceId);
+        if (p) return Object.assign({}, p, { isPreview: true });
+        if (previewHouseId) return null;
+        const placedList = getHousePlacedItems(st, getWorkHouseId(st));
+        const f = placedList.find((it) => it && it.instanceId === instanceId);
+        return f ? Object.assign({}, f, { isPreview: false }) : null;
+      }
+
+      function findNextPreviewTransform(slotKey, decorId, st) {
+        const allItems = getAllStageItems(st);
+        if (typeof Store.findNonOverlappingDecorTransform === 'function') {
+          return Store.findNonOverlappingDecorTransform(slotKey, decorId, allItems);
+        }
+        return getDefaultSlotTransform(slotKey, decorId);
+      }
+
+      function syncStage() {
+        if (!stage) return;
+        stage.applyState(latestStageState);
+      }
+
+      function updateSliderReadouts(t) {
+        const deg = Math.round((((Number(t.rotY) || 0) * 180 / Math.PI) % 360 + 360) % 360);
+        document.getElementById('ct-ed-scale-v').textContent = `${Math.round((Number(t.scale) || 1) * 100)}%`;
+        document.getElementById('ct-ed-x-v').textContent = (Number(t.x) || 0).toFixed(2);
+        document.getElementById('ct-ed-z-v').textContent = (Number(t.z) || 0).toFixed(2);
+        document.getElementById('ct-ed-y-v').textContent = (Number(t.y) || 0).toFixed(2);
+        document.getElementById('ct-ed-rot-v').textContent = `${deg}°`;
+      }
+
+      function syncEditorPanel() {
+        const panel = document.getElementById('ct-editor-panel');
+        if (!panel) return;
+        const st = Store.getState();
+        const item = findStageItem(selectedInstanceId, st);
+        if (isVisit || !selectedInstanceId || !item) {
+          panel.style.display = 'none';
           return;
         }
-        // NEVER display uniqueId — only nickname, level, likes, decor!
-        document.getElementById('ct-heading').textContent = isEn ? `🏠 ${friendData.nickname}’s Cottage` : `🏠 ${friendData.nickname}的小屋`;
-        const hDef = BD.getHouseDef(friendData.cottage.activeHouseId);
-        document.getElementById('ct-stage-label').textContent = hDef ? `${hDef.icon} ${isEn ? hDef.nameEn : hDef.name}` : '🏠 Cottage';
-        stage.applyState(friendData.cottage);
-
-        bannerEl.innerHTML = `
-          <div class="ct-banner">
-            <div>
-              <b>${esc(friendData.nickname)}</b> · Lv.${friendData.level}<br/>
-              <span class="ui-faint">💖 ${isEn ? `Likes: ${friendData.likes}` : `获赞数：${friendData.likes}`}</span>
-            </div>
-            <button type="button" class="ui-btn ${friendData.likedToday ? '' : 'is-warm'}" id="ct-like-btn" ${friendData.likedToday ? 'disabled' : ''}>
-              ${friendData.likedToday ? (isEn ? '💖 Liked Today' : '💖 今日已点赞') : (isEn ? '💖 Like Cottage' : '💖 给小屋点赞')}
-            </button>
-          </div>
-        `;
-        const likeBtn = bannerEl.querySelector('#ct-like-btn');
-        if (likeBtn) {
-          likeBtn.onclick = () => {
-            const r = Store.likeFriendCottage(visitHandle);
-            showToast(r.ok ? (isEn ? '💖 Liked friend’s cottage!' : '💖 点赞成功！好友小屋更闪亮啦') : r.reason);
-            render();
-          };
+        const d = BD.getDecorDef(item.decorId);
+        if (!d) {
+          panel.style.display = 'none';
+          return;
         }
 
-        const placedEntries = Object.entries(friendData.cottage.placed || {}).filter(([, id]) => Boolean(id));
-        bodyEl.innerHTML = `
-          <div class="ct-grid">
-            ${placedEntries.map(([, id]) => {
-              const d = BD.getDecorDef(id);
-              if (!d) return '';
-              return `
-                <div class="ui-card ct-card">
-                  <div class="ct-card-top">
-                    <div class="ui-icon">${d.icon}</div>
-                    <div>
-                      <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)}</div>
-                      <div class="ct-card-desc">${esc(isEn ? d.descEn : d.desc)}</div>
-                    </div>
+        const isEn = I18N.getLang() === 'en';
+        const isPreview = Boolean(item.isPreview);
+        const cot = st.cottage || {};
+        const ownedCount = Math.max(0, Math.floor(Number((cot.ownedDecorCounts && cot.ownedDecorCounts[d.id]) || 0)));
+        const totalPlaced = getTotalPlacedMap(st)[d.id] || 0;
+        const storedCount = Math.max(0, ownedCount - totalPlaced);
+        const t = Object.assign(
+          {},
+          getDefaultSlotTransform(d.slot, d.id),
+          (stage && typeof stage.getInstanceTransform === 'function' && stage.getInstanceTransform(selectedInstanceId)) || item
+        );
+
+        panel.style.display = 'flex';
+        clampEditorPanelToViewport();
+        document.getElementById('ct-ed-drag-handle').title = isEn
+          ? 'Drag this header anywhere on screen'
+          : '按住标题栏可拖动到界面任意位置';
+        document.getElementById('ct-ed-title').textContent = `${d.icon} ${isEn ? d.nameEn : d.name}`;
+        const statusEl = document.getElementById('ct-ed-status');
+        statusEl.textContent = isPreview ? (isEn ? 'Preview' : '预览中') : (isEn ? 'Placed' : '已摆放');
+        statusEl.style.background = isPreview ? 'rgba(255, 159, 67, 0.24)' : 'rgba(69, 196, 134, 0.24)';
+
+        document.getElementById('ct-ed-hint').textContent = isEn
+          ? '✋ Drag header anywhere · Drag 3D item (Shift=Y)'
+          : '✋ 标题栏可拖到任意处 · 3D 内拖动 (Shift 调高度)';
+        document.getElementById('ct-ed-f1').textContent = isEn ? '1F Ground' : '1F 一楼';
+        document.getElementById('ct-ed-f2').textContent = isEn ? '2F Upper' : '2F 二楼';
+        document.getElementById('ct-ed-lbl-scale').textContent = isEn ? 'Size' : '大小';
+        document.getElementById('ct-ed-lbl-x').textContent = isEn ? 'Left/R' : '左右 X';
+        document.getElementById('ct-ed-lbl-z').textContent = isEn ? 'Front/B' : '前后 Z';
+        document.getElementById('ct-ed-lbl-y').textContent = isEn ? 'Height' : '高度 Y';
+        document.getElementById('ct-ed-lbl-rot').textContent = isEn ? 'Rotate' : '旋转';
+        document.getElementById('ct-ed-reset').textContent = isEn ? '↺ Reset' : '↺ 还原';
+
+        const deg = Math.round((((Number(t.rotY) || 0) * 180 / Math.PI) % 360 + 360) % 360);
+        document.getElementById('ct-ed-scale').value = String(t.scale);
+        document.getElementById('ct-ed-x').value = String(t.x);
+        document.getElementById('ct-ed-z').value = String(t.z);
+        document.getElementById('ct-ed-y').value = String(t.y);
+        document.getElementById('ct-ed-rot').value = String(deg);
+        updateSliderReadouts(t);
+
+        const primaryBtn = document.getElementById('ct-ed-primary');
+        const exitBtn = document.getElementById('ct-ed-exit');
+        if (isPreview) {
+          primaryBtn.className = storedCount > 0 ? 'ui-btn is-primary' : 'ui-btn is-warm';
+          primaryBtn.textContent = storedCount > 0
+            ? (isEn ? '📦 Place Here' : '📦 摆在这里')
+            : (isEn ? `🛒 Buy · ${d.price}G` : `🛒 购买 · ${d.price}G`);
+          exitBtn.style.display = '';
+          exitBtn.textContent = isEn ? '✕ Exit' : '✕ 退出预览';
+        } else {
+          primaryBtn.className = 'ui-btn is-primary';
+          primaryBtn.textContent = isEn ? '✓ Done' : '✓ 完成';
+          exitBtn.style.display = '';
+          exitBtn.textContent = isEn ? '📥 Pack' : '📥 收起';
+        }
+      }
+
+      window.__setCottageStage = function (s) {
+        stage = s;
+        if (stage) {
+          if (typeof stage.setCallbacks === 'function') {
+            stage.setCallbacks({
+              onSelectInstance: (instId, t) => {
+                selectedInstanceId = instId;
+                const p = previewItems.find((it) => it.instanceId === instId);
+                if (p && t) Object.assign(p, t);
+                syncEditorPanel();
+                const selItem = findStageItem(instId, Store.getState());
+                document.querySelectorAll('[data-ct-edit-decor]').forEach((btn) => {
+                  btn.classList.toggle('is-primary', Boolean(selItem && !selItem.isPreview && btn.dataset.ctEditDecor === selItem.decorId));
+                });
+              },
+              onTransformChange: (instId, t, isFinal) => {
+                if (!t) return;
+                const p = previewItems.find((it) => it.instanceId === instId);
+                if (p) {
+                  Object.assign(p, t);
+                } else if (isFinal) {
+                  Store.setCottageInstanceTransform(instId, t, getWorkHouseId(Store.getState()));
+                }
+                if (selectedInstanceId === instId) syncEditorPanel();
+              }
+            });
+          }
+          if (typeof stage.setInteractive === 'function') {
+            stage.setInteractive(!isVisit);
+          }
+          stage.setNightMode(isNight);
+          syncStage();
+          syncEditorPanel();
+        }
+      };
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('is-show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('is-show'), 2400);
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      }
+
+      function formatGbTime(ts, isEn) {
+        const diff = Math.max(0, Date.now() - (Number(ts) || 0));
+        if (diff < 60000) return isEn ? 'Just now' : '刚刚';
+        if (diff < 3600000) {
+          const mins = Math.floor(diff / 60000);
+          return isEn ? `${mins}m ago` : `${mins}分钟前`;
+        }
+        if (diff < 86400000) {
+          const hrs = Math.floor(diff / 3600000);
+          return isEn ? `${hrs}h ago` : `${hrs}小时前`;
+        }
+        const d = new Date(ts);
+        return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function groupGuestbookThreads(messages) {
+        const list = Array.isArray(messages) ? messages : [];
+        const roots = [];
+        const replyMap = new Map();
+        const byId = new Map();
+        for (const m of list) {
+          if (m && m.id) byId.set(m.id, m);
+        }
+        for (const m of list) {
+          if (!m || !m.id) continue;
+          if (m.parentId && byId.has(m.parentId)) {
+            if (!replyMap.has(m.parentId)) replyMap.set(m.parentId, []);
+            replyMap.get(m.parentId).push(m);
+          } else {
+            roots.push(m);
+          }
+        }
+        roots.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        return roots.map((root) => {
+          const replies = (replyMap.get(root.id) || []).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          return { root, replies };
+        });
+      }
+
+      function getGuestbookBadge(m, mode, myHandle, isEn) {
+        if (mode === 'friend') {
+          if (m.relation === 'self') return { label: isEn ? 'Me' : '我', bg: 'rgba(69,196,134,0.2)' };
+          if (m.relation === 'host') return { label: isEn ? 'Host' : '房主', bg: 'rgba(255,159,67,0.2)' };
+          return { label: isEn ? '🤝 Mutual' : '🤝 共同好友', bg: 'rgba(99,179,237,0.2)' };
+        }
+        const isSelf = m.authorHandle === myHandle;
+        return {
+          label: isSelf ? (isEn ? 'Host' : '房主') : (isEn ? 'Friend' : '好友'),
+          bg: isSelf ? 'rgba(255,159,67,0.2)' : 'rgba(69,196,134,0.2)'
+        };
+      }
+
+      function renderGuestbookThreadsHtml({ mode, messages, myHandle, isEn, canReply }) {
+        const threads = groupGuestbookThreads(messages);
+        const delAttr = mode === 'friend' ? 'data-ct-gb-del-friend' : 'data-ct-gb-del-my';
+        const delLabel = mode === 'friend' ? (isEn ? 'Delete' : '撤回') : (isEn ? 'Delete' : '删除');
+        return `<div class="ct-gb-list">${threads.map(({ root, replies }) => {
+          const rootBadge = getGuestbookBadge(root, mode, myHandle, isEn);
+          const rootText = isEn && root.textEn ? root.textEn : root.text;
+          const isCollapsed = collapsedReplyThreads.has(root.id);
+          const canDeleteRoot = mode === 'my' || root.relation === 'self';
+          const isReplyingHere = activeReplyTarget && activeReplyTarget.mode === mode && activeReplyTarget.rootId === root.id;
+          return `
+            <div class="ct-gb-item" data-ct-gb-root="${esc(root.id)}">
+              <div class="ct-gb-meta">
+                <b>${esc(root.authorNickname)}</b>
+                <span class="ui-chip">Lv.${root.authorLevel || 1}</span>
+                <span class="ui-chip" style="background:${rootBadge.bg};">${rootBadge.label}</span>
+                <span class="ct-gb-time">${esc(formatGbTime(root.createdAt, isEn))}</span>
+              </div>
+              <div class="ct-gb-text">${esc(rootText)}</div>
+              <div class="ct-gb-actions">
+                ${replies.length ? `
+                  <button type="button" class="ui-btn is-sm" data-ct-gb-toggle="${esc(root.id)}">
+                    ${isCollapsed
+                      ? `▸ ${isEn ? `Show replies (${replies.length})` : `展开回复 (${replies.length})`}`
+                      : `▾ ${isEn ? `Hide replies (${replies.length})` : `收起回复 (${replies.length})`}`}
+                  </button>
+                ` : '<span></span>'}
+                <div class="ct-gb-actions-right">
+                  ${canReply ? `<button type="button" class="ui-btn is-sm" data-ct-gb-reply-open="${esc(root.id)}" data-ct-gb-reply-nick="${esc(root.authorNickname)}">↩️ ${isEn ? 'Reply' : '回复'}</button>` : ''}
+                  ${canDeleteRoot ? `<button type="button" class="ui-btn is-sm" ${delAttr}="${esc(root.id)}">🗑️ ${delLabel}</button>` : ''}
+                </div>
+              </div>
+              ${(replies.length && !isCollapsed) ? `
+                <div class="ct-gb-replies">
+                  ${replies.map((r) => {
+                    const rBadge = getGuestbookBadge(r, mode, myHandle, isEn);
+                    const rText = isEn && r.textEn ? r.textEn : r.text;
+                    const canDeleteReply = mode === 'my' || r.relation === 'self';
+                    return `
+                      <div class="ct-gb-reply-item" data-ct-gb-reply-id="${esc(r.id)}">
+                        <div class="ct-gb-meta">
+                          <b>${esc(r.authorNickname)}</b>
+                          <span class="ui-chip">Lv.${r.authorLevel || 1}</span>
+                          <span class="ui-chip" style="background:${rBadge.bg};">${rBadge.label}</span>
+                          ${r.replyToNickname ? `<span class="ct-gb-reply-to">${isEn ? `↳ to @${esc(r.replyToNickname)}` : `↳ 回复 @${esc(r.replyToNickname)}`}</span>` : ''}
+                          <span class="ct-gb-time">${esc(formatGbTime(r.createdAt, isEn))}</span>
+                        </div>
+                        <div class="ct-gb-text">${esc(rText)}</div>
+                        ${(canReply || canDeleteReply) ? `
+                          <div class="ct-gb-actions">
+                            <span></span>
+                            <div class="ct-gb-actions-right">
+                              ${canReply ? `<button type="button" class="ui-btn is-sm" data-ct-gb-reply-open="${esc(root.id)}" data-ct-gb-reply-nick="${esc(r.authorNickname)}">↩️ ${isEn ? 'Reply' : '回复'}</button>` : ''}
+                              ${canDeleteReply ? `<button type="button" class="ui-btn is-sm" ${delAttr}="${esc(r.id)}">🗑️ ${delLabel}</button>` : ''}
+                            </div>
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
+              ${isReplyingHere ? `
+                <div class="ct-gb-reply-form">
+                  <div class="ct-gb-reply-to">↩️ ${isEn ? `Replying to ${esc(activeReplyTarget.replyToNickname)} (inside this card)` : `回复 @${esc(activeReplyTarget.replyToNickname)}（将显示在当前留言框内）`}</div>
+                  <div class="ct-gb-reply-row">
+                    <input type="text" class="ct-gb-input" data-ct-gb-reply-input maxlength="120" placeholder="${isEn ? `Reply to ${esc(activeReplyTarget.replyToNickname)}...` : `回复 ${esc(activeReplyTarget.replyToNickname)}...`}" />
+                    <button type="button" class="ui-btn is-primary is-sm" data-ct-gb-reply-submit>${isEn ? 'Send' : '发送'}</button>
+                    <button type="button" class="ui-btn is-sm" data-ct-gb-reply-cancel>${isEn ? 'Cancel' : '取消'}</button>
                   </div>
                 </div>
-              `;
-            }).join('')}
-          </div>
-        `;
-        return;
-      }
-
-      // Own Cottage Mode
-      document.getElementById('btn-open-bazaar').style.display = '';
-      tabsEl.style.display = 'flex';
-      document.getElementById('ct-heading').textContent = isEn ? `🏠 ${st.nickname}’s Cottage` : `🏠 ${st.nickname}的小屋`;
-      const cot = st.cottage || {};
-      const ownedHouses = new Set(cot.ownedHouses || []);
-      const ownedDecor = new Set(cot.ownedDecor || []);
-      const placed = cot.placed || {};
-
-      const displayHouseId = previewHouseId || cot.activeHouseId || null;
-      const activeHDef = BD.getHouseDef(displayHouseId);
-      document.getElementById('ct-stage-label').textContent = activeHDef
-        ? `${activeHDef.icon} ${isEn ? activeHDef.nameEn : activeHDef.name}${previewHouseId && previewHouseId !== cot.activeHouseId ? (isEn ? ' (Preview)' : ' (预览中)') : ''}`
-        : (isEn ? '🌱 Empty Plot (Preview any house below!)' : '🌱 空地待建（点击下方可预览 8 套户型）');
-
-      stage.applyState({ activeHouseId: displayHouseId, placed });
-
-      if (!cot.activeHouseId) {
-        bannerEl.innerHTML = `
-          <div class="ct-banner">
-            <span>🌱 ${isEn ? 'You do not own a cottage house yet! Preview styles below and buy your first house in the Bazaar.' : '你还没有属于自己的小屋户型哦！可以先点击下方任意户型 3D 预览，再去糖巧集市用金币买下第一套！'}</span>
-            <button type="button" class="ui-btn is-warm is-sm" id="ct-go-bz-house">${isEn ? '🛒 Buy House' : '🛒 去集市买户型'}</button>
-          </div>
-        `;
-        bannerEl.querySelector('#ct-go-bz-house').onclick = () => Bazaar.open('houses');
-      } else {
-        bannerEl.innerHTML = '';
-      }
-
-      const tabs = [
-        { id: 'houses', label: isEn ? '🏠 Houses (8)' : '🏠 小屋户型 (8)' },
-        { id: 'lamp', label: isEn ? '💡 Lamps (6)' : '💡 灯饰 (6)' },
-        { id: 'furniture', label: isEn ? '🛋️ Furniture (12)' : '🛋️ 家具 (12)' },
-        { id: 'ornament', label: isEn ? '🧸 Ornaments (12)' : '🧸 摆设 (12)' }
-      ];
-      tabsEl.innerHTML = tabs.map((t) => `
-        <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-cttab="${t.id}">${t.label}</button>
-      `).join('');
-      tabsEl.querySelectorAll('[data-cttab]').forEach((b) => {
-        b.onclick = () => { activeTab = b.dataset.cttab; render(); };
-      });
-
-      if (activeTab === 'houses') {
-        bodyEl.innerHTML = `<div class="ct-grid">${BD.COTTAGE_HOUSES.map((h) => {
-          const isOwned = ownedHouses.has(h.id);
-          const isActive = cot.activeHouseId === h.id;
-          return `
-            <div class="ui-card ct-card" style="${isActive ? 'border-color:var(--ui-good);' : ''}">
-              <div class="ct-card-top">
-                <div class="ui-icon">${h.icon}</div>
-                <div>
-                  <div class="ct-card-title">${esc(isEn ? h.nameEn : h.name)}</div>
-                  <div class="ct-card-desc">${esc(isEn ? h.descEn : h.desc)}</div>
-                </div>
-              </div>
-              <div class="ct-card-actions">
-                <button type="button" class="ui-btn" data-ct-preview="${h.id}">${isEn ? '👁️ Preview' : '👁️ 预览'}</button>
-                ${isOwned
-                  ? (isActive
-                    ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Active' : '✓ 住在这'}</button>`
-                    : `<button type="button" class="ui-btn is-primary" data-ct-usehouse="${h.id}">${isEn ? 'Use' : '入住'}</button>`)
-                  : `<button type="button" class="ui-btn is-warm" data-ct-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price}G`}</button>`
-                }
-              </div>
+              ` : ''}
             </div>
           `;
         }).join('')}</div>`;
-      } else {
-        const list = BD.COTTAGE_DECOR.filter((d) => d.kind === activeTab);
+      }
+
+      function bindGuestbookThreadEvents(bodyEl, { mode, visitHandle, isEn }) {
+        bodyEl.querySelectorAll('[data-ct-gb-toggle]').forEach((btn) => {
+          btn.onclick = () => {
+            const rid = btn.dataset.ctGbToggle;
+            if (collapsedReplyThreads.has(rid)) collapsedReplyThreads.delete(rid);
+            else collapsedReplyThreads.add(rid);
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-gb-reply-open]').forEach((btn) => {
+          btn.onclick = () => {
+            const rootId = btn.dataset.ctGbReplyOpen;
+            const replyToNickname = btn.dataset.ctGbReplyNick || '';
+            collapsedReplyThreads.delete(rootId);
+            activeReplyTarget = { mode, rootId, replyToNickname };
+            render();
+            const inp = bodyEl.querySelector('[data-ct-gb-reply-input]');
+            if (inp) inp.focus();
+          };
+        });
+        const cancelBtn = bodyEl.querySelector('[data-ct-gb-reply-cancel]');
+        if (cancelBtn) {
+          cancelBtn.onclick = () => { activeReplyTarget = null; render(); };
+        }
+        const replyInput = bodyEl.querySelector('[data-ct-gb-reply-input]');
+        const replySubmit = bodyEl.querySelector('[data-ct-gb-reply-submit]');
+        const submitInlineReply = () => {
+          if (!replyInput || !activeReplyTarget) return;
+          const opts = {
+            parentId: activeReplyTarget.rootId,
+            replyToNickname: activeReplyTarget.replyToNickname
+          };
+          const r = mode === 'friend'
+            ? Store.postFriendCottageMessage(visitHandle, replyInput.value, opts)
+            : Store.postMyCottageMessage(replyInput.value, opts);
+          if (!r.ok) { showToast(r.reason); return; }
+          collapsedReplyThreads.delete(activeReplyTarget.rootId);
+          activeReplyTarget = null;
+          showToast(isEn ? '💬 Reply posted!' : '💬 回复已添加到该留言框内！');
+          render();
+        };
+        if (replySubmit) replySubmit.onclick = submitInlineReply;
+        if (replyInput) {
+          replyInput.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); submitInlineReply(); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); activeReplyTarget = null; render(); }
+          });
+        }
+        if (mode === 'friend') {
+          bodyEl.querySelectorAll('[data-ct-gb-del-friend]').forEach((btn) => {
+            btn.onclick = () => {
+              const delId = btn.dataset.ctGbDelFriend;
+              if (Store.deleteFriendCottageMessage(visitHandle, delId)) {
+                if (activeReplyTarget && activeReplyTarget.rootId === delId) activeReplyTarget = null;
+                showToast(isEn ? 'Message removed' : '✓ 已撤回留言');
+                render();
+              }
+            };
+          });
+        } else {
+          bodyEl.querySelectorAll('[data-ct-gb-del-my]').forEach((btn) => {
+            btn.onclick = () => {
+              const delId = btn.dataset.ctGbDelMy;
+              if (Store.deleteMyCottageMessage(delId)) {
+                if (activeReplyTarget && activeReplyTarget.rootId === delId) activeReplyTarget = null;
+                showToast(isEn ? 'Message deleted' : '✓ 已删除留言');
+                render();
+              }
+            };
+          });
+        }
+      }
+
+      function render() {
+        const lang = I18N.getLang();
+        const isEn = lang === 'en';
+        const st = Store.getState();
+        const isBoy = st.playerGender === 'boy';
+        const backFile = isBoy ? 'chocolate-world.html' : 'candy-clay-world.html';
+        const backQs = new URLSearchParams();
+        backQs.set('from', 'cottage');
+        backQs.set('lang', lang);
+        const rawReturn = qs.get('return') ? String(qs.get('return')).toLowerCase() : '';
+        if ((!rawReturn || rawReturn === backFile) && Number.isFinite(retPx) && Number.isFinite(retPz)) {
+          backQs.set('px', String(retPx));
+          if (Number.isFinite(retPy)) backQs.set('py', String(retPy));
+          backQs.set('pz', String(retPz));
+          if (Number.isFinite(retPyaw)) backQs.set('pyaw', String(retPyaw));
+        }
+        const backHref = `${backFile}?${backQs.toString()}`;
+
+        document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+        document.getElementById('btn-lang').textContent = isEn ? '中' : 'EN';
+        if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
+
+        const backEl = document.getElementById('lnk-back');
+        backEl.href = backHref;
+        backEl.textContent = isBoy
+          ? (isEn ? '← Chocolate World' : '← 返回巧克力世界')
+          : (isEn ? '← Candy World' : '← 返回糖果世界');
+        const bagEl = document.getElementById('lnk-bag');
+        bagEl.href = NAV ? NAV.withReturn('backpack.html?tab=friends', backFile, lang) : `backpack.html?tab=friends&lang=${lang}`;
+        bagEl.textContent = isEn ? '🤝 Friends' : '🤝 好友';
+
+        const floorLabels = isEn
+          ? { all: '🏠 All', '1f': '1F Ground', '2f': '2F Upper' }
+          : { all: '🏠 全景', '1f': '1F 一楼', '2f': '2F 二楼' };
+        document.querySelectorAll('[data-cam-floor]').forEach((b) => {
+          b.textContent = floorLabels[b.dataset.camFloor] || b.textContent;
+        });
+
+        document.getElementById('btn-open-bazaar').textContent = isEn ? '🏪 Bazaar' : '🏪 糖巧集市';
+        document.getElementById('btn-night-toggle').textContent = isNight
+          ? (isEn ? '☀️ Daytime' : '☀️ 明亮白天')
+          : (isEn ? '🌙 Warm Night' : '🌙 暖灯夜景');
+        document.getElementById('btn-cam-reset').textContent = isEn ? '↻ Reset View' : '↻ 重置视角';
+        document.getElementById('ct-gold-pill').textContent = `💰 ${st.gold}`;
+
+        const bannerEl = document.getElementById('ct-banner-host');
+        const tabsEl = document.getElementById('ct-tabs');
+        const bodyEl = document.getElementById('ct-body');
+
+        if (isVisit) {
+          const friendData = Store.getFriendCottage(visitHandle);
+          document.getElementById('btn-open-bazaar').style.display = 'none';
+          tabsEl.style.display = 'none';
+          if (stage && typeof stage.setInteractive === 'function') stage.setInteractive(false);
+          if (!friendData) {
+            document.getElementById('ct-heading').textContent = isEn ? '🏠 Cottage Not Found' : '🏠 未找到该好友小屋';
+            latestStageState = { activeHouseId: null, items: [], selectedInstanceId: null };
+            syncStage();
+            syncEditorPanel();
+            bannerEl.innerHTML = `<div class="ct-banner">${isEn ? 'Could not locate this friend’s cottage.' : '无法读取该好友的小屋数据。'}</div>`;
+            bodyEl.innerHTML = '';
+            return;
+          }
+          document.getElementById('ct-heading').textContent = isEn ? `🏠 ${friendData.nickname}’s Cottage` : `🏠 ${friendData.nickname}的小屋`;
+          const hDef = BD.getHouseDef(friendData.cottage.activeHouseId);
+          document.getElementById('ct-stage-label').textContent = hDef ? `${hDef.icon} ${isEn ? hDef.nameEn : hDef.name}` : '🏠 Cottage';
+          latestStageState = Object.assign({}, friendData.cottage, { selectedInstanceId: null });
+          syncStage();
+          syncEditorPanel();
+
+          bannerEl.innerHTML = `
+            <div class="ct-banner">
+              <div>
+                <b>${esc(friendData.nickname)}</b> · Lv.${friendData.level}<br/>
+                <span class="ui-faint">💖 ${isEn ? `Likes: ${friendData.likes}` : `获赞数：${friendData.likes}`}</span>
+              </div>
+              <button type="button" class="ui-btn ${friendData.likedToday ? '' : 'is-warm'}" id="ct-like-btn" ${friendData.likedToday ? 'disabled' : ''}>
+                ${friendData.likedToday ? (isEn ? '💖 Liked Today' : '💖 今日已点赞') : (isEn ? '💖 Like Cottage' : '💖 给小屋点赞')}
+              </button>
+            </div>
+          `;
+          const likeBtn = bannerEl.querySelector('#ct-like-btn');
+          if (likeBtn) {
+            likeBtn.onclick = () => {
+              const r = Store.likeFriendCottage(visitHandle);
+              showToast(r.ok ? (isEn ? '💖 Liked friend’s cottage!' : '💖 点赞成功！好友小屋更闪亮啦') : r.reason);
+              render();
+            };
+          }
+
+          const { messages, isFriendWithHost } = Store.getFriendCottageMessages(visitHandle);
+          const placedEntries = Object.entries(friendData.cottage.placed || {}).filter(([, id]) => Boolean(id));
+          bodyEl.innerHTML = `
+            <div class="ct-gb-card">
+              <div class="ct-gb-head">
+                <span>💌 ${esc(isEn ? `${friendData.nickname}’s Guestbook (${messages.length})` : `${friendData.nickname}的小屋留言板 (${messages.length})`)}</span>
+                <span class="ui-chip">🔒 ${isEn ? 'Mutual Friends Only' : '仅互为好友可见'}</span>
+              </div>
+              ${isFriendWithHost ? `
+                <div class="ct-gb-form">
+                  <input type="text" class="ct-gb-input" id="ct-gb-input" maxlength="120" placeholder="${isEn ? 'Leave a cozy message (max 120 chars)...' : '留下一句温暖的做客留言吧（最多 120 字）...'}" />
+                  <button type="button" class="ui-btn is-primary" id="ct-gb-send">${isEn ? 'Send' : '发送留言'}</button>
+                </div>
+              ` : `
+                <div class="ct-gb-note">🤝 ${isEn ? 'Add each other as friends in your Friends list to post messages and see mutual friends’ notes.' : '需先互加好友才可给 Ta 留言及查看共同好友的留言。'}</div>
+              `}
+              ${messages.length
+                ? renderGuestbookThreadsHtml({
+                    mode: 'friend',
+                    messages,
+                    myHandle: st.publicHandle,
+                    isEn,
+                    canReply: isFriendWithHost
+                  })
+                : `
+                <div class="ct-gb-note">${isEn ? 'No visible notes yet — be the first friend to leave one!' : '还没有共同好友的留言，快来做第一位留言的小伙伴吧！'}</div>
+              `}
+              <div class="ct-gb-note">🔒 ${isEn ? 'Privacy rule: messages between non-friends are hidden from each other.' : '隐私保护：互为好友才能看到彼此留言，非好友之间看不到对方留言。'}</div>
+            </div>
+
+            <div class="ct-grid">
+              ${placedEntries.map(([, id]) => {
+                const d = BD.getDecorDef(id);
+                if (!d) return '';
+                return `
+                  <div class="ui-card ct-card">
+                    <div class="ct-card-top">
+                      <div class="ui-icon">${d.icon}</div>
+                      <div>
+                        <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)}</div>
+                        <div class="ct-card-desc">${esc(isEn ? d.descEn : d.desc)}</div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+          const gbInput = bodyEl.querySelector('#ct-gb-input');
+          const gbSend = bodyEl.querySelector('#ct-gb-send');
+          const submitFriendGb = () => {
+            if (!gbInput) return;
+            const r = Store.postFriendCottageMessage(visitHandle, gbInput.value);
+            if (!r.ok) {
+              showToast(r.reason);
+              return;
+            }
+            showToast(isEn ? '💌 Message posted to friend’s guestbook!' : '💌 留言已送达好友小屋留言板！');
+            render();
+          };
+          if (gbSend) gbSend.onclick = submitFriendGb;
+          if (gbInput) {
+            gbInput.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter') { ev.preventDefault(); submitFriendGb(); }
+            });
+          }
+          bindGuestbookThreadEvents(bodyEl, { mode: 'friend', visitHandle, isEn });
+          return;
+        }
+
+        // Own Cottage Mode
+        document.getElementById('btn-open-bazaar').style.display = '';
+        tabsEl.style.display = 'flex';
+        document.getElementById('ct-heading').textContent = isEn ? `🏠 ${st.nickname}’s Cottage` : `🏠 ${st.nickname}的小屋`;
+        const cot = st.cottage || {};
+        const ownedHouses = new Set(cot.ownedHouses || []);
+        if (editingHouseId && !ownedHouses.has(editingHouseId)) editingHouseId = null;
+        const workHouseId = getWorkHouseId(st);
+        const ownedCounts = (cot.ownedDecorCounts && typeof cot.ownedDecorCounts === 'object') ? cot.ownedDecorCounts : {};
+        const placedItems = getHousePlacedItems(st, workHouseId);
+        const placedCountMap = {};
+        for (const it of placedItems) {
+          if (!it || !it.decorId) continue;
+          placedCountMap[it.decorId] = (placedCountMap[it.decorId] || 0) + 1;
+        }
+        const totalPlacedMap = getTotalPlacedMap(st);
+        const itemHousesMap = getItemHousesMap(st);
+        const totalOwnedCount = Object.values(ownedCounts).reduce((sum, n) => sum + Math.max(0, Math.floor(Number(n) || 0)), 0);
+
+        if (selectedInstanceId && !findStageItem(selectedInstanceId, st)) {
+          selectedInstanceId = null;
+        }
+
+        const displayHouseId = previewHouseId || workHouseId || null;
+        const isInteractiveNow = !previewHouseId;
+        if (stage && typeof stage.setInteractive === 'function') stage.setInteractive(isInteractiveNow);
+        const activeHDef = BD.getHouseDef(displayHouseId);
+        let stageSuffix = '';
+        if (previewHouseId) {
+          stageSuffix = isEn ? ' (Preview)' : ' (预览中)';
+        } else if (workHouseId && workHouseId !== cot.activeHouseId) {
+          stageSuffix = isEn ? ' (Furnishing)' : ' (装修中)';
+        }
+        document.getElementById('ct-stage-label').textContent = activeHDef
+          ? `${activeHDef.icon} ${isEn ? activeHDef.nameEn : activeHDef.name}${stageSuffix}`
+          : (isEn ? '🌱 Empty Plot (Preview any house below!)' : '🌱 空地待建（点击下方可预览 8 套户型）');
+
+        latestStageState = {
+          activeHouseId: displayHouseId,
+          items: getAllStageItems(st),
+          selectedInstanceId: previewHouseId ? null : selectedInstanceId
+        };
+        syncStage();
+        syncEditorPanel();
+
+        const previewCount = previewItems.length;
+        if (!cot.activeHouseId) {
+          bannerEl.innerHTML = `
+            <div class="ct-banner">
+              <span>🌱 ${isEn ? 'You do not own a cottage house yet! Preview styles below and buy your first house in the Bazaar.' : '你还没有属于自己的小屋户型哦！可以先点击下方任意户型 3D 预览，再去糖巧集市用金币买下第一套！'}</span>
+              <button type="button" class="ui-btn is-warm is-sm" id="ct-go-bz-house">${isEn ? '🛒 Buy House' : '🛒 去集市买户型'}</button>
+            </div>
+          `;
+          bannerEl.querySelector('#ct-go-bz-house').onclick = () => Bazaar && Bazaar.open('houses');
+        } else if (previewHouseId) {
+          const pDef = BD.getHouseDef(previewHouseId);
+          const pName = pDef ? (isEn ? pDef.nameEn : pDef.name) : previewHouseId;
+          const pOwned = ownedHouses.has(previewHouseId);
+          bannerEl.innerHTML = `
+            <div class="ct-banner">
+              <span>👁️ ${isEn ? `Previewing ${pName}${pOwned ? ' (with its placed furnishings)' : ''}.` : `正在 3D 预览「${pName}」${pOwned ? '（含该屋已摆放家具）' : ''}。`}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${pOwned ? `<button type="button" class="ui-btn is-primary is-sm" id="ct-preview-to-furnish">🎨 ${isEn ? 'Furnish' : '去装修'}</button>` : ''}
+                <button type="button" class="ui-btn is-sm" id="ct-exit-house-preview">${isEn ? '✕ Exit Preview' : '✕ 退出预览'}</button>
+              </div>
+            </div>
+          `;
+          const goFurn = bannerEl.querySelector('#ct-preview-to-furnish');
+          if (goFurn) {
+            goFurn.onclick = () => {
+              editingHouseId = previewHouseId;
+              previewHouseId = null;
+              previewItems = [];
+              selectedInstanceId = null;
+              activeTab = 'furniture';
+              render();
+            };
+          }
+          bannerEl.querySelector('#ct-exit-house-preview').onclick = () => {
+            previewHouseId = null;
+            render();
+          };
+        } else if (workHouseId && workHouseId !== cot.activeHouseId) {
+          const wDef = BD.getHouseDef(workHouseId);
+          const wName = wDef ? (isEn ? wDef.nameEn : wDef.name) : workHouseId;
+          bannerEl.innerHTML = `
+            <div class="ct-banner">
+              <span>🎨 ${isEn ? `Furnishing "${wName}" independently. Click "Use" to showcase this furnished cottage!` : `正在独立装修「${wName}」：买新家具或摆出/收起仅影响这间屋；点「入住」即可整套对外展示！`}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="ui-btn is-primary is-sm" id="ct-banner-use-work">🏠 ${isEn ? 'Use This House' : '入住此屋'}</button>
+                <button type="button" class="ui-btn is-sm" id="ct-banner-back-active">↩ ${isEn ? 'Back to Active' : '回到入住屋'}</button>
+                ${previewCount > 0 ? `<button type="button" class="ui-btn is-sm" id="ct-clear-previews">${isEn ? '✕ Clear Previews' : '✕ 清空预览'}</button>` : ''}
+              </div>
+            </div>
+          `;
+          bannerEl.querySelector('#ct-banner-use-work').onclick = () => {
+            Store.selectCottageHouse(workHouseId);
+            previewItems = [];
+            selectedInstanceId = null;
+            showToast(isEn ? `🏠 Now living in & showcasing ${wName}!` : `🏠 已整套入住并展示「${wName}」！`);
+            render();
+          };
+          bannerEl.querySelector('#ct-banner-back-active').onclick = () => {
+            editingHouseId = cot.activeHouseId;
+            previewItems = [];
+            selectedInstanceId = null;
+            render();
+          };
+          const cp = bannerEl.querySelector('#ct-clear-previews');
+          if (cp) {
+            cp.onclick = () => {
+              if (selectedInstanceId && previewItems.some((p) => p.instanceId === selectedInstanceId)) selectedInstanceId = null;
+              previewItems = [];
+              render();
+            };
+          }
+        } else if (previewCount > 0) {
+          bannerEl.innerHTML = `
+            <div class="ct-banner">
+              <span>👁️ ${isEn ? `Previewing ${previewCount} decor item(s) in 3D — drag in the scene or use the floating panel to move & resize!` : `正在 3D 中预览 ${previewCount} 件装饰：可直接拖动或使用悬浮窗调整位置与大小，原有摆设都会保留！`}</span>
+              <button type="button" class="ui-btn is-sm" id="ct-clear-previews">${isEn ? '✕ Clear Previews' : '✕ 清空预览'}</button>
+            </div>
+          `;
+          bannerEl.querySelector('#ct-clear-previews').onclick = () => {
+            if (selectedInstanceId && previewItems.some((p) => p.instanceId === selectedInstanceId)) {
+              selectedInstanceId = null;
+            }
+            previewItems = [];
+            render();
+          };
+        } else {
+          bannerEl.innerHTML = '';
+        }
+
+        const myMessages = Store.getMyCottageGuestbook();
+        const houseCount = BD.COTTAGE_HOUSES.length;
+        const lampCount = BD.COTTAGE_DECOR.filter((d) => d.kind === 'lamp').length;
+        const furnCount = BD.COTTAGE_DECOR.filter((d) => d.kind === 'furniture').length;
+        const ornCount = BD.COTTAGE_DECOR.filter((d) => d.kind === 'ornament').length;
+        const tabs = [
+          { id: 'houses', label: isEn ? `🏠 Houses (${houseCount})` : `🏠 小屋户型 (${houseCount})` },
+          { id: 'lamp', label: isEn ? `💡 Lamps (${lampCount})` : `💡 灯饰 (${lampCount})` },
+          { id: 'furniture', label: isEn ? `🛋️ Furniture (${furnCount})` : `🛋️ 家具 (${furnCount})` },
+          { id: 'ornament', label: isEn ? `🧸 Ornaments (${ornCount})` : `🧸 摆设 (${ornCount})` },
+          { id: 'storage', label: isEn ? `📦 Owned (${totalOwnedCount})` : `📦 已购收纳 (${totalOwnedCount})` },
+          { id: 'guestbook', label: isEn ? `💌 Guestbook (${myMessages.length})` : `💌 留言板 (${myMessages.length})` }
+        ];
+        tabsEl.innerHTML = tabs.map((t) => `
+          <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-cttab="${t.id}">${t.label}</button>
+        `).join('');
+        tabsEl.querySelectorAll('[data-cttab]').forEach((b) => {
+          b.onclick = () => {
+            const nextTab = b.dataset.cttab;
+            if (nextTab !== 'houses' && nextTab !== 'guestbook' && previewHouseId) {
+              if (ownedHouses.has(previewHouseId)) editingHouseId = previewHouseId;
+              previewHouseId = null;
+            }
+            activeTab = nextTab;
+            render();
+          };
+        });
+
         const slotNames = {
           lamp: { zh: '主灯', en: 'Lamp' },
           seat: { zh: '休息区', en: 'Seating' },
-          table: { zh: '桌椅区', en: 'Table' },
+          wardrobe: { zh: '柜子区·衣柜', en: 'Wardrobe' },
+          nightstand: { zh: '柜子区·床头柜', en: 'Nightstand' },
+          bookcase: { zh: '柜子区·书柜', en: 'Bookcase' },
+          table: { zh: '桌椅区', en: 'Desk & Chair' },
           rug: { zh: '地毯', en: 'Rug' },
+          bedlamp: { zh: '摆设·床头灯', en: 'Bedside Lamp' },
           cornerL: { zh: '左角', en: 'Left' },
           cornerR: { zh: '右角', en: 'Right' },
           window: { zh: '窗台', en: 'Window' }
         };
-        bodyEl.innerHTML = `<div class="ct-grid">${list.map((d) => {
-          const isOwned = ownedDecor.has(d.id);
-          const isPlaced = placed[d.slot] === d.id;
-          const sn = slotNames[d.slot] || { zh: d.slot, en: d.slot };
-          return `
-            <div class="ui-card ct-card" style="${isPlaced ? 'border-color:var(--ui-good);' : ''}">
-              <div class="ct-card-top">
-                <div class="ui-icon">${d.icon}</div>
-                <div>
-                  <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)} <span class="ui-chip">${esc(isEn ? sn.en : sn.zh)}</span></div>
-                  <div class="ct-card-desc">${esc(isEn ? d.descEn : d.desc)}</div>
+
+        if (activeTab === 'houses') {
+          bodyEl.innerHTML = `<div class="ct-grid">${BD.COTTAGE_HOUSES.map((h) => {
+            const isOwned = ownedHouses.has(h.id);
+            const isActive = cot.activeHouseId === h.id;
+            const isEditingThis = isOwned && workHouseId === h.id && !previewHouseId;
+            const hPlacedCount = isOwned ? getHousePlacedItems(st, h.id).length : 0;
+            const statusChips = isOwned
+              ? `<span class="ui-chip">${isEn ? `${hPlacedCount} decor` : `${hPlacedCount} 件陈设`}</span>${isEditingThis && !isActive ? ` <span class="ui-chip" style="background:rgba(102,163,255,0.22);">🎨 ${isEn ? 'Furnishing' : '装修中'}</span>` : ''}`
+              : '';
+            return `
+              <div class="ui-card ct-card" style="${isActive ? 'border-color:var(--ui-good);' : (isEditingThis ? 'border-color:var(--ui-warm);' : '')}">
+                <div class="ct-card-top">
+                  <div class="ui-icon">${h.icon}</div>
+                  <div>
+                    <div class="ct-card-title">${esc(isEn ? h.nameEn : h.name)} ${statusChips}</div>
+                    <div class="ct-card-desc">${esc(isEn ? h.descEn : h.desc)}</div>
+                  </div>
+                </div>
+                <div class="ct-card-actions">
+                  <button type="button" class="ui-btn ${previewHouseId === h.id ? 'is-primary' : ''}" data-ct-preview="${h.id}">${isEn ? '👁️ Preview' : '👁️ 预览'}</button>
+                  ${isOwned
+                    ? `<button type="button" class="ui-btn ${isEditingThis ? 'is-primary' : ''}" data-ct-furnish="${h.id}">🎨 ${isEn ? 'Furnish' : '装修'}</button>`
+                    : `<button type="button" class="ui-btn" disabled title="${esc(isEn ? 'Buy this house first to furnish it' : '购入后即可进入专属装修')}">🔒 ${isEn ? 'Furnish' : '装修'}</button>`
+                  }
+                  ${isOwned
+                    ? (isActive
+                      ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Active' : '✓ 住在这'}</button>`
+                      : `<button type="button" class="ui-btn is-primary" data-ct-usehouse="${h.id}">${isEn ? 'Use' : '入住'}</button>`)
+                    : `<button type="button" class="ui-btn is-warm" data-ct-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price}G`}</button>`
+                  }
                 </div>
               </div>
-              <div class="ct-card-actions">
-                ${isOwned
-                  ? (isPlaced
-                    ? `<button type="button" class="ui-btn" data-ct-unplace="${d.slot}">${isEn ? 'Remove' : '撤下'}</button>`
-                    : `<button type="button" class="ui-btn is-primary" data-ct-place="${d.id}" data-ct-slot="${d.slot}">${isEn ? 'Place' : '摆上'}</button>`)
-                  : `<button type="button" class="ui-btn is-warm" data-ct-buydecor="${d.id}">${isEn ? `Buy in Bazaar · ${d.price}G` : `集市购买 · ${d.price}G`}</button>`
-                }
+            `;
+          }).join('')}</div>`;
+          bodyEl.querySelectorAll('[data-ct-fsub]').forEach((b) => {
+            b.onclick = () => { activeFurnitureSub = b.dataset.ctFsub; render(); };
+          });
+        } else if (activeTab === 'storage') {
+          const ownedList = BD.COTTAGE_DECOR.filter((d) => (ownedCounts[d.id] || 0) > 0);
+          if (!ownedList.length) {
+            bodyEl.innerHTML = `<div class="ct-banner">${isEn ? 'No decor owned yet! Preview or buy lamps, furniture & ornaments in the other tabs.' : '还没有购买任何家具或灯饰哦！可以先在其他页签点击「预览」试摆再购买。'}</div>`;
+          } else {
+            bodyEl.innerHTML = `<div class="ct-grid">${ownedList.map((d) => {
+              const ownedCount = ownedCounts[d.id] || 0;
+              const placedOfType = placedItems.filter((it) => it && it.decorId === d.id);
+              const placedHere = placedOfType.length;
+              const totalPlaced = totalPlacedMap[d.id] || 0;
+              const placedElsewhere = Math.max(0, totalPlaced - placedHere);
+              const storedCount = Math.max(0, ownedCount - totalPlaced);
+              const isEditing = placedOfType.some((it) => it.instanceId === selectedInstanceId);
+              const sn = slotNames[d.slot] || { zh: d.slot, en: d.slot };
+              const otherPlaces = (itemHousesMap[d.id] || []).filter((x) => x.houseId !== workHouseId);
+              const otherSummary = otherPlaces.length
+                ? otherPlaces.map((x) => {
+                    const hd = BD.getHouseDef(x.houseId);
+                    const hn = hd ? (isEn ? hd.nameEn : hd.name) : x.houseId;
+                    return `${hn}×${x.count}`;
+                  }).join('、')
+                : '';
+              const descLine = placedElsewhere > 0
+                ? (isEn
+                  ? `Owned ${ownedCount} · Here ${placedHere} · Other (${otherSummary}) · Stored ${storedCount}`
+                  : `共拥有 ${ownedCount} · 本屋 ${placedHere} · 他屋 ${placedElsewhere}（${otherSummary}） · 库存 ${storedCount}`)
+                : (isEn ? `Owned ${ownedCount} · Here ${placedHere} · Stored ${storedCount}` : `已拥有 ${ownedCount} · 本屋 ${placedHere} · 收纳 ${storedCount}`);
+              return `
+                <div class="ui-card ct-card" style="${placedHere > 0 ? 'border-color:var(--ui-good);' : ''}">
+                  <div class="ct-card-top">
+                    <div class="ui-icon">${d.icon}</div>
+                    <div>
+                      <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)} <span class="ui-chip">${esc(isEn ? sn.en : sn.zh)}</span></div>
+                      <div class="ct-card-desc">${esc(descLine)}</div>
+                    </div>
+                  </div>
+                  <div class="ct-card-actions">
+                    ${storedCount > 0 ? `<button type="button" class="ui-btn is-primary" data-ct-place-item="${d.id}">📦 ${isEn ? 'Place' : '摆出'}</button>` : ''}
+                    ${placedHere > 0 ? `<button type="button" class="ui-btn ${isEditing ? 'is-primary' : ''}" data-ct-edit-decor="${d.id}">🎛️ ${isEn ? 'Adjust' : '调整'}</button>` : ''}
+                    ${placedHere > 0 ? `<button type="button" class="ui-btn" data-ct-stow-decor="${d.id}">📥 ${isEn ? 'Pack' : '收起'}</button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}</div>`;
+          }
+        } else if (activeTab === 'guestbook') {
+          bodyEl.innerHTML = `
+            <div class="ct-gb-card">
+              <div class="ct-gb-head">
+                <span>💌 ${isEn ? `My Cottage Guestbook (${myMessages.length})` : `我的小屋留言板 (${myMessages.length})`}</span>
+                <span class="ui-chip">🔒 ${isEn ? 'Mutual Friends Visibility' : '非好友互不可见'}</span>
               </div>
+              <div class="ct-gb-note">💬 ${isEn ? 'Notes left by friends at your cottage appear here. Visiting friends can only see messages from people who are also their mutual friends.' : '好友在你小屋留下的祝福会显示在这里；其他好友来访时，仅能看到与你和来访者互为好友的人的留言，非好友之间看不到彼此。'}</div>
+              <div class="ct-gb-form">
+                <input type="text" class="ct-gb-input" id="ct-my-gb-input" maxlength="120" placeholder="${isEn ? 'Write a host welcome note or reply...' : '写一段房主欢迎语或回复好友留言...'}" />
+                <button type="button" class="ui-btn is-primary" id="ct-my-gb-send">${isEn ? 'Post' : '发布'}</button>
+              </div>
+              ${myMessages.length
+                ? renderGuestbookThreadsHtml({
+                    mode: 'my',
+                    messages: myMessages,
+                    myHandle: st.publicHandle,
+                    isEn,
+                    canReply: true
+                  })
+                : `
+                <div class="ct-gb-note">${isEn ? 'No guestbook messages yet! Add friends to receive visits & messages.' : '留言板还是空的～快在「好友」里添加好友互访串门吧！'}</div>
+              `}
             </div>
           `;
-        }).join('')}</div>`;
+          const myInput = bodyEl.querySelector('#ct-my-gb-input');
+          const mySend = bodyEl.querySelector('#ct-my-gb-send');
+          const submitMyGb = () => {
+            if (!myInput) return;
+            const r = Store.postMyCottageMessage(myInput.value);
+            if (!r.ok) { showToast(r.reason); return; }
+            showToast(isEn ? '💌 Host note posted!' : '💌 已发布到我的小屋留言板！');
+            render();
+          };
+          if (mySend) mySend.onclick = submitMyGb;
+          if (myInput) {
+            myInput.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter') { ev.preventDefault(); submitMyGb(); }
+            });
+          }
+          bindGuestbookThreadEvents(bodyEl, { mode: 'my', visitHandle: '', isEn });
+        } else {
+          const allInTab = BD.COTTAGE_DECOR.filter((d) => d.kind === activeTab);
+          let subBarHtml = '';
+          let list = allInTab;
+          if (activeTab === 'furniture') {
+            const subDefs = [
+              { id: 'all', zh: '全部', en: 'All' },
+              { id: 'rest', zh: '🛋️ 休息区', en: '🛋️ Rest & Lounge' },
+              { id: 'desk', zh: '🪑 桌椅区', en: '🪑 Desks & Chairs' },
+              { id: 'cabinet', zh: '🗄️ 柜子区', en: '🗄️ Cabinets' },
+              { id: 'rug', zh: '🧶 地毯', en: '🧶 Rugs' }
+            ];
+            subBarHtml = `<div class="ct-subtabs">${subDefs.map((sd) => {
+              const cnt = sd.id === 'all' ? allInTab.length : allInTab.filter((x) => x.subKind === sd.id).length;
+              return `<button type="button" class="ui-btn is-sm ${activeFurnitureSub === sd.id ? 'is-primary' : ''}" data-ct-fsub="${sd.id}">${isEn ? sd.en : sd.zh} (${cnt})</button>`;
+            }).join('')}</div>`;
+            if (activeFurnitureSub !== 'all') {
+              list = allInTab.filter((d) => d.subKind === activeFurnitureSub);
+            }
+          }
+          bodyEl.innerHTML = `${subBarHtml}<div class="ct-grid">${list.map((d) => {
+            const isBundle = Array.isArray(d.bundleIds) && d.bundleIds.length > 0;
+            const bundleOwnedCount = isBundle
+              ? Math.min(...d.bundleIds.map((cid) => Math.max(0, Math.floor(Number(ownedCounts[cid]) || 0))))
+              : 0;
+            const ownedCount = isBundle ? 0 : Math.max(0, Math.floor(Number(ownedCounts[d.id]) || 0));
+            const placedOfType = isBundle ? [] : placedItems.filter((it) => it && it.decorId === d.id);
+            const placedCount = placedOfType.length;
+            const totalPlaced = isBundle ? 0 : (totalPlacedMap[d.id] || 0);
+            const placedElsewhere = isBundle ? 0 : Math.max(0, totalPlaced - placedCount);
+            const storedCount = isBundle ? 0 : Math.max(0, ownedCount - totalPlaced);
+            const activePreview = previewItems.find((p) => p.decorId === d.id);
+            const isEditingThisPlaced = !activePreview && placedOfType.some((it) => it.instanceId === selectedInstanceId);
+            const sn = slotNames[d.slot] || { zh: d.slot, en: d.slot };
+            const cardBorder = activePreview ? 'border-color:var(--ui-warm);' : (placedCount > 0 ? 'border-color:var(--ui-good);' : '');
+            const bundleChip = isBundle
+              ? `<span class="ui-chip" style="background:rgba(245,176,65,0.22);border-color:rgba(218,140,32,0.5);color:#7a4800;">${isEn ? `Set ${100 - (d.bundleDiscount || 85)}% Off` : `套装 ${((d.bundleDiscount || 85) / 10).toFixed(1).replace(/\.0$/, '')}折`}</span>`
+              : '';
+            const countChip = isBundle
+              ? (bundleOwnedCount > 0 ? `<span class="ui-chip" style="background:rgba(69,196,134,0.18);">${isEn ? `Sets owned: ${bundleOwnedCount}` : `已购套装 ×${bundleOwnedCount}`}</span>` : '')
+              : (ownedCount > 0
+                ? `<span class="ui-chip" style="background:rgba(69,196,134,0.18);">${placedElsewhere > 0 ? (isEn ? `Owned ${ownedCount} · Here ${placedCount} · Other ${placedElsewhere} · Stored ${storedCount}` : `共 ${ownedCount} · 本屋 ${placedCount} · 他屋 ${placedElsewhere} · 存 ${storedCount}`) : (isEn ? `Owned ${ownedCount} (${placedCount}/${storedCount})` : `已购 ${ownedCount} · 摆 ${placedCount} · 存 ${storedCount}`)}</span>`
+                : '');
+            const buyLabel = isBundle
+              ? (isEn ? `Buy Set · ${d.price}G` : `买套装 · ${d.price}G`)
+              : (ownedCount > 0 ? (isEn ? `Buy More · ${d.price}G` : `再买 · ${d.price}G`) : (isEn ? `Buy · ${d.price}G` : `购买 · ${d.price}G`));
+            return `
+              <div class="ui-card ct-card" style="${cardBorder}">
+                <div class="ct-card-top">
+                  <div class="ui-icon">${d.icon}</div>
+                  <div>
+                    <div class="ct-card-title">${esc(isEn ? d.nameEn : d.name)} <span class="ui-chip">${esc(isEn ? sn.en : sn.zh)}</span> ${bundleChip} ${countChip}</div>
+                    <div class="ct-card-desc">${esc(isEn ? d.descEn : d.desc)}</div>
+                  </div>
+                </div>
+                <div class="ct-card-actions">
+                  <button type="button" class="ui-btn ${activePreview ? 'is-primary' : ''}" data-ct-preview-decor="${d.id}" data-ct-slot="${d.slot}">${activePreview ? (isEn ? '👁️ Previewing' : '👁️ 预览中') : (isEn ? '👁️ Preview' : '👁️ 预览')}</button>
+                  ${storedCount > 0 ? `<button type="button" class="ui-btn is-primary" data-ct-place-item="${d.id}">📦 ${isEn ? 'Place' : '摆出'}</button>` : ''}
+                  <button type="button" class="ui-btn is-warm" data-ct-buydecor="${d.id}">${buyLabel}</button>
+                  ${placedCount > 0 ? `<button type="button" class="ui-btn ${isEditingThisPlaced ? 'is-primary' : ''}" data-ct-edit-decor="${d.id}">${isEn ? '🎛️ Adjust' : '🎛️ 调整'}</button>` : ''}
+                  ${placedCount > 0 ? `<button type="button" class="ui-btn" data-ct-stow-decor="${d.id}">📥 ${isEn ? 'Pack' : '收起'}</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}</div>`;
+          bodyEl.querySelectorAll('[data-ct-fsub]').forEach((b) => {
+            b.onclick = () => { activeFurnitureSub = b.dataset.ctFsub; render(); };
+          });
+        }
+
+        bodyEl.querySelectorAll('[data-ct-preview]').forEach((b) => {
+          b.onclick = () => {
+            const hid = b.dataset.ctPreview;
+            previewHouseId = (previewHouseId === hid) ? null : hid;
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-furnish]').forEach((b) => {
+          b.onclick = () => {
+            const hid = b.dataset.ctFurnish;
+            editingHouseId = hid;
+            previewHouseId = null;
+            previewItems = [];
+            selectedInstanceId = null;
+            activeTab = 'furniture';
+            const hDef = BD.getHouseDef(hid);
+            const hLabel = hDef ? (isEn ? hDef.nameEn : hDef.name) : hid;
+            showToast(isEn ? `🎨 Furnishing ${hLabel}!` : `🎨 正在装修「${hLabel}」：搭配的家具与摆设将保存在本屋中！`);
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-preview-decor]').forEach((b) => {
+          b.onclick = () => {
+            const decId = b.dataset.ctPreviewDecor;
+            const slotKey = b.dataset.ctSlot;
+            const existingIdx = previewItems.findIndex((p) => p.decorId === decId);
+            if (existingIdx >= 0 && previewItems[existingIdx].instanceId === selectedInstanceId) {
+              previewItems.splice(existingIdx, 1);
+              selectedInstanceId = null;
+            } else if (existingIdx >= 0) {
+              selectedInstanceId = previewItems[existingIdx].instanceId;
+            } else {
+              const initT = findNextPreviewTransform(slotKey, decId, st);
+              const nextPreview = Object.assign({
+                instanceId: `preview_${decId}_${++previewSeq}`,
+                decorId: decId,
+                isPreview: true
+              }, initT);
+              previewItems.push(nextPreview);
+              selectedInstanceId = nextPreview.instanceId;
+              const d = BD.getDecorDef(decId);
+              const label = d ? (isEn ? d.nameEn : d.name) : decId;
+              showToast(isEn ? `👁️ Previewing ${label} without replacing placed items!` : `👁️ 正在预览「${label}」：已购物品会完整保留，可自由拖动调整`);
+            }
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-edit-decor]').forEach((b) => {
+          b.onclick = () => {
+            const decId = b.dataset.ctEditDecor;
+            const matches = placedItems.filter((it) => it && it.decorId === decId);
+            if (!matches.length) return;
+            const curIdx = matches.findIndex((it) => it.instanceId === selectedInstanceId);
+            const nextItem = curIdx < 0 ? matches[0] : (curIdx + 1 < matches.length ? matches[curIdx + 1] : null);
+            selectedInstanceId = nextItem ? nextItem.instanceId : null;
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-usehouse]').forEach((b) => {
+          b.onclick = () => {
+            const hid = b.dataset.ctUsehouse;
+            previewHouseId = null;
+            previewItems = [];
+            selectedInstanceId = null;
+            editingHouseId = hid;
+            Store.selectCottageHouse(hid);
+            const hDef = BD.getHouseDef(hid);
+            const hLabel = hDef ? (isEn ? hDef.nameEn : hDef.name) : hid;
+            showToast(isEn ? `🏠 Now showcasing ${hLabel} & its furnishings!` : `🏠 已整套入住并展示「${hLabel}」！`);
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-buyhouse]').forEach((b) => {
+          b.onclick = () => {
+            const res = Store.buyCottageHouse(b.dataset.ctBuyhouse);
+            if (res.ok) {
+              previewHouseId = null;
+              previewItems = [];
+              selectedInstanceId = null;
+              editingHouseId = b.dataset.ctBuyhouse;
+            }
+            showToast(res.ok ? (isEn ? `Purchased ${res.house.nameEn}!` : `🏠 成功购买「${res.house.name}」！`) : res.reason);
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-place-item]').forEach((b) => {
+          b.onclick = () => {
+            const decId = b.dataset.ctPlaceItem;
+            const pIdx = previewItems.findIndex((p) => p.decorId === decId);
+            const initT = pIdx >= 0 ? previewItems[pIdx] : null;
+            const res = Store.placeCottageDecorItem(decId, initT, workHouseId);
+            if (res.ok) {
+              if (pIdx >= 0) previewItems.splice(pIdx, 1);
+              selectedInstanceId = res.instance.instanceId;
+              showToast(isEn ? '📦 Placed from storage!' : '📦 已从收纳箱摆出到当前小屋！');
+            } else {
+              showToast(res.reason);
+            }
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-stow-decor]').forEach((b) => {
+          b.onclick = () => {
+            const decId = b.dataset.ctStowDecor;
+            const matches = placedItems.filter((it) => it && it.decorId === decId);
+            if (!matches.length) return;
+            const target = matches.find((it) => it.instanceId === selectedInstanceId) || matches[matches.length - 1];
+            if (selectedInstanceId === target.instanceId) selectedInstanceId = null;
+            Store.removeCottageDecorInstance(target.instanceId, workHouseId);
+            showToast(isEn ? '📥 Packed away into storage!' : '📥 已收起放入收纳箱，可摆到任何已购小屋！');
+            render();
+          };
+        });
+        bodyEl.querySelectorAll('[data-ct-buydecor]').forEach((b) => {
+          b.onclick = () => {
+            const decId = b.dataset.ctBuydecor;
+            const pIdx = previewItems.findIndex((p) => p.decorId === decId);
+            const initT = pIdx >= 0 ? previewItems[pIdx] : null;
+            const res = Store.buyCottageDecor(decId, initT, workHouseId);
+            if (res.ok && res.decor) {
+              if (pIdx >= 0) previewItems.splice(pIdx, 1);
+              selectedInstanceId = res.instanceId || null;
+            }
+            showToast(res.ok
+              ? (res.isBundle
+                ? (res.placedNow
+                  ? (isEn ? `Bought ${res.decor.nameEn} — both armchair & double sofa placed!` : `✓ 已购入「${res.decor.name}」：单人+双人沙发已一并摆入小屋，可分别拖动调整！`)
+                  : (isEn ? `Bought ${res.decor.nameEn} (single + double stored)!` : `✓ 已购入「${res.decor.name}」（单人+双人已存入收纳箱）！`))
+                : (res.placedNow
+                  ? (isEn ? `Bought & placed ${res.decor.nameEn}!` : `✓ 已购入并摆放「${res.decor.name}」！`)
+                  : (isEn ? `Bought ${res.decor.nameEn} (stored in inventory)!` : `✓ 已购入「${res.decor.name}」并存入收纳箱！`)))
+              : res.reason);
+            render();
+          };
+        });
       }
 
-      bodyEl.querySelectorAll('[data-ct-preview]').forEach((b) => {
-        b.onclick = () => { previewHouseId = b.dataset.ctPreview; render(); };
+      document.getElementById('btn-lang').addEventListener('click', () => { I18N.toggleLang(); render(); });
+      document.getElementById('btn-open-bazaar').addEventListener('click', () => {
+        if (Bazaar && typeof Bazaar.open === 'function') {
+          Bazaar.open(activeTab === 'houses' ? 'houses' : 'decor');
+        }
       });
-      bodyEl.querySelectorAll('[data-ct-usehouse]').forEach((b) => {
-        b.onclick = () => { previewHouseId = null; Store.selectCottageHouse(b.dataset.ctUsehouse); showToast(isEn ? 'House switched!' : '✓ 已切换小屋户型'); render(); };
+      document.getElementById('btn-night-toggle').addEventListener('click', () => {
+        isNight = !isNight;
+        if (stage) stage.setNightMode(isNight);
+        render();
       });
-      bodyEl.querySelectorAll('[data-ct-buyhouse]').forEach((b) => {
-        b.onclick = () => {
-          const res = Store.buyCottageHouse(b.dataset.ctBuyhouse);
-          if (res.ok) previewHouseId = null;
-          showToast(res.ok ? (isEn ? `Purchased ${res.house.nameEn}!` : `🏠 成功购买「${res.house.name}」！`) : res.reason);
-          render();
-        };
+      document.getElementById('btn-cam-reset').addEventListener('click', () => {
+        if (stage) stage.resetCamera();
+        document.querySelectorAll('[data-cam-floor]').forEach((b) => b.classList.toggle('is-primary', b.dataset.camFloor === 'all'));
       });
-      bodyEl.querySelectorAll('[data-ct-place]').forEach((b) => {
-        b.onclick = () => { Store.placeCottageDecor(b.dataset.ctSlot, b.dataset.ctPlace); render(); };
+      document.querySelectorAll('[data-cam-floor]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const mode = b.dataset.camFloor;
+          document.querySelectorAll('[data-cam-floor]').forEach((x) => x.classList.toggle('is-primary', x === b));
+          if (stage && typeof stage.setFloorView === 'function') stage.setFloorView(mode);
+        });
       });
-      bodyEl.querySelectorAll('[data-ct-unplace]').forEach((b) => {
-        b.onclick = () => { Store.placeCottageDecor(b.dataset.ctUnplace, null); render(); };
-      });
-      bodyEl.querySelectorAll('[data-ct-buydecor]').forEach((b) => {
-        b.onclick = () => {
-          const res = Store.buyCottageDecor(b.dataset.ctBuydecor);
-          showToast(res.ok ? (isEn ? `Bought & placed ${res.decor.nameEn}!` : `✓ 已购入并摆放「${res.decor.name}」！`) : res.reason);
-          render();
-        };
-      });
-    }
 
-    document.getElementById('btn-lang').addEventListener('click', () => { I18N.toggleLang(); render(); });
-    document.getElementById('btn-open-bazaar').addEventListener('click', () => Bazaar.open('decor'));
-    document.getElementById('btn-night-toggle').addEventListener('click', () => {
-      isNight = !isNight;
-      stage.setNightMode(isNight);
+      function readEditorSliders() {
+        return {
+          x: Number(document.getElementById('ct-ed-x').value),
+          y: Number(document.getElementById('ct-ed-y').value),
+          z: Number(document.getElementById('ct-ed-z').value),
+          scale: Number(document.getElementById('ct-ed-scale').value),
+          rotY: Math.round(((Number(document.getElementById('ct-ed-rot').value) * Math.PI) / 180) * 1000) / 1000
+        };
+      }
+
+      ['ct-ed-scale', 'ct-ed-x', 'ct-ed-z', 'ct-ed-y', 'ct-ed-rot'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          if (!selectedInstanceId) return;
+          const nextT = readEditorSliders();
+          const applied = (stage && typeof stage.setInstanceTransform === 'function')
+            ? stage.setInstanceTransform(selectedInstanceId, nextT)
+            : nextT;
+          const p = previewItems.find((it) => it.instanceId === selectedInstanceId);
+          if (p) Object.assign(p, applied || nextT);
+          updateSliderReadouts(applied || nextT);
+        });
+        el.addEventListener('change', () => {
+          if (!selectedInstanceId) return;
+          if (previewItems.some((it) => it.instanceId === selectedInstanceId)) return;
+          const nextT = (stage && typeof stage.getInstanceTransform === 'function' && stage.getInstanceTransform(selectedInstanceId)) || readEditorSliders();
+          Store.setCottageInstanceTransform(selectedInstanceId, nextT, getWorkHouseId(Store.getState()));
+        });
+      });
+
+      function snapSelectedToFloor(floorNum) {
+        if (!selectedInstanceId) return;
+        const st = Store.getState();
+        const item = findStageItem(selectedInstanceId, st);
+        if (!item) return;
+        const d = BD.getDecorDef(item.decorId);
+        const slotKey = (d && d.slot) || 'seat';
+        const cur = (stage && typeof stage.getInstanceTransform === 'function' && stage.getInstanceTransform(selectedInstanceId)) || item;
+        let nextY = floorNum === 2 ? 3.01 : 0.16;
+        if (slotKey === 'lamp') nextY = floorNum === 2 ? 5.65 : 2.81;
+        else if (slotKey === 'bedlamp') nextY = floorNum === 2 ? 3.57 : 0.72;
+        else if (slotKey === 'window') nextY = floorNum === 2 ? 3.93 : 1.08;
+        const nextT = Object.assign({}, cur, { y: nextY });
+        if (item.isPreview) {
+          const p = previewItems.find((it) => it.instanceId === selectedInstanceId);
+          if (p) Object.assign(p, nextT);
+        } else {
+          Store.setCottageInstanceTransform(selectedInstanceId, nextT, getWorkHouseId(st));
+        }
+        if (stage && typeof stage.setInstanceTransform === 'function') stage.setInstanceTransform(selectedInstanceId, nextT);
+        syncEditorPanel();
+      }
+      document.getElementById('ct-ed-f1').addEventListener('click', () => snapSelectedToFloor(1));
+      document.getElementById('ct-ed-f2').addEventListener('click', () => snapSelectedToFloor(2));
+
+      document.getElementById('ct-ed-reset').addEventListener('click', () => {
+        if (!selectedInstanceId) return;
+        const st = Store.getState();
+        const item = findStageItem(selectedInstanceId, st);
+        if (!item) return;
+        const d = BD.getDecorDef(item.decorId);
+        const defT = getDefaultSlotTransform((d && d.slot) || 'seat', item.decorId);
+        if (item.isPreview) {
+          const p = previewItems.find((it) => it.instanceId === selectedInstanceId);
+          if (p) Object.assign(p, defT);
+        } else {
+          Store.setCottageInstanceTransform(selectedInstanceId, null, getWorkHouseId(st));
+        }
+        if (stage && typeof stage.setInstanceTransform === 'function') stage.setInstanceTransform(selectedInstanceId, defT);
+        syncEditorPanel();
+      });
+
+      document.getElementById('ct-ed-primary').addEventListener('click', () => {
+        if (!selectedInstanceId) return;
+        const st = Store.getState();
+        const item = findStageItem(selectedInstanceId, st);
+        if (!item || !item.isPreview) {
+          selectedInstanceId = null;
+          render();
+          return;
+        }
+        const decId = item.decorId;
+        const workHid = getWorkHouseId(st);
+        const cot = st.cottage || {};
+        const ownedCount = Math.max(0, Math.floor(Number((cot.ownedDecorCounts && cot.ownedDecorCounts[decId]) || 0)));
+        const placedCount = getTotalPlacedMap(st)[decId] || 0;
+        const storedCount = Math.max(0, ownedCount - placedCount);
+        const initT = (stage && typeof stage.getInstanceTransform === 'function' && stage.getInstanceTransform(selectedInstanceId)) || item;
+        const isEn = I18N.getLang() === 'en';
+        const pIdx = previewItems.findIndex((it) => it.instanceId === selectedInstanceId);
+
+        if (storedCount > 0) {
+          const res = Store.placeCottageDecorItem(decId, initT, workHid);
+          if (res.ok) {
+            if (pIdx >= 0) previewItems.splice(pIdx, 1);
+            selectedInstanceId = res.instance.instanceId;
+            showToast(isEn ? '📦 Placed at preview position!' : '📦 已按预览位置摆上！');
+          } else {
+            showToast(res.reason);
+          }
+        } else {
+          const res = Store.buyCottageDecor(decId, initT, workHid);
+          if (res.ok) {
+            if (pIdx >= 0) previewItems.splice(pIdx, 1);
+            selectedInstanceId = res.instanceId || null;
+            showToast(res.isBundle
+              ? (res.placedNow
+                ? (isEn ? `Bought ${res.decor.nameEn} — both armchair & double sofa placed!` : `✓ 已按当前位置购入「${res.decor.name}」并摆出单双件！`)
+                : (isEn ? `Bought ${res.decor.nameEn} (stored)!` : `✓ 已购买「${res.decor.name}」并放入收纳箱！`))
+              : (res.placedNow
+                ? (isEn ? `Bought & placed ${res.decor.nameEn}!` : `✓ 已按当前大小与位置购买摆放「${res.decor.name}」！`)
+                : (isEn ? `Bought ${res.decor.nameEn} (stored)!` : `✓ 已购买「${res.decor.name}」并放入收纳箱！`)));
+          } else {
+            showToast(res.reason);
+          }
+        }
+        render();
+      });
+
+      document.getElementById('ct-ed-exit').addEventListener('click', () => {
+        if (!selectedInstanceId) return;
+        const pIdx = previewItems.findIndex((it) => it.instanceId === selectedInstanceId);
+        if (pIdx >= 0) {
+          previewItems.splice(pIdx, 1);
+          selectedInstanceId = null;
+        } else {
+          const isEn = I18N.getLang() === 'en';
+          Store.removeCottageDecorInstance(selectedInstanceId, getWorkHouseId(Store.getState()));
+          selectedInstanceId = null;
+          showToast(isEn ? '📥 Packed away into storage!' : '📥 已收起放入收纳箱，随时可再摆出！');
+        }
+        render();
+      });
+
+      function clampEditorPanelToViewport() {
+        const panel = document.getElementById('ct-editor-panel');
+        if (!panel || panel.style.display === 'none' || !panel.style.left) return;
+        const maxLeft = Math.max(8, window.innerWidth - panel.offsetWidth - 8);
+        const maxTop = Math.max(8, window.innerHeight - panel.offsetHeight - 8);
+        const curLeft = parseFloat(panel.style.left);
+        const curTop = parseFloat(panel.style.top);
+        if (Number.isFinite(curLeft)) panel.style.left = `${Math.max(8, Math.min(maxLeft, curLeft))}px`;
+        if (Number.isFinite(curTop)) panel.style.top = `${Math.max(8, Math.min(maxTop, curTop))}px`;
+      }
+
+      (function initEditorPanelDrag() {
+        const panel = document.getElementById('ct-editor-panel');
+        const handle = document.getElementById('ct-ed-drag-handle');
+        if (!panel || !handle) return;
+        let dragging = false;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        handle.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0) return;
+          if (ev.target && ev.target.closest && ev.target.closest('button, input')) return;
+          const rect = panel.getBoundingClientRect();
+          panel.style.left = `${rect.left}px`;
+          panel.style.top = `${rect.top}px`;
+          panel.style.right = 'auto';
+          panel.style.bottom = 'auto';
+          offsetX = ev.clientX - rect.left;
+          offsetY = ev.clientY - rect.top;
+          dragging = true;
+          panel.classList.add('is-dragging');
+          if (typeof handle.setPointerCapture === 'function') {
+            try { handle.setPointerCapture(ev.pointerId); } catch (_) {}
+          }
+          ev.preventDefault();
+        });
+
+        window.addEventListener('pointermove', (ev) => {
+          if (!dragging) return;
+          const maxLeft = Math.max(8, window.innerWidth - panel.offsetWidth - 8);
+          const maxTop = Math.max(8, window.innerHeight - panel.offsetHeight - 8);
+          const nextLeft = Math.max(8, Math.min(maxLeft, ev.clientX - offsetX));
+          const nextTop = Math.max(8, Math.min(maxTop, ev.clientY - offsetY));
+          panel.style.left = `${nextLeft}px`;
+          panel.style.top = `${nextTop}px`;
+        });
+
+        const stopDrag = () => {
+          if (!dragging) return;
+          dragging = false;
+          panel.classList.remove('is-dragging');
+        };
+        window.addEventListener('pointerup', stopDrag);
+        window.addEventListener('pointercancel', stopDrag);
+        window.addEventListener('resize', clampEditorPanelToViewport);
+      })();
+
+      document.getElementById('ct-ed-close').addEventListener('click', () => {
+        if (!selectedInstanceId) return;
+        const pIdx = previewItems.findIndex((it) => it.instanceId === selectedInstanceId);
+        if (pIdx >= 0) previewItems.splice(pIdx, 1);
+        selectedInstanceId = null;
+        render();
+      });
+
+      I18N.subscribe(render);
+      Store.subscribe(render);
+      Store.syncFromCloud();
       render();
-    });
-    document.getElementById('btn-cam-reset').addEventListener('click', () => stage.resetCamera());
+    })();
+  </script>
 
-    I18N.subscribe(render);
-    Store.subscribe(render);
-    Store.syncFromCloud();
-    render();
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const stage = window.GHIBLI_RPG.CottageStage.createCottageStage(
+      THREE,
+      OrbitControls,
+      document.getElementById('cottage-canvas')
+    );
+    if (typeof window.__setCottageStage === 'function') {
+      window.__setCottageStage(stage);
+    }
   </script>
 </body>
 </html>

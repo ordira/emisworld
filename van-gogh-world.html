@@ -5520,8 +5520,11 @@
      * ========================================================================== */
     class VanGoghWorldApp {
       constructor() {
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
         const params = new URLSearchParams(window.location.search);
-        this.lang = params.get('lang') === 'en' ? 'en' : 'zh';
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (params.get('lang') === 'en' ? 'en' : 'zh');
         this.currentMood = 'starry';
         window.GHIBLI_RPG?.BgmManager?.setMood?.(this.currentMood);
         this.bloomEnabled = true;
@@ -5882,6 +5885,7 @@
 
       applyLanguage(lang) {
         this.lang = lang;
+        window.GHIBLI_RPG?.I18N?.setLang?.(lang);
         this.fpExplorer?.refreshHint(lang);
         const t = I18N[lang];
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';

@@ -788,6 +788,32 @@
   let friendSearchPreview = null;
   let revealSecretUntil = 0;
   let revealTimerId = null;
+  let visitingFriendGardenHandle = null;
+  let visitingGardenZone = 'crystal';
+
+  function ensureBackyardData(onReady) {
+    if (global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA) return true;
+    if (!doc) return false;
+    let sc = doc.getElementById('by-data-lazy-js');
+    if (!sc) {
+      sc = doc.createElement('script');
+      sc.id = 'by-data-lazy-js';
+      sc.src = ROOT + 'game/backyard-data.js';
+      (doc.head || doc.documentElement).appendChild(sc);
+    }
+    if (typeof onReady === 'function') {
+      sc.addEventListener('load', () => onReady(), { once: true });
+    }
+    return false;
+  }
+
+  function fmtWaitMs(ms, isEn) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    if (h > 0) return isEn ? `${h}h ${m}m` : `${h}小时${m}分`;
+    return isEn ? `${Math.max(1, m)}m` : `${Math.max(1, m)}分钟`;
+  }
 
   function renderFriends(el, ctx) {
     const { Store, NAV, I18N } = refs();
@@ -804,11 +830,383 @@
       (Store.getCloudStatus && Store.getCloudStatus() === 'offline-local')
     );
 
+    const ownBackyardFile = st.playerGender === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html';
+    const returnFallback = curFile === 'backpack.html' ? ownBackyardFile : curFile;
+
     const visitHref = (ph) => {
       const target = `cottage.html?visit=${encodeURIComponent(ph)}`;
-      if (NAV && NAV.withReturn) return NAV.withReturn(target, curFile === 'backpack.html' ? 'candy-clay-world.html' : curFile, lang);
+      if (NAV && NAV.withReturn) return NAV.withReturn(target, returnFallback, lang);
       return I18N ? I18N.withLang(target, lang) : target;
     };
+
+    const ownCottageHref = () => {
+      const target = 'cottage.html';
+      if (NAV && NAV.withReturn) return NAV.withReturn(target, returnFallback, lang);
+      return I18N ? I18N.withLang(target, lang) : target;
+    };
+
+    const ownBackyardWorldHref = () => (I18N ? I18N.withLang(ownBackyardFile, lang) : ownBackyardFile);
+
+    const getOwnBackyardSummary = () => {
+      const by = st.backyard || {};
+      const ownedCounts = {
+        crystal: Math.max(0, Math.min(5, Number(by.crystalPlots) || 0)),
+        herb: Math.max(0, Math.min(5, Number(by.herbPlots) || 0)),
+        pond: Math.max(0, Math.min(5, Number(by.pondSpots) || 0))
+      };
+      const readyCounts = { crystal: 0, herb: 0, pond: 0 };
+      const spoiledCounts = { crystal: 0, herb: 0, pond: 0 };
+      const growingCounts = { crystal: 0, herb: 0, pond: 0 };
+      const readySlots = [];
+      for (const z of ['crystal', 'herb', 'pond']) {
+        for (let i = 0; i < ownedCounts[z]; i++) {
+          const ps = Store.getPlotStatus ? Store.getPlotStatus(z, i, now) : { status: 'empty' };
+          if (ps.status === 'ready') {
+            readyCounts[z]++;
+            readySlots.push({ zone: z, slotIdx: i });
+          } else if (ps.status === 'spoiled') {
+            spoiledCounts[z]++;
+          } else if (ps.status === 'growing') {
+            growingCounts[z]++;
+          }
+        }
+      }
+      const totalReady = readyCounts.crystal + readyCounts.herb + readyCounts.pond;
+      const firstReadyZone = readyCounts.crystal > 0 ? 'crystal'
+        : (readyCounts.herb > 0 ? 'herb' : (readyCounts.pond > 0 ? 'pond' : (ownedCounts.crystal > 0 ? 'crystal' : (ownedCounts.herb > 0 ? 'herb' : (ownedCounts.pond > 0 ? 'pond' : 'crystal')))));
+      return { ownedCounts, readyCounts, spoiledCounts, growingCounts, readySlots, totalReady, firstReadyZone };
+    };
+
+    const ownSummary = getOwnBackyardSummary();
+
+    if (visitingFriendGardenHandle === '__self__') {
+      if (!BD) {
+        ensureBackyardData(() => ctx.rerender());
+        el.innerHTML = `<div class="ui-card" style="padding:16px;text-align:center;">🌱 ${isEn ? 'Loading backyard data...' : '正在加载我的后花园数据...'}</div>`;
+        return;
+      }
+      const ownZone = (visitingGardenZone === 'herb' || visitingGardenZone === 'pond') ? visitingGardenZone : 'crystal';
+      const ownedPlots = ownSummary.ownedCounts[ownZone] || 0;
+      const pondDaily = Store.getPondDailyUsage ? Store.getPondDailyUsage() : { used: 0, limit: 4, remaining: 4 };
+      const worldLabel = st.playerGender === 'boy'
+        ? (isEn ? '🍫 Chocolate World' : '🍫 前往巧克力世界')
+        : (isEn ? '🍬 Candy World' : '🍬 前往糖果世界');
+
+      let gridHtml = '';
+      if (ownedPlots <= 0) {
+        gridHtml = `
+          <div class="ui-card" style="padding:18px;text-align:center;color:var(--ui-text-soft);display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <div>${isEn
+              ? 'No plots unlocked in this zone yet. Reach Lv.50 and talk to NPCs in Candy / Chocolate World to unlock your starter plots for free!'
+              : '这片园子暂未开启地块。达到 Lv.50 后前往糖果世界 / 巧克力世界对话即可免费领取第一块地块哦～'}</div>
+            <a class="ui-btn is-primary is-sm" href="${esc(ownBackyardWorldHref())}">${worldLabel}</a>
+          </div>
+        `;
+      } else {
+        const cards = [];
+        for (let i = 0; i < ownedPlots; i++) {
+          const ps = Store.getPlotStatus ? Store.getPlotStatus(ownZone, i, now) : { status: 'empty' };
+          const rec = ps.rec || null;
+          let icon = ownZone === 'pond' ? '🎣' : '🪴';
+          let title = isEn ? 'Open Plot' : (ownZone === 'pond' ? '空闲钓位' : '空闲地块');
+          let sub = '';
+          let statusTag = '';
+          let btnHtml = '';
+          let cardStyle = 'padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;';
+
+          if (ps.status === 'empty') {
+            statusTag = `<span class="ui-chip">${isEn ? 'Empty' : '空地'}</span>`;
+            if (ownZone === 'pond') {
+              btnHtml = pondDaily.remaining > 0
+                ? `<button type="button" class="ui-btn is-warm is-sm" style="width:100%;" data-own-fish="${i}">🎣 ${isEn ? 'Cast Rod' : '立即下竿'}</button>`
+                : `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Daily Limit Used' : '今日垂钓次数已满'}</button>`;
+            } else {
+              btnHtml = `<a class="ui-btn is-sm" style="width:100%;text-align:center;" href="${esc(ownBackyardWorldHref())}">${isEn ? '🌱 Go Plant' : '🌱 去后花园种植'}</a>`;
+            }
+          } else {
+            if (ownZone === 'crystal') {
+              const crop = BD.getCrystalCropDef && BD.getCrystalCropDef(rec && rec.cropId);
+              icon = (crop && crop.icon) || '💎';
+              title = crop ? (isEn ? crop.nameEn : crop.name) : ((rec && rec.cropId) || '💎');
+              const origQty = Math.max(1, Number(rec && rec.qty) || 1);
+              const stolen = Math.max(0, Math.floor(Number(rec && rec.stolenCount) || 0));
+              const netQty = Math.max(Math.ceil(origQty * 0.5), origQty - stolen);
+              sub = stolen > 0
+                ? (isEn ? `Yield: ${netQty}/${origQty} (${stolen} shared)` : `可收 ${netQty}/${origQty} 颗（好友串门采走 ${stolen}）`)
+                : (isEn ? `Yield: ${netQty} crystal(s)` : `可收 ${netQty} 颗晶石`);
+            } else if (ownZone === 'herb') {
+              const crop = BD.getHerbCropDef && BD.getHerbCropDef(rec && rec.cropId);
+              icon = (crop && crop.icon) || '🌿';
+              title = crop ? (isEn ? crop.nameEn : crop.name) : ((rec && rec.cropId) || '🌿');
+              const origQty = Math.max(1, Number(rec && rec.qty) || 1);
+              const stolen = Math.max(0, Math.floor(Number(rec && rec.stolenCount) || 0));
+              const netQty = Math.max(Math.ceil(origQty * 0.5), origQty - stolen);
+              sub = stolen > 0
+                ? (isEn ? `Yield: ${netQty}/${origQty} (${stolen} shared)` : `可收 ${netQty}/${origQty} 棵（好友串门采走 ${stolen}）`)
+                : (isEn ? `Yield: ${netQty} herb(s)` : `可收 ${netQty} 棵草药`);
+            } else {
+              const rod = BD.getRodDef && BD.getRodDef(rec && rec.rodId);
+              const fc = Math.max(1, Number(rec && rec.fishCount) || 1);
+              icon = (rod && rod.icon) || '🎣';
+              title = rod ? (isEn ? rod.nameEn : rod.name) : (isEn ? 'Fishing Rod' : '垂钓中');
+              sub = isEn ? `Guaranteed ${fc} Five-Element Essence(s)` : `稳获 ${fc} 个五行精魄`;
+            }
+
+            if (ps.status === 'growing') {
+              const pct = Math.max(0, Math.min(100, Math.round((ps.progress || 0) * 100)));
+              statusTag = `<span class="ui-chip">⏳ ${isEn ? `${fmtWaitMs(ps.remainingMs, true)} left (${pct}%)` : `还剩 ${fmtWaitMs(ps.remainingMs, false)} (${pct}%)`}</span>`;
+              btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Growing...' : '培育中...'}</button>`;
+            } else if (ps.status === 'ready') {
+              cardStyle += 'border-color:var(--ui-good);background:var(--ui-good-soft);';
+              statusTag = `<span class="ui-chip is-good">✨ ${isEn ? `Ready · Spoils in ${fmtWaitMs(ps.spoilRemainingMs, true)}` : `已成熟 · ${fmtWaitMs(ps.spoilRemainingMs, false)}后逾期`}</span>`;
+              btnHtml = `<button type="button" class="ui-btn is-primary is-sm" style="width:100%;" data-own-harvest="${ownZone}:${i}">🧺 ${isEn ? 'Harvest Now' : '立即收获'}</button>`;
+            } else if (ps.status === 'spoiled') {
+              cardStyle += 'border-color:var(--ui-bad);';
+              statusTag = `<span class="ui-chip is-bad">💨 ${isEn ? 'Expired / Spoiled' : '已逾期失效'}</span>`;
+              btnHtml = `<button type="button" class="ui-btn is-danger is-sm" style="width:100%;" data-own-clear="${ownZone}:${i}">🧹 ${isEn ? 'Clear Plot' : '清理地块'}</button>`;
+            }
+          }
+
+          cards.push(`
+            <div class="ui-card" style="${cardStyle}">
+              <div style="font-size:11px;font-weight:800;opacity:0.65;align-self:flex-start;">#${i + 1}</div>
+              <div style="font-size:34px;line-height:1.1;">${icon}</div>
+              <div style="font-weight:800;font-size:13.5px;">${esc(title)}</div>
+              ${sub ? `<div style="font-size:12px;color:var(--ui-text-soft);">${esc(sub)}</div>` : ''}
+              ${statusTag}
+              <div style="width:100%;margin-top:auto;">${btnHtml}</div>
+            </div>
+          `);
+        }
+        gridHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;">${cards.join('')}</div>`;
+      }
+
+      el.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="ui-card" style="padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="ui-btn is-sm" data-fg-back>← ${isEn ? 'Back' : '返回好友列表'}</button>
+              <span style="font-size:15px;font-weight:900;">🌿 ${esc(st.nickname || (isEn ? 'My' : '我的'))}${isEn ? '’s Backyard Harvest' : '的后花园 · 收成'}</span>
+              <span class="ui-chip">Lv.${st.level || 1}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${ownSummary.totalReady > 0
+                ? `<button type="button" class="ui-btn is-warm is-sm" data-own-harvest-all>✨ ${isEn ? `Harvest All (${ownSummary.totalReady})` : `一键全收 (${ownSummary.totalReady})`}</button>`
+                : ''}
+              <a class="ui-btn is-sm" href="${esc(ownBackyardWorldHref())}">${worldLabel}</a>
+              <a class="ui-btn is-primary is-sm" href="${esc(ownCottageHref())}">🏠 ${isEn ? 'My Cottage' : '我的小屋'}</a>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="ui-btn ${ownZone === 'crystal' ? 'is-primary' : ''}" data-fg-zone="crystal">
+              💎 ${isEn ? `Crystal (${ownSummary.ownedCounts.crystal})` : `晶石园 (${ownSummary.ownedCounts.crystal}块)`}${ownSummary.readyCounts.crystal > 0 ? ` · ✨${ownSummary.readyCounts.crystal}` : ''}
+            </button>
+            <button type="button" class="ui-btn ${ownZone === 'herb' ? 'is-primary' : ''}" data-fg-zone="herb">
+              🌿 ${isEn ? `Herb (${ownSummary.ownedCounts.herb})` : `草药园 (${ownSummary.ownedCounts.herb}块)`}${ownSummary.readyCounts.herb > 0 ? ` · ✨${ownSummary.readyCounts.herb}` : ''}
+            </button>
+            <button type="button" class="ui-btn ${ownZone === 'pond' ? 'is-primary' : ''}" data-fg-zone="pond">
+              🎣 ${isEn ? `Pond (${ownSummary.ownedCounts.pond})` : `鱼塘 (${ownSummary.ownedCounts.pond}位)`}${ownSummary.readyCounts.pond > 0 ? ` · ✨${ownSummary.readyCounts.pond}` : ''}
+            </button>
+            ${ownZone === 'pond' ? `<span class="ui-chip ${pondDaily.remaining > 0 ? 'is-good' : ''}">🎣 ${isEn ? `Today: ${pondDaily.used}/${pondDaily.limit}` : `今日垂钓: ${pondDaily.used}/${pondDaily.limit}`}</span>` : ''}
+          </div>
+
+          ${gridHtml}
+        </div>
+      `;
+
+      el.querySelector('[data-fg-back]').onclick = () => { visitingFriendGardenHandle = null; ctx.rerender(); };
+      el.querySelectorAll('[data-fg-zone]').forEach((b) => {
+        b.onclick = () => { visitingGardenZone = b.dataset.fgZone; ctx.rerender(); };
+      });
+      const formatHarvestToast = (r) => {
+        if (!r || !r.ok) return (r && (r.story || r.reason)) || (isEn ? 'Cannot harvest yet.' : '暂时无法收获');
+        if (r.zone === 'pond') {
+          return isEn
+            ? `🎣 Caught ${r.fishCount} ${r.sampleFish} → +${r.fishCount} Five-Element Essences!`
+            : `🎣 钓获 ${r.fishCount} 条${r.sampleFish}，获得 ${r.fishCount} 个五行精魄！`;
+        }
+        const nm = (r.item && (isEn ? r.item.nameEn : r.item.name)) || r.itemId;
+        return isEn ? `🧺 Harvested ${nm} ×${r.qty}!` : `🧺 收获 ${nm} ×${r.qty}！`;
+      };
+      el.querySelectorAll('[data-own-harvest]').forEach((b) => {
+        b.onclick = () => {
+          const parts = String(b.dataset.ownHarvest || '').split(':');
+          const r = Store.harvestPlot(parts[0], Number(parts[1]));
+          ctx.toast(formatHarvestToast(r));
+          ctx.rerender();
+        };
+      });
+      const harvestAllBtn = el.querySelector('[data-own-harvest-all]');
+      if (harvestAllBtn) {
+        harvestAllBtn.onclick = () => {
+          let okCount = 0;
+          for (const slot of ownSummary.readySlots) {
+            const r = Store.harvestPlot(slot.zone, slot.slotIdx);
+            if (r && r.ok) okCount++;
+          }
+          ctx.toast(okCount > 0
+            ? (isEn ? `✨ Harvested ${okCount} plot(s)!` : `✨ 已一键收获 ${okCount} 块收成！`)
+            : (isEn ? 'Nothing ready to harvest.' : '暂无可收获的地块'));
+          ctx.rerender();
+        };
+      }
+      el.querySelectorAll('[data-own-clear]').forEach((b) => {
+        b.onclick = () => {
+          const parts = String(b.dataset.ownClear || '').split(':');
+          Store.clearSpoiledPlot(parts[0], Number(parts[1]));
+          ctx.toast(isEn ? '🧹 Cleared spoiled plot!' : '🧹 已清理逾期地块，可以重新种植啦！');
+          ctx.rerender();
+        };
+      });
+      el.querySelectorAll('[data-own-fish]').forEach((b) => {
+        b.onclick = () => {
+          const r = Store.startFishing(Number(b.dataset.ownFish));
+          ctx.toast(r && r.ok
+            ? (isEn ? '🎣 Cast fishing rod!' : '🎣 已下竿垂钓（25分钟后收竿）！')
+            : ((r && r.reason) || (isEn ? 'Cannot cast rod.' : '暂时无法下竿')));
+          ctx.rerender();
+        };
+      });
+      return;
+    }
+
+    if (visitingFriendGardenHandle) {
+      const fr = friends.find((f) => f.publicHandle === visitingFriendGardenHandle);
+      if (!fr) {
+        visitingFriendGardenHandle = null;
+      } else {
+        if (!BD) {
+          ensureBackyardData(() => ctx.rerender());
+          el.innerHTML = `<div class="ui-card" style="padding:16px;text-align:center;">🌱 ${isEn ? 'Loading friend garden...' : '正在加载好友后花园数据...'}</div>`;
+          return;
+        }
+        const garden = Store.getFriendBackyard ? Store.getFriendBackyard(fr.publicHandle, now) : null;
+        const quota = garden ? garden.quota : (Store.getFriendStealDailyQuota ? Store.getFriendStealDailyQuota() : { crystalUsed: 0, crystalLimit: 1, crystalRemaining: 1, herbUsed: 0, herbLimit: 1, herbRemaining: 1 });
+        const zone = visitingGardenZone === 'herb' ? 'herb' : 'crystal';
+        const slots = garden ? (zone === 'crystal' ? garden.crystalSlots : garden.herbSlots) : [];
+        const ownedPlots = garden ? (zone === 'crystal' ? garden.crystalPlots : garden.herbPlots) : 0;
+        const zoneQuotaRem = zone === 'crystal' ? quota.crystalRemaining : quota.herbRemaining;
+
+        el.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="ui-card" style="padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="ui-btn is-sm" data-fg-back>← ${isEn ? 'Back' : '返回好友列表'}</button>
+                <span style="font-size:15px;font-weight:900;">🌿 ${esc(fr.nickname)} ${isEn ? '’s Backyard' : '的后花园'}</span>
+                <span class="ui-chip">Lv.${fr.level}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="ui-chip ${quota.crystalRemaining > 0 ? 'is-gold' : ''}">💎 ${isEn ? `Crystal today: ${quota.crystalUsed}/${quota.crystalLimit}` : `今日采晶石: ${quota.crystalUsed}/${quota.crystalLimit}`}</span>
+                <span class="ui-chip ${quota.herbRemaining > 0 ? 'is-good' : ''}">🌿 ${isEn ? `Herb today: ${quota.herbUsed}/${quota.herbLimit}` : `今日采草药: ${quota.herbUsed}/${quota.herbLimit}`}</span>
+                <a class="ui-btn is-primary is-sm" href="${esc(visitHref(fr.publicHandle))}">🏠 ${isEn ? 'Cottage' : '参观小屋'}</a>
+              </div>
+            </div>
+
+            <div class="ui-card" style="padding:10px 14px;background:var(--ui-gold-soft);border-color:var(--ui-gold);font-size:12.5px;line-height:1.5;">
+              🤝 <b>${isEn ? 'Friendly Garden Rules:' : '串门采摘规则：'}</b>
+              ${isEn
+                ? 'Plots can be visited <b>2 hours after maturity</b> until reset/spoil. Pick up to <b>1 Herb + 1 Crystal per day</b> (1 item each), and at least <b>50%</b> of your friend’s yield is always protected!'
+                : '对方作物<b>种植成熟满 2 小时后</b>至逾期重置前可串门采摘；<b>每天限采 1 颗晶石 + 1 棵草药</b>（每次 1 份）；当对方该地块产量被采至 <b>50% 守护线</b> 时会触发友好提醒，留一半给好朋友！'}
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="ui-btn ${zone === 'crystal' ? 'is-primary' : ''}" data-fg-zone="crystal">
+                💎 ${isEn ? `Crystal Garden (${garden ? garden.crystalPlots : 0})` : `好友晶石园 (${garden ? garden.crystalPlots : 0}块)`}
+              </button>
+              <button type="button" class="ui-btn ${zone === 'herb' ? 'is-primary' : ''}" data-fg-zone="herb">
+                🌿 ${isEn ? `Herb Garden (${garden ? garden.herbPlots : 0})` : `好友草药园 (${garden ? garden.herbPlots : 0}块)`}
+              </button>
+            </div>
+
+            ${(!garden || ownedPlots <= 0)
+              ? `<div class="ui-card" style="padding:16px;text-align:center;color:var(--ui-text-soft);">${isEn ? 'Your friend hasn’t unlocked plots in this garden yet.' : '好朋友暂时还没有开启这片园子的地块哦～'}</div>`
+              : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;">
+                  ${slots.filter((s) => s.status !== 'locked').map((s) => {
+                    const cName = s.crop ? (isEn ? s.crop.nameEn : s.crop.name) : (s.cropId || '');
+                    const ico = s.crop ? s.crop.icon : (zone === 'crystal' ? '💎' : '🌿');
+                    let statusTag = '';
+                    let btnHtml = '';
+                    let cardStyle = 'padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;';
+                    if (s.status === 'empty') {
+                      statusTag = `<span class="ui-chip">${isEn ? 'Empty' : '空地'}</span>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Nothing planted' : '暂未种植'}</button>`;
+                    } else if (s.status === 'growing') {
+                      statusTag = `<span class="ui-chip">⏳ ${isEn ? `Grows in ${fmtWaitMs(s.remainingGrowMs, true)}` : `还剩 ${fmtWaitMs(s.remainingGrowMs, false)} 成熟`}</span>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Still Growing' : '正在生长中'}</button>`;
+                    } else if (s.status === 'protect_2h') {
+                      statusTag = `<span class="ui-chip is-gold">🛡️ ${isEn ? `2h Grace (${fmtWaitMs(s.stealOpenInMs, true)} left)` : `刚成熟保护 · ${fmtWaitMs(s.stealOpenInMs, false)}后可采`}</span>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" data-fg-msg="2h">${isEn ? 'Wait 2h After Mature' : '🕒 满2小时后才可采'}</button>`;
+                    } else if (s.status === 'protected_50') {
+                      cardStyle += 'border-color:var(--ui-gold);background:var(--ui-gold-soft);';
+                      statusTag = `<span class="ui-chip is-gold">💛 ${isEn ? `50% Protected (${s.remainingQty}/${s.origQty})` : `已守护50%产量 (${s.remainingQty}/${s.origQty})`}</span>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" data-fg-msg="50">${isEn ? '💛 50% Protected' : '💛 留一半给好友 (已达50%)'}</button>`;
+                    } else if (s.status === 'already_stole_plot') {
+                      statusTag = `<span class="ui-chip is-good">✓ ${isEn ? `Picked (${s.remainingQty}/${s.origQty} left)` : `已采过 (剩${s.remainingQty}/${s.origQty})`}</span>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Picked Today' : '今日已从本块采过'}</button>`;
+                    } else if (s.status === 'spoiled') {
+                      statusTag = `<span class="ui-chip is-bad">💨 ${isEn ? 'Expired / Reset' : '已逾期待重置'}</span>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Expired' : '已逾期无法采'}</button>`;
+                    } else {
+                      cardStyle += 'border-color:var(--ui-good);background:var(--ui-good-soft);';
+                      statusTag = `<span class="ui-chip is-good">✨ ${isEn ? `Stealable · ${s.remainingQty}/${s.origQty}` : `可串门采摘 · 剩${s.remainingQty}/${s.origQty}`}</span>`;
+                      btnHtml = zoneQuotaRem > 0
+                        ? `<button type="button" class="ui-btn is-warm is-sm" style="width:100%;" data-fg-steal="${s.slotIdx}">${isEn ? `🧺 Pick 1 ${zone === 'crystal' ? 'Crystal' : 'Herb'}` : `🧺 悄悄采 1 ${zone === 'crystal' ? '颗晶石' : '棵草药'}`}</button>`
+                        : `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Daily Limit Used (1/1)' : '今日此类次数已用完 (1/1)'}</button>`;
+                    }
+                    return `
+                      <div class="ui-card" style="${cardStyle}">
+                        <div style="font-size:11px;font-weight:800;opacity:0.65;align-self:flex-start;">#${s.slotIdx + 1}</div>
+                        <div style="font-size:34px;line-height:1.1;">${s.status === 'empty' ? '🪴' : ico}</div>
+                        <div style="font-weight:800;font-size:13.5px;">${s.status === 'empty' ? (isEn ? 'Open Plot' : '空闲地块') : esc(cName)}</div>
+                        ${s.status !== 'empty' ? `<div style="font-size:12px;color:var(--ui-text-soft);">${isEn ? `Yield: ${s.remainingQty}/${s.origQty} · Reset in ${fmtWaitMs(s.spoilRemainingMs, true)}` : `剩余产量 ${s.remainingQty}/${s.origQty}${s.spoilRemainingMs > 0 ? ` · ${fmtWaitMs(s.spoilRemainingMs, false)}后重置` : ''}`}</div>` : ''}
+                        ${statusTag}
+                        <div style="width:100%;margin-top:auto;">${btnHtml}</div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+        `;
+
+        el.querySelector('[data-fg-back]').onclick = () => { visitingFriendGardenHandle = null; ctx.rerender(); };
+        el.querySelectorAll('[data-fg-zone]').forEach((b) => {
+          b.onclick = () => { visitingGardenZone = b.dataset.fgZone; ctx.rerender(); };
+        });
+        el.querySelectorAll('[data-fg-msg]').forEach((b) => {
+          b.onclick = () => {
+            if (b.dataset.fgMsg === '50') {
+              ctx.toast(isEn
+                ? '💛 This plot has reached the 50% Friend Protection Limit! Leave the rest for your friend!'
+                : '💛 这块地的产量已被采摘至 50% 好友守护线啦，留一半给好朋友自己收吧，不能再偷咯~');
+            } else {
+              ctx.toast(isEn
+                ? '🕒 Please wait until 2 hours after maturity before picking!'
+                : '🕒 这块地刚成熟不久，需等种植完成满 2 小时后才能串门采摘哦！');
+            }
+          };
+        });
+        el.querySelectorAll('[data-fg-steal]').forEach((b) => {
+          b.onclick = () => {
+            const r = Store.stealFromFriendGarden(fr.publicHandle, zone, Number(b.dataset.fgSteal));
+            if (r.ok) {
+              const nm = (r.item && (isEn ? r.item.nameEn : r.item.name)) || (r.crop && (isEn ? r.crop.nameEn : r.crop.name)) || r.cropId;
+              const fiftyNote = r.hitFiftyAfter
+                ? (isEn ? ' (Reached 50% protection floor!)' : '（该地块已至 50% 守护线，余下留给好友！）')
+                : '';
+              ctx.toast(isEn
+                ? `🧺 Picked ${nm} ×1 from ${r.friendNickname}!${fiftyNote}`
+                : `🧺 从「${r.friendNickname}」的后花园采到 ${nm} ×1！${fiftyNote}`);
+            } else {
+              ctx.toast(r.reason);
+            }
+            ctx.rerender();
+          };
+        });
+        return;
+      }
+    }
 
     const previewCard = friendSearchPreview ? (() => {
       const p = friendSearchPreview.profile;
@@ -880,29 +1278,54 @@
 
         <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:800;">🏠 ${isEn ? `My Friends (${friends.length})` : `我的好友列表 (${friends.length})`}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;">
+            ${(() => {
+              const myHouseId = st.cottage && st.cottage.activeHouseId;
+              const myHDef = BD && BD.getHouseDef && BD.getHouseDef(myHouseId);
+              const myLikes = (st.cottage && st.cottage.likes) || 0;
+              return `
+                <div class="ui-card" data-fr-self-card style="padding:10px;display:flex;flex-direction:column;gap:6px;border-color:var(--ui-gold);background:var(--ui-gold-soft);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <b>${esc(st.nickname || (isEn ? 'Me' : '风谷旅人'))}</b>
+                      <span class="ui-chip is-gold">${isEn ? 'Me' : '自己'}</span>
+                    </span>
+                    <span class="ui-chip">Lv.${st.level || 1}</span>
+                  </div>
+                  <div class="ui-faint" style="font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span>${myHDef ? `${myHDef.icon} ${esc(isEn ? myHDef.nameEn : myHDef.name)}` : (isEn ? '🏠 Empty plot' : '🏠 暂未建房')} · 💖 ${myLikes}</span>
+                    ${ownSummary.totalReady > 0 ? `<span class="ui-chip is-good">✨ ${ownSummary.totalReady}${isEn ? ' Ready' : '可收'}</span>` : ''}
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                    <button type="button" class="ui-btn is-warm is-sm" style="flex:1;" data-fr-garden="__self__">${isEn ? '🌿 My Garden' : '🌿 我的花园'}${ownSummary.totalReady > 0 ? ` (${ownSummary.totalReady})` : ''}</button>
+                    <a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;" href="${esc(ownCottageHref())}">${isEn ? '🏠 My Cottage' : '🏠 参观小屋'}</a>
+                  </div>
+                </div>
+              `;
+            })()}
+            ${friends.map((f) => {
+              const hDef = BD && BD.getHouseDef && BD.getHouseDef(f.houseId);
+              return `
+                <div class="ui-card" style="padding:10px;display:flex;flex-direction:column;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <b>${esc(f.nickname)}</b>
+                    <span class="ui-chip">Lv.${f.level}</span>
+                  </div>
+                  <div class="ui-faint" style="font-size:12px;">
+                    ${hDef ? `${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}` : (isEn ? '🏠 Empty plot' : '🏠 暂未建房')} · 💖 ${f.likes || 0}
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                    <button type="button" class="ui-btn is-warm is-sm" style="flex:1;" data-fr-garden="${esc(f.publicHandle)}">${isEn ? '🌿 Garden' : '🌿 串门后花园'}</button>
+                    <a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;" href="${esc(visitHref(f.publicHandle))}">${isEn ? '🏠 Cottage' : '🏠 参观小屋'}</a>
+                    <button type="button" class="ui-btn is-sm is-danger" data-fr-remove="${esc(f.publicHandle)}">${isEn ? 'Remove' : '移除'}</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
           ${friends.length === 0
-            ? `<div class="ui-faint" style="font-size:13px;">${isEn ? 'No friends added yet — search a real-life friend’s secret code above to visit their 3D cottage!' : '还没有添加好友哦，输入认识好友的密令添加后，就可以去参观 Ta 的 3D 小屋啦！'}</div>`
-            : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;">
-                ${friends.map((f) => {
-                  const hDef = BD && BD.getHouseDef && BD.getHouseDef(f.houseId);
-                  return `
-                    <div class="ui-card" style="padding:10px;display:flex;flex-direction:column;gap:6px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <b>${esc(f.nickname)}</b>
-                        <span class="ui-chip">Lv.${f.level}</span>
-                      </div>
-                      <div class="ui-faint" style="font-size:12px;">
-                        ${hDef ? `${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}` : (isEn ? '🏠 Empty plot' : '🏠 暂未建房')} · 💖 ${f.likes || 0}
-                      </div>
-                      <div style="display:flex;gap:6px;margin-top:auto;">
-                        <a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;" href="${esc(visitHref(f.publicHandle))}">${isEn ? '🏠 Visit Cottage' : '🏠 参观小屋'}</a>
-                        <button type="button" class="ui-btn is-sm is-danger" data-fr-remove="${esc(f.publicHandle)}">${isEn ? 'Remove' : '移除'}</button>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>`
-          }
+            ? `<div class="ui-faint" style="font-size:13px;">${isEn ? 'No friends added yet — search a real-life friend’s secret code above to visit their 3D cottage!' : '还没有添加其他好友哦，输入认识好友的密令添加后，就可以去参观 Ta 的 3D 小屋啦！'}</div>`
+            : ''}
         </div>
       </div>
     `;
@@ -968,6 +1391,15 @@
     if (clearBtn) {
       clearBtn.onclick = () => { friendSearchPreview = null; ctx.rerender(); };
     }
+    el.querySelectorAll('[data-fr-garden]').forEach((b) => {
+      b.onclick = () => {
+        visitingFriendGardenHandle = b.dataset.frGarden;
+        visitingGardenZone = visitingFriendGardenHandle === '__self__'
+          ? (ownSummary.firstReadyZone || 'crystal')
+          : 'crystal';
+        ctx.rerender();
+      };
+    });
     el.querySelectorAll('[data-fr-remove]').forEach((b) => {
       b.onclick = () => {
         Store.removeFriend(b.dataset.frRemove);

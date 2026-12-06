@@ -469,7 +469,8 @@
     ['egypt-giza-world', '埃及吉萨 · 沙海探星', 'Giza · Sands & Stars', 'assets/bgm/Giza-Sunbeams over Giza.mp3', { sunset: 'assets/bgm/Giza-Secrets of the Sands-sunset.mp3' }, 'oriental-cyberpunk-world'],
     ['mars-world', '火星红岩 · 赤尘', 'Mars · Crimson Dust', 'assets/bgm/Mars Crimson Dust.mp3', null, 'van-gogh-world'],
     ['rainbow-crystal-world', '七彩水晶 · 清澈回响', 'Crystal World · Clear Resonance', 'assets/bgm/CrystalWorld.mp3', null, 'candy-clay-world'],
-    ['celestial-palace', '九霄天庭 · 云海仙音', 'Celestial Palace · Cloud Sea', 'assets/bgm/Celestial.mp3', null, 'taohuagu']
+    ['celestial-palace', '九霄天庭 · 云海仙音', 'Celestial Palace · Cloud Sea', 'assets/bgm/Celestial.mp3', null, 'taohuagu'],
+    ['chocolate-world', '巧克力狂想 · 可可宇航', 'Chocolate World · Cocoa Spaceport', 'assets/bgm/CocoaSpaceportExpress.mp3', null, 'candy-clay-world']
   ].forEach(([id, zh, en, src, moods, base]) => {
     const tr = Object.assign({}, TRACKS[base], { id, nameZh: zh, nameEn: en, audioSrc: src });
     if (moods) tr.moodAudioSrc = moods; else delete tr.moodAudioSrc;
@@ -1375,6 +1376,7 @@
     if (file === 'van-gogh-world.html') return { id: 'van-gogh-world', position: 'world' };
     if (file === 'qingming-shanghe-tu.html') return { id: 'qingming-shanghe-tu', position: 'world' };
     if (file === 'candy-clay-world.html') return { id: 'candy-clay-world', position: 'world' };
+    if (file === 'chocolate-world.html') return { id: 'chocolate-world', position: 'world' };
     if (file === 'oriental-cyberpunk-world.html') return { id: 'oriental-cyberpunk-world', position: 'world' };
     if (file === 'egypt-giza-world.html') return { id: 'egypt-giza-world', position: 'world' };
     if (file === 'mars-world.html') return { id: 'mars-world', position: 'world' };

@@ -652,17 +652,21 @@
         graceMs = 1000
       } = opts;
 
-      const archCenterY = 4.35;
-      const archRadius = 3.55;
+      const defCenterY = 4.35;
+      const defRadius = 3.55;
+      const defDepth = 1.35;
       const startTime = performance.now();
       const prevMap = new Map();
       const proxHoverSet = new Set();
       const currLocal = new THREE.Vector3();
       let triggered = false;
 
-      function isInsideArch(lx, ly) {
-        return Math.hypot(lx, ly - archCenterY) <= archRadius * 1.02 ||
-               (Math.abs(lx) <= archRadius * 0.86 && ly >= -0.35 && ly <= archCenterY);
+      function isInsideArch(lx, ly, cY, rad, circularOnly) {
+        if (circularOnly) {
+          return Math.hypot(lx, ly - cY) <= rad;
+        }
+        return Math.hypot(lx, ly - cY) <= rad * 1.02 ||
+               (Math.abs(lx) <= rad * 0.86 && ly >= -0.35 && ly <= cY);
       }
 
       function update() {
@@ -670,13 +674,19 @@
         const portals = (typeof getPortals === 'function' ? getPortals() : []) || [];
         const points = ((typeof getCheckPoints === 'function' ? getCheckPoints() : []) || []).slice();
         const worldAvatar = window.GHIBLI_RPG?.WorldAvatar;
-        if (worldAvatar && worldAvatar.isActive()) points.push(worldAvatar.getPosition()); // walking a 3D character through the arch
+        if (worldAvatar && worldAvatar.isActive() && points.length === 0) points.push(worldAvatar.getPosition());
         const canTrigger = (performance.now() - startTime >= graceMs) && !(typeof isBusy === 'function' && isBusy());
 
         for (let pi = 0; pi < portals.length; pi++) {
           const portal = portals[pi];
           if (!portal || !portal.group || !portal.group.visible) continue;
           portal.group.updateMatrixWorld();
+
+          const eb = portal.entryBounds || {};
+          const cY = Number.isFinite(eb.centerY) ? eb.centerY : defCenterY;
+          const rad = Number.isFinite(eb.radius) ? eb.radius : defRadius;
+          const depth = Number.isFinite(eb.depth) ? eb.depth : defDepth;
+          const circularOnly = Boolean(eb.circularOnly);
 
           let nearPortal = false;
           for (let ki = 0; ki < points.length; ki++) {
@@ -688,12 +698,12 @@
             const key = pi * 8 + ki;
             const prevLocal = prevMap.get(key);
 
-            if (Math.abs(currLocal.z) <= 4.2 && Math.hypot(currLocal.x, currLocal.y - archCenterY) <= archRadius * 1.38) {
+            if (Math.abs(currLocal.z) <= depth * 2.2 && Math.hypot(currLocal.x, currLocal.y - cY) <= rad * 1.25) {
               nearPortal = true;
             }
 
             if (canTrigger) {
-              const insideVolume = Math.abs(currLocal.z) <= 1.35 && isInsideArch(currLocal.x, currLocal.y);
+              const insideVolume = Math.abs(currLocal.z) <= depth && isInsideArch(currLocal.x, currLocal.y, cY, rad, circularOnly);
               let crossedPlane = false;
               if (!insideVolume && prevLocal && prevLocal.distanceTo(currLocal) < 28) {
                 const pz = prevLocal.z;
@@ -703,7 +713,7 @@
                   const t = Math.abs(denom) > 1e-6 ? pz / denom : 0.5;
                   const ix = prevLocal.x + (currLocal.x - prevLocal.x) * t;
                   const iy = prevLocal.y + (currLocal.y - prevLocal.y) * t;
-                  if (isInsideArch(ix, iy)) crossedPlane = true;
+                  if (isInsideArch(ix, iy, cY, rad, circularOnly)) crossedPlane = true;
                 }
               }
               if (insideVolume || crossedPlane) {
@@ -9319,7 +9329,7 @@
             this.autoTour = false;
             document.getElementById('btn-tour')?.classList.remove('active');
           },
-          lang: new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh',
+          lang: (window.GHIBLI_RPG?.I18N?.initLang?.()) || (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh'),
           getLang: () => (document.documentElement.lang === 'en' ? 'en' : 'zh')
         });
       }
@@ -9410,7 +9420,10 @@
      * ========================================================================== */
     class OrientalCyberApp {
       constructor() {
-        this.lang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh';
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'zh');
         this.showLabels = true;
         this.useBloom = true;
         this.highQuality = true;
@@ -9645,6 +9658,8 @@
             return {
               group: grp,
               hitTarget: hit,
+              baseYaw: cfgGate.yaw || 0,
+              entryBounds: { centerY: 2.45, radius: 1.85, depth: 0.9, circularOnly: true },
               targetUrl: cfgGate.targetUrl || null,
               isGateReady: () => gateReady,
               setGateReady: (ready, lang) => {
@@ -10018,7 +10033,7 @@
           const spawnOverride = urlFromParam === 'hongyadong'
             ? [43.2, 38.0, -4.2]
             : (urlFromParam === 'library'
-              ? [-23.2, cam.getWalkableGroundY(-23.2, 18, 0.1), 18]
+              ? [-21.8, cam.getWalkableGroundY(-21.8, 22.0, 0.1), 22.0]
               : [0, cam.getWalkableGroundY(0, 58, 0.1), 58]);
 
           // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls,
@@ -10139,7 +10154,10 @@
         });
 
         $('btn-lang').addEventListener('click', () => {
-          this.lang = this.lang === 'zh' ? 'en' : 'zh';
+          const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
+          this.lang = (_i18n && typeof _i18n.toggleLang === 'function')
+            ? _i18n.toggleLang()
+            : (this.lang === 'zh' ? 'en' : 'zh');
           this._applyLanguage();
         });
 
@@ -10311,12 +10329,12 @@
             if (this.avatarCtrl?.activeAvatar) {
               const p = this.avatarCtrl.playerPos;
               avatarPt.set(p.x, p.y + 1.15, p.z);
-              return [avatarPt, this.camera.position];
+              return [avatarPt];
             }
             if (this.worldAvatar?.isActive()) {
               const p = this.worldAvatar.getPosition();
               avatarPt.set(p.x, p.y + 1.15, p.z);
-              return [avatarPt, this.camera.position];
+              return [avatarPt];
             }
             return [this.camera.position];
           },
@@ -10416,6 +10434,8 @@
         const t = I18N[this.lang];
         document.documentElement.lang = this.lang === 'zh' ? 'zh-CN' : 'en';
         document.title = t.pageTitle;
+        const cyberSeal = document.querySelector('#loading-screen .cyber-seal-emblem span');
+        if (cyberSeal) cyberSeal.textContent = this.lang === 'en' ? 'CYBER' : '閣';
         this.hongyadongGate?.setLang?.(this.lang);
         this.libraryGate?.setLang?.(this.lang);
         this.bunkerPortalCtrl?.setLang?.(this.lang);
@@ -10517,7 +10537,7 @@
         if (this.hongyadongGate) {
           this.hongyadongGate.group.visible = Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
           if (this.hongyadongGate.group.visible) {
-            this.hongyadongGate.group.rotation.y = Math.sin(elapsed * 0.45) * 0.04;
+            this.hongyadongGate.group.rotation.y = (this.hongyadongGate.baseYaw || 0) + Math.sin(elapsed * 0.45) * 0.04;
           }
         }
         if (this.libraryGate) {
@@ -10525,7 +10545,7 @@
           if (this.libraryGate.group.visible) {
             const libReady = Boolean(window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.());
             this.libraryGate.setGateReady(libReady, this.lang);
-            this.libraryGate.group.rotation.y = Math.sin(elapsed * 0.65) * 0.05;
+            this.libraryGate.group.rotation.y = (this.libraryGate.baseYaw || 0) + Math.sin(elapsed * 0.65) * 0.04;
           }
         }
         this.cyberStoryCtrl?.update(dt, elapsed);

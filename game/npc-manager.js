@@ -1057,7 +1057,7 @@
         visualDescEn: 'Cheerful maker in pastel macaron overalls holding a charmingly crooked clay bunny',
         introBeats: [
           beat('npc', '欢迎来到只属于你的糖果后花园，{hero}！我是这里的工坊主蜜桃姐姐，特意在入口前等着带你逛一圈哦！', 'Welcome to your personal Candy Backyard, {hero}! I am Peach, waiting right by the entrance to show you around!'),
-          beat('npc', '这片后花园和巧克力王国完全互通：有24–36小时结晶的【晶石园】（用野兽灵晶做种，最多收3颗）、8–12小时收获5棵T4–T7灵草的【草药园】（用桃花灵露草做种），还有小桥边15分钟挂机垂钓必出精魄的【鱼塘】！记得别超过一倍时长才收哦，不然会被大风或小怪顺走～', 'This backyard connects straight to Chocolate Kingdom: grow Clan Crystals in 24–36h (up to 3 using Beast Crystals), T4–T7 Herbs in 8–12h (up to 5 using Peach Dew), or fish 15m by the bridge for guaranteed Essences! Just harvest before 2× grow time spoils them!'),
+          beat('npc', '这片后花园和巧克力王国完全互通：有24–36小时结晶的【晶石园】（用野兽灵晶做种，最多收3颗）、8–12小时收获5棵T4–T7灵草的【草药园】（用桃花灵露草做种），还有小桥边25分钟挂机垂钓必出精魄的【鱼塘】（每天限4次）！当你达到50级并听完3个园子的规则，我就免费送你第1块晶地、药地与钓鱼位，之后每升20级可加买新地哦！', 'This backyard connects straight to Chocolate Kingdom: Crystal Garden (24–36h, up to 3 using Beast Crystals), T4–T7 Herb Garden (8–12h, up to 5 using Peach Dew), and 25m Pond Fishing (max 4/day)! At Lv.50, learn all 3 garden rules from me to receive your 1st plot in each garden FREE, then expand every +20 levels!'),
           beat('npc', '大广场上的【糖巧互通集市】可以按市场价50%–95%挂牌卖自己的炼化神器或进阶渔具，还能用金币买8套3D小屋户型、灯饰、家具和摆设装修自己的家！在背包【好友】栏里，只能加现实中认识的好友，千万别把专属密令告诉陌生人哦！', 'At the Plaza Bazaar you can list refined gear or rods at 50%–95% value, buy better rods, and unlock 8 3D cottages & decor with Gold! In your Backpack Friends tab, keep your secret code private and only add friends you know in real life!')
         ],
         notReadyBeats: [
@@ -1067,8 +1067,8 @@
         loreBeats: [
           beat('npc', '听说前面等待着你的 2076 东方赛博城可不像这里那么甜……记住这份自由创作的快乐，它能帮被困在胶囊舱里的人想起“动手”的幸福！', 'Beyond here lies 2076’s grim cyber city... Remember how good it feels to make things with bare hands—you’ll need that spark!')
         ],
-        guideText: '先买一块晶石地、药圃或钓位体验后花园，再去大广场集市与3D小屋逛逛吧！',
-        guideTextEn: 'Buy a crystal plot, herb bed, or fishing spot, then visit the Plaza Bazaar and your 3D Cottage!'
+        guideText: '先听完 3 段园子规则，达到 Lv.50 即可找蜜桃姐姐免费领第一块晶地、药地与钓鱼位！',
+        guideTextEn: 'Learn all 3 garden rules and reach Lv.50 to claim your free 1st Crystal Plot, Herb Plot & Fishing Spot!'
       })
     },
 
@@ -1088,18 +1088,18 @@
         visualDescEn: 'Clever cocoa craftsman in caramel top hat and brass goggles holding chocolate gears',
         introBeats: [
           beat('npc', '咔嗒咔嗒——欢迎来到巧克力后花园，{hero}！我是可可齿轮匠师布朗大叔，特意守在出生点前方欢迎你！', 'Click-clack! Welcome to the Chocolate Backyard, {hero}! I am Uncle Brown, waiting right ahead of spawn to guide you!'),
-          beat('npc', '这边新建了【可可集市小广场】、带小木桥的【热巧甜泉鱼塘】、以及【晶石园】和【草药园】——全部和糖果世界共享存档！每升20级就能多买一块地（5块封顶），普通竹竿15分钟必出1个精魄，集市买的高阶渔具一次能稳钓2–8条鱼出2–8个精魄哦！', 'Here we built the Cocoa Bazaar Plaza, bridged Cocoa Pond, Crystal Garden, and Herb Garden—all synced with Candy World! Every 20 levels unlocks +1 plot (cap 5). Better rods guarantee 2–8 essences every 15m!'),
+          beat('npc', '这边新建了【可可集市小广场】、带小木桥的【热巧甜泉鱼塘】、以及【晶石园】和【草药园】——全部和糖果世界共享存档！当你达到50级并跟我读完3个园子的规则，我免费送你第1块晶地、药地和钓鱼位！之后每升20级可买新地（5块封顶），集市还能买2–9阶渔具（Lv.50起每10级解锁一阶）！', 'Here we built the Cocoa Bazaar Plaza, bridged Cocoa Pond, Crystal Garden, and Herb Garden—all synced with Candy World! Learn all 3 rules at Lv.50 to get your 1st Crystal Plot, Herb Plot & Fishing Spot FREE, then expand every +20 levels (cap 5) and unlock T2–T9 rods from Lv.50 (+10 levels/tier)!'),
           beat('npc', '多余的炼化神器或渔具别贱卖给普通商店，来可可集市按50%–95%市场价挂牌吧！赚到的金币还能买8套3D小屋户型和全套家具灯饰，然后在背包【好友】栏邀请现实里认识的好友互相参观点赞！', 'Never dump refined relics at a half-price vendor—list them on our Bazaar at 50%–95% value! Spend Gold on 8 3D cottages & furniture, and invite real-life friends via your private Friend Code!')
         ],
         notReadyBeats: [
           beat('hero', '我就想先喝一杯热可可、去可可小桥鱼塘下竿挂机歇会儿！', 'I just want hot cocoa and to cast a fishing line at the cocoa pond bridge!'),
-          beat('npc', '去吧去吧！热可可管够，15分钟后再回来收精魄就行！', 'Go right ahead! Endless hot cocoa on the house—come collect your essences in 15 minutes!')
+          beat('npc', '去吧去吧！热可可管够，25分钟后再回来收精魄就行（每天最多钓 4 次）！', 'Go right ahead! Endless hot cocoa on the house—come collect your essences in 25 minutes (up to 4 casts/day)!')
         ],
         loreBeats: [
           beat('npc', '可可集市还和糖果世界互通挂牌呢！多带些晶石、高阶草药和耐力材料在身上，后面飞上托利托高空城可全靠这份底气！', 'Cocoa Plaza shares a live marketplace with Candy World! Stock crystals and herbs before soaring into 2076 Tolito!')
         ],
-        guideText: '在可可集市逛逛、去鱼塘下竿挂机，或点击3D小屋开始装修你的专属秘密基地吧！',
-        guideTextEn: 'Browse the Cocoa Bazaar, cast a rod at the pond, or step into your 3D Cottage!'
+        guideText: '在出生点听完布朗大叔的三段规则介绍，Lv.50 免费领第一块晶地、药地和钓鱼位！',
+        guideTextEn: 'Read all 3 garden rules with Uncle Brown and reach Lv.50 to claim your free starter plots!'
       })
     },
 

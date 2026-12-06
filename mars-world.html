@@ -5400,8 +5400,11 @@
     class MarsWorldApp {
       constructor() {
         this.container = document.getElementById('canvas-container');
+        const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
         const params = new URLSearchParams(window.location.search);
-        this.lang = params.get('lang') === 'en' ? 'en' : 'zh';
+        this.lang = (_i18n && typeof _i18n.initLang === 'function')
+          ? _i18n.initLang()
+          : (params.get('lang') === 'en' ? 'en' : 'zh');
         this.initialCamKey = params.get('cam');
         this.currentMood = 'dusk';
         this.bloomEnabled = true;
@@ -5762,6 +5765,7 @@
 
       applyLanguage(lang) {
         this.lang = lang;
+        window.GHIBLI_RPG?.I18N?.setLang?.(lang);
         this.fpExplorer?.refreshHint(lang);
         this.worldRpg?.setLang(lang);
         const t = I18N[lang];

@@ -540,6 +540,9 @@
         promptTalkOligarch: '⚡ 按 F 或点击开启巨头战前对话',
         promptTalkPurified: '💬 按 F 或点击与已净化的巨头对话',
         promptTalkAurora: '🌌 按 F 或点击聆听「曙光 Aurora」终局心声',
+        promptHealStation: '💚 按 F 或点击激活「纳米元气恢复台」（满血满蓝）',
+        healStationBadge: '💚 纳米元气恢复台 · 满血满蓝（按F/点击/踏入）',
+        healDoneMsg: (hp, mp) => `✨ 元气满溢！气血 ${hp}/${hp} · 灵力 ${mp}/${mp} 已全部恢复！`,
         loreBadge: '-180m 密闭深渊 · 寡头避难所',
         loreTitle: '末日方舟地堡 · 三巨头档案',
         loreBody: '深入地底 -180m 的无窗末日地堡内，三位 AI 寡头正依托全城监控墙、14 根冷休眠玻璃柱与「终极玩家」幻乐大屏操控地上托利托市民。\n\n• 算力先知 · Darry Aurt：掌控算力预言与舆论恐吓\n• 幻乐造梦主 · Morpheus Jin：以零失误多巴胺虚拟乐园麻醉大众\n• 铁壳永生者 · Victor Krall：将人类锁进防化胶囊与生物维生柱',
@@ -597,6 +600,9 @@
         promptTalkOligarch: '⚡ Press F or Click to Confront Oligarch (Dialogue → Battle)',
         promptTalkPurified: '💬 Press F or Click to Speak with Purified Oligarch',
         promptTalkAurora: '🌌 Press F or Click to Speak with Aurora (Maternal AI)',
+        promptHealStation: '💚 Press F or Click to Use Nano Restore Pod (Full HP & MP)',
+        healStationBadge: '💚 Nano Restore Pod · Full HP & MP (Click/F/Step)',
+        healDoneMsg: (hp, mp) => `✨ Fully Restored! HP ${hp}/${hp} · MP ${mp}/${mp}`,
         loreBadge: '-180m SEALED ABYSS · OLIGARCH SANCTUM',
         loreTitle: 'Doomsday Ark Bunker · Oligarch Dossier',
         loreBody: '180 meters below Tolito sits the windowless Doomsday Ark Bunker where three AI oligarchs monitor the surface city alongside 14 cryo bio-columns and the "Ultimate Player" virtual screen:\n\n• Compute Oracle · Darry Aurt\n• Dream Architect · Morpheus Jin\n• Iron-Shell Immortal · Victor Krall',
@@ -604,8 +610,11 @@
       }
     };
 
+    const _i18n = window.GHIBLI_RPG && window.GHIBLI_RPG.I18N;
     const qsLang = new URLSearchParams(window.location.search).get('lang');
-    const initBunkerLang = qsLang === 'en' ? 'en' : (qsLang === 'zh' ? 'zh' : 'zh');
+    const initBunkerLang = (_i18n && typeof _i18n.initLang === 'function')
+      ? _i18n.initLang()
+      : (qsLang === 'en' ? 'en' : 'zh');
     window.GHIBLI_RPG?.I18N?.setLang?.(initBunkerLang);
     const APP_STATE = {
       lang: initBunkerLang,
@@ -1228,6 +1237,141 @@
       });
     }
 
+    function createBunkerHealStation(parent, shared) {
+      const group = new THREE.Group();
+      group.name = 'Component_BunkerHealStation';
+      group.position.set(5.4, -80.0, 36.6);
+
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x162231, metalness: 0.82, roughness: 0.28 });
+      const glowCyanMat = new THREE.MeshBasicMaterial({ color: 0x38f8c4, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+      const glowGoldMat = new THREE.MeshBasicMaterial({ color: 0x9eff8c, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending });
+
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.56, 0.22, 32), baseMat);
+      plinth.position.y = 0.11;
+      const innerPad = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.24, 32), new THREE.MeshStandardMaterial({
+        color: 0x0b2e2c, emissive: 0x18e09e, emissiveIntensity: 0.85, roughness: 0.2, metalness: 0.4
+      }));
+      innerPad.position.y = 0.13;
+
+      const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.055, 10, 40), glowCyanMat);
+      rimRing.rotation.x = Math.PI / 2;
+      rimRing.position.y = 0.24;
+
+      const floatRing = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.04, 10, 40), glowGoldMat);
+      floatRing.rotation.x = Math.PI / 2;
+      floatRing.position.y = 1.05;
+
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.06, 1.12, 3.2, 24, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x32f5b4,
+          transparent: true,
+          opacity: 0.16,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      beam.position.y = 1.82;
+
+      const coreGroup = new THREE.Group();
+      coreGroup.position.y = 1.85;
+      const crossMat = new THREE.MeshStandardMaterial({
+        color: 0x8cffc4, emissive: 0x2cff9c, emissiveIntensity: 1.55, roughness: 0.18, metalness: 0.35
+      });
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.86, 0.24), crossMat);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.24, 0.24), crossMat);
+      const coreShell = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.68, 0),
+        new THREE.MeshBasicMaterial({ color: 0x62ffe0, wireframe: true, transparent: true, opacity: 0.55 })
+      );
+      coreGroup.add(crossV, crossH, coreShell);
+
+      const waveRingMat = new THREE.MeshBasicMaterial({ color: 0xaaffdd, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const waveRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 10, 36), waveRingMat);
+      waveRing.rotation.x = Math.PI / 2;
+      waveRing.position.y = 0.35;
+
+      const sparkCount = 24;
+      const sparkPos = new Float32Array(sparkCount * 3);
+      const sparkAngles = [];
+      for (let i = 0; i < sparkCount; i++) {
+        const a = (i / sparkCount) * Math.PI * 2;
+        sparkAngles.push({ a, h: (i % 6) * 0.52, r: 0.68 + (i % 3) * 0.22 });
+        sparkPos[i * 3] = Math.cos(a) * 0.8;
+        sparkPos[i * 3 + 1] = 0.4 + (i % 6) * 0.5;
+        sparkPos[i * 3 + 2] = Math.sin(a) * 0.8;
+      }
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+      const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+        size: 0.26, map: shared.glowTex, color: 0x7affcb, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+
+      const stationLight = new THREE.PointLight(0x36ffbe, 18, 12, 1.4);
+      stationLight.position.set(0, 2.2, 0);
+
+      group.add(plinth, innerPad, rimRing, floatRing, beam, coreGroup, waveRing, sparks, stationLight);
+      parent.add(group);
+
+      let pulseBoost = 0;
+      let badgeCtrl = null;
+      return registerComponent({
+        id: 'Component_BunkerHealStation',
+        zone: 'bunker',
+        nameZh: '纳米元气恢复台（满血满蓝）',
+        nameEn: 'Nano Bio-Restore Pod (Full HP/MP)',
+        group,
+        focusPos: new THREE.Vector3(2.2, -77.6, 40.4),
+        focusTarget: new THREE.Vector3(5.4, -78.4, 36.6),
+        triggerBurst() {
+          pulseBoost = 1.0;
+        },
+        attachBadge(ctrl) {
+          badgeCtrl = ctrl;
+          if (ctrl && ctrl.sprite) {
+            ctrl.sprite.position.set(0, 3.45, 0);
+            group.add(ctrl.sprite);
+          }
+        },
+        setBadge(txt) {
+          badgeCtrl?.draw?.(txt, '#38f8c4');
+        },
+        update(dt, elapsed) {
+          coreGroup.rotation.y = elapsed * 1.45;
+          coreGroup.position.y = 1.85 + Math.sin(elapsed * 2.4) * 0.14;
+          floatRing.position.y = 1.05 + Math.sin(elapsed * 2.0 + 1.1) * 0.28;
+          const s = 1 + Math.sin(elapsed * 3.0) * 0.05;
+          rimRing.scale.set(s, s, 1);
+
+          if (pulseBoost > 0) {
+            pulseBoost = Math.max(0, pulseBoost - dt * 1.15);
+            const u = 1 - pulseBoost;
+            waveRing.position.y = 0.35 + u * 2.8;
+            waveRing.scale.setScalar(1 + u * 1.45);
+            waveRingMat.opacity = Math.max(0, pulseBoost * 0.95);
+            stationLight.intensity = 18 + pulseBoost * 32;
+            beam.material.opacity = 0.16 + pulseBoost * 0.28;
+          } else {
+            waveRingMat.opacity = 0;
+            stationLight.intensity = 18 + Math.sin(elapsed * 2.5) * 3;
+            beam.material.opacity = 0.16;
+          }
+
+          const arr = sparkGeo.attributes.position.array;
+          for (let i = 0; i < sparkCount; i++) {
+            const p = sparkAngles[i];
+            const ang = p.a + elapsed * 1.3;
+            const yOff = (p.h + elapsed * 0.95) % 3.1;
+            arr[i * 3] = Math.cos(ang) * p.r;
+            arr[i * 3 + 1] = 0.32 + yOff;
+            arr[i * 3 + 2] = Math.sin(ang) * p.r;
+          }
+          sparkGeo.attributes.position.needsUpdate = true;
+        },
+      });
+    }
+
     function createBunkerExpressElevator(parent) {
       const group = new THREE.Group();
       group.name = 'Component_BunkerExpressElevator';
@@ -1825,6 +1969,7 @@
     const bunkerElevator = createBunkerExpressElevator(bunkerGroup);
     await setProgress(52, 'stepBunkerShell');
     const bunkerVaultDoor = createVaultPasscodeDoor(bunkerGroup, sharedTex);
+    const bunkerHealStation = createBunkerHealStation(bunkerGroup, sharedTex);
     await setProgress(68, 'stepBunkerVault');
     createSurveillanceDesks(bunkerGroup, sharedTex);
     createGlassBioCylinders(bunkerGroup, sharedTex);
@@ -1866,6 +2011,7 @@
       ol.actor.add(badge.sprite);
       ol.badge = badge;
     });
+    bunkerHealStation.attachBadge(createBadgeSprite('', '#38f8c4'));
 
     // Translucent Maternal AI Aurora Core in bunker hall (awakens when all 3 oligarchs are defeated)
     const auroraBeacon = new THREE.Group();
@@ -2076,7 +2222,8 @@
         const st = Store.getState();
         const eq = window.GHIBLI_EQUIP?.computeStats?.(st);
         const maxHp = (eq && eq.effectiveMaxHp) || st.maxHp || 100;
-        pill.textContent = `Lv.${st.level || 1} · ❤️ ${st.hp}/${maxHp} · 💰 ${st.gold || 0}`;
+        const maxMp = (eq && eq.effectiveMaxMp) || st.maxMp || 60;
+        pill.textContent = `Lv.${st.level || 1} · ❤️ ${st.hp}/${maxHp} · 💧 ${st.mp}/${maxMp} · 💰 ${st.gold || 0}`;
       } catch (_) {}
     }
     refreshStatsPill();
@@ -2155,6 +2302,7 @@
           if (info && ol.badge) ol.badge.draw(info.txt, info.col);
         });
       }
+      bunkerHealStation?.setBadge?.(t('healStationBadge'));
 
       document.getElementById('btn-quality').textContent = APP_STATE.highQuality ? t('qualityHigh') : t('qualitySmooth');
       document.getElementById('btn-components').textContent = t('componentsBtn');
@@ -2356,9 +2504,56 @@
       });
     }
 
+    function playHealStationChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.08, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.36);
+        });
+      } catch (_) {}
+    }
+
+    let healAutoCooldownUntil = 0;
+    function triggerHealStation(fromAutoStep = false) {
+      if (!Store || !Store.getState || !Store.setHpMp) return false;
+      const st = Store.getState();
+      const eq = window.GHIBLI_EQUIP?.computeStats?.(st);
+      const maxHp = (eq && eq.effectiveMaxHp) || st.maxHp || 100;
+      const maxMp = (eq && eq.effectiveMaxMp) || st.maxMp || 60;
+      if (fromAutoStep && st.hp >= maxHp && st.mp >= maxMp) return false;
+
+      healAutoCooldownUntil = Date.now() + 2600;
+      Store.setHpMp(maxHp, maxMp);
+      bunkerHealStation?.triggerBurst?.();
+      playHealStationChime();
+      refreshStatsPill();
+
+      lockNoticeTimer = Date.now() + 900;
+      const promptEl = document.getElementById('interact-prompt');
+      if (promptEl) {
+        promptEl.textContent = I18N[APP_STATE.lang].healDoneMsg(maxHp, maxMp);
+        promptEl.classList.add('visible');
+      }
+      return true;
+    }
+
     function triggerCurrentInteraction() {
       if (!activeInteraction) return;
-      if (activeInteraction.type === 'vault') {
+      if (activeInteraction.type === 'heal') {
+        triggerHealStation(false);
+      } else if (activeInteraction.type === 'vault') {
         bunkerVaultDoor.toggleDoor();
         updateHudText();
       } else if (activeInteraction.type === 'elevator') {
@@ -2399,7 +2594,13 @@
         }
       }
 
-      if (!next && Math.abs(p.x) < 6.8 && Math.abs(p.z - 31.2) < 11.5) {
+      const healDistXZ = Math.hypot(p.x - 5.4, p.z - 36.6);
+      if (healDistXZ < 1.55 && p.z >= 32.0 && Math.abs(p.y - (-80)) < 3.5 && Date.now() >= healAutoCooldownUntil) {
+        triggerHealStation(true);
+      }
+      if (!next && healDistXZ < 3.2 && p.z >= 32.0 && Math.abs(p.y - (-80)) < 4.5) {
+        next = { type: 'heal', label: t('promptHealStation') };
+      } else if (!next && Math.abs(p.x) < 6.8 && Math.abs(p.z - 31.2) < 11.5) {
         next = { type: 'vault', label: bunkerVaultDoor.isOpen() ? t('promptCloseVault') : t('promptOpenVault') };
       } else if (!next && Math.hypot(p.x - 17.5, p.z - 26.5) < 4.5) {
         const targetF = bunkerElevator.getFloor() === 'B12' ? 'B11' : 'B12';
@@ -2439,6 +2640,10 @@
       }
       if (auroraBeacon.visible && raycaster.intersectObject(auroraBeacon, true).length > 0) {
         engageAurora();
+        return;
+      }
+      if (raycaster.intersectObject(bunkerHealStation.group, true).length > 0) {
+        triggerHealStation(false);
         return;
       }
       if (raycaster.intersectObject(bunkerVaultDoor.group, true).length > 0) {
@@ -2486,6 +2691,8 @@
       engageOligarch,
       engageAurora,
       launchBunkerBattle,
+      triggerHealStation,
+      healStationPos: { x: 5.4, y: -80.0, z: 36.6 },
       refreshProgress: updateHudText
     };
     {
