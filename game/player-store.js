@@ -156,6 +156,7 @@
 
   function createDefaultBackyard() {
     return {
+      npcTalked: false,
       rulesLearned: false,
       starterPlotsClaimed: false,
       crystalPlots: 0,
@@ -166,6 +167,7 @@
       pondSlots: [],
       pondDailyDate: '',
       pondDailyCasts: 0,
+      pondDailySlotCasts: [0, 0, 0, 0, 0],
       friendStealDailyDate: '',
       friendStealCrystalUsed: 0,
       friendStealHerbUsed: 0,
@@ -540,6 +542,13 @@
     };
   }
 
+  function createDefaultVanGoghStory() {
+    return {
+      postBossDialogueDone: false,
+      candyPortalOpened: false
+    };
+  }
+
   function createDefaultCrystalStory() {
     return {
       pillarMet: false,
@@ -619,6 +628,7 @@
       cyberStory: createDefaultCyberStory(),
       marsStory: createDefaultMarsStory(),
       celestialStory: createDefaultCelestialStory(),
+      vanGoghStory: createDefaultVanGoghStory(),
       crystalStory: createDefaultCrystalStory(),
       habitState: createDefaultHabitState(),
       defeatedBeasts: {},
@@ -803,6 +813,15 @@
     base.celestialStory = {};
     for (const k of Object.keys(defCelestial)) {
       base.celestialStory[k] = Boolean(rawCelestial[k]);
+    }
+
+    const rawVanGogh = (raw.vanGoghStory && typeof raw.vanGoghStory === 'object')
+      ? raw.vanGoghStory
+      : (cloudMirror.vanGoghStory && typeof cloudMirror.vanGoghStory === 'object' ? cloudMirror.vanGoghStory : {});
+    const defVanGogh = createDefaultVanGoghStory();
+    base.vanGoghStory = {};
+    for (const k of Object.keys(defVanGogh)) {
+      base.vanGoghStory[k] = Boolean(rawVanGogh[k]);
     }
 
     const rawCrystal = (raw.crystalStory && typeof raw.crystalStory === 'object')
@@ -1002,7 +1021,45 @@
     const ownedRodsSet = new Set(['rod_1_bamboo', ...(Array.isArray(rawBy.ownedRods) ? rawBy.ownedRods.map(String) : [])]);
     const activeRod = ownedRodsSet.has(String(rawBy.activeRodId || '')) ? String(rawBy.activeRodId) : 'rod_1_bamboo';
     const hasStarterAlready = cPlots >= 1 && hPlots >= 1 && pSpots >= 1;
+    const normPondSlots = normSlotArr(rawBy.pondSlots, 5, (s) => ({
+      rodId: String(s.rodId || 'rod_1_bamboo'),
+      fishCount: Math.max(1, Math.min(9, Math.floor(Number(s.fishCount) || 1))),
+      startedAt: Number(s.startedAt) || 0,
+      durationMs: Math.max(60000, Number(s.durationMs) || 25 * 60000)
+    }));
+    const legacyPondDailyCasts = Math.max(0, Math.floor(Number(rawBy.pondDailyCasts) || 0));
+    const normPondDailySlotCasts = [0, 0, 0, 0, 0];
+    if (Array.isArray(rawBy.pondDailySlotCasts)) {
+      for (let i = 0; i < 5; i++) {
+        normPondDailySlotCasts[i] = Math.max(0, Math.floor(Number(rawBy.pondDailySlotCasts[i]) || 0));
+      }
+    } else if (legacyPondDailyCasts > 0) {
+      const order = [];
+      for (let i = 0; i < 5; i++) {
+        if (normPondSlots[i]) order.push(i);
+      }
+      const ownedSpan = Math.max(1, pSpots);
+      for (let i = 0; i < ownedSpan; i++) {
+        if (!order.includes(i)) order.push(i);
+      }
+      let rem = legacyPondDailyCasts;
+      let safety = 0;
+      while (rem > 0 && safety < 20) {
+        let progressed = false;
+        for (const idx of order) {
+          if (rem <= 0) break;
+          if (normPondDailySlotCasts[idx] < 4) {
+            normPondDailySlotCasts[idx] += 1;
+            rem -= 1;
+            progressed = true;
+          }
+        }
+        if (!progressed) break;
+        safety++;
+      }
+    }
     base.backyard = {
+      npcTalked: Boolean(rawBy.npcTalked || rawBy.rulesLearned || hasStarterAlready),
       rulesLearned: Boolean(rawBy.rulesLearned || hasStarterAlready),
       starterPlotsClaimed: Boolean(rawBy.starterPlotsClaimed || hasStarterAlready),
       crystalPlots: cPlots,
@@ -1024,14 +1081,10 @@
         stolenBy: Array.isArray(s.stolenBy) ? s.stolenBy.slice(0, 10).map(String) : []
       })),
       pondSpots: pSpots,
-      pondSlots: normSlotArr(rawBy.pondSlots, 5, (s) => ({
-        rodId: String(s.rodId || 'rod_1_bamboo'),
-        fishCount: Math.max(1, Math.min(9, Math.floor(Number(s.fishCount) || 1))),
-        startedAt: Number(s.startedAt) || 0,
-        durationMs: Math.max(60000, Number(s.durationMs) || 25 * 60000)
-      })),
+      pondSlots: normPondSlots,
       pondDailyDate: typeof rawBy.pondDailyDate === 'string' ? rawBy.pondDailyDate.slice(0, 10) : '',
-      pondDailyCasts: Math.max(0, Math.floor(Number(rawBy.pondDailyCasts) || 0)),
+      pondDailyCasts: normPondDailySlotCasts.reduce((a, b) => a + b, 0),
+      pondDailySlotCasts: normPondDailySlotCasts,
       friendStealDailyDate: typeof rawBy.friendStealDailyDate === 'string' ? rawBy.friendStealDailyDate.slice(0, 10) : '',
       friendStealCrystalUsed: Math.max(0, Math.floor(Number(rawBy.friendStealCrystalUsed) || 0)),
       friendStealHerbUsed: Math.max(0, Math.floor(Number(rawBy.friendStealHerbUsed) || 0)),
@@ -1894,6 +1947,7 @@
     const crystalChakrasReady = String(worldId || '').trim() !== 'rainbow-crystal-world' || crystalChakrasLit >= 7;
     const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady);
     const marsStoryReady = String(worldId || '').trim() !== 'mars-world' || Boolean(state.marsStory && state.marsStory.crystalPortalOpened);
+    const vanGoghCandyReady = String(worldId || '').trim() !== 'van-gogh-world' || hasTalkedCandyChocoNpc();
     return {
       clues,
       cluesReady: clues.allCollected,
@@ -1905,9 +1959,10 @@
       crystalChakrasReady,
       prereqsReady,
       marsStoryReady,
+      vanGoghCandyReady,
       bossClearsCount,
       bossCleared,
-      worldCleared: Boolean(prereqsReady && bossCleared && marsStoryReady)
+      worldCleared: Boolean(prereqsReady && bossCleared && marsStoryReady && vanGoghCandyReady)
     };
   }
 
@@ -1923,8 +1978,15 @@
     if (wid === 'taohuagu') return isWorldCleared('ghibli-valley');
     if (wid === 'dragon-masters-world') return isWorldCleared('taohuagu');
     if (wid === 'van-gogh-world') return isWorldCleared('dragon-masters-world');
+    if (wid === 'candy-clay-world' || wid === 'chocolate-world') {
+      return Boolean(
+        isCandyChocoButtonUnlocked() ||
+        (state.vanGoghStory && state.vanGoghStory.candyPortalOpened) ||
+        (state.bossClears && state.bossClears.boss_vangogh_spirit && state.bossClears.boss_vangogh_spirit.count >= 1)
+      );
+    }
     if (wid === 'qingming-shanghe-tu') return isWorldCleared('van-gogh-world');
-    if (wid === 'candy-clay-world' || wid === 'chocolate-world' || wid === 'oriental-cyberpunk-world') {
+    if (wid === 'oriental-cyberpunk-world') {
       return isWorldCleared('qingming-shanghe-tu');
     }
     if (wid === 'hongyadong') {
@@ -2364,6 +2426,52 @@
     return Boolean(state.celestialStory && state.celestialStory.immortalHerbUnlocked);
   }
 
+  function getVanGoghStory() {
+    const def = createDefaultVanGoghStory();
+    const cur = state.vanGoghStory || {};
+    const out = {};
+    for (const k of Object.keys(def)) {
+      out[k] = Boolean(cur[k]);
+    }
+    return out;
+  }
+
+  function updateVanGoghStory(patch = {}) {
+    const def = createDefaultVanGoghStory();
+    state.vanGoghStory = Object.assign(def, state.vanGoghStory || {});
+    let changed = false;
+    for (const [k, v] of Object.entries(patch || {})) {
+      if (k in state.vanGoghStory) {
+        const nextVal = Boolean(v);
+        if (state.vanGoghStory[k] !== nextVal) {
+          state.vanGoghStory[k] = nextVal;
+          changed = true;
+        }
+      }
+    }
+    if (changed) commit(true);
+    return getVanGoghStory();
+  }
+
+  function hasTalkedCandyChocoNpc() {
+    const by = state.backyard || {};
+    return Boolean(by.npcTalked || by.rulesLearned || by.starterPlotsClaimed);
+  }
+
+  function markCandyChocoNpcTalked() {
+    ensureSocialContainers();
+    const firstTime = !state.backyard.npcTalked;
+    if (firstTime) {
+      state.backyard.npcTalked = true;
+      commit(true);
+    }
+    return { ok: true, firstTime };
+  }
+
+  function isCandyChocoButtonUnlocked() {
+    return Boolean((state.level || 1) >= 40 && hasTalkedCandyChocoNpc());
+  }
+
   function getCrystalStory() {
     const def = createDefaultCrystalStory();
     const cur = state.crystalStory || {};
@@ -2699,21 +2807,28 @@
       count >= 1 &&
       !(state.marsStory && state.marsStory.crystalPortalOpened)
     );
+    const needCandyChocoExplore = Boolean(
+      instanceId === 'boss_vangogh_spirit' &&
+      count >= 1 &&
+      !hasTalkedCandyChocoNpc()
+    );
     const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
     const needCrystalChakras = Boolean(
       instanceId === 'boss_crystal_guardian' &&
       crystalChakrasLit < 7
     );
     const prereqsReady = Boolean(prereqsBaseReady && !needCrystalChakras);
-    const permanentUnlocked = Boolean(prereqsReady && rawPermanent && !needMarsElder);
-    const remainingMs = (prereqsReady && !needMarsElder) ? rawRemainingMs : 0;
-    const portalOpen = Boolean(prereqsReady && rawPassActive && !needMarsElder);
+    const storyBlocked = Boolean(needMarsElder || needCandyChocoExplore);
+    const permanentUnlocked = Boolean(prereqsReady && rawPermanent && !storyBlocked);
+    const remainingMs = (prereqsReady && !storyBlocked) ? rawRemainingMs : 0;
+    const portalOpen = Boolean(prereqsReady && rawPassActive && !storyBlocked);
     const canChallenge = Boolean(prereqsReady && !rawPassActive && count < maxClears);
     let lockReason = null;
     if (!cluesReady) lockReason = 'need_clues';
     else if (!npcsReady) lockReason = 'need_npcs';
     else if (needCrystalChakras) lockReason = 'need_crystal_chakras';
     else if (needMarsElder) lockReason = 'need_mars_elder';
+    else if (needCandyChocoExplore) lockReason = 'need_candy_choco_explore';
     else if (rawPermanent || count >= maxClears) lockReason = 'max_clears';
     else if (rawRemainingMs > 0) lockReason = 'pass_active';
     return {
@@ -2726,6 +2841,7 @@
       remainingMs,
       portalOpen,
       needMarsElder,
+      needCandyChocoExplore,
       needCrystalChakras,
       crystalChakrasLit,
       crystalChakrasTotal: 7,
@@ -3299,6 +3415,14 @@
     if (!Array.isArray(state.backyard.crystalSlots)) state.backyard.crystalSlots = [null, null, null, null, null];
     if (!Array.isArray(state.backyard.herbSlots)) state.backyard.herbSlots = [null, null, null, null, null];
     if (!Array.isArray(state.backyard.pondSlots)) state.backyard.pondSlots = [null, null, null, null, null];
+    if (!Array.isArray(state.backyard.pondDailySlotCasts)) {
+      state.backyard.pondDailySlotCasts = [0, 0, 0, 0, 0];
+    } else {
+      for (let i = 0; i < 5; i++) {
+        state.backyard.pondDailySlotCasts[i] = Math.max(0, Math.floor(Number(state.backyard.pondDailySlotCasts[i]) || 0));
+      }
+      state.backyard.pondDailySlotCasts.length = 5;
+    }
     if (!Array.isArray(state.backyard.ownedRods) || !state.backyard.ownedRods.length) state.backyard.ownedRods = ['rod_1_bamboo'];
     if (!state.backyard.activeRodId) state.backyard.activeRodId = 'rod_1_bamboo';
     if (!state.backyard.simFriendSteals || typeof state.backyard.simFriendSteals !== 'object') state.backyard.simFriendSteals = {};
@@ -3317,16 +3441,22 @@
 
   function getMaxPlotCap(levelOpt) {
     const lv = Math.max(1, Math.floor(Number(levelOpt !== undefined ? levelOpt : state.level) || 1));
-    if (lv < 50) return 0;
-    return Math.min(5, 1 + Math.floor((lv - 50) / 20));
+    if (lv < 40) return 0;
+    return Math.min(5, 1 + Math.floor((lv - 40) / 20));
   }
 
   function markBackyardRulesLearned() {
     ensureSocialContainers();
+    let changed = false;
+    if (!state.backyard.npcTalked) {
+      state.backyard.npcTalked = true;
+      changed = true;
+    }
     if (!state.backyard.rulesLearned) {
       state.backyard.rulesLearned = true;
-      commit(true);
+      changed = true;
     }
+    if (changed) commit(true);
     return { ok: true };
   }
 
@@ -3344,12 +3474,12 @@
     if (state.backyard.starterPlotsClaimed) {
       return { ok: false, reason: isEn ? 'Starter plots already claimed!' : '已经领取过新手赠送的第一块地啦！' };
     }
-    if (state.level < 50) {
+    if (state.level < 40) {
       return {
         ok: false,
         reason: isEn
-          ? `Reach Lv.50 to claim your free starter Crystal Plot, Herb Plot & Fishing Spot (current Lv.${state.level}).`
-          : `需要角色达到 Lv.50 才能领取免费赠送的第一块晶地、药地和钓鱼位（当前 Lv.${state.level}）！`
+          ? `Reach Lv.40 to claim your free starter Crystal Plot, Herb Plot & Fishing Spot (current Lv.${state.level}).`
+          : `需要角色达到 Lv.40 才能领取免费赠送的第一块晶地、药地和钓鱼位（当前 Lv.${state.level}）！`
       };
     }
     state.backyard.crystalPlots = Math.max(1, state.backyard.crystalPlots || 0);
@@ -3390,12 +3520,12 @@
       return {
         ok: false,
         reason: isEn
-          ? 'Your 1st plot is a FREE gift at Lv.50 after learning the rules from Peach / Uncle Brown!'
-          : '第一块地由向导 NPC 免费赠送！请达到 Lv.50 并与蜜桃姐姐/布朗大叔对话了解规则后领取。'
+          ? 'Your 1st plot is a FREE gift at Lv.40 after learning the rules from Peach / Uncle Brown!'
+          : '第一块地由向导 NPC 免费赠送！请达到 Lv.40 并与蜜桃姐姐/布朗大叔对话了解规则后领取。'
       };
     }
     if (owned >= cap) {
-      const needLv = 50 + owned * 20;
+      const needLv = 40 + owned * 20;
       return {
         ok: false,
         reason: isEn ? `Reach Lv.${needLv} to unlock plot #${owned + 1}` : `需升级到 Lv.${needLv} 才可加购第 ${owned + 1} 块`
@@ -3507,7 +3637,7 @@
     return { ok: true, slotIdx, crop, qty: q };
   }
 
-  function getPondDailyUsage() {
+  function getPondDailyUsage(slotIdxOpt) {
     ensureSocialContainers();
     const bd = getByData();
     const limit = Math.max(1, Number(bd && bd.POND_DAILY_LIMIT) || 4);
@@ -3516,16 +3646,50 @@
     if (state.backyard.pondDailyDate !== today) {
       state.backyard.pondDailyDate = today;
       state.backyard.pondDailyCasts = 0;
+      state.backyard.pondDailySlotCasts = [0, 0, 0, 0, 0];
     }
-    const used = Math.max(0, Math.floor(Number(state.backyard.pondDailyCasts) || 0));
-    const remaining = Math.max(0, limit - used);
+    const slotCasts = state.backyard.pondDailySlotCasts;
+    if (slotIdxOpt !== undefined && slotIdxOpt !== null) {
+      const idx = Math.max(0, Math.min(4, Math.floor(Number(slotIdxOpt) || 0)));
+      const used = Math.max(0, Math.floor(Number(slotCasts[idx]) || 0));
+      const remaining = Math.max(0, limit - used);
+      return {
+        date: today,
+        slotIdx: idx,
+        used,
+        limit,
+        remaining,
+        usedMin: used * durationMin,
+        maxMin: limit * durationMin,
+        perSpotLimit: limit,
+        perSpotMaxMin: limit * durationMin
+      };
+    }
+    const ownedSpots = Math.max(0, Math.min(5, Math.floor(Number(state.backyard.pondSpots) || 0)));
+    const slotUsed = slotCasts.slice(0, 5);
+    let used = 0;
+    let remaining = 0;
+    const totalLimit = ownedSpots > 0 ? ownedSpots * limit : limit;
+    if (ownedSpots > 0) {
+      for (let i = 0; i < ownedSpots; i++) {
+        const u = Math.max(0, Math.floor(Number(slotUsed[i]) || 0));
+        used += u;
+        remaining += Math.max(0, limit - u);
+      }
+    } else {
+      remaining = limit;
+    }
     return {
       date: today,
       used,
-      limit,
+      limit: totalLimit,
       remaining,
       usedMin: used * durationMin,
-      maxMin: limit * durationMin
+      maxMin: totalLimit * durationMin,
+      perSpotLimit: limit,
+      perSpotMaxMin: limit * durationMin,
+      ownedSpots,
+      slotUsed
     };
   }
 
@@ -3535,14 +3699,14 @@
     const bd = getByData();
     const st = getPlotStatus('pond', slotIdx);
     if (st.status !== 'empty') return { ok: false, reason: isEn ? 'Fishing spot is busy' : '该钓位当前不可下竿' };
-    const daily = getPondDailyUsage();
+    const daily = getPondDailyUsage(slotIdx);
     if (daily.remaining <= 0) {
       return {
         ok: false,
         dailyLimitReached: true,
         reason: isEn
-          ? `Daily fishing limit reached (${daily.limit} casts / ${daily.maxMin} min per day). Come back tomorrow!`
-          : `今日钓鱼已达上限（每天最多 ${daily.limit} 次，共 ${daily.maxMin} 分钟），明天再来挂机吧！`
+          ? `Spot #${slotIdx + 1} reached today's limit (${daily.limit} casts / ${daily.maxMin}m per spot per day). Try another open spot or come back tomorrow!`
+          : `第 #${slotIdx + 1} 钓位今日钓鱼已达上限（每个钓位每天最多 ${daily.limit} 次，共 ${daily.maxMin} 分钟），可换其他空钓位或明天再来！`
       };
     }
     const rod = (bd && bd.getRodDef && bd.getRodDef(state.backyard.activeRodId)) || { id: 'rod_1_bamboo', fishCount: 1 };
@@ -3554,9 +3718,17 @@
       durationMs: dur
     };
     state.backyard.pondDailyDate = daily.date;
-    state.backyard.pondDailyCasts = daily.used + 1;
+    state.backyard.pondDailySlotCasts[slotIdx] = daily.used + 1;
+    state.backyard.pondDailyCasts = state.backyard.pondDailySlotCasts.reduce((a, b) => a + b, 0);
     commit(true);
-    return { ok: true, slotIdx, rodId: rod.id, fishCount: state.backyard.pondSlots[slotIdx].fishCount, daily: getPondDailyUsage() };
+    return {
+      ok: true,
+      slotIdx,
+      rodId: rod.id,
+      fishCount: state.backyard.pondSlots[slotIdx].fishCount,
+      daily: getPondDailyUsage(slotIdx),
+      summaryDaily: getPondDailyUsage()
+    };
   }
 
   function harvestPlot(zone, slotIdx) {
@@ -3683,6 +3855,9 @@
       const corePrice = Number(coreDef && coreDef.buyPrice) || 240;
       baseValue = 2 * corePrice + (Number(cfg.forgeGold) || 140);
     }
+    if (baseValue <= 0 && (item.bossDropOnly || item.setId)) {
+      baseValue = item.id === 'fly_ai_teleport' ? 680 : 600;
+    }
     const rec = refineRecOpt !== undefined ? refineRecOpt : (state.equipRefines && state.equipRefines[itemId]);
     let refineCost = 0;
     if (rec && Number(rec.level) > 0) {
@@ -3720,18 +3895,21 @@
       return { ok: false, reason: isEn ? 'Only refinable gear & relics can be listed' : '仅可炼化高级装备与神器可在此挂牌' };
     }
     const refineRec = state.equipRefines && state.equipRefines[itemId];
-    if (!refineRec || Number(refineRec.level) < 1) {
-      return { ok: false, reason: isEn ? 'Refine gear at least once before listing' : '需先经过至少 1 次炼化才可上糖巧集市挂牌' };
+    const hasRefine = Boolean(refineRec && Number(refineRec.level) >= 1);
+    const isRelic = Boolean(item.bossDropOnly || item.setId);
+    if (!isRelic && !hasRefine) {
+      return { ok: false, reason: isEn ? 'Refine non-relic gear at least once before listing' : '普通可炼化装备需至少炼化 +1 才可挂牌（未穿戴神器可直接挂牌）' };
     }
+    const listingRefine = hasRefine ? Object.assign({}, refineRec) : { level: 0, bonusPct: 0 };
     const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
-    const val = computeEquipMarketValue(itemId, refineRec);
+    const val = computeEquipMarketValue(itemId, listingRefine);
     const askPrice = Math.max(1, Math.round(val.marketPrice * pct / 100));
     const now = Date.now();
     const listing = {
       listingId: 'lst_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       kind: 'equip',
       itemId,
-      refine: Object.assign({}, refineRec),
+      refine: listingRefine,
       marketPrice: val.marketPrice,
       discountPct: pct,
       askPrice,
@@ -3740,7 +3918,7 @@
       expectedSaleAt: now + getSimSaleDelayMs(pct)
     };
     state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
-    delete state.equipRefines[itemId];
+    if (state.equipRefines) delete state.equipRefines[itemId];
     state.bazaar.myListings.unshift(listing);
     commit(true);
     return { ok: true, listing };
@@ -3754,8 +3932,6 @@
     if (!rod || rod.starter) return { ok: false, reason: isEn ? 'Starter rod cannot be sold' : '新手自带简易竹钓竿不可出售' };
     if (!state.backyard.ownedRods.includes(rodId)) return { ok: false, reason: isEn ? 'Rod not owned' : '尚未拥有该渔具' };
     if (state.backyard.activeRodId === rodId) return { ok: false, reason: isEn ? 'Switch active rod first' : '请先切换其他渔具再挂牌' };
-    const inUse = (state.backyard.pondSlots || []).some((s) => s && s.rodId === rodId);
-    if (inUse) return { ok: false, reason: isEn ? 'Finish active fishing cast first' : '该渔具正在鱼塘垂钓中，请收竿后再挂牌' };
     const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
     const askPrice = Math.max(1, Math.round(rod.price * pct / 100));
     const now = Date.now();
@@ -3811,7 +3987,7 @@
       if (!state.backyard.ownedRods.includes(lst.rodId)) state.backyard.ownedRods.push(lst.rodId);
     } else {
       if (!state.ownedEquip.includes(lst.itemId)) state.ownedEquip.push(lst.itemId);
-      if (lst.refine) state.equipRefines[lst.itemId] = Object.assign({}, lst.refine);
+      if (lst.refine && Number(lst.refine.level) >= 1) state.equipRefines[lst.itemId] = Object.assign({}, lst.refine);
     }
     state.bazaar.myListings.splice(idx, 1);
     commit(true);
@@ -3920,6 +4096,14 @@
     const house = bd && bd.getHouseDef && bd.getHouseDef(houseId);
     if (!house) return { ok: false, reason: isEn ? 'Unknown house model' : '未知小屋户型' };
     if (state.cottage.ownedHouses.includes(houseId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该户型' };
+    if (state.cottage.ownedHouses.length === 0 && (state.level || 1) < 40) {
+      return {
+        ok: false,
+        reason: isEn
+          ? `Reach Lv.40 to buy your first cottage (current Lv.${state.level || 1}).`
+          : `需要达到 Lv.40 才可购买第一套小屋（当前 Lv.${state.level || 1}）！`
+      };
+    }
     if (state.gold < house.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     state.gold -= house.price;
     state.cottage.ownedHouses.push(houseId);
@@ -4732,6 +4916,8 @@
           empathyCalms: state.empathyCalms,
           cyberStory: state.cyberStory,
           marsStory: state.marsStory,
+          celestialStory: state.celestialStory,
+          vanGoghStory: state.vanGoghStory,
           crystalStory: state.crystalStory,
           habitState: state.habitState,
           uniqueId: state.uniqueId,
@@ -4910,6 +5096,11 @@
     getCelestialStory,
     updateCelestialStory,
     isImmortalHerbUnlocked,
+    getVanGoghStory,
+    updateVanGoghStory,
+    hasTalkedCandyChocoNpc,
+    markCandyChocoNpcTalked,
+    isCandyChocoButtonUnlocked,
     getCrystalStory,
     updateCrystalStory,
     lightNextCrystalChakra,

@@ -855,6 +855,11 @@
           ? '👁️‍🗨️ Speak with Martian Light Elder · Xinglan to open Spirit Sight & the Crystal Portal'
           : '👁️‍🗨️ 请找「火星光体长老 · 星澜」开启灵视之眼与水晶隧道';
       }
+      if (rec.needCandyChocoExplore || rec.lockReason === 'need_candy_choco_explore') {
+        return isEn
+          ? '🍬 Enter Candy-Choco World (west end of Market Street) & talk with its NPC first to unlock Qingming!'
+          : '🍬 请先前往商街西端「糖巧世界」探索并与 NPC 对话，方可开启清明上河图隧道！';
+      }
       if (rec.permanentUnlocked) {
         return isEn
           ? `${openLabelEn || '❀ Enter Time Portal'} (✨ Permanent ${permC}/${permC})`
@@ -896,6 +901,10 @@
           showToast(isEn
             ? '👁️‍🗨️ Speak with Martian Light Elder · Xinglan (-10, 16) to open Spirit Sight & the Crystal Time Portal!'
             : '👁️‍🗨️ 请先寻找「火星光体长老 · 星澜 (-10, 16)」开启灵视之眼与七彩水晶时空隧道！');
+        } else if (rec.needCandyChocoExplore || rec.lockReason === 'need_candy_choco_explore') {
+          showToast(isEn
+            ? '🍬 Please enter the Candy-Choco World portal at the west end of Market Street and speak with its NPC first to open the Qingming Scroll tunnel!'
+            : '🍬 需要先进入商街西端开启的「糖巧世界」并与当地引导 NPC 对话后，才能开启前往清明上河图的时空隧道！');
         } else {
           showToast(isEn
             ? `🔒 Portal Sealed (${rec.count}/${permC})! Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `${permC} clears = permanent`}).`
@@ -1754,9 +1763,10 @@
       const NPCM = global.GHIBLI_RPG && global.GHIBLI_RPG.NpcManager;
       const npcDialogOpen = Boolean(NPCM && typeof NPCM.isOpen === 'function' && NPCM.isOpen());
       const marsStoryOpen = Boolean(global.GHIBLI_RPG?.MarsStory?.isOpen?.());
+      const vanGoghStoryOpen = Boolean(global.GHIBLI_RPG?.VanGoghStory?.isOpen?.());
       const crystalChakraOpen = Boolean(global.GHIBLI_RPG?.CrystalChakra?.isOpen?.());
       // RPG.EncounterGraceUntil: set by game/world-view-options.js after a camera-preset jump.
-      const aggroReady = !isEnteringBattle && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !crystalChakraOpen;
+      const aggroReady = !isEnteringBattle && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !crystalChakraOpen;
       const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: 3, allCollected: false };
 
       // 1) Herb respawn & gentle hover
@@ -1914,6 +1924,10 @@
             portalLine = isEn
               ? `<div style="color:#c4b5fd;">👁️‍🗨️ Spirit Sight: <strong>Seek Light Elder Xinglan</strong></div>`
               : `<div style="color:#c4b5fd;">👁️‍🗨️ 光体觉醒：<strong>请找光体长老开启灵视之眼</strong></div>`;
+          } else if (pRec.needCandyChocoExplore || pRec.lockReason === 'need_candy_choco_explore') {
+            portalLine = isEn
+              ? `<div style="color:#fbcfe8;">🍬 Next: <strong>Explore Candy-Choco World & talk to NPC</strong></div>`
+              : `<div style="color:#fbcfe8;">🍬 探索指引：<strong>请先进入商街西端「糖巧世界」对话 NPC</strong></div>`;
           } else if (pRec.permanentUnlocked) {
             portalLine = isEn
               ? `<div style="color:#8cf5b8;">✨ Portal: <strong>Permanently Open (${permC}/${permC})</strong></div>`

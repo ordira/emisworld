@@ -164,8 +164,8 @@
 
     modal.querySelector('#bz-title').textContent = isEn ? 'Candy-Chocolate Maker Bazaar' : '糖果巧克力互通集市';
     modal.querySelector('#bz-sub').textContent = isEn
-      ? 'Trade refined relics, upgrade rods, and buy cottage homes & decor with Gold!'
-      : '金币互通交易 · 寄售炼化神器与渔具 · 选购小屋户型、灯饰、家具与摆设';
+      ? 'Trade relics, refined gear & rods, and buy cottage homes & decor with Gold!'
+      : '金币互通交易 · 寄售未穿戴神器、炼化装备与闲置渔具 · 选购小屋户型与家具';
     modal.querySelector('#bz-gold').textContent = `💰 ${st.gold}`;
     modal.querySelector('#bz-lang-btn').textContent = isEn ? '中' : 'EN';
     if (UITheme) UITheme.mountPicker(modal.querySelector('#bz-theme'));
@@ -276,23 +276,27 @@
         for (const eqId of (st.ownedEquip || [])) {
           if (equippedVals.has(eqId)) continue;
           const item = EQUIP && EQUIP.getItem ? EQUIP.getItem(eqId) : null;
-          const ref = st.equipRefines && st.equipRefines[eqId];
-          if (item && EQUIP.isRefinable(item) && ref && ref.level >= 1) {
-            sellableGear.push({ item, ref, val: Store.computeEquipMarketValue(eqId, ref) });
+          if (!item || !EQUIP.isRefinable || !EQUIP.isRefinable(item)) continue;
+          const rawRef = st.equipRefines && st.equipRefines[eqId];
+          const hasRefine = Boolean(rawRef && Number(rawRef.level) >= 1);
+          const isRelic = Boolean(item.bossDropOnly || item.setId);
+          if (isRelic || hasRefine) {
+            const ref = hasRefine ? rawRef : { level: 0, bonusPct: 0 };
+            sellableGear.push({ item, ref, isRelic, val: Store.computeEquipMarketValue(eqId, ref) });
           }
         }
+        sellableGear.sort((a, b) => ((b.ref.level || 0) - (a.ref.level || 0)) || ((b.val.marketPrice || 0) - (a.val.marketPrice || 0)));
         const activeRodId = st.backyard && st.backyard.activeRodId;
-        const busyRodIds = new Set(((st.backyard && st.backyard.pondSlots) || []).filter(Boolean).map((s) => s.rodId));
         const sellableRods = (st.backyard && st.backyard.ownedRods || [])
           .map((rid) => BD.getRodDef(rid))
-          .filter((r) => r && !r.starter && r.id !== activeRodId && !busyRodIds.has(r.id));
+          .filter((r) => r && !r.starter && r.id !== activeRodId);
 
         if (!sellableGear.length && !sellableRods.length) {
           bodyEl.innerHTML = `
             <div class="bz-banner">
               <div>
-                <strong>${isEn ? 'No listable refined gear or idle rods yet' : '暂时没有可挂牌的炼化装备或闲置渔具'}</strong><br/>
-                <span class="ui-faint">${isEn ? 'Unequip refined (+1 or higher) gear or switch off a purchased fishing rod to list it at 50%–95% value!' : '卸下至少炼化 +1 的高级装备/神器，或换下闲置的进阶渔具，即可按市场价 50%–95% 挂牌出售！'}</span>
+                <strong>${isEn ? 'No listable relics, refined gear, or idle rods yet' : '暂时没有可挂牌的神器、炼化装备或闲置渔具'}</strong><br/>
+                <span class="ui-faint">${isEn ? 'Unequip Divine Artifacts (refined or +0), +1 refined gear, or switch off a purchased fishing rod to list it at 50%–95% value!' : '卸下未穿戴的神器（含未炼化）或至少炼化 +1 的高级装备，或换下闲置的进阶渔具，即可按市场价 50%–95% 挂牌出售！'}</span>
               </div>
             </div>
           `;
@@ -304,18 +308,23 @@
           const draftKey = 'eq_' + g.item.id;
           const pct = sliderDrafts[draftKey] || 75;
           const ask = Math.max(1, Math.round(g.val.marketPrice * pct / 100));
+          const isRefined = Number(g.ref && g.ref.level) >= 1;
+          const subBadge = isRefined
+            ? `✨ +${g.ref.level} (+${g.ref.bonusPct}%)`
+            : (isEn ? '👑 Relic (Unrefined)' : '👑 原生神器（未炼化）');
+          const priceLine = isRefined
+            ? (isEn ? `Base ${g.val.baseValue}G + Refine ${g.val.refineCost}G = <b>${g.val.marketPrice}G</b>` : `基础 ${g.val.baseValue}G + 炼化成本 ${g.val.refineCost}G = 市场价 <b>${g.val.marketPrice}G</b>`)
+            : (isEn ? `Base Value: <b>${g.val.marketPrice}G</b>` : `基础市场价：<b>${g.val.marketPrice}G</b>`);
           cards.push(`
             <div class="ui-card bz-card" data-list-wrap="${draftKey}">
               <div class="bz-head-row">
                 <div class="ui-icon bz-ico">${g.item.icon || '⚔️'}</div>
                 <div>
                   <div class="bz-name">${esc(isEn ? g.item.nameEn : g.item.name)}</div>
-                  <div class="bz-sub">✨ +${g.ref.level} (+${g.ref.bonusPct}%)</div>
+                  <div class="bz-sub">${subBadge}</div>
                 </div>
               </div>
-              <div class="bz-sub">
-                ${isEn ? `Base ${g.val.baseValue}G + Refine ${g.val.refineCost}G = <b>${g.val.marketPrice}G</b>` : `基础 ${g.val.baseValue}G + 炼化成本 ${g.val.refineCost}G = 市场价 <b>${g.val.marketPrice}G</b>`}
-              </div>
+              <div class="bz-sub">${priceLine}</div>
               <div class="bz-slider-box">
                 <div class="bz-price-row">
                   <span><b data-pct-lbl="${draftKey}">${pct}%</b> · <span data-spd-lbl="${draftKey}">${speedLabel(pct, isEn)}</span></span>
@@ -386,7 +395,7 @@
                 <div class="ui-icon bz-ico">${ico}</div>
                 <div>
                   <div class="bz-name">${esc(nm)}</div>
-                  <div class="bz-sub">${isRod ? (isEn ? 'Fishing Rod' : '进阶渔具') : `✨ +${l.refine.level} (+${l.refine.bonusPct}%)`}</div>
+                  <div class="bz-sub">${isRod ? (isEn ? 'Fishing Rod' : '进阶渔具') : ((l.refine && Number(l.refine.level) >= 1) ? `✨ +${l.refine.level} (+${l.refine.bonusPct}%)` : (isEn ? '👑 Unrefined Relic' : '👑 原生神器'))}</div>
                 </div>
               </div>
               <div class="bz-tags">
@@ -457,9 +466,14 @@
       subEl.style.display = 'none';
       const cot = st.cottage || {};
       const ownedH = new Set(cot.ownedHouses || []);
+      const curLv = Math.max(1, Number(st.level) || 1);
+      const needLv40FirstHouse = ownedH.size === 0 && curLv < 40;
       bodyEl.innerHTML = `
         <div class="bz-banner">
-          <span>🏠 ${isEn ? 'Collect up to 8 unique 3D cottage styles and decorate them inside!' : '集齐 8 套不同风格 3D 剖面小屋，买完可直接进入小屋自由装修！'}</span>
+          <span>${needLv40FirstHouse
+            ? (isEn ? `🔒 Reach Lv.40 to buy your first cottage (current Lv.${curLv}). Preview 8 styles in the Cottage stage anytime!` : `🔒 购买第一套小屋需达到 Lv.40（当前 Lv.${curLv}）！可先前往小屋页面免费 3D 预览 8 套户型。`)
+            : (isEn ? '🏠 Collect up to 8 unique 3D cottage styles and decorate them inside!' : '🏠 集齐 8 套不同风格 3D 剖面小屋，买完可直接进入小屋自由装修！')
+          }</span>
           <a class="ui-btn is-primary is-sm" href="${esc(getCottageHref(lang))}">${isEn ? '🏠 Open My Cottage ↗' : '🏠 去我的小屋 ↗'}</a>
         </div>
         <div class="bz-grid">
@@ -484,7 +498,9 @@
                     ? (isActive
                       ? `<a class="ui-btn is-primary" href="${esc(getCottageHref(lang))}">${isEn ? 'Decorate ↗' : '去装修 ↗'}</a>`
                       : `<button type="button" class="ui-btn" data-bz-usehouse="${h.id}">${isEn ? 'Set Active' : '设为当前小屋'}</button>`)
-                    : `<button type="button" class="ui-btn is-warm" data-bz-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price} 💰`}</button>`
+                    : (needLv40FirstHouse
+                      ? `<button type="button" class="ui-btn" disabled>${isEn ? `🔒 Lv.40 · ${h.price}G` : `🔒 需 Lv.40 · ${h.price} 💰`}</button>`
+                      : `<button type="button" class="ui-btn is-warm" data-bz-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price} 💰`}</button>`)
                   }
                 </div>
               </div>

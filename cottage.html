@@ -704,6 +704,16 @@
         const st = Store.getState();
         const isBoy = st.playerGender === 'boy';
         const backFile = isBoy ? 'chocolate-world.html' : 'candy-clay-world.html';
+        const isCandyChocoWorld = (f) => f === 'candy-clay-world.html' || f === 'chocolate-world.html';
+        const playerLv = Math.max(1, Number(st.level) || 1);
+        const candyUnlocked = Boolean(
+          Store && typeof Store.isCandyChocoButtonUnlocked === 'function'
+            ? Store.isCandyChocoButtonUnlocked()
+            : (playerLv >= 40 && st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed))
+        );
+        const rawReturnFile = (NAV && typeof NAV.sanitizeWorldFile === 'function')
+          ? NAV.sanitizeWorldFile(qs.get('return'))
+          : null;
         const backQs = new URLSearchParams();
         backQs.set('from', 'cottage');
         backQs.set('lang', lang);
@@ -721,13 +731,32 @@
         if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
 
         const backEl = document.getElementById('lnk-back');
-        backEl.href = backHref;
-        backEl.textContent = isBoy
-          ? (isEn ? '← Chocolate World' : '← 返回巧克力世界')
-          : (isEn ? '← Candy World' : '← 返回糖果世界');
+        const showCandyBackLink = !isVisit && playerLv >= 40;
+        if (showCandyBackLink) {
+          backEl.style.display = '';
+          backEl.href = backHref;
+          backEl.textContent = isBoy
+            ? (isEn ? '← Chocolate World' : '← 返回巧克力世界')
+            : (isEn ? '← Candy World' : '← 返回糖果世界');
+        } else {
+          backEl.style.display = 'none';
+          backEl.removeAttribute('href');
+        }
+
+        let bagReturnFile = rawReturnFile || (NAV && typeof NAV.resolveReturnWorld === 'function' ? NAV.resolveReturnWorld('ghibli-valley.html') : 'ghibli-valley.html');
+        if (isVisit) {
+          if (!candyUnlocked && isCandyChocoWorld(bagReturnFile)) {
+            bagReturnFile = 'ghibli-valley.html';
+          }
+        } else {
+          bagReturnFile = playerLv >= 40
+            ? (rawReturnFile || backFile)
+            : (rawReturnFile && !isCandyChocoWorld(rawReturnFile) ? rawReturnFile : 'ghibli-valley.html');
+        }
         const bagEl = document.getElementById('lnk-bag');
-        bagEl.href = NAV ? NAV.withReturn('backpack.html?tab=friends', backFile, lang) : `backpack.html?tab=friends&lang=${lang}`;
+        bagEl.href = NAV ? NAV.withReturn('backpack.html?tab=friends', bagReturnFile, lang) : `backpack.html?tab=friends&lang=${lang}`;
         bagEl.textContent = isEn ? '🤝 Friends' : '🤝 好友';
+        bagEl.classList.toggle('is-primary', !showCandyBackLink);
 
         const floorLabels = isEn
           ? { all: '🏠 All', '1f': '1F Ground', '2f': '2F Upper' }
@@ -904,11 +933,16 @@
         syncEditorPanel();
 
         const previewCount = previewItems.length;
+        const curLv = Math.max(1, Number(st.level) || 1);
+        const needLv40FirstHouse = ownedHouses.size === 0 && curLv < 40;
         if (!cot.activeHouseId) {
           bannerEl.innerHTML = `
             <div class="ct-banner">
-              <span>🌱 ${isEn ? 'You do not own a cottage house yet! Preview styles below and buy your first house in the Bazaar.' : '你还没有属于自己的小屋户型哦！可以先点击下方任意户型 3D 预览，再去糖巧集市用金币买下第一套！'}</span>
-              <button type="button" class="ui-btn is-warm is-sm" id="ct-go-bz-house">${isEn ? '🛒 Buy House' : '🛒 去集市买户型'}</button>
+              <span>${needLv40FirstHouse
+                ? (isEn ? `🔒 Reach Lv.40 to buy your first cottage (current Lv.${curLv}). Preview any 3D cottage style below!` : `🔒 购买第一套小屋需达到 Lv.40（当前 Lv.${curLv}）！可以先点击下方任意户型 3D 预览效果。`)
+                : (isEn ? '🌱 You do not own a cottage house yet! Preview styles below and buy your first house.' : '🌱 你还没有属于自己的小屋户型哦！可以先点击下方任意户型 3D 预览，再用金币买下第一套！')
+              }</span>
+              <button type="button" class="ui-btn is-warm is-sm" id="ct-go-bz-house">${isEn ? '🛒 Open Bazaar' : '🛒 去糖巧集市'}</button>
             </div>
           `;
           bannerEl.querySelector('#ct-go-bz-house').onclick = () => Bazaar && Bazaar.open('houses');
@@ -1062,7 +1096,9 @@
                     ? (isActive
                       ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Active' : '✓ 住在这'}</button>`
                       : `<button type="button" class="ui-btn is-primary" data-ct-usehouse="${h.id}">${isEn ? 'Use' : '入住'}</button>`)
-                    : `<button type="button" class="ui-btn is-warm" data-ct-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price}G`}</button>`
+                    : (needLv40FirstHouse
+                      ? `<button type="button" class="ui-btn" disabled title="${esc(isEn ? 'Reach Lv.40 to buy your first cottage' : '需达到 Lv.40 才可购买第一套小屋')}">${isEn ? `🔒 Lv.40 · ${h.price}G` : `🔒 需 Lv.40 · ${h.price}G`}</button>`
+                      : `<button type="button" class="ui-btn is-warm" data-ct-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price}G`}</button>`)
                   }
                 </div>
               </div>

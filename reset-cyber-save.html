@@ -250,6 +250,7 @@
         <button type="button" class="tab-btn active" id="tab-cyber">🌆 东方赛博世界</button>
         <button type="button" class="tab-btn" id="tab-mars">🚀 火星红岩 · 光体城</button>
         <button type="button" class="tab-btn" id="tab-crystal">🌈 七彩水晶 · 七脉轮</button>
+        <button type="button" class="tab-btn" id="tab-vangogh">🎨 梵高星空 · 画灵 Boss</button>
       </div>
     </section>
 
@@ -316,6 +317,24 @@
         </div>
       </div>
 
+      <div id="vangogh-actions-panel" style="display:none;">
+        <label class="opt-row">
+          <input type="checkbox" id="chk-vangogh-story" checked />
+          <span id="lbl-chk-vangogh-story">同时重置战后「星月画灵」艺术启迪对话与糖巧隧道开启动画（<code>vanGoghStory</code> 重置为未触发），打完 Boss 后自动播放完整启迪对白与西侧隧道动画。</span>
+        </label>
+        <label class="opt-row">
+          <input type="checkbox" id="chk-vangogh-full" />
+          <span id="lbl-chk-vangogh-full">同时清零梵高小镇 4 条情报（<code>clue_vg_1~4</code>）、4 位 NPC 进度与开场动画标记（若不勾选则保留，方便直接重打 Boss）。</span>
+        </label>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btn-vangogh-boss-reset">🔄 清零星月画灵 Boss 记录（保留线索与 NPC，直接重打 Boss）</button>
+          <button type="button" class="btn warn" id="btn-vangogh-story-only">🎬 仅重置战后画灵对话与糖巧隧道动画（保留 Boss 击杀）</button>
+        </div>
+        <div class="btn-row">
+          <a class="btn world" id="lnk-vangogh" href="van-gogh-world.html">🎨 进入梵高星空小镇</a>
+        </div>
+      </div>
+
       <div class="btn-row">
         <button type="button" class="btn warn" id="btn-restore">↩️ 还原上次备份</button>
         <button type="button" class="btn" id="btn-download">💾 下载当前存档 JSON</button>
@@ -353,9 +372,17 @@
         'npc_rc_focus',
         'npc_rc_crown'
       ];
+      const VANGOGH_CLUES = ['clue_vg_1', 'clue_vg_2', 'clue_vg_3', 'clue_vg_4'];
+      const VANGOGH_NPCS = [
+        'npc_vg_vincent',
+        'npc_vg_gleaner',
+        'npc_vg_colorist',
+        'npc_vg_postman'
+      ];
 
       const params = new URLSearchParams(window.location.search);
-      let activeWorld = params.get('world') === 'mars' ? 'mars' : (params.get('world') === 'crystal' ? 'crystal' : 'cyber');
+      const wParam = params.get('world');
+      let activeWorld = (wParam === 'mars' || wParam === 'crystal' || wParam === 'vangogh') ? wParam : 'cyber';
       let lang = params.get('lang') === 'en' ? 'en' : 'zh';
       const STR = {
         zh: {
@@ -366,6 +393,7 @@
           tabCyber: '🌆 东方赛博世界',
           tabMars: '🚀 火星红岩 · 光体城',
           tabCrystal: '🌈 七彩水晶 · 七脉轮',
+          tabVanGogh: '🎨 梵高星空 · 画灵 Boss',
           langBtn: 'EN',
           statusTitle: '当前浏览器存档状态（localStorage: ghibli_valley_rpg_v1）',
           refresh: '🔄 刷新',
@@ -387,6 +415,19 @@
           crystalBossLbl: '棱镜幻魔通关',
           crystalResetOk: '✅ 已重置七彩水晶世界情报、4 位导师与七脉轮！您的等级、经验、金币与背包均已完整保留。',
           crystalNextDayOk: '⏭️ 已清除「今日脉轮点亮日期锁」！现在进入七彩水晶世界即可立刻体验点亮下一脉轮！',
+          chkVanGoghStory: '同时重置战后「星月画灵」艺术启迪对话与糖巧隧道开启动画（<code>vanGoghStory</code> 重置为未触发），打完 Boss 后自动播放完整启迪对白与西侧隧道动画。',
+          chkVanGoghFull: '同时清零梵高小镇 4 条情报（<code>clue_vg_1~4</code>）、4 位 NPC 进度与开场动画标记（若不勾选则保留，方便直接重打 Boss）。',
+          btnVanGoghBossReset: '🔄 清零星月画灵 Boss 记录（保留线索与 NPC，直接重打 Boss）',
+          btnVanGoghStoryOnly: '🎬 仅重置战后画灵对话与糖巧隧道动画（保留 Boss 击杀）',
+          lnkVanGogh: '🎨 进入梵高星空小镇',
+          vgClueLbl: '梵高小镇情报',
+          vgNpcLbl: '已完成梵高 NPC',
+          vgBossLbl: '星月画灵 Boss 通关',
+          vgPortalLbl: '糖巧世界时空隧道',
+          vgPortalOpen: '✨ 已开启',
+          vgPortalLocked: '🔒 未开启',
+          vgBossResetOk: '✅ 已清零梵高小镇「星月画灵」大 Boss 记录！等级、金币、背包与后花园均已完整保留，现在点击下方按钮进入梵高星空小镇即可重新挑战大 Boss。',
+          vgStoryOnlyOk: '✅ 已重置梵高小镇战后画灵对话与糖巧隧道动画（保留 Boss 击杀次数），进入梵高星空小镇即可直接重看启迪对白与开门动画！',
           btnRestore: '↩️ 还原上次备份',
           btnDownload: '💾 下载当前存档 JSON',
           lnkCyber: '🌆 进入东方赛博都市',
@@ -419,6 +460,7 @@
           tabCyber: '🌆 Oriental Cyberpunk',
           tabMars: '🚀 Mars · Light City',
           tabCrystal: '🌈 Crystal · 7 Chakras',
+          tabVanGogh: '🎨 Van Gogh · Starlight Boss',
           langBtn: '中',
           statusTitle: 'Current Browser Save (localStorage: ghibli_valley_rpg_v1)',
           refresh: '🔄 Refresh',
@@ -440,6 +482,19 @@
           crystalBossLbl: 'Prism Weaver Clears',
           crystalResetOk: '✅ Rainbow Crystal World clues, 4 mentors, and 7 chakras reset (Level/XP/Gold/Bag kept)!',
           crystalNextDayOk: '⏭️ Daily chakra lock cleared! Re-enter Rainbow Crystal World to light the next chakra right away.',
+          chkVanGoghStory: 'Also reset post-boss Starlight Muse dialogue & Candy-Choco tunnel reveal (<code>vanGoghStory</code>) so defeating the Boss replays the full dialogue and west tunnel animation.',
+          chkVanGoghFull: 'Also clear Van Gogh Town 4 clues (<code>clue_vg_1~4</code>), 4 NPCs, and opening flag (leave unchecked to fight Boss immediately).',
+          btnVanGoghBossReset: '🔄 Clear Starlight Muse Boss Record (Keep Clues & NPCs)',
+          btnVanGoghStoryOnly: '🎬 Reset Post-Boss Dialogue & Tunnel Animation Only',
+          lnkVanGogh: '🎨 Open Van Gogh Starry Town',
+          vgClueLbl: 'Van Gogh Clues',
+          vgNpcLbl: 'Van Gogh NPCs Done',
+          vgBossLbl: 'Starlight Muse Boss Clears',
+          vgPortalLbl: 'Candy-Choco Tunnel',
+          vgPortalOpen: '✨ Opened',
+          vgPortalLocked: '🔒 Locked',
+          vgBossResetOk: '✅ Cleared Van Gogh Town Starlight Muse Boss record! Level, Gold, Bag, and Backyard are preserved—enter Van Gogh Town below to re-fight the Boss!',
+          vgStoryOnlyOk: '✅ Reset Van Gogh post-boss art dialogue & Candy-Choco tunnel animation (keeping Boss clears)!',
           btnRestore: '↩️ Restore Previous Backup',
           btnDownload: '💾 Download Save JSON',
           lnkCyber: '🌆 Open Oriental Cyberpunk World',
@@ -490,12 +545,15 @@
         $('tab-cyber').textContent = t.tabCyber;
         $('tab-mars').textContent = t.tabMars;
         $('tab-crystal').textContent = t.tabCrystal;
+        $('tab-vangogh').textContent = t.tabVanGogh;
         $('tab-cyber').classList.toggle('active', activeWorld === 'cyber');
         $('tab-mars').classList.toggle('active', activeWorld === 'mars');
         $('tab-crystal').classList.toggle('active', activeWorld === 'crystal');
+        $('tab-vangogh').classList.toggle('active', activeWorld === 'vangogh');
         $('cyber-actions-panel').style.display = activeWorld === 'cyber' ? '' : 'none';
         $('mars-actions-panel').style.display = activeWorld === 'mars' ? '' : 'none';
         $('crystal-actions-panel').style.display = activeWorld === 'crystal' ? '' : 'none';
+        $('vangogh-actions-panel').style.display = activeWorld === 'vangogh' ? '' : 'none';
         $('btn-lang').textContent = t.langBtn;
         $('ui-status-title').textContent = t.statusTitle;
         $('btn-refresh').textContent = t.refresh;
@@ -511,6 +569,11 @@
         $('btn-crystal-reset').textContent = t.btnCrystalReset;
         $('btn-crystal-next-day').textContent = t.btnCrystalNextDay;
         $('lnk-crystal').textContent = t.lnkCrystal;
+        $('lbl-chk-vangogh-story').innerHTML = t.chkVanGoghStory;
+        $('lbl-chk-vangogh-full').innerHTML = t.chkVanGoghFull;
+        $('btn-vangogh-boss-reset').textContent = t.btnVanGoghBossReset;
+        $('btn-vangogh-story-only').textContent = t.btnVanGoghStoryOnly;
+        $('lnk-vangogh').textContent = t.lnkVanGogh;
         $('btn-restore').textContent = t.btnRestore;
         $('btn-download').textContent = t.btnDownload;
         $('lnk-cyber').textContent = t.lnkCyber;
@@ -532,6 +595,8 @@
             $('btn-mars-story-only').disabled = true;
             $('btn-crystal-reset').disabled = true;
             $('btn-crystal-next-day').disabled = true;
+            $('btn-vangogh-boss-reset').disabled = true;
+            $('btn-vangogh-story-only').disabled = true;
             $('btn-download').disabled = true;
             return;
           }
@@ -540,6 +605,8 @@
           $('btn-mars-story-only').disabled = false;
           $('btn-crystal-reset').disabled = false;
           $('btn-crystal-next-day').disabled = false;
+          $('btn-vangogh-boss-reset').disabled = false;
+          $('btn-vangogh-story-only').disabled = false;
           $('btn-download').disabled = false;
           const st = loaded.data;
 
@@ -589,6 +656,30 @@
               <div><strong>crystalStory:</strong> <code>litChakras=${litC}/7</code> <code>lastLitDate=${crs.lastLitDate || '(none)'}</code> <code>bossGuided=${Boolean(crs.bossGuided)}</code></div>
               <div><strong>Backup:</strong> <code>${hasBackup ? t.backupYes : t.backupNo}</code></div>
             `;
+          } else if (activeWorld === 'vangogh') {
+            const clueHits = (st.clues || []).filter((c) => c && VANGOGH_CLUES.includes(c.id)).map((c) => c.id);
+            const npcHits = VANGOGH_NPCS.filter((id) => Boolean(st.completedNpcs && st.completedNpcs[id]));
+            const bossCount = (st.bossClears && st.bossClears.boss_vangogh_spirit && Number(st.bossClears.boss_vangogh_spirit.count)) || 0;
+            const vgs = st.vanGoghStory || {};
+            const portalOpen = Boolean(vgs.candyPortalOpened);
+            const byNpcTalked = Boolean(st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed));
+
+            grid.innerHTML = `
+              <div class="stat-box"><div class="stat-label">${t.lvLbl}</div><div class="stat-val green">Lv.${st.level || 1} · ${st.nickname || 'Traveler'}</div></div>
+              <div class="stat-box"><div class="stat-label">${t.goldLbl}</div><div class="stat-val">💰 ${st.gold || 0} · ⭐ ${st.xp || 0} XP</div></div>
+              <div class="stat-box"><div class="stat-label">${t.vgClueLbl}</div><div class="stat-val ${clueHits.length === 4 ? 'green' : 'warn'}">${clueHits.length} / 4</div></div>
+              <div class="stat-box"><div class="stat-label">${t.vgNpcLbl}</div><div class="stat-val ${npcHits.length === 4 ? 'green' : 'warn'}">${npcHits.length} / 4</div></div>
+              <div class="stat-box"><div class="stat-label">${t.vgBossLbl}</div><div class="stat-val ${bossCount ? 'warn' : 'cyan'}">${bossCount} / 3</div></div>
+              <div class="stat-box"><div class="stat-label">${t.vgPortalLbl}</div><div class="stat-val ${portalOpen ? 'warn' : 'cyan'}">${portalOpen ? t.vgPortalOpen : t.vgPortalLocked}</div></div>
+            `;
+
+            details.innerHTML = `
+              <div><strong>Van Gogh Clues:</strong> ${clueHits.length ? clueHits.map((x) => `<code>${x}</code>`).join(' ') : '<code>0/4 (Empty)</code>'}</div>
+              <div><strong>Van Gogh NPCs:</strong> ${npcHits.length ? npcHits.map((x) => `<code>${x}</code>`).join(' ') : '<code>0/4 (Empty)</code>'}</div>
+              <div><strong>vanGoghStory:</strong> <code>postBossDialogueDone=${Boolean(vgs.postBossDialogueDone)}</code> <code>candyPortalOpened=${portalOpen}</code></div>
+              <div><strong>Candy-Choco Guide Talked:</strong> <code>backyard.npcTalked=${byNpcTalked}</code></div>
+              <div><strong>Backup:</strong> <code>${hasBackup ? t.backupYes : t.backupNo}</code></div>
+            `;
           } else {
             const clueHits = (st.clues || []).filter((c) => c && CYBER_CLUES.includes(c.id)).map((c) => c.id);
             const npcHits = CYBER_NPCS.filter((id) => Boolean(st.completedNpcs && st.completedNpcs[id]));
@@ -627,6 +718,10 @@
       });
       $('tab-crystal').addEventListener('click', () => {
         activeWorld = 'crystal';
+        render();
+      });
+      $('tab-vangogh').addEventListener('click', () => {
+        activeWorld = 'vangogh';
         render();
       });
 
@@ -839,6 +934,76 @@
           localStorage.setItem(SAVE_KEY, JSON.stringify(st));
           render();
           showBanner(STR[lang].crystalNextDayOk, true);
+        } catch (err) {
+          showBanner(STR[lang].parseErr + err.message, false);
+        }
+      });
+
+      function emptyVanGoghStory() {
+        return {
+          postBossDialogueDone: false,
+          candyPortalOpened: false
+        };
+      }
+
+      $('btn-vangogh-boss-reset').addEventListener('click', () => {
+        try {
+          const loaded = readSave();
+          if (!loaded) return;
+          localStorage.setItem(BACKUP_KEY, loaded.raw);
+          const st = loaded.data;
+
+          if (st.bossClears) delete st.bossClears.boss_vangogh_spirit;
+          if (st.battleStats && st.battleStats.bossClears) delete st.battleStats.bossClears.boss_vangogh_spirit;
+          if (st.defeatedBeasts) {
+            delete st.defeatedBeasts.boss_vangogh_spirit;
+            delete st.defeatedBeasts.vangogh_sunflower_spirit;
+          }
+
+          if ($('chk-vangogh-story').checked) {
+            st.vanGoghStory = emptyVanGoghStory();
+            if (st.battleStats && st.battleStats.vanGoghStory) {
+              st.battleStats.vanGoghStory = emptyVanGoghStory();
+            }
+          }
+
+          if ($('chk-vangogh-full').checked) {
+            const clueSet = new Set(VANGOGH_CLUES);
+            st.clues = Array.isArray(st.clues) ? st.clues.filter((c) => !clueSet.has(c && c.id)) : [];
+            for (const id of VANGOGH_NPCS) {
+              if (st.completedNpcs) delete st.completedNpcs[id];
+              if (st.npcStages) delete st.npcStages[id];
+              if (st.battleStats && st.battleStats.npcStages) delete st.battleStats.npcStages[id];
+            }
+            if (st.seenOpenings) delete st.seenOpenings['van-gogh-world'];
+            if (st.battleStats && st.battleStats.seenOpenings) delete st.battleStats.seenOpenings['van-gogh-world'];
+          }
+
+          st.updatedAt = Date.now();
+          localStorage.setItem(SAVE_KEY, JSON.stringify(st));
+          render();
+          showBanner(STR[lang].vgBossResetOk, true);
+        } catch (err) {
+          showBanner(STR[lang].parseErr + err.message, false);
+        }
+      });
+
+      $('btn-vangogh-story-only').addEventListener('click', () => {
+        try {
+          const loaded = readSave();
+          if (!loaded) return;
+          localStorage.setItem(BACKUP_KEY, loaded.raw);
+          const st = loaded.data;
+
+          st.vanGoghStory = emptyVanGoghStory();
+          if (st.battleStats && st.battleStats.vanGoghStory) {
+            st.battleStats.vanGoghStory = emptyVanGoghStory();
+          }
+
+          st.updatedAt = Date.now();
+          localStorage.setItem(SAVE_KEY, JSON.stringify(st));
+          render();
+          showBanner(STR[lang].vgStoryOnlyOk, true);
         } catch (err) {
           showBanner(STR[lang].parseErr + err.message, false);
         }

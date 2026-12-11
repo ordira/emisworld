@@ -221,7 +221,7 @@
     const bodyEl = modal.querySelector('#by-body');
     const zone = activeTab;
     const ownedCount = zone === 'crystal' ? (by.crystalPlots || 0) : (zone === 'herb' ? (by.herbPlots || 0) : (by.pondSpots || 0));
-    const nextUnlockLv = ownedCount === 0 ? 50 : (ownedCount < 5 ? 50 + ownedCount * 20 : null);
+    const nextUnlockLv = ownedCount === 0 ? 40 : (ownedCount < 5 ? 40 + ownedCount * 20 : null);
 
     let topRightHtml = '';
     if (zone === 'crystal') {
@@ -286,13 +286,14 @@
       `;
     } else {
       const activeRod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
-      pondDaily = Store.getPondDailyUsage ? Store.getPondDailyUsage() : { used: 0, limit: 4, remaining: 4, usedMin: 0, maxMin: 100 };
+      pondDaily = Store.getPondDailyUsage ? Store.getPondDailyUsage() : { used: 0, limit: 4, remaining: 4, usedMin: 0, maxMin: 100, perSpotLimit: 4 };
+      const perLim = pondDaily.perSpotLimit || 4;
       selectorHtml = `
         <div class="by-selector-box">
           <span style="font-size:13px;font-weight:800;">${activeRod.icon} ${esc(isEn ? activeRod.nameEn : activeRod.name)}</span>
           <span class="ui-chip is-good">${isEn ? `25m → ${activeRod.fishCount} Fish = ${activeRod.fishCount} Essences (100% Guaranteed)` : `25分钟必钓 ${activeRod.fishCount} 条鱼 = ${activeRod.fishCount} 个五行精魄（零概率 · 无需种子）`}</span>
-          <span class="ui-chip ${pondDaily.remaining > 0 ? 'is-gold' : 'is-bad'}">${isEn ? `⏱️ Today: ${pondDaily.used}/${pondDaily.limit} (${pondDaily.usedMin}/${pondDaily.maxMin}m)` : `⏱️ 今日钓鱼：${pondDaily.used}/${pondDaily.limit} 次（${pondDaily.usedMin}/${pondDaily.maxMin} 分钟）`}</span>
-          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? 'Max 4 casts (100m) per day; spoils if left > 50m.' : '每天总计最多 4 次（共 100 分钟）；单次超过 50 分钟未收鱼儿会逃走。'}</span>
+          <span class="ui-chip ${pondDaily.remaining > 0 ? 'is-gold' : 'is-bad'}">${isEn ? `⏱️ Today: ${pondDaily.used}/${pondDaily.limit} (${perLim}/spot)` : `⏱️ 今日钓鱼：${pondDaily.used}/${pondDaily.limit} 次（每钓位 ${perLim} 次/日）`}</span>
+          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? `Max ${perLim} casts (${perLim * 25}m) per spot per day; spoils if left > 50m.` : `每个钓鱼位每天最多 ${perLim} 次（每钓位 ${perLim * 25} 分钟）；单次超过 50 分钟未收鱼儿会逃走。`}</span>
         </div>
       `;
     }
@@ -302,6 +303,9 @@
     for (let i = 0; i < 5; i++) {
       const ps = Store.getPlotStatus(zone, i, now);
       const plotNum = `#${i + 1}`;
+      const spotDaily = (zone === 'pond' && Store.getPondDailyUsage)
+        ? Store.getPondDailyUsage(i)
+        : { used: 0, limit: 4, remaining: 4, maxMin: 100 };
       if (ps.status === 'unbought') {
         if (i === 0 && ownedCount === 0) {
           plotsHtml.push(`
@@ -310,8 +314,8 @@
               <div class="by-plot-icon">🎁</div>
               <div class="by-plot-title">${isEn ? '1st Plot FREE Gift' : '向导免费赠送第 1 块'}</div>
               <div class="by-plot-meta">${isEn
-                ? 'Requires Lv.50 & reading all 3 garden rules with Peach / Uncle Brown!'
-                : '需达到 Lv.50 并与蜜桃姐姐/布朗大叔对话了解 3 段规则后免费领取！'
+                ? 'Requires Lv.40 & reading all 3 garden rules with Peach / Uncle Brown!'
+                : '需达到 Lv.40 并与蜜桃姐姐/布朗大叔对话了解 3 段规则后免费领取！'
               }</div>
               <button type="button" class="ui-btn is-warm" data-by-talknpc="${zone}">${isEn ? '💬 Talk & Claim' : '💬 去听规则领地'}</button>
             </div>
@@ -321,7 +325,7 @@
         const isNext = i === ownedCount;
         const canBuyByLevel = i < cap;
         const price = BD.PLOT_RULES.prices[zone][i];
-        const reqLv = i === 0 ? 50 : (50 + i * 20);
+        const reqLv = i === 0 ? 40 : (40 + i * 20);
         if (isNext && canBuyByLevel) {
           plotsHtml.push(`
             <div class="ui-card by-plot">
@@ -371,15 +375,16 @@
           `);
         } else {
           const rod = BD.getRodDef(by.activeRodId) || BD.FISHING_RODS[0];
-          const dailyCapped = pondDaily && pondDaily.remaining <= 0;
+          const dailyCapped = spotDaily.remaining <= 0;
+          const spotTag = isEn ? `Today ${spotDaily.used}/${spotDaily.limit}` : `今日 ${spotDaily.used}/${spotDaily.limit} 次`;
           plotsHtml.push(`
             <div class="ui-card by-plot">
               <span class="by-plot-num">${plotNum}</span>
               <div class="by-plot-icon">🎣</div>
               <div class="by-plot-title">${isEn ? 'Open Fishing Spot' : '空闲钓鱼位'}</div>
-              <div class="by-plot-meta">${rod.icon} ${esc(isEn ? rod.nameEn : rod.name)}<br/>${isEn ? `25m → ${rod.fishCount} Essences` : `25分钟 → 必得 ${rod.fishCount} 精魄`}</div>
+              <div class="by-plot-meta">${rod.icon} ${esc(isEn ? rod.nameEn : rod.name)}<br/>${isEn ? `25m → ${rod.fishCount} Essences · ${spotTag}` : `25分钟 → 必得 ${rod.fishCount} 精魄 · ${spotTag}`}</div>
               ${dailyCapped
-                ? `<button type="button" class="ui-btn" disabled>${isEn ? `🌙 Daily Limit (${pondDaily.limit}/${pondDaily.limit})` : `🌙 今日已满 ${pondDaily.limit}/${pondDaily.limit} 次（${pondDaily.maxMin}分钟）`}</button>`
+                ? `<button type="button" class="ui-btn" disabled>${isEn ? `🌙 Spot Limit (${spotDaily.limit}/${spotDaily.limit})` : `🌙 本钓位今日已满 ${spotDaily.limit}/${spotDaily.limit} 次`}</button>`
                 : `<button type="button" class="ui-btn is-primary" data-by-plant="${i}">${isEn ? 'Cast Line (Free)' : '免费下竿挂机'}</button>`}
             </div>
           `);
@@ -402,7 +407,7 @@
           const rod = BD.getRodDef(rec.rodId);
           icon = rod ? rod.icon : '🎣';
           title = isEn ? `Fishing (${rec.fishCount} essences)` : `垂钓中（必得 ${rec.fishCount} 精魄）`;
-          sub = `${formatDuration(ps.remainingMs, isEn)} · ${pct}%`;
+          sub = `${formatDuration(ps.remainingMs, isEn)} · ${pct}% · ${isEn ? `Today ${spotDaily.used}/${spotDaily.limit}` : `今日 ${spotDaily.used}/${spotDaily.limit}`}`;
         }
         plotsHtml.push(`
           <div class="ui-card by-plot">
@@ -435,7 +440,7 @@
             <div class="by-plot-icon">${icon}</div>
             <div class="by-plot-title">${esc(title)}</div>
             <div class="by-plot-meta" style="color:#8a5300;font-weight:700;">
-              ${isEn ? `Spoils in ${formatDuration(ps.spoilRemainingMs, true)}` : `逾期倒计时：${formatDuration(ps.spoilRemainingMs, false)}`}
+              ${isEn ? `Spoils in ${formatDuration(ps.spoilRemainingMs, true)}` : `逾期倒计时：${formatDuration(ps.spoilRemainingMs, false)}`}${zone === 'pond' ? `<br/>${isEn ? `Today ${spotDaily.used}/${spotDaily.limit}` : `今日 ${spotDaily.used}/${spotDaily.limit} 次`}` : ''}
             </div>
             <button type="button" class="ui-btn is-warm" data-by-harvest="${i}">${isEn ? '✨ Harvest Now!' : '✨ 立即收成'}</button>
           </div>
@@ -448,7 +453,7 @@
             <span class="by-plot-num">${plotNum}</span>
             <div class="by-plot-icon">💨</div>
             <div class="by-plot-title">${isEn ? 'Overdue & Spoiled!' : '逾期作废啦！'}</div>
-            <div class="by-plot-meta">${esc(isEn ? story.en : story.zh)}</div>
+            <div class="by-plot-meta">${esc(isEn ? story.en : story.zh)}${zone === 'pond' ? `<br/>${isEn ? `Today ${spotDaily.used}/${spotDaily.limit}` : `今日 ${spotDaily.used}/${spotDaily.limit} 次`}` : ''}</div>
             <button type="button" class="ui-btn is-danger" data-by-clear="${i}">${isEn ? '🧹 Clear Plot' : '🧹 清理重来'}</button>
           </div>
         `);

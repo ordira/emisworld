@@ -45,7 +45,7 @@
   // World hide toggles; the unified "Hide UI" button forwards clicks to them.
   const HIDE_SOURCES = ['#btn-hud-toggle', '#btn-hide-hud'];
   // Bottom-right stack above the panel, top to bottom.
-  const BR_STACK = ['#ghibli-world-boss-btn', '#btn-bgm-toggle', '#uhud-hero-row', '#btn-avatar-greet', '#btn-avatar-focus'];
+  const BR_STACK = ['#ghibli-world-boss-btn', '#uhud-bgm-row', '#uhud-hero-row', '#btn-avatar-greet', '#btn-avatar-focus'];
   const RADAR_SOURCES = ['#rpg-radar', '.wrpg-radar'];
   const HINT_SOURCES = ['.hud-hints', '#hud-hints', '#wc-fps-hint'];
   const PERF_SOURCES = ['#fps-badge', '.fps-badge', '#hud-perf'];
@@ -60,7 +60,7 @@
     HIDE_SOURCES,
     BR_STACK,
     PERF_SOURCES,
-    ['#hud-restore-btn', '#lbl-avatar', '.hud-label', '#btn-focus-hero', '#btn-hero-closeup']
+    ['#hud-restore-btn', '#lbl-avatar', '.hud-label', '#btn-focus-hero', '#btn-hero-closeup', '#btn-bgm-toggle', '#vangogh-muse-trigger-btn']
   ).join(', ');
 
   const CONTROL_SEL = 'button, a, select, input, .time-slider-wrap';
@@ -354,6 +354,9 @@
       inset: auto !important;
       margin: 0 !important;
     }
+    /* Starlight Muse trigger sits left of BGM on one row */
+    #uhud-bgm-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: nowrap; }
+    #uhud-bgm-row > * { position: static !important; inset: auto !important; margin: 0 !important; }
     /* Hero Close-Up sits left of Focus Hero on one row */
     #uhud-hero-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     #uhud-hero-row > * { position: static !important; inset: auto !important; margin: 0 !important; }
@@ -765,6 +768,17 @@
       r.classList.add('uhud-radar');
       if (r.parentNode !== cols.bl) cols.bl.insertBefore(r, cols.bl.firstChild);
     });
+
+    // Starlight Muse trigger + BGM toggle share one row (Muse left of BGM).
+    const bgm = $('#btn-bgm-toggle');
+    const vgMuse = $('#vangogh-muse-trigger-btn');
+    if (bgm || vgMuse) {
+      let row = doc.getElementById('uhud-bgm-row');
+      if (!row) { row = make('div', 'uhud-bgm-row'); cols.br.appendChild(row); }
+      if (vgMuse && vgMuse.parentNode !== row) row.insertBefore(vgMuse, row.firstChild);
+      if (bgm && bgm.parentNode !== row) row.appendChild(bgm);
+      else if (vgMuse && bgm && vgMuse.nextElementSibling !== bgm) row.appendChild(bgm);
+    }
 
     // Hero Close-Up + Focus Hero share one row.
     const focus = $('#btn-focus-hero');

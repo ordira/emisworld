@@ -541,7 +541,6 @@
       <button class="hud-btn" data-cam="wharf" id="cam-wharf">水岸码头</button>
       <button class="hud-btn" data-cam="gate" id="cam-gate">汴京城门</button>
       <button class="hud-btn" data-cam="portal" id="cam-portal">时空隧道</button>
-      <button class="hud-btn" data-cam="makerPortal" id="cam-maker-portal">创客隧道</button>
     </div>
     <div class="hud-hints glass-panel" id="hud-hints">
       左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>Space</kbd> 昼暮切换
@@ -1483,27 +1482,10 @@
         camWharf: '水岸码头',
         camGate: '汴京城门',
         camPortal: '时空隧道',
-        camMakerPortal: '创客隧道',
         portalLabel: '✦ 时空隧道 · 东方赛博世界',
         portalTooltip: '✦ 单击穿越时空隧道 · 前往东方赛博世界 3D',
         warpTitle: '✦ 正在穿越时空隧道 ✦',
         warpSub: '离开北宋汴京城外 · 即将抵达东方赛博世界 3D',
-        makerPortal: {
-          girl: {
-            label: '🍬 时空隧道 · 彩泥糖果世界',
-            tooltip: '🍬 单击穿越时空隧道 · 进入彩泥糖果世界（女童专属）',
-            warpTitle: '🍬 正在穿越糖果时空隧道 🍬',
-            warpSub: '离开北宋汴京城外 · 即将抵达彩泥糖果世界 3D',
-            landmark: '城外西端隧道 · 彩泥糖果'
-          },
-          boy: {
-            label: '🍫 时空隧道 · 醇香巧克力世界',
-            tooltip: '🍫 单击穿越时空隧道 · 进入醇香巧克力世界（男童专属）',
-            warpTitle: '🍫 正在穿越巧克力时空隧道 🍫',
-            warpSub: '离开北宋汴京城外 · 即将抵达醇香巧克力世界 3D',
-            landmark: '城外西端隧道 · 醇香巧克力'
-          }
-        },
         hintsHtml: '左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>Space</kbd> 昼暮切换',
         steps: {
           textures: '正在研墨铺绢，勾勒瓦垄、夹叶与书法牌匾...',
@@ -1556,27 +1538,10 @@
         camWharf: 'Waterfront',
         camGate: 'City Gate',
         camPortal: 'Time Portal',
-        camMakerPortal: 'Maker Portal',
         portalLabel: '✦ Time Portal · Oriental Cyber',
         portalTooltip: '✦ Click to Enter Time Portal · Oriental Cyber World 3D',
         warpTitle: '✦ ENTERING TIME PORTAL ✦',
         warpSub: 'Leaving Song Bianjing · Arriving at Oriental Cyber World 3D',
-        makerPortal: {
-          girl: {
-            label: '🍬 Time Portal · Candy & Clay',
-            tooltip: '🍬 Click to Enter Time Portal · Candy & Clay World (Girl)',
-            warpTitle: '🍬 ENTERING CANDY PORTAL 🍬',
-            warpSub: 'Leaving Song Bianjing · Arriving at Candy & Clay World 3D',
-            landmark: 'West Gate Portal · Candy Clay'
-          },
-          boy: {
-            label: '🍫 Time Portal · Chocolate World',
-            tooltip: '🍫 Click to Enter Time Portal · Rich Chocolate World (Boy)',
-            warpTitle: '🍫 ENTERING CHOCOLATE PORTAL 🍫',
-            warpSub: 'Leaving Song Bianjing · Arriving at Rich Chocolate World 3D',
-            landmark: 'West Gate Portal · Chocolate'
-          }
-        },
         hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Z</kbd>/<kbd>C</kbd> Turn · <kbd>Q</kbd>/<kbd>E</kbd> Up/Down · <kbd>Shift</kbd> Fast · <kbd>Space</kbd> Day/Dusk',
         steps: {
           textures: 'Grinding ink & painting Gongbi silk, tiles, leaves & banners...',
@@ -1635,20 +1600,6 @@
       }
     };
 
-    function getMakerPortalMeta(lang = 'zh') {
-      const store = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
-      const gender = (store && typeof store.getPlayerGender === 'function')
-        ? store.getPlayerGender()
-        : ((store && store.getState && store.getState().playerGender) || 'girl');
-      const key = gender === 'boy' ? 'boy' : 'girl';
-      const texts = (I18N[lang] && I18N[lang].makerPortal && I18N[lang].makerPortal[key]) || I18N.zh.makerPortal[key];
-      return {
-        gender: key,
-        targetUrl: key === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html',
-        ...texts
-      };
-    }
-
     const PORTAL_CONFIG = {
       x: 89.5,
       y: WORLD.BANK_Y,
@@ -1658,19 +1609,6 @@
       targetUrl: 'oriental-cyberpunk-world.html'
     };
 
-    const MAKER_PORTAL_CONFIG = {
-      x: -76.0,
-      y: WORLD.BANK_Y,
-      z: WORLD.riverCenterZ(-76.0) - 20.8,
-      yaw: Math.PI * 0.5 - WORLD.riverAngle(-76.0),
-      scale: 0.85,
-      isMaker: true,
-      runeColor: 0xffb3c6,
-      runeEmissive: 0xff6b9d,
-      lightColor: 0xff9fb6,
-      borderColor: 'rgba(255, 168, 198, 0.92)'
-    };
-
     const CAMERA_PRESETS = {
       panorama: { pos: new THREE.Vector3(-38, 34, 62),   target: new THREE.Vector3(4, 5.0, -4) },
       bridge:   { pos: new THREE.Vector3(-20, 14.5, 22), target: new THREE.Vector3(0, 6.8, 0) },
@@ -1678,8 +1616,7 @@
       river:    { pos: new THREE.Vector3(-38, 6.5, 4),   target: new THREE.Vector3(8, 4.8, -1) },
       wharf:    { pos: new THREE.Vector3(34, 15.5, 36),  target: new THREE.Vector3(14, 3.8, 12) },
       gate:     { pos: new THREE.Vector3(40, 14.5, -5),  target: new THREE.Vector3(74, 8.2, -16.5) },
-      portal:   { pos: new THREE.Vector3(75.5, 8.6, -5.2), target: new THREE.Vector3(89.5, 6.0, WORLD.riverCenterZ(89.5) - 20.8) },
-      makerPortal: { pos: new THREE.Vector3(-62.0, 8.6, WORLD.riverCenterZ(-62.0) - 10.0), target: new THREE.Vector3(-76.0, 6.0, WORLD.riverCenterZ(-76.0) - 20.8) }
+      portal:   { pos: new THREE.Vector3(75.5, 8.6, -5.2), target: new THREE.Vector3(89.5, 6.0, WORLD.riverCenterZ(89.5) - 20.8) }
     };
 
     const LANDMARK_ANCHORS = [
@@ -1692,8 +1629,7 @@
       { key: 'promontory', pos: new THREE.Vector3(23.5, 10.5, 14.2) },
       { key: 'gate',       pos: new THREE.Vector3(69.5, 19.6, -15.4) },
       { key: 'wharf',      pos: new THREE.Vector3(-15.5, 7.2, 15.6) },
-      { key: 'portal',     pos: new THREE.Vector3(89.5, 11.4, WORLD.riverCenterZ(89.5) - 20.8) },
-      { key: 'makerPortal', pos: new THREE.Vector3(-76.0, 11.4, WORLD.riverCenterZ(-76.0) - 20.8) }
+      { key: 'portal',     pos: new THREE.Vector3(89.5, 11.4, WORLD.riverCenterZ(89.5) - 20.8) }
     ];
 
     /* ============================================================================
@@ -6160,12 +6096,7 @@
       }
 
       updateLabel(lang) {
-        let labelText = I18N[lang].portalLabel;
-        if (this.isMaker) {
-          const meta = getMakerPortalMeta(lang);
-          this.targetUrl = meta.targetUrl;
-          labelText = meta.label;
-        }
+        const labelText = I18N[lang].portalLabel;
         const ctx = this.labelCanvas.getContext('2d');
         ctx.clearRect(0, 0, 512, 112);
         ctx.fillStyle = this.isMaker ? 'rgba(42, 28, 8, 0.86)' : 'rgba(18, 28, 48, 0.84)';
@@ -6573,8 +6504,7 @@
           this._setProgress(99, 'portal');
           await this._yieldFrame();
           this.portal = new TimePortalComponent(this.scene, this.textures, this.lang, PORTAL_CONFIG);
-          this.makerPortal = new TimePortalComponent(this.scene, this.textures, this.lang, MAKER_PORTAL_CONFIG);
-          this.portals = [this.portal, this.makerPortal];
+          this.portals = [this.portal];
           this._buildLandmarkDOM();
 
           const boatSkip = [
@@ -6841,15 +6771,8 @@
             const t = I18N[this.lang];
             const warpTextEl = document.getElementById('portal-warp-text');
             const warpSubEl = document.getElementById('portal-warp-sub');
-            if (p.isMaker) {
-              const meta = getMakerPortalMeta(this.lang);
-              p.targetUrl = meta.targetUrl;
-              if (warpTextEl) warpTextEl.textContent = meta.warpTitle;
-              if (warpSubEl) warpSubEl.textContent = meta.warpSub;
-            } else {
-              if (warpTextEl) warpTextEl.textContent = t.warpTitle;
-              if (warpSubEl) warpSubEl.textContent = t.warpSub;
-            }
+            if (warpTextEl) warpTextEl.textContent = t.warpTitle;
+            if (warpSubEl) warpSubEl.textContent = t.warpSub;
             portalTransition.classList.add('active');
             setTimeout(() => {
               const target = p.targetUrl;
@@ -6890,17 +6813,9 @@
           for (const p of getAllPortals()) p.setHovered(p === hit);
           dom.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            if (hit.isMaker) {
-              const zhMeta = getMakerPortalMeta('zh');
-              const enMeta = getMakerPortalMeta('en');
-              portalTooltip.textContent = (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function')
-                ? this.worldRpg.getPortalTooltipText(zhMeta.tooltip, enMeta.tooltip)
-                : (this.lang === 'en' ? enMeta.tooltip : zhMeta.tooltip);
-            } else {
-              portalTooltip.textContent = (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function')
-                ? this.worldRpg.getPortalTooltipText(I18N.zh.portalTooltip, I18N.en.portalTooltip)
-                : I18N[this.lang].portalTooltip;
-            }
+            portalTooltip.textContent = (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function')
+              ? this.worldRpg.getPortalTooltipText(I18N.zh.portalTooltip, I18N.en.portalTooltip)
+              : I18N[this.lang].portalTooltip;
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
             portalTooltip.classList.add('visible');
@@ -6951,7 +6866,6 @@
           'cam-market': t.camMarket, 'cam-river': t.camRiver,
           'cam-wharf': t.camWharf, 'cam-gate': t.camGate,
           'cam-portal': t.camPortal,
-          'cam-maker-portal': t.camMakerPortal,
           'portal-tooltip': t.portalTooltip,
           'portal-warp-text': t.warpTitle,
           'portal-warp-sub': t.warpSub
@@ -6963,12 +6877,10 @@
         const hints = document.getElementById('hud-hints');
         if (hints) hints.innerHTML = t.hintsHtml;
 
-        const makerMeta = getMakerPortalMeta(this.lang);
         for (const lm of this.landmarkEls) {
-          lm.el.textContent = lm.key === 'makerPortal' ? makerMeta.landmark : t.landmarks[lm.key];
+          lm.el.textContent = t.landmarks[lm.key];
         }
         this.portal?.updateLabel(this.lang);
-        this.makerPortal?.updateLabel(this.lang);
         this.worldRpg?.setLang(this.lang);
       }
 
@@ -6986,7 +6898,6 @@
         this.crowd.update(dt, elapsed);
         this.smokeFX.update(dt, elapsed, this.atmosphere.currentDusk);
         this.portal?.update(dt, elapsed);
-        this.makerPortal?.update(dt, elapsed);
         this.portalAutoEntry?.update();
         this._updateLandmarks();
         this.worldRpg?.update(dt, elapsed);

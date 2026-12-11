@@ -1255,8 +1255,8 @@
       dragon:     { prevStopId: 'taohuagu',   reqWorldId: 'taohuagu',                bossId: 'boss_sylvan_guardian', bossZh: '翠影妖精王',   bossEn: 'Sylvan Elder' },
       vangogh:    { prevStopId: 'dragon',     reqWorldId: 'dragon-masters-world',    bossId: 'boss_dragon_master',   bossZh: '龙域统御者',   bossEn: 'Dragon Master' },
       qingming:   { prevStopId: 'vangogh',    reqWorldId: 'van-gogh-world',          bossId: 'boss_vangogh_spirit',  bossZh: '星月画灵',     bossEn: 'Starlight Muse' },
-      candyclay:  { prevStopId: 'qingming',   reqWorldId: 'qingming-shanghe-tu',     bossId: 'boss_qingming_qilin',  bossZh: '汴水青麟',     bossEn: 'Azure Kirin' },
-      chocolate:  { prevStopId: 'qingming',   reqWorldId: 'qingming-shanghe-tu',     bossId: 'boss_qingming_qilin',  bossZh: '汴水青麟',     bossEn: 'Azure Kirin' },
+      candyclay:  { prevStopId: 'vangogh',    requireCandyUnlock: true },
+      chocolate:  { prevStopId: 'vangogh',    requireCandyUnlock: true },
       cyberpunk:  { prevStopId: 'qingming',   reqWorldId: 'qingming-shanghe-tu',     bossId: 'boss_qingming_qilin',  bossZh: '汴水青麟',     bossEn: 'Azure Kirin' },
       hongyadong: { prevStopId: 'cyberpunk',  reqWorldId: 'qingming-shanghe-tu',     requireXuanweizi: true },
       egypt:      { prevStopId: 'cyberpunk',  reqWorldId: 'oriental-cyberpunk-world', bossId: 'boss_cyber_overlord', bossZh: '零号机皇',     bossEn: 'Zero Sovereign' },
@@ -1285,7 +1285,9 @@
           const rule = ATLAS_UNLOCK_RULES[stop.id];
           if (!rule) continue;
           let ok = false;
-          if (rule.reqWorldId && PlayerStore && typeof PlayerStore.isWorldCleared === 'function') {
+          if (rule.requireCandyUnlock) {
+            ok = Boolean(PlayerStore && typeof PlayerStore.isCandyChocoButtonUnlocked === 'function' && PlayerStore.isCandyChocoButtonUnlocked());
+          } else if (rule.reqWorldId && PlayerStore && typeof PlayerStore.isWorldCleared === 'function') {
             ok = PlayerStore.isWorldCleared(rule.reqWorldId);
           }
           if (ok && rule.requireXuanweizi) {
@@ -1318,6 +1320,22 @@
         return currentLang === 'en'
           ? 'Shrouded in mist! Complete Xuanweizi’s trial in "Oriental Cyberpunk" (38m Sky Garden) to open the Hongyadong Time Tunnel.'
           : '尚未显形！请先在「东方赛博」登上 38m 空中花园完成「玄微子」三阶试炼，方可开启洪崖洞秘道。';
+      }
+      if (stop.id === 'qingming') {
+        const PlayerStore = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        const clears = PlayerStore && typeof PlayerStore.getState === 'function' ? (PlayerStore.getState().bossClears || {}) : {};
+        const beatenMuse = Boolean(clears.boss_vangogh_spirit && clears.boss_vangogh_spirit.count >= 1);
+        const talkedCandy = Boolean(PlayerStore && typeof PlayerStore.hasTalkedCandyChocoNpc === 'function' && PlayerStore.hasTalkedCandyChocoNpc());
+        if (beatenMuse && !talkedCandy) {
+          return currentLang === 'en'
+            ? '🍬 You defeated Starlight Muse! Enter the Candy-Choco World tunnel at the west end of Van Gogh Town and speak with its NPC first to open Qingming Scroll.'
+            : '🍬 已击败「星月画灵」！请先通过梵高小镇西端开启的「糖巧世界」隧道进入探索并与向导 NPC 对话，方可开启清明上河图隧道。';
+        }
+      }
+      if (rule && rule.requireCandyUnlock) {
+        return currentLang === 'en'
+          ? '🍬 Hidden until you reach Lv.40, visit Candy-Choco World from Van Gogh Town, and talk to its NPC!'
+          : '🍬 隐藏秘境：需角色达到 Lv.40 并在梵高小镇开启隧道进入「糖巧世界」与向导 NPC 对话后显形。';
       }
       if (rule && rule.bossId) {
         return t.lockedRequireBossTpl(prevTitle, currentLang === 'en' ? rule.bossEn : rule.bossZh);
@@ -3308,12 +3326,15 @@
         });
       });
 
-      function applyUnlockState(unlockedSet, currentLang = 'zh') {
+      function applyUnlockState(unlockedSet, currentLang = 'zh', showCandyWorlds = false) {
         const t = ATLAS_I18N[currentLang] || ATLAS_I18N.zh;
         islands.forEach((item) => {
+          const isHiddenCandy = (item.stop.id === 'candyclay' || item.stop.id === 'chocolate') && !showCandyWorlds;
           const isUnlocked = unlockedSet instanceof Set ? unlockedSet.has(item.stop.id) : true;
-          const locked = !isUnlocked;
+          const locked = !isUnlocked || isHiddenCandy;
           item.locked = locked;
+          item.root.visible = !isHiddenCandy;
+          item.banner.sprite.visible = !isHiddenCandy;
 
           // 保护铭牌、光环、浪花、传送门与隐形碰撞体不被材质降暗污染
           item.banner.sprite.material.userData.__skipUnlockDim = true;
@@ -3555,6 +3576,37 @@
         legGroups.push(legGroup);
       }
 
+      // Extra direct route leg from Qingming (waypoint 5) to Cyberpunk (waypoint 8) while Candy/Choco islands are hidden
+      const bypassGroup = new THREE.Group();
+      let bypassCurve = null;
+      if (waypoints[5] && waypoints[8]) {
+        const a = waypoints[5];
+        const b = waypoints[8];
+        const mid = a.clone().lerp(b, 0.5);
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const horiz = new THREE.Vector3(dir.x, 0, dir.z);
+        const perp = new THREE.Vector3(-horiz.z, 0, horiz.x).normalize();
+        mid.addScaledVector(perp, -Math.min(4.0, Math.max(1, horiz.length()) * 0.14));
+        mid.y = Math.max(a.y, b.y) + 1.8;
+        bypassCurve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        const bSteps = Math.max(8, Math.floor(dir.length() / 2.4));
+        for (let k = 1; k < bSteps; k++) {
+          const tk = k / bSteps;
+          const pt = bypassCurve.getPoint(tk);
+          if (k === Math.floor(bSteps * 0.5)) {
+            const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.12, 6), arrowMat);
+            arrow.position.copy(pt).add(new THREE.Vector3(0, 0.14, 0));
+            arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bypassCurve.getTangent(tk).clone().normalize());
+            bypassGroup.add(arrow);
+          } else {
+            const bead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 5), beadMat);
+            bead.position.copy(pt);
+            bypassGroup.add(bead);
+          }
+        }
+        group.add(bypassGroup);
+      }
+
       let activeCurve = new THREE.CurvePath();
       legCurves.forEach(c => activeCurve.add(c));
 
@@ -3568,15 +3620,24 @@
         travelers.push({ mesh: orb, offset: i / 6 });
       }
 
-      function applyUnlockState(highestUnlockedIdx) {
+      function applyUnlockState(highestUnlockedIdx, unlockedSet, showCandyWorlds = false) {
         activeCurve = new THREE.CurvePath();
         legGroups.forEach((lg, idx) => {
-          const vis = highestUnlockedIdx >= 0 && idx <= highestUnlockedIdx;
+          const srcStop = idx === 0 ? null : WORLD_STOPS[idx - 1];
+          const dstStop = WORLD_STOPS[idx];
+          const hiddenSrc = srcStop && (srcStop.id === 'candyclay' || srcStop.id === 'chocolate') && !showCandyWorlds;
+          const hiddenDst = dstStop && (dstStop.id === 'candyclay' || dstStop.id === 'chocolate') && !showCandyWorlds;
+          const bothOpen = (!srcStop || !unlockedSet || unlockedSet.has(srcStop.id))
+            && (!dstStop || !unlockedSet || unlockedSet.has(dstStop.id));
+          const vis = highestUnlockedIdx >= 0 && idx <= highestUnlockedIdx && !hiddenSrc && !hiddenDst && bothOpen;
           lg.visible = vis;
           if (vis && legCurves[idx]) {
             activeCurve.add(legCurves[idx]);
           }
         });
+        const showBypass = Boolean(bypassCurve && !showCandyWorlds && unlockedSet && unlockedSet.has('qingming') && unlockedSet.has('cyberpunk'));
+        bypassGroup.visible = showBypass;
+        if (showBypass && bypassCurve) activeCurve.add(bypassCurve);
         const hasCurves = activeCurve.curves.length > 0;
         travelers.forEach(tr => {
           tr.mesh.visible = hasCurves;
@@ -3827,10 +3888,16 @@
         }, 720);
       }
 
+      const isCandyWorldVisible = () => {
+        const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        return Boolean(PS && typeof PS.isCandyChocoButtonUnlocked === 'function' && PS.isCandyChocoButtonUnlocked());
+      };
+
       // 底部十三界顺序探索路线栏
       const routeBar = document.getElementById('route-bar');
       function rebuildRouteBar() {
         const t = ATLAS_I18N[lang];
+        const showCandy = isCandyWorldVisible();
         routeBar.innerHTML = '';
 
         const entBtn = document.createElement('button');
@@ -3842,6 +3909,7 @@
 
         const maskedLabel = t.lockedBanner.replace(/^🔒\s*/, '');
         WORLD_STOPS.forEach((stop) => {
+          if ((stop.id === 'candyclay' || stop.id === 'chocolate') && !showCandy) return;
           const unlocked = isStopUnlocked(stop.id);
           const arrow = document.createElement('span');
           arrow.className = unlocked ? 'route-arrow' : 'route-arrow locked';
@@ -3995,9 +4063,10 @@
 
       function refreshUnlockState(openingDoneOverride) {
         unlockState = computeAtlasUnlockState(openingDoneOverride);
+        const showCandy = isCandyWorldVisible();
         document.body.classList.toggle('atlas-awaiting-opening', !unlockState.openingDone);
-        worldIslands.applyUnlockState(unlockState.unlockedIds, lang);
-        routePaths.applyUnlockState(unlockState.highestUnlockedIdx);
+        worldIslands.applyUnlockState(unlockState.unlockedIds, lang, showCandy);
+        routePaths.applyUnlockState(unlockState.highestUnlockedIdx, unlockState.unlockedIds, showCandy);
         rebuildRouteBar();
         if (selectedStopId) {
           const future = FUTURE_ANCHORS.find(f => f.id === selectedStopId);

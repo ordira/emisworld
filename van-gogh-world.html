@@ -1382,7 +1382,21 @@
         portalLabel: '✦ 时空隧道 · 前往清明上河图',
         portalTooltip: '✦ 单击穿越时空隧道 · 进入清明上河图 3D',
         warpTitle: '✦ 正在穿越时空隧道 ✦',
-        warpSub: '即将抵达 · 清明上河图 3D 工笔宋韵画卷'
+        warpSub: '即将抵达 · 清明上河图 3D 工笔宋韵画卷',
+        makerPortal: {
+          girl: {
+            label: '🍬 糖巧世界 · 彩泥糖果',
+            tooltip: '🍬 单击穿越糖巧隧道 · 前往彩泥糖果世界（女孩创客秘境）',
+            warpTitle: '🍬 正在前往彩泥糖果世界 🍬',
+            warpSub: '离开梵高小镇 · 即将抵达马卡龙彩泥糖果世界'
+          },
+          boy: {
+            label: '🍫 糖巧世界 · 巧克力世界',
+            tooltip: '🍫 单击穿越糖巧隧道 · 前往醇香巧克力世界（男孩创客秘境）',
+            warpTitle: '🍫 正在前往巧克力狂想世界 🍫',
+            warpSub: '离开梵高小镇 · 即将抵达醇香可可巧克力世界'
+          }
+        }
       },
       en: {
         pageTitle: "Van Gogh's World · Starry Town 3D",
@@ -1434,7 +1448,21 @@
         portalLabel: '✦ Portal · Qingming Scroll',
         portalTooltip: '✦ Click to Enter Time Portal · Qingming Ink Scroll 3D',
         warpTitle: '✦ Entering Time-Space Portal ✦',
-        warpSub: 'Arriving at Qingming Ink Scroll · Song Dynasty 3D...'
+        warpSub: 'Arriving at Qingming Ink Scroll · Song Dynasty 3D...',
+        makerPortal: {
+          girl: {
+            label: '🍬 Candy-Choco · Candy World',
+            tooltip: '🍬 Click to Enter Candy-Choco Portal · Candy Clay World (Girl)',
+            warpTitle: '🍬 Entering Candy Clay World 🍬',
+            warpSub: 'Leaving Van Gogh Town · Arriving at Macaron Candy World...'
+          },
+          boy: {
+            label: '🍫 Candy-Choco · Chocolate World',
+            tooltip: '🍫 Click to Enter Candy-Choco Portal · Rich Chocolate World (Boy)',
+            warpTitle: '🍫 Entering Rich Chocolate World 🍫',
+            warpSub: 'Leaving Van Gogh Town · Arriving at 3D Chocolate World...'
+          }
+        }
       }
     };
 
@@ -1571,6 +1599,20 @@
       churchHill: { pos: new THREE.Vector3(7.5, 17.8, -28.0), target: new THREE.Vector3(-2.0, 3.2, 12.0) }
     };
 
+    function getMakerPortalMeta(lang = 'zh') {
+      const store = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+      const gender = (store && typeof store.getPlayerGender === 'function')
+        ? store.getPlayerGender()
+        : ((store && store.getState && store.getState().playerGender) || 'girl');
+      const key = gender === 'boy' ? 'boy' : 'girl';
+      const texts = (I18N[lang] && I18N[lang].makerPortal && I18N[lang].makerPortal[key]) || I18N.zh.makerPortal[key];
+      return {
+        gender: key,
+        targetUrl: key === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html',
+        ...texts
+      };
+    }
+
     const PORTAL_CONFIG = {
       x: 35.4,
       y: 0.14,
@@ -1578,6 +1620,15 @@
       yaw: -Math.PI * 0.5,
       scale: 0.70,
       targetUrl: 'qingming-shanghe-tu.html'
+    };
+
+    const MAKER_PORTAL_CONFIG = {
+      x: -34.0,
+      y: 0.14,
+      z: 13.5,
+      yaw: Math.PI * 0.5,
+      scale: 0.70,
+      isMaker: true
     };
 
     /**
@@ -2939,12 +2990,16 @@
 
       addRoadSlab(x, y, z, w, d) {
         const geo = new THREE.BoxGeometry(w, 0.14, d);
-        // 复用同一材质与贴图，通过缩放几何 UV 保持一致的石砖密度，减少显存与着色器切换
+        // 使用世界坐标投影 UV，让相邻拼接路面/广场无缝对齐鹅卵石纹理且杜绝重叠闪烁
+        const pos = geo.attributes.position;
+        const norm = geo.attributes.normal;
         const uv = geo.attributes.uv;
-        const rx = Math.max(0.25, w / 40);
-        const rz = Math.max(0.25, d / 40);
         for (let i = 0; i < uv.count; i++) {
-          uv.setXY(i, uv.getX(i) * rx, uv.getY(i) * rz);
+          if (Math.abs(norm.getY(i)) > 0.5) {
+            uv.setXY(i, (pos.getX(i) + x) / 40, (pos.getZ(i) + z) / 40);
+          } else {
+            uv.setXY(i, (pos.getX(i) + x + pos.getZ(i) + z) / 40, (pos.getY(i) + y) / 40);
+          }
         }
         uv.needsUpdate = true;
 
@@ -2955,10 +3010,11 @@
       }
 
       buildStreetsAndPlazas() {
-        // 商业主街 Rue des Étoiles（东端微延至 X = 40.0 承接时空隧道石坛）
-        this.addRoadSlab(1.5, 0.0, 13.5, 77, 11.0);
-        // 咖啡馆中央广场 Place du Café
+        // 咖啡馆中央广场 Place du Café（覆盖 X ∈ [-11.2, 11.2], Z ∈ [5.9, 24.5]）
         this.addRoadSlab(0, 0.0, 15.2, 22.4, 18.6);
+        // 商业主街 Rue des Étoiles 拆分为东西两段严密对接广场，避免同高度共面 Z-fighting 闪烁
+        this.addRoadSlab(-24.1, 0.0, 13.5, 25.8, 11.0); // 西段 X ∈ [-37.0, -11.2]
+        this.addRoadSlab(25.6, 0.0, 13.5, 28.8, 11.0);  // 东段 X ∈ [11.2, 40.0]
         // 月光横穿小巷 (Mid-Terrace E-W)
         this.addRoadSlab(0, 3.6, -12.0, 70, 7.0);
         // 向日葵阶梯中间平台 + 东西巷中段平台
@@ -2969,10 +3025,10 @@
         this.addRoadSlab(0, 6.8, -31.8, 49, 12.6);
         // 罗纳河星光长堤
         this.addRoadSlab(0, -1.4, 34.8, 86, 6.6);
-        // 南向东西两巷上段
-        this.addRoadSlab(-15.75, 0.0, 21.0, 5.5, 4.2);
-        this.addRoadSlab(15.75, 0.0, 21.0, 5.5, 4.2);
-        this.addRoadSlab(0, 0.0, 24.3, 4.0, 2.2);
+        // 南向东西两巷与中轴连接石板（严密对接主街/广场边缘，零重叠）
+        this.addRoadSlab(-15.75, 0.0, 21.05, 5.5, 4.1); // Z ∈ [19.0, 23.1]
+        this.addRoadSlab(15.75, 0.0, 21.05, 5.5, 4.1);  // Z ∈ [19.0, 23.1]
+        this.addRoadSlab(0, 0.0, 24.95, 4.0, 0.9);       // Z ∈ [24.5, 25.4]
       }
 
       /** 生成真实三维逐级石阶、两侧挡墙与铁艺扶手 */
@@ -3153,8 +3209,8 @@
           roughness: 0.16,
           metalness: 0.55
         });
-        const pool = new THREE.Mesh(new THREE.CylinderGeometry(2.02, 2.02, 0.12, 8), this.fountainWaterMat);
-        pool.position.y = 0.52;
+        const pool = new THREE.Mesh(new THREE.CylinderGeometry(2.02, 2.02, 0.05, 8), this.fountainWaterMat);
+        pool.position.y = 0.665;
         fGroup.add(pool);
 
         // 中心雕花立柱与双层水盘
@@ -5251,11 +5307,12 @@
      * 立于中央商业街 Rue des Étoiles 东端尽头 (X = 35.4, Z = 13.5)，单击穿越至埃及吉萨金字塔世界。
      * ========================================================================== */
     class TimePortalComponent {
-      constructor(texFactory, lang = 'zh') {
-        const cfg = PORTAL_CONFIG;
-        this.targetUrl = cfg.targetUrl;
+      constructor(texFactory, lang = 'zh', cfg = PORTAL_CONFIG) {
+        this.cfg = cfg;
+        this.isMaker = Boolean(cfg.isMaker);
+        this.targetUrl = this.isMaker ? getMakerPortalMeta(lang).targetUrl : cfg.targetUrl;
         this.group = new THREE.Group();
-        this.group.name = 'TimePortalComponent';
+        this.group.name = this.isMaker ? 'MakerTimePortalComponent' : 'TimePortalComponent';
 
         this.group.position.set(cfg.x, cfg.y, cfg.z);
         this.group.rotation.y = cfg.yaw;
@@ -5265,13 +5322,13 @@
           map: texFactory.cache.stone.map,
           bumpMap: texFactory.cache.stone.bump,
           bumpScale: 0.06,
-          color: 0xdad2c4,
-          roughness: 0.85
+          color: this.isMaker ? 0xf2dfaa : 0xdad2c4,
+          roughness: this.isMaker ? 0.65 : 0.85
         });
         const runeGoldMat = new THREE.MeshStandardMaterial({
-          color: 0x7cc8ff,
-          emissive: new THREE.Color(0x3478ff),
-          emissiveIntensity: 0.9,
+          color: this.isMaker ? 0xffe67a : 0x7cc8ff,
+          emissive: new THREE.Color(this.isMaker ? 0xffb72b : 0x3478ff),
+          emissiveIntensity: this.isMaker ? 1.3 : 0.9,
           roughness: 0.3
         });
 
@@ -5320,9 +5377,9 @@
           const crystal = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.38, 0),
             new THREE.MeshStandardMaterial({
-              color: 0xa8e0ff,
-              emissive: new THREE.Color(0x469cff),
-              emissiveIntensity: 1.05,
+              color: this.isMaker ? 0xffe98a : 0xa8e0ff,
+              emissive: new THREE.Color(this.isMaker ? 0xffb830 : 0x469cff),
+              emissiveIntensity: this.isMaker ? 1.35 : 1.05,
               roughness: 0.22
             })
           );
@@ -5334,7 +5391,8 @@
         // 3) 自定义 GLSL 星夜沙金时空漩涡着色器
         this.portalUniforms = {
           uTime: { value: 0.0 },
-          uHover: { value: 0.0 }
+          uHover: { value: 0.0 },
+          uTint: { value: this.isMaker ? 1.0 : 0.0 }
         };
 
         const vortexMat = new THREE.ShaderMaterial({
@@ -5352,6 +5410,7 @@
           fragmentShader: /* glsl */ `
             uniform float uTime;
             uniform float uHover;
+            uniform float uTint;
             varying vec2 vUv;
 
             void main() {
@@ -5365,21 +5424,22 @@
               float spiralA = sin(angle * 4.0 + depthCoord * 3.2 - uTime * 2.8 * speed) * 0.5 + 0.5;
               float spiralB = cos(angle * 7.0 - depthCoord * 2.4 - uTime * 2.1 * speed) * 0.5 + 0.5;
 
-              vec3 colOuter = vec3(0.10, 0.22, 0.62);
-              vec3 colMid = vec3(0.24, 0.56, 0.98);
-              vec3 colInner = vec3(0.88, 0.96, 1.0);
+              vec3 colOuter = mix(vec3(0.10, 0.22, 0.62), vec3(0.72, 0.42, 0.05), uTint);
+              vec3 colMid = mix(vec3(0.24, 0.56, 0.98), vec3(1.00, 0.80, 0.22), uTint);
+              vec3 colInner = mix(vec3(0.88, 0.96, 1.0), vec3(1.00, 0.98, 0.84), uTint);
 
               vec3 col = mix(colInner, colMid, smoothstep(0.08, 0.62, r));
               col = mix(col, colOuter, smoothstep(0.55, 0.98, r));
 
               float energy = spiralA * 0.55 + spiralB * 0.25 + tunnelRings * 0.45;
-              col += vec3(0.45, 0.80, 1.0) * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
+              vec3 glowTint = mix(vec3(0.45, 0.80, 1.0), vec3(1.00, 0.88, 0.36), uTint);
+              col += glowTint * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
 
               float core = exp(-r * r * 14.0) * (0.85 + uHover * 0.35);
-              col += vec3(0.90, 0.98, 1.0) * core;
+              col += mix(vec3(0.90, 0.98, 1.0), vec3(1.0, 0.96, 0.82), uTint) * core;
 
               float rimGlow = smoothstep(0.82, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
-              col += vec3(0.55, 0.88, 1.0) * rimGlow * 0.9;
+              col += mix(vec3(0.55, 0.88, 1.0), vec3(1.0, 0.84, 0.28), uTint) * rimGlow * 0.95;
 
               float alpha = (1.0 - smoothstep(0.93, 1.0, r)) * 0.94;
               gl_FragColor = vec4(col, alpha);
@@ -5394,26 +5454,27 @@
         // 4) 环绕石拱反向旋转的双色星辉光环
         this.haloA = new THREE.Mesh(
           new THREE.TorusGeometry(this.archRadius + 0.62, 0.055, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0x72c6ff, transparent: true, opacity: 0.78 })
+          new THREE.MeshBasicMaterial({ color: this.isMaker ? 0xffd85c : 0x72c6ff, transparent: true, opacity: 0.78 })
         );
         this.haloA.position.y = this.archCenterY;
         this.group.add(this.haloA);
 
         this.haloB = new THREE.Mesh(
           new THREE.TorusGeometry(this.archRadius + 0.96, 0.04, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0x7ed4ff, transparent: true, opacity: 0.64 })
+          new THREE.MeshBasicMaterial({ color: this.isMaker ? 0xffb429 : 0x7ed4ff, transparent: true, opacity: 0.72 })
         );
         this.haloB.position.y = this.archCenterY;
         this.group.add(this.haloB);
 
-        // 5) 围绕时空隧道飞旋的星蓝粒子
-        const rng = VanGoghTextures.mulberry32(9955);
+        // 5) 围绕时空隧道飞旋的星辉粒子（糖巧创客隧道为双色流金，东侧主隧道为星蓝）
+        const rng = VanGoghTextures.mulberry32(this.isMaker ? 7722 : 9955);
         const particleGroup = new THREE.Group();
         const particleGeo = new THREE.PlaneGeometry(0.22, 0.22);
-        const particleMat = new THREE.MeshBasicMaterial({ color: 0x9be2ff, side: THREE.DoubleSide });
+        const particleMatA = new THREE.MeshBasicMaterial({ color: this.isMaker ? 0xffe270 : 0x9be2ff, side: THREE.DoubleSide });
+        const particleMatB = new THREE.MeshBasicMaterial({ color: this.isMaker ? 0xffbe3b : 0x9be2ff, side: THREE.DoubleSide });
         this.swirlParticles = [];
         for (let i = 0; i < 36; i++) {
-          const p = new THREE.Mesh(particleGeo, particleMat);
+          const p = new THREE.Mesh(particleGeo, i % 2 === 0 ? particleMatA : particleMatB);
           particleGroup.add(p);
           this.swirlParticles.push({
             mesh: p,
@@ -5434,7 +5495,7 @@
         this.labelCtx = this.labelCanvas.getContext('2d');
         this.labelTex = new THREE.CanvasTexture(this.labelCanvas);
         this.labelTex.colorSpace = THREE.SRGBColorSpace;
-        this.setLabel((I18N[lang] || I18N.zh).portalLabel);
+        this.updateLabel(lang);
 
         this.labelSprite = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: this.labelTex, transparent: true, depthTest: true })
@@ -5449,15 +5510,25 @@
           new THREE.MeshBasicMaterial({ visible: false })
         );
         this.hitTarget.position.y = this.archCenterY;
-        this.hitTarget.name = 'TimePortalHitTarget';
+        this.hitTarget.name = this.isMaker ? 'MakerPortalHitTarget' : 'TimePortalHitTarget';
         this.group.add(this.hitTarget);
 
         // 8) 门框照亮石板路的暖金点光
-        this.portalLight = new THREE.PointLight(0xffcb5c, 14, 20, 1.55);
+        this.portalLight = new THREE.PointLight(this.isMaker ? 0xffd24a : 0xffcb5c, 14, 20, 1.55);
         this.portalLight.position.set(0, this.archCenterY, 0.8);
         this.group.add(this.portalLight);
 
         this.hovered = false;
+      }
+
+      updateLabel(lang = 'zh') {
+        if (this.isMaker) {
+          const meta = getMakerPortalMeta(lang);
+          this.targetUrl = meta.targetUrl;
+          this.setLabel(meta.label);
+        } else {
+          this.setLabel((I18N[lang] || I18N.zh).portalLabel);
+        }
       }
 
       setLabel(text) {
@@ -5761,10 +5832,27 @@
 
         this.setProgress(96, 'portal');
         await this.nextFrame();
-        this.portal = new TimePortalComponent(texFactory, this.lang);
+        this.portal = new TimePortalComponent(texFactory, this.lang, PORTAL_CONFIG);
         this.scene.add(this.portal.group);
         this.components.portal = this.portal;
         this.updatables.push(this.portal);
+
+        this.makerPortal = new TimePortalComponent(texFactory, this.lang, MAKER_PORTAL_CONFIG);
+        this.makerPortal.group.visible = false;
+        this.scene.add(this.makerPortal.group);
+        this.components.makerPortal = this.makerPortal;
+        this.updatables.push(this.makerPortal);
+        this.portals = [this.portal, this.makerPortal];
+
+        this.makerRevealRing = new THREE.Mesh(
+          new THREE.TorusGeometry(2.2, 0.14, 10, 40),
+          new THREE.MeshBasicMaterial({ color: 0xffd85c, transparent: true, opacity: 0.0 })
+        );
+        this.makerRevealRing.position.set(MAKER_PORTAL_CONFIG.x, 3.2, MAKER_PORTAL_CONFIG.z);
+        this.makerRevealRing.rotation.y = MAKER_PORTAL_CONFIG.yaw;
+        this.makerRevealRing.visible = false;
+        this.scene.add(this.makerRevealRing);
+        this.makerRevealAnim = null;
 
         this.setProgress(98, 'fx');
         await this.nextFrame();
@@ -5813,8 +5901,14 @@
           camera: this.camera,
           controls: this.controls,
           getGroundY,
-          components: this.components
+          components: this.components,
+          revealCandyPortal: (instant) => this.revealCandyPortal(instant)
         };
+        this.syncCandyPortalVisuals(true);
+        window.GHIBLI_RPG?.VanGoghStory?.mountVanGoghWorld?.({
+          getLang: () => this.lang,
+          onRevealCandyPortal: (instant) => this.revealCandyPortal(instant)
+        });
 
         const batchedVanGogh =
           batchStaticSubtree(roads.group, {
@@ -5847,6 +5941,47 @@
         }, 260);
 
         this.animate();
+      }
+
+      syncCandyPortalVisuals(instant = true) {
+        if (!this.makerPortal) return;
+        const storeRef = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        const vg = (storeRef && typeof storeRef.getVanGoghStory === 'function')
+          ? storeRef.getVanGoghStory()
+          : { candyPortalOpened: false };
+        const talked = Boolean(storeRef && typeof storeRef.hasTalkedCandyChocoNpc === 'function' && storeRef.hasTalkedCandyChocoNpc());
+        const opened = Boolean(vg.candyPortalOpened || talked);
+        this.makerPortal.group.visible = opened;
+        if (opened && instant) {
+          this.makerPortal.group.scale.setScalar(MAKER_PORTAL_CONFIG.scale);
+          this.makerPortal.updateLabel(this.lang);
+        }
+      }
+
+      revealCandyPortal(instant = false) {
+        this.syncCandyPortalVisuals(Boolean(instant));
+        if (!this.makerPortal) return;
+        this.makerPortal.group.visible = true;
+        this.makerPortal.updateLabel(this.lang);
+        if (instant) {
+          this.makerPortal.group.scale.setScalar(MAKER_PORTAL_CONFIG.scale);
+          this.makerRevealAnim = null;
+          return;
+        }
+        this.camLerp = {
+          startPos: this.camera.position.clone(),
+          endPos: new THREE.Vector3(-19.5, 5.4, 16.5),
+          startTarget: this.controls.target.clone(),
+          endTarget: new THREE.Vector3(MAKER_PORTAL_CONFIG.x, 3.2, MAKER_PORTAL_CONFIG.z),
+          progress: 0
+        };
+        this.makerPortal.group.scale.setScalar(0.02);
+        this.makerRevealAnim = { elapsed: 0, duration: 1.85 };
+        if (this.makerRevealRing) {
+          this.makerRevealRing.visible = true;
+          this.makerRevealRing.scale.setScalar(0.35);
+          this.makerRevealRing.material.opacity = 0.92;
+        }
       }
 
       flyToPreset(key) {
@@ -5927,7 +6062,9 @@
         if (warpTitle) warpTitle.textContent = t.warpTitle;
         const warpSub = document.querySelector('#portal-transition .portal-warp-sub');
         if (warpSub) warpSub.textContent = t.warpSub;
-        if (this.portal) this.portal.setLabel(t.portalLabel);
+        if (this.portal) this.portal.updateLabel(lang);
+        if (this.makerPortal) this.makerPortal.updateLabel(lang);
+        window.GHIBLI_RPG?.VanGoghStory?.updateTriggerButtonLabel?.();
         this.worldRpg?.setLang(lang);
       }
 
@@ -6022,46 +6159,72 @@
         const portalTransition = document.getElementById('portal-transition');
         let pointerDownPos = null;
         let isWarping = false;
-        this._triggerPortalWarp = () => {
-          if (isWarping || !this.portal) return;
+        const getAllPortals = () => (this.portals && this.portals.length ? this.portals : (this.portal ? [this.portal] : []));
+        this._triggerPortalWarp = (portalObj) => {
+          const p = portalObj || this.portal;
+          if (isWarping || !p || !p.group.visible) return;
           const doWarp = () => {
             isWarping = true;
             portalTooltip.classList.remove('visible');
+            const warpTextEl = portalTransition.querySelector('.portal-warp-text');
+            const warpSubEl = portalTransition.querySelector('.portal-warp-sub');
+            if (p.isMaker) {
+              const meta = getMakerPortalMeta(this.lang);
+              p.targetUrl = meta.targetUrl;
+              if (warpTextEl) warpTextEl.textContent = meta.warpTitle;
+              if (warpSubEl) warpSubEl.textContent = meta.warpSub;
+            } else {
+              const t = I18N[this.lang];
+              if (warpTextEl) warpTextEl.textContent = t.warpTitle;
+              if (warpSubEl) warpSubEl.textContent = t.warpSub;
+            }
             portalTransition.classList.add('active');
             setTimeout(() => {
-              const target = this.portal.targetUrl;
+              const target = p.targetUrl;
               window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
             }, 760);
           };
-          if (this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+          if (!p.isMaker && this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
             this.worldRpg.tryWarpPortal(doWarp);
             return;
           }
           doWarp();
         };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.portal && (!this.worldRpg || this.worldRpg.isPortalUnlocked()) ? [this.portal] : []),
+          getPortals: () => getAllPortals().filter((p) => {
+            if (!p || !p.group.visible) return false;
+            if (p.isMaker) return !this.makerRevealAnim;
+            return !this.worldRpg || this.worldRpg.isPortalUnlocked();
+          }),
           getCheckPoints: () => [this.camera.position],
           isBusy: () => Boolean(this.camLerp),
-          onTrigger: () => this._triggerPortalWarp()
+          onTrigger: (p) => this._triggerPortalWarp(p)
         });
 
         const hitTestPortal = (clientX, clientY) => {
-          if (!this.portal || !this.portal.group.visible) return false;
+          const list = getAllPortals();
+          if (!list.length) return null;
           const rect = this.renderer.domElement.getBoundingClientRect();
           pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
           pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNDC, this.camera);
-          return raycaster.intersectObject(this.portal.hitTarget, false).length > 0;
+          for (const p of list) {
+            if (p && p.group.visible && raycaster.intersectObject(p.hitTarget, false).length > 0) {
+              return p;
+            }
+          }
+          return null;
         };
 
         this.renderer.domElement.addEventListener('pointermove', e => {
-          if (isWarping || !this.portal) return;
+          if (isWarping) return;
           const hit = hitTestPortal(e.clientX, e.clientY);
-          this.portal.setHovered(hit);
+          for (const p of getAllPortals()) p.setHovered(p === hit);
           this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
+            if (hit.isMaker) {
+              portalTooltip.textContent = getMakerPortalMeta(this.lang).tooltip;
+            } else if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
               portalTooltip.textContent = this.worldRpg.getPortalTooltipText(I18N.zh.portalTooltip, I18N.en.portalTooltip);
             } else {
               portalTooltip.textContent = I18N[this.lang].portalTooltip;
@@ -6081,11 +6244,12 @@
         });
 
         this.renderer.domElement.addEventListener('pointerup', e => {
-          if (e.button !== 0 || !pointerDownPos || isWarping || !this.portal) return;
+          if (e.button !== 0 || !pointerDownPos || isWarping) return;
           const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
           pointerDownPos = null;
-          if (moved < 6 && hitTestPortal(e.clientX, e.clientY)) {
-            this._triggerPortalWarp();
+          const hit = moved < 6 ? hitTestPortal(e.clientX, e.clientY) : null;
+          if (hit) {
+            this._triggerPortalWarp(hit);
           }
         });
       }
@@ -6166,6 +6330,21 @@
         this.controls.update();
         this.worldRpg?.update(delta, elapsed);
 
+        if (this.makerRevealAnim && this.makerPortal) {
+          this.makerRevealAnim.elapsed += delta;
+          const p = Math.min(1, this.makerRevealAnim.elapsed / this.makerRevealAnim.duration);
+          const easeOut = 1 - Math.pow(1 - p, 3);
+          this.makerPortal.group.scale.setScalar(0.02 + easeOut * (MAKER_PORTAL_CONFIG.scale - 0.02));
+          if (this.makerRevealRing) {
+            this.makerRevealRing.scale.setScalar(0.35 + easeOut * 4.8);
+            this.makerRevealRing.material.opacity = Math.max(0, 0.92 * (1 - p));
+          }
+          if (p >= 1) {
+            this.makerRevealAnim = null;
+            if (this.makerRevealRing) this.makerRevealRing.visible = false;
+          }
+        }
+
         for (const comp of this.updatables) {
           comp.update(elapsed, delta);
         }
@@ -6222,6 +6401,7 @@
   <script src="minigames/minigame-host.js"></script>
   <script src="game/npc-manager.js"></script>
   <script src="game/world-rpg-engine.js"></script>
+  <script src="game/vangogh-story-system.js"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'van-gogh-world' });
   </script>

@@ -6,7 +6,7 @@
 
   const PLOT_RULES = {
     maxCap: 5,
-    unlockBaseLevel: 50,
+    unlockBaseLevel: 40,
     levelStep: 20,
     prices: {
       crystal: [0, 1000, 2000, 4000, 8000],
@@ -21,24 +21,24 @@
       icon: '💎',
       title: '第一段 · 晶石园规则',
       titleEn: 'Rule 1 · Crystal Garden',
-      text: '在【晶石园】里，我们用「野兽灵晶」做种来培育四大部族晶石（龙族24小时、精灵/炽焰30小时、天族36小时）。每块晶地最多投入3颗野兽灵晶、成熟一次最多收获3颗对应部族晶石！记得要在成熟后、超过培育时长一倍前收下哦，不然调皮的大风或云朵小怪会把它们吹散弄丢。当你达到 Lv.50 并听完这三段规则，我就免费送你第一块晶石地！以后每升20级（70/90/110/130级）还能用金币加买第2–5块新地（1,000 / 2,000 / 4,000 / 8,000 金币），5块封顶。',
-      textEn: 'In the Crystal Garden, plant 1–3 Beast Spirit Crystals to grow Clan Crystals (Dragon 24h, Elf/Pyro 30h, Celestial 36h) for up to 3 crystals per harvest! Harvest before 2× grow time or winds/imps will spoil them. Reach Lv.50 and read all 3 rules to get your 1st plot FREE, then expand every +20 levels (Lv.70/90/110/130 at 1,000 / 2,000 / 4,000 / 8,000 G, cap 5).'
+      text: '在【晶石园】里，我们用「野兽灵晶」做种来培育四大部族晶石（龙族24小时、精灵/炽焰30小时、天族36小时）。每块晶地最多投入3颗野兽灵晶、成熟一次最多收获3颗对应部族晶石！记得要在成熟后、超过培育时长一倍前收下哦，不然调皮的大风或云朵小怪会把它们吹散弄丢。当你达到 Lv.40 并听完这三段规则，我就免费送你第一块晶石地（购置第一套小屋同样需达到 Lv.40 开启）！以后每升20级（60/80/100/120级）还能用金币加买第2–5块新地（1,000 / 2,000 / 4,000 / 8,000 金币），5块封顶。',
+      textEn: 'In the Crystal Garden, plant 1–3 Beast Spirit Crystals to grow Clan Crystals (Dragon 24h, Elf/Pyro 30h, Celestial 36h) for up to 3 crystals per harvest! Harvest before 2× grow time or winds/imps will spoil them. Reach Lv.40 and read all 3 rules to get your 1st plot FREE (buying your 1st cottage also unlocks at Lv.40), then expand every +20 levels (Lv.60/80/100/120 at 1,000 / 2,000 / 4,000 / 8,000 G, cap 5).'
     },
     {
       zone: 'herb',
       icon: '🌿',
       title: '第二段 · 草药园规则',
       titleEn: 'Rule 2 · Herb Garden',
-      text: '在【草药园】里，我们用「桃花灵露草」做种，专种 T4–T7 阶的高价值草药：向日葵星露（8小时）、汴河春茗芽（9小时）、纳米修复液（10小时）和沙海金莲（12小时）。每块药地最多投入5棵种，成熟后一次就能收获5棵草药！同样记住：超过本身时长一倍没收就会被棉花糖小怪或蜜蜂顺走哦。达到 Lv.50 听完规则后，第一块药地也是免费送给你！',
-      textEn: 'In the Herb Garden, plant 1–5 Peach Dew Herbs to cultivate T4–T7 high-tier herbs (8h–12h) for up to 5 herbs per harvest! Collect before 2× grow time or marshmallow imps will nibble them. Your 1st herb plot is also gifted FREE at Lv.50 after learning all 3 rules!'
+      text: '在【草药园】里，我们用「桃花灵露草」做种，专种 T4–T7 阶的高价值草药：向日葵星露（8小时）、汴河春茗芽（9小时）、纳米修复液（10小时）和沙海金莲（12小时）。每块药地最多投入5棵种，成熟后一次就能收获5棵草药！同样记住：超过本身时长一倍没收就会被棉花糖小怪或蜜蜂顺走哦。达到 Lv.40 听完规则后，第一块药地也是免费送给你！',
+      textEn: 'In the Herb Garden, plant 1–5 Peach Dew Herbs to cultivate T4–T7 high-tier herbs (8h–12h) for up to 5 herbs per harvest! Collect before 2× grow time or marshmallow imps will nibble them. Your 1st herb plot is also gifted FREE at Lv.40 after learning all 3 rules!'
     },
     {
       zone: 'pond',
       icon: '🎣',
       title: '第三段 · 鱼塘与渔具规则',
       titleEn: 'Rule 3 · Fish Pond & Rods',
-      text: '在桥边的【鱼塘】挂机钓鱼不需要任何种子或鱼饵！每次下竿只需25分钟（超过50分钟大鱼会拽断鱼线逃跑），所有钓鱼位合计每天最多钓 4 次（共 100 分钟，次日零点重置）。你自带的简易竹钓竿每次25分钟固定钓1条鱼、必出1个五行精魄（零概率稳稳拿）。去糖巧集市还能购买2–9阶高级渔具（50级可直接买2阶，之后每增加10级解锁1阶直至120级9阶；价格按1.5倍递增：400G到6,836G），25分钟固定钓2–9条鱼出2–9个精魄，闲置渔具也能挂牌交易！达到 Lv.50 听完这段规则，我立刻把第一块晶地、第一块药地和第一个钓鱼位一起送给你！',
-      textEn: 'Fishing at the pond needs zero seeds! Cast for 25 minutes (spoils after 50m), up to 4 casts (100 min total) per day across all spots. Your starter rod guarantees 1 fish = 1 random Five-Element Essence every 25m; Tier 2–9 rods unlock from Lv.50 (T2) and every +10 levels up to Lv.120 (T9), scaling 1.5× in price (400G–6,836G) for 2–9 guaranteed essences (and can be resold!). Finish reading at Lv.50 to claim all 3 starter plots FREE!'
+      text: '在桥边的【鱼塘】挂机钓鱼不需要任何种子或鱼饵！每次下竿只需25分钟（超过50分钟大鱼会拽断鱼线逃跑），每个钓鱼位每天最多钓 4 次（每钓位共 100 分钟，次日零点重置）。你自带的简易竹钓竿每次25分钟固定钓1条鱼、必出1个五行精魄（零概率稳稳拿）。去糖巧集市还能购买2–9阶高级渔具（50级可直接买2阶，之后每增加10级解锁1阶直至120级9阶；价格按1.5倍递增：400G到6,836G），25分钟固定钓2–9条鱼出2–9个精魄，闲置渔具也能挂牌交易！达到 Lv.40 听完这段规则，我立刻把第一块晶地、第一块药地和第一个钓鱼位一起送给你！',
+      textEn: 'Fishing at the pond needs zero seeds! Cast for 25 minutes (spoils after 50m), up to 4 casts (100 min) per fishing spot per day (resets at midnight). Your starter rod guarantees 1 fish = 1 random Five-Element Essence every 25m; Tier 2–9 rods unlock from Lv.50 (T2) and every +10 levels up to Lv.120 (T9), scaling 1.5× in price (400G–6,836G) for 2–9 guaranteed essences (and can be resold!). Finish reading at Lv.40 to claim all 3 starter plots FREE!'
     }
   ];
 

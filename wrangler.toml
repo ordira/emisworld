@@ -6,4 +6,4 @@ pages_build_output_dir = "."
 [[d1_databases]]
 binding = "DB"
 database_name = "wind_valley_rpg_db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "dcaeb7b4-f276-44ff-ac65-2f6f3b6735fe"
