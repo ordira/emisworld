@@ -11,8 +11,10 @@ const STATIC_EXT_RE = /\.(?:js|mjs|css|png|jpe?g|gif|svg|webp|ico|glb|gltf|bin|m
 const PUBLIC_PATHS = new Set([
   '/',
   '/index',
+  '/index/',
   '/index.html',
   '/admin',
+  '/admin/',
   '/admin.html'
 ]);
 

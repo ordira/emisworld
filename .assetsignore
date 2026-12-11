@@ -1,0 +1,29 @@
+.git
+.git/**
+.claude
+.claude/**
+.dev.vars
+.gitignore
+.assetsignore
+.wrangler
+.wrangler/**
+node_modules
+node_modules/**
+cloudflare
+cloudflare/**
+functions
+functions/**
+scripts
+scripts/**
+presentation
+presentation/**
+better visual
+better visual/**
+ui-themes/_original-ui-backup
+ui-themes/_original-ui-backup/**
+wrangler.toml
+start.bat
+*.md
+Screenshot*.png
+ghibli-rpg-save-*.json
+hongyadong-backup.html
