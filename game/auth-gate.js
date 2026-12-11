@@ -1,0 +1,696 @@
+(function (global) {
+  'use strict';
+
+  // Local file:// preview stays completely offline with zero auth blocking.
+  if (typeof location !== 'undefined' && location.protocol === 'file:') {
+    return;
+  }
+
+  const STYLES = `
+    #amy-auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: radial-gradient(circle at 20% 15%, rgba(30, 41, 59, 0.94), rgba(7, 11, 22, 0.97));
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #f1f5f9;
+      overflow-y: auto;
+    }
+    #amy-auth-card {
+      width: 100%;
+      max-width: 470px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 20px;
+      padding: 22px 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    #amy-auth-card h2 {
+      margin: 0 0 4px;
+      font-size: 21px;
+      color: #fde68a;
+    }
+    .amy-auth-sub {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+    .amy-auth-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .amy-auth-tab {
+      flex: 1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .amy-auth-tab.active {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(245, 158, 11, 0.16));
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fef3c7;
+    }
+    .amy-auth-field {
+      margin-bottom: 11px;
+    }
+    .amy-auth-field label {
+      display: block;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    .amy-auth-field input,
+    .amy-auth-field select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(2, 6, 23, 0.72);
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+    }
+    .amy-auth-field input:focus,
+    .amy-auth-field select:focus {
+      border-color: #fbbf24;
+    }
+    .amy-auth-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1e1b0f;
+      margin-top: 4px;
+    }
+    .amy-auth-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .amy-auth-btn-sec {
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .amy-auth-msg {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      display: none;
+    }
+    .amy-auth-msg.err {
+      display: block;
+      background: rgba(127, 29, 29, 0.45);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+    }
+    .amy-auth-msg.ok {
+      display: block;
+      background: rgba(6, 78, 59, 0.45);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+    .amy-auth-msg.warn {
+      display: block;
+      background: rgba(120, 53, 15, 0.45);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+    }
+    .amy-temp-reveal {
+      margin: 10px 0;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px dashed rgba(251, 191, 36, 0.65);
+      background: rgba(251, 191, 36, 0.12);
+      text-align: center;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      user-select: all;
+    }
+    #amy-account-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      color: #fef3c7;
+      font-size: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+    #amy-account-pill button {
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    #amy-account-pill button:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+  `;
+
+  function getLang() {
+    try {
+      const i18n = global.GHIBLI_RPG && global.GHIBLI_RPG.I18N;
+      if (i18n && typeof i18n.getLang === 'function') return i18n.getLang();
+    } catch (_) {}
+    return 'zh';
+  }
+
+  function isEn() {
+    return getLang() === 'en';
+  }
+
+  function txt(zh, en) {
+    return isEn() ? en : zh;
+  }
+
+  function injectStyles() {
+    if (document.getElementById('amy-auth-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'amy-auth-styles';
+    style.textContent = STYLES;
+    document.head.appendChild(style);
+  }
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'text') node.textContent = v;
+        else if (k === 'className') node.className = v;
+        else if (k === 'onclick') node.addEventListener('click', v);
+        else node.setAttribute(k, v);
+      }
+    }
+    if (Array.isArray(children)) {
+      children.forEach((c) => c && node.appendChild(c));
+    }
+    return node;
+  }
+
+  function clearEl(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  async function apiJson(url, options) {
+    const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}));
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  }
+
+  function mountAccountPill(account, onOpenChangePassword) {
+    const existing = document.getElementById('amy-account-pill');
+    if (existing) existing.remove();
+
+    const pill = el('div', { id: 'amy-account-pill' }, [
+      el('span', { text: `👤 ${account.nickname}` }),
+      el('button', {
+        type: 'button',
+        text: txt('改密码', 'Password'),
+        onclick: onOpenChangePassword
+      }),
+      el('button', {
+        type: 'button',
+        text: txt('退出', 'Logout'),
+        onclick: async () => {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+          const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+          if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
+            PS.clearLocalSessionForLogout();
+          }
+          location.href = '/';
+        }
+      })
+    ]);
+
+    const topRight = document.querySelector('.hud-top-right');
+    if (topRight) {
+      pill.style.alignSelf = 'flex-end';
+      topRight.appendChild(pill);
+    } else {
+      pill.style.position = 'fixed';
+      pill.style.top = '12px';
+      pill.style.right = '12px';
+      pill.style.zIndex = '9000';
+      document.body.appendChild(pill);
+    }
+  }
+
+  function showChangePasswordModal(forced, onDone) {
+    const prev = document.getElementById('amy-auth-overlay');
+    if (prev) prev.remove();
+
+    const curInput = el('input', {
+      type: 'password',
+      autocomplete: 'current-password',
+      placeholder: txt('输入当前密码', 'Current password')
+    });
+    const newInput = el('input', {
+      type: 'password',
+      autocomplete: 'new-password',
+      placeholder: txt('新密码（6-64位）', 'New password (6-64 chars)')
+    });
+    const confirmInput = el('input', {
+      type: 'password',
+      autocomplete: 'new-password',
+      placeholder: txt('再次输入新密码', 'Confirm new password')
+    });
+    const msgBox = el('div', { className: 'amy-auth-msg' });
+    const submitBtn = el('button', {
+      type: 'submit',
+      className: 'amy-auth-btn',
+      text: txt('保存新密码并进入', 'Save New Password')
+    });
+
+    const form = el('form', null, [
+      !forced
+        ? el('div', { className: 'amy-auth-field' }, [
+            el('label', { text: txt('当前密码', 'Current Password') }),
+            curInput
+          ])
+        : null,
+      el('div', { className: 'amy-auth-field' }, [
+        el('label', { text: txt('新密码', 'New Password') }),
+        newInput
+      ]),
+      el('div', { className: 'amy-auth-field' }, [
+        el('label', { text: txt('确认新密码', 'Confirm New Password') }),
+        confirmInput
+      ]),
+      submitBtn,
+      !forced
+        ? el('div', { style: 'margin-top:8px; text-align:right;' }, [
+            el('button', {
+              type: 'button',
+              className: 'amy-auth-btn-sec',
+              text: txt('取消', 'Cancel'),
+              onclick: () => overlay.remove()
+            })
+          ])
+        : null,
+      msgBox
+    ]);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msgBox.className = 'amy-auth-msg';
+      if (newInput.value.length < 6) {
+        msgBox.className = 'amy-auth-msg err';
+        msgBox.textContent = txt('新密码至少需要 6 个字符。', 'New password must be at least 6 characters.');
+        return;
+      }
+      if (newInput.value !== confirmInput.value) {
+        msgBox.className = 'amy-auth-msg err';
+        msgBox.textContent = txt('两次输入的新密码不一致。', 'Passwords do not match.');
+        return;
+      }
+      submitBtn.disabled = true;
+      try {
+        const { res, data } = await apiJson('/api/auth/change-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            currentPassword: curInput.value,
+            newPassword: newInput.value
+          })
+        });
+        if (!res.ok || !data.ok) {
+          msgBox.className = 'amy-auth-msg err';
+          msgBox.textContent = data.message || txt('修改失败', 'Failed to update password');
+          return;
+        }
+        overlay.remove();
+        if (typeof onDone === 'function') onDone();
+      } catch (err) {
+        msgBox.className = 'amy-auth-msg err';
+        msgBox.textContent = err.message || 'Network error';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    const card = el('div', { id: 'amy-auth-card' }, [
+      el('h2', { text: forced ? txt('🔐 请设置新密码', '🔐 Set Your New Password') : txt('🔑 修改密码', '🔑 Change Password') }),
+      el('div', {
+        className: 'amy-auth-sub',
+        text: forced
+          ? txt('你正在使用临时密码登录，请先设置一个自己的新密码。', 'You signed in with a temporary password. Please set a personal password before playing.')
+          : txt('更新你的登录密码。', 'Update your account password.')
+      }),
+      form
+    ]);
+
+    const overlay = el('div', { id: 'amy-auth-overlay' }, [card]);
+    document.body.appendChild(overlay);
+  }
+
+  function showAuthModal(questions, noticeCode) {
+    const prev = document.getElementById('amy-auth-overlay');
+    if (prev) prev.remove();
+
+    let activeTab = 'login';
+    const bodyWrap = el('div');
+    const globalMsg = el('div', { className: 'amy-auth-msg' });
+
+    if (noticeCode === 'required') {
+      globalMsg.className = 'amy-auth-msg warn';
+      globalMsg.textContent = txt('请先登录你的冒险者账号，再进入奇幻世界。', 'Please sign in before entering a world.');
+    } else if (noticeCode === 'suspended') {
+      globalMsg.className = 'amy-auth-msg err';
+      globalMsg.textContent = txt('该账号已被管理员暂停使用。', 'This account has been suspended by an administrator.');
+    } else if (noticeCode === 'change_password') {
+      globalMsg.className = 'amy-auth-msg warn';
+      globalMsg.textContent = txt('请先登录并修改你的临时密码。', 'Please sign in and replace your temporary password.');
+    }
+
+    const tabLogin = el('button', { type: 'button', className: 'amy-auth-tab active', text: txt('登录', 'Login') });
+    const tabReg = el('button', { type: 'button', className: 'amy-auth-tab', text: txt('邀请码注册', 'Register') });
+    const tabRecover = el('button', { type: 'button', className: 'amy-auth-tab', text: txt('忘记密码', 'Forgot Password') });
+
+    function setTab(name) {
+      activeTab = name;
+      tabLogin.classList.toggle('active', name === 'login');
+      tabReg.classList.toggle('active', name === 'register');
+      tabRecover.classList.toggle('active', name === 'recover');
+      renderTab();
+    }
+
+    tabLogin.addEventListener('click', () => setTab('login'));
+    tabReg.addEventListener('click', () => setTab('register'));
+    tabRecover.addEventListener('click', () => setTab('recover'));
+
+    function finishLogin(account) {
+      const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+      if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
+        PS.applyAuthenticatedAccount(account);
+      }
+      overlay.remove();
+      if (history.replaceState && location.search.includes('auth=')) {
+        history.replaceState(null, '', location.pathname);
+      }
+      mountAccountPill(account, () => showChangePasswordModal(false));
+      if (account.mustChangePassword) {
+        showChangePasswordModal(true);
+      }
+    }
+
+    function renderLogin() {
+      const nickIn = el('input', { type: 'text', autocomplete: 'username', placeholder: txt('输入你的玩家昵称', 'Your nickname'), required: 'true' });
+      const passIn = el('input', { type: 'password', autocomplete: 'current-password', placeholder: txt('输入密码', 'Password'), required: 'true' });
+      const msg = el('div', { className: 'amy-auth-msg' });
+      const btn = el('button', { type: 'submit', className: 'amy-auth-btn', text: txt('登录进入世界 ✦', 'Sign In & Play ✦') });
+
+      const form = el('form', null, [
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('密码', 'Password') }), passIn]),
+        btn,
+        msg
+      ]);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.className = 'amy-auth-msg';
+        btn.disabled = true;
+        try {
+          const { res, data } = await apiJson('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nickname: nickIn.value.trim(), password: passIn.value })
+          });
+          if (!res.ok || !data.ok) {
+            msg.className = 'amy-auth-msg err';
+            msg.textContent = data.message || txt('登录失败', 'Login failed');
+            return;
+          }
+          finishLogin(data.account);
+        } catch (err) {
+          msg.className = 'amy-auth-msg err';
+          msg.textContent = err.message || 'Network error';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      bodyWrap.appendChild(form);
+    }
+
+    function buildQuestionSelect(defaultIdx) {
+      const sel = el('select');
+      (questions || []).forEach((q, idx) => {
+        const opt = el('option', { value: q.id, text: isEn() ? q.en : `${q.zh}` });
+        if (idx === defaultIdx) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      return sel;
+    }
+
+    function renderRegister() {
+      const inviteIn = el('input', { type: 'text', placeholder: 'INV-XXXX-XXXX', style: 'text-transform:uppercase;', required: 'true' });
+      const nickIn = el('input', { type: 'text', maxlength: '16', placeholder: txt('2-16 个字符（全服唯一）', '2-16 chars (unique)'), required: 'true' });
+      const passIn = el('input', { type: 'password', autocomplete: 'new-password', placeholder: txt('至少 6 位密码', 'At least 6 characters'), required: 'true' });
+      const q1Sel = buildQuestionSelect(0);
+      const a1In = el('input', { type: 'text', maxlength: '80', placeholder: txt('密保问题 1 的答案', 'Answer 1'), required: 'true' });
+      const q2Sel = buildQuestionSelect(1);
+      const a2In = el('input', { type: 'text', maxlength: '80', placeholder: txt('密保问题 2 的答案', 'Answer 2'), required: 'true' });
+      const msg = el('div', { className: 'amy-auth-msg' });
+      const btn = el('button', { type: 'submit', className: 'amy-auth-btn', text: txt('使用邀请码注册并进入 ✦', 'Register & Enter ✦') });
+
+      const form = el('form', null, [
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('邀请码', 'Invitation Code') }), inviteIn]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('登录密码', 'Password') }), passIn]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('密保问题 1（用于找回密码）', 'Security Question 1') }), q1Sel]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('答案 1', 'Answer 1') }), a1In]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('密保问题 2（不能与问题 1 相同）', 'Security Question 2 (must differ)') }), q2Sel]),
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('答案 2', 'Answer 2') }), a2In]),
+        btn,
+        msg
+      ]);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.className = 'amy-auth-msg';
+        if (q1Sel.value === q2Sel.value) {
+          msg.className = 'amy-auth-msg err';
+          msg.textContent = txt('请选择两个不同的密保问题。', 'Please pick two different security questions.');
+          return;
+        }
+        btn.disabled = true;
+        try {
+          const { res, data } = await apiJson('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              inviteCode: inviteIn.value.trim().toUpperCase(),
+              nickname: nickIn.value.trim(),
+              password: passIn.value,
+              secQ1: q1Sel.value,
+              secA1: a1In.value,
+              secQ2: q2Sel.value,
+              secA2: a2In.value
+            })
+          });
+          if (!res.ok || !data.ok) {
+            msg.className = 'amy-auth-msg err';
+            msg.textContent = data.message || txt('注册失败', 'Registration failed');
+            return;
+          }
+          finishLogin(data.account);
+        } catch (err) {
+          msg.className = 'amy-auth-msg err';
+          msg.textContent = err.message || 'Network error';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      bodyWrap.appendChild(form);
+    }
+
+    function renderRecover() {
+      const nickIn = el('input', { type: 'text', placeholder: txt('输入你要找回的昵称', 'Enter your nickname') });
+      const lookupBtn = el('button', { type: 'button', className: 'amy-auth-btn', text: txt('查询我的密保问题', 'Load My Security Questions') });
+      const step2Wrap = el('div', { style: 'margin-top:12px; display:none;' });
+      const msg = el('div', { className: 'amy-auth-msg' });
+
+      lookupBtn.addEventListener('click', async () => {
+        msg.className = 'amy-auth-msg';
+        const nick = nickIn.value.trim();
+        if (!nick) {
+          msg.className = 'amy-auth-msg err';
+          msg.textContent = txt('请先输入昵称。', 'Please enter your nickname.');
+          return;
+        }
+        lookupBtn.disabled = true;
+        try {
+          const { res, data } = await apiJson('/api/auth/recover?nickname=' + encodeURIComponent(nick));
+          if (!res.ok || !data.ok) {
+            msg.className = 'amy-auth-msg err';
+            msg.textContent = data.message || txt('查询失败', 'Lookup failed');
+            return;
+          }
+
+          clearEl(step2Wrap);
+          step2Wrap.style.display = 'block';
+
+          const q1 = data.questions[0];
+          const q2 = data.questions[1];
+          const a1In = el('input', { type: 'text', placeholder: txt('输入答案 1', 'Answer 1'), required: 'true' });
+          const a2In = el('input', { type: 'text', placeholder: txt('输入答案 2', 'Answer 2'), required: 'true' });
+          const genBtn = el('button', { type: 'submit', className: 'amy-auth-btn', text: txt('验证并生成临时密码', 'Verify & Generate Temp Password') });
+          const tempBox = el('div', { style: 'display:none;' });
+
+          const form2 = el('form', null, [
+            el('div', { className: 'amy-auth-field' }, [el('label', { text: `1) ${isEn() ? q1.en : q1.zh}` }), a1In]),
+            el('div', { className: 'amy-auth-field' }, [el('label', { text: `2) ${isEn() ? q2.en : q2.zh}` }), a2In]),
+            genBtn,
+            tempBox
+          ]);
+
+          form2.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            msg.className = 'amy-auth-msg';
+            genBtn.disabled = true;
+            try {
+              const r2 = await apiJson('/api/auth/recover', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  nickname: data.nickname,
+                  answer1: a1In.value,
+                  answer2: a2In.value
+                })
+              });
+              if (!r2.res.ok || !r2.data.ok) {
+                msg.className = 'amy-auth-msg err';
+                msg.textContent = r2.data.message || txt('验证失败', 'Verification failed');
+                return;
+              }
+              clearEl(tempBox);
+              tempBox.style.display = 'block';
+              tempBox.appendChild(el('div', {
+                className: 'amy-auth-sub',
+                style: 'margin:10px 0 4px; color:#a7f3d0;',
+                text: txt('验证成功！请记住你的临时密码并用它登录（登录后需立即设置新密码）：', 'Verified! Use this temporary password to sign in (you will set a new password right after):')
+              }));
+              tempBox.appendChild(el('div', { className: 'amy-temp-reveal', text: r2.data.tempPassword }));
+              tempBox.appendChild(el('button', {
+                type: 'button',
+                className: 'amy-auth-btn-sec',
+                style: 'width:100%;',
+                text: txt('去登录 →', 'Go to Login →'),
+                onclick: () => setTab('login')
+              }));
+            } catch (err2) {
+              msg.className = 'amy-auth-msg err';
+              msg.textContent = err2.message || 'Network error';
+            } finally {
+              genBtn.disabled = false;
+            }
+          });
+
+          step2Wrap.appendChild(form2);
+        } catch (err) {
+          msg.className = 'amy-auth-msg err';
+          msg.textContent = err.message || 'Network error';
+        } finally {
+          lookupBtn.disabled = false;
+        }
+      });
+
+      bodyWrap.appendChild(el('div', null, [
+        el('div', { className: 'amy-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
+        lookupBtn,
+        step2Wrap,
+        msg
+      ]));
+    }
+
+    function renderTab() {
+      clearEl(bodyWrap);
+      if (activeTab === 'login') renderLogin();
+      else if (activeTab === 'register') renderRegister();
+      else renderRecover();
+    }
+
+    renderTab();
+
+    const card = el('div', { id: 'amy-auth-card' }, [
+      el('h2', { text: txt("✨ 艾米的奇幻世界 · 冒险者通行证", "✨ Amy's World · Adventurer Pass") }),
+      el('div', { className: 'amy-auth-sub', text: txt('在线云端模式需登录账号；本地直接打开 HTML 文件仍可离线畅玩。', 'Sign in to play online & sync your D1 cloud save.') }),
+      globalMsg,
+      el('div', { className: 'amy-auth-tabs' }, [tabLogin, tabReg, tabRecover]),
+      bodyWrap
+    ]);
+
+    const overlay = el('div', { id: 'amy-auth-overlay' }, [card]);
+    document.body.appendChild(overlay);
+  }
+
+  async function boot() {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      // Local static HTTP server (e.g., start.bat) returns 404/405 for /api/* -> keep offline local mode.
+      if (res.status === 404 || res.status === 405) return;
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data.authenticated !== 'boolean') return;
+
+      injectStyles();
+
+      const params = new URLSearchParams(location.search);
+      const authNotice = params.get('auth');
+
+      if (data.authenticated && data.account) {
+        const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+        if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
+          PS.applyAuthenticatedAccount(data.account);
+        }
+        mountAccountPill(data.account, () => showChangePasswordModal(false));
+        if (data.account.mustChangePassword) {
+          showChangePasswordModal(true);
+        }
+        return;
+      }
+
+      const notice = data.suspended ? 'suspended' : authNotice;
+      showAuthModal(data.questions || [], notice);
+    } catch (_) {
+      // Network unreachable -> allow offline local fallback
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})(window);

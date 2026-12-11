@@ -4894,6 +4894,39 @@
     return getState();
   }
 
+  function applyAuthenticatedAccount(account) {
+    if (!account || !account.playerId) return getState();
+    const switched = state.playerId !== account.playerId;
+    if (switched) {
+      state = createDefaultState(
+        account.playerId,
+        account.uniqueId || generateUniqueId(),
+        account.publicHandle || generatePublicHandle()
+      );
+    }
+    state.playerId = String(account.playerId);
+    if (account.nickname) state.nickname = String(account.nickname).slice(0, 16);
+    if (account.uniqueId) state.uniqueId = String(account.uniqueId);
+    if (account.publicHandle) state.publicHandle = String(account.publicHandle);
+    saveToLocal(state);
+    notify();
+    if (!cloudDisabled) {
+      syncFromCloud();
+    }
+    return getState();
+  }
+
+  function clearLocalSessionForLogout() {
+    clearTimeout(syncTimer);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {}
+    state = createDefaultState();
+    cloudStatus = 'offline-local';
+    notify();
+    return getState();
+  }
+
   async function syncToCloud() {
     if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
     cloudStatus = 'syncing';
@@ -5126,6 +5159,8 @@
     exportSaveJson,
     importSaveJson,
     reset,
+    applyAuthenticatedAccount,
+    clearLocalSessionForLogout,
     syncToCloud,
     syncFromCloud,
     getCloudStatus,

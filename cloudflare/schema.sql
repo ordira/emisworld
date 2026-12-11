@@ -126,3 +126,38 @@ CREATE TABLE IF NOT EXISTS cottage_messages (
 
 CREATE INDEX IF NOT EXISTS idx_cottage_msg_target ON cottage_messages (target_handle, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_cottage_msg_parent ON cottage_messages (target_handle, parent_id, created_at ASC);
+
+-- 玩家登录账号与安全找回表（独立于 players 表，严禁通过 /api/player 暴露任何密码或密保哈希）
+CREATE TABLE IF NOT EXISTS player_accounts (
+  player_id TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL,
+  nickname_lower TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  must_change_password INTEGER NOT NULL DEFAULT 0,
+  sec_q1 TEXT NOT NULL,
+  sec_a1_hash TEXT NOT NULL,
+  sec_q2 TEXT NOT NULL,
+  sec_a2_hash TEXT NOT NULL,
+  failed_recovery_count INTEGER NOT NULL DEFAULT 0,
+  recovery_locked_until INTEGER NOT NULL DEFAULT 0,
+  invite_code_used TEXT,
+  created_at INTEGER NOT NULL,
+  last_login_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_accounts_nick ON player_accounts (nickname_lower);
+CREATE INDEX IF NOT EXISTS idx_player_accounts_status ON player_accounts (status);
+
+-- 邀请码表（由管理员后台生成，用于注册门禁）
+CREATE TABLE IF NOT EXISTS invite_codes (
+  code TEXT PRIMARY KEY,
+  label TEXT NOT NULL DEFAULT '',
+  max_uses INTEGER NOT NULL DEFAULT 1,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  expires_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_invite_codes_active ON invite_codes (active, created_at DESC);

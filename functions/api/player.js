@@ -32,7 +32,8 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
   const url = new URL(request.url);
-  const playerId = (url.searchParams.get('id') || '').trim();
+  const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
+  const playerId = sessionPlayerId || (url.searchParams.get('id') || '').trim();
   if (!playerId) return jsonResponse({ error: 'Missing player id' }, 400);
 
   const row = await env.DB.prepare('SELECT * FROM players WHERE player_id = ?').bind(playerId).first();
@@ -77,7 +78,8 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'Invalid JSON' }, 400);
   }
 
-  const playerId = String(body.playerId || '').trim().slice(0, 64);
+  const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
+  const playerId = sessionPlayerId || String(body.playerId || '').trim().slice(0, 64);
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
 
   const nickname = String(body.nickname || '风谷旅人').trim().slice(0, 16) || '风谷旅人';
@@ -85,11 +87,14 @@ export async function onRequestPost(context) {
   const roomCode = String(body.roomCode || 'wind-valley').slice(0, 24);
   const now = Date.now();
 
-  // Enforce global nickname uniqueness
+  // Enforce global nickname uniqueness across players & player_accounts
   const dup = await env.DB.prepare(
     'SELECT player_id FROM players WHERE nickname_lower = ? AND player_id != ? LIMIT 1'
   ).bind(nicknameLower, playerId).first();
-  if (dup) {
+  const dupAcc = await env.DB.prepare(
+    'SELECT player_id FROM player_accounts WHERE nickname_lower = ? AND player_id != ? LIMIT 1'
+  ).bind(nicknameLower, playerId).first();
+  if (dup || dupAcc) {
     return jsonResponse({ ok: false, error: 'NICKNAME_TAKEN', message: '这个昵称已被其他玩家使用，请换一个！' }, 409);
   }
 
@@ -148,6 +153,10 @@ export async function onRequestPost(context) {
     JSON.stringify(body.cottage || {}),
     Number(body.updatedAt) || now
   ).run();
+
+  await env.DB.prepare(
+    'UPDATE player_accounts SET nickname = ?, nickname_lower = ? WHERE player_id = ?'
+  ).bind(nickname, nicknameLower, playerId).run();
 
   return jsonResponse({ ok: true, uniqueId, publicHandle, updatedAt: now });
 }

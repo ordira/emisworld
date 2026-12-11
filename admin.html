@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amy's World · Admin Portal</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-card: rgba(18, 25, 46, 0.9);
+      --bg-soft: rgba(255, 255, 255, 0.04);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 15% 10%, #1e293b 0%, #0b1020 55%, #060913 100%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .hidden { display: none !important; }
+    .wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 18px 60px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(12px);
+    }
+    .login-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 430px;
+    }
+    h1, h2, h3 { margin: 0; font-weight: 700; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      color: #08101e;
+      font-weight: 800;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, select {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    button, .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover, .btn:hover { background: rgba(255, 255, 255, 0.09); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #07101f;
+      border-color: transparent;
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-danger { border-color: rgba(248, 113, 113, 0.4); color: #fecaca; background: rgba(248, 113, 113, 0.12); }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.22); }
+    .btn-warn { border-color: rgba(251, 191, 36, 0.4); color: #fde68a; background: rgba(251, 191, 36, 0.12); }
+    .btn-ok { border-color: rgba(52, 211, 153, 0.4); color: #a7f3d0; background: rgba(52, 211, 153, 0.12); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 28px; font-weight: 800; margin: 4px 0; }
+    .stat-meta { font-size: 12px; color: var(--muted); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .toolbar input[type="search"] { flex: 1 1 240px; }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-ok { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.35); }
+    .pill-danger { background: rgba(248, 113, 113, 0.15); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+    .pill-warn { background: rgba(251, 191, 36, 0.15); color: #fcd34d; border-color: rgba(251, 191, 36, 0.35); }
+    .pill-muted { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.3); }
+
+    .notice {
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .notice-err { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; background: rgba(127, 29, 29, 0.35); }
+    .notice-warn { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; background: rgba(120, 53, 15, 0.35); }
+    .notice-ok { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; background: rgba(6, 78, 59, 0.35); }
+
+    .invite-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 18px;
+      padding: 14px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+    }
+    .temp-box {
+      margin: 14px 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px dashed rgba(56, 189, 248, 0.55);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-align: center;
+      color: #7dd3fc;
+      user-select: all;
+    }
+  </style>
+</head>
+<body>
+  <!-- Login View -->
+  <section id="login-view" class="login-shell">
+    <div class="card login-card">
+      <div class="brand" style="margin-bottom:14px;">
+        <div class="brand-badge">A</div>
+        <div>
+          <h2>Amy's World Admin</h2>
+          <div class="sub">管理员控制台 · 账号、统计与邀请码</div>
+        </div>
+      </div>
+
+      <div id="setup-warning" class="notice notice-warn hidden">
+        <strong>未配置 Cloudflare Secrets：</strong><br />
+        请在 Cloudflare Pages → Settings → Variables and Secrets 添加加密变量
+        <span class="mono">ADMIN_PASSWORD</span>（或 <span class="mono">ADMIN_PASSWORD_HASH</span>）和
+        <span class="mono">SESSION_SECRET</span> 后重新部署。
+      </div>
+
+      <form id="login-form" style="margin-top:14px;">
+        <label for="admin-password">管理员密码 / Admin Password</label>
+        <input id="admin-password" type="password" autocomplete="current-password" placeholder="输入管理员密码…" style="width:100%;" required />
+        <div class="actions" style="margin-top:14px; justify-content:space-between;">
+          <a class="btn" href="/">← 返回游戏入口</a>
+          <button id="btn-login" type="submit" class="btn-primary">登录控制台</button>
+        </div>
+      </form>
+      <div id="login-error" class="notice notice-err hidden"></div>
+    </div>
+  </section>
+
+  <!-- Dashboard View -->
+  <main id="dashboard-view" class="wrap hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">A</div>
+        <div>
+          <h1>Amy's World 管理后台</h1>
+          <div class="sub">D1 数据库实时运营统计 · 账号状态 · 临时密码重置 · 邀请码生成</div>
+        </div>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/">🌐 游戏首页</a>
+        <button id="btn-refresh" type="button">↻ 刷新数据</button>
+        <button id="btn-logout" type="button" class="btn-danger">退出登录</button>
+      </div>
+    </header>
+
+    <section class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">注册账号总数</div>
+        <div class="stat-val" id="st-acc-total">-</div>
+        <div class="stat-meta" id="st-acc-meta">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">当前在线 / 组队战斗</div>
+        <div class="stat-val" id="st-live-online">-</div>
+        <div class="stat-meta" id="st-live-meta">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">玩家等级与总金币</div>
+        <div class="stat-val" id="st-player-lvl">-</div>
+        <div class="stat-meta" id="st-player-meta">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">邀请码与集市交易</div>
+        <div class="stat-val" id="st-inv-uses">-</div>
+        <div class="stat-meta" id="st-inv-meta">-</div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <h3 style="margin-bottom:10px;">🏆 等级排行榜 Top 5</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>昵称</th><th>Lv / XP</th><th>金币</th><th>状态</th></tr>
+            </thead>
+            <tbody id="top-players-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px;">🆕 最近注册账号</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>昵称</th><th>使用邀请码</th><th>状态</th><th>注册时间</th></tr>
+            </thead>
+            <tbody id="recent-signups-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="tabs">
+        <button id="tab-accounts" type="button" class="tab-btn active">👤 玩家账号管理</button>
+        <button id="tab-invites" type="button" class="tab-btn">🎟️ 邀请码管理</button>
+      </div>
+
+      <!-- Accounts Panel -->
+      <div id="panel-accounts">
+        <div class="toolbar">
+          <input id="acc-search" type="search" placeholder="搜索昵称、公开Handle、好友码(AMY-...)、邀请码…" />
+          <select id="acc-status-filter">
+            <option value="">全部状态</option>
+            <option value="active">正常 (Active)</option>
+            <option value="suspended">已暂停 (Suspended)</option>
+            <option value="temp">待改密 (Temp Password)</option>
+          </select>
+          <button id="btn-acc-search" type="button" class="btn-primary">查询</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>玩家 / 标识</th>
+                <th>状态</th>
+                <th>游戏进度</th>
+                <th>密保问题</th>
+                <th>最近登录</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="accounts-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Invites Panel -->
+      <div id="panel-invites" class="hidden">
+        <form id="invite-create-form" class="invite-form">
+          <div>
+            <label for="inv-label">备注 / 给谁使用</label>
+            <input id="inv-label" type="text" maxlength="60" placeholder="例如：周末测试朋友" style="width:100%;" />
+          </div>
+          <div>
+            <label for="inv-max-uses">可用次数 (0 = 不限)</label>
+            <input id="inv-max-uses" type="number" min="0" max="9999" value="1" style="width:100%;" />
+          </div>
+          <div>
+            <label for="inv-days">有效天数 (0 = 永不过期)</label>
+            <input id="inv-days" type="number" min="0" max="3650" value="30" style="width:100%;" />
+          </div>
+          <div>
+            <label for="inv-custom">自定义码 (留空自动生成)</label>
+            <input id="inv-custom" type="text" maxlength="32" placeholder="INV-XXXX-XXXX" style="width:100%; text-transform:uppercase;" />
+          </div>
+          <div>
+            <button type="submit" class="btn-primary" style="width:100%; justify-content:center;">+ 生成邀请码</button>
+          </div>
+        </form>
+
+        <div id="invite-feedback" class="notice hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>邀请码</th>
+                <th>备注</th>
+                <th>已用 / 上限</th>
+                <th>过期时间</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="invites-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Temp Password Modal -->
+  <div id="temp-modal" class="modal-backdrop hidden">
+    <div class="card modal-box">
+      <h3>🔑 已生成临时密码</h3>
+      <p class="sub" id="temp-modal-sub">请将此临时密码发给玩家。玩家登录后会被要求立即设置新密码。</p>
+      <div class="temp-box" id="temp-modal-code">TMP-XXXX-XXXX</div>
+      <div class="actions" style="justify-content:flex-end;">
+        <button id="btn-copy-temp" type="button" class="btn-primary">复制临时密码</button>
+        <button id="btn-close-temp" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+
+      const loginView = $('login-view');
+      const dashView = $('dashboard-view');
+      const setupWarning = $('setup-warning');
+      const loginError = $('login-error');
+
+      function fmtTime(ms) {
+        if (!ms) return '-';
+        try {
+          return new Date(Number(ms)).toLocaleString('zh-CN', { hour12: false });
+        } catch {
+          return '-';
+        }
+      }
+
+      function clearEl(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function el(tag, props, children) {
+        const node = document.createElement(tag);
+        if (props) {
+          for (const [k, v] of Object.entries(props)) {
+            if (k === 'text') node.textContent = v;
+            else if (k === 'className') node.className = v;
+            else if (k === 'onclick') node.addEventListener('click', v);
+            else node.setAttribute(k, v);
+          }
+        }
+        if (Array.isArray(children)) {
+          children.forEach((c) => c && node.appendChild(c));
+        }
+        return node;
+      }
+
+      async function apiFetch(url, options) {
+        const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}));
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 && !url.endsWith('/login') && !url.endsWith('/me')) {
+          showLogin();
+          throw new Error('登录已过期，请重新登录');
+        }
+        return { res, data };
+      }
+
+      function showLogin(configured = true) {
+        dashView.classList.add('hidden');
+        loginView.classList.remove('hidden');
+        setupWarning.classList.toggle('hidden', configured);
+      }
+
+      function showDashboard() {
+        loginView.classList.add('hidden');
+        dashView.classList.remove('hidden');
+      }
+
+      async function loadStats() {
+        const { res, data } = await apiFetch('/api/admin/stats');
+        if (!res.ok || !data.ok) return;
+
+        $('st-acc-total').textContent = String(data.accounts.total);
+        $('st-acc-meta').textContent = `正常 ${data.accounts.active} · 暂停 ${data.accounts.suspended} · 24h登录 ${data.accounts.loggedInLast24h} · 待改密 ${data.accounts.mustChangePassword}`;
+
+        $('st-live-online').textContent = String(data.live.onlineNow);
+        $('st-live-meta').textContent = `进行中 Boss 战 ${data.live.activeBattles} · 在售集市 ${data.live.activeBazaarListings}`;
+
+        $('st-player-lvl').textContent = `Lv.${data.players.maxLevel} (均 ${data.players.avgLevel})`;
+        $('st-player-meta').textContent = `存档数 ${data.players.total} · 全服总金币 ${Number(data.players.totalGold || 0).toLocaleString()}`;
+
+        $('st-inv-uses').textContent = `${data.invites.totalUses} 次使用`;
+        $('st-inv-meta').textContent = `有效邀请码 ${data.invites.active}/${data.invites.total} · 集市已成交 ${data.live.soldBazaarListings}`;
+
+        const topBody = $('top-players-body');
+        clearEl(topBody);
+        if (!data.topPlayers.length) {
+          topBody.appendChild(el('tr', null, [el('td', { colspan: '4', text: '暂无玩家数据', className: 'sub' })]));
+        } else {
+          data.topPlayers.forEach((p) => {
+            topBody.appendChild(el('tr', null, [
+              el('td', null, [
+                el('div', { text: p.nickname || '-' }),
+                el('div', { text: p.publicHandle || '', className: 'mono sub' })
+              ]),
+              el('td', { text: `Lv.${p.level} (${p.xp} XP)` }),
+              el('td', { text: String(p.gold || 0) }),
+              el('td', null, [
+                el('span', {
+                  className: 'pill ' + (p.status === 'active' ? 'pill-ok' : p.status === 'suspended' ? 'pill-danger' : 'pill-muted'),
+                  text: p.status
+                })
+              ])
+            ]));
+          });
+        }
+
+        const recBody = $('recent-signups-body');
+        clearEl(recBody);
+        if (!data.recentSignups.length) {
+          recBody.appendChild(el('tr', null, [el('td', { colspan: '4', text: '暂无注册账号', className: 'sub' })]));
+        } else {
+          data.recentSignups.forEach((s) => {
+            recBody.appendChild(el('tr', null, [
+              el('td', { text: s.nickname || '-' }),
+              el('td', { text: s.inviteCodeUsed || '-', className: 'mono' }),
+              el('td', null, [
+                el('span', {
+                  className: 'pill ' + (s.status === 'active' ? 'pill-ok' : 'pill-danger'),
+                  text: s.status
+                })
+              ]),
+              el('td', { text: fmtTime(s.createdAt), className: 'sub' })
+            ]));
+          });
+        }
+      }
+
+      async function loadAccounts() {
+        const q = encodeURIComponent($('acc-search').value.trim());
+        const status = encodeURIComponent($('acc-status-filter').value);
+        const { res, data } = await apiFetch(`/api/admin/accounts?q=${q}&status=${status}`);
+        if (!res.ok || !data.ok) return;
+
+        const tbody = $('accounts-body');
+        clearEl(tbody);
+        if (!data.accounts.length) {
+          tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: '没有匹配的账号记录', className: 'sub' })]));
+          return;
+        }
+
+        data.accounts.forEach((acc) => {
+          const idCell = el('td', null, [
+            el('div', { text: acc.nickname, style: 'font-weight:700;' }),
+            el('div', { text: `${acc.publicHandle || '-'} · ${acc.uniqueId || '-'}`, className: 'mono sub' }),
+            acc.inviteCodeUsed ? el('div', { text: `邀请码: ${acc.inviteCodeUsed}`, className: 'mono sub' }) : null
+          ]);
+
+          const statusPills = [
+            el('span', {
+              className: 'pill ' + (acc.status === 'active' ? 'pill-ok' : 'pill-danger'),
+              text: acc.status === 'active' ? '正常' : '已暂停'
+            })
+          ];
+          if (acc.mustChangePassword) {
+            statusPills.push(el('div', { style: 'margin-top:4px;' }, [
+              el('span', { className: 'pill pill-warn', text: '待修改临时密码' })
+            ]));
+          }
+          if (acc.recoveryLocked) {
+            statusPills.push(el('div', { style: 'margin-top:4px;' }, [
+              el('span', { className: 'pill pill-danger', text: '密保锁定中' })
+            ]));
+          }
+
+          const progCell = el('td', null, [
+            el('div', { text: `Lv.${acc.level} · 💰${acc.gold}` }),
+            el('div', { text: `线索 ${acc.clueCount} · NPC ${acc.npcCount} · Boss ${acc.beastCount}`, className: 'sub' })
+          ]);
+
+          const secCell = el('td', null, [
+            el('div', { text: `1) ${acc.secQ1Label}`, className: 'sub' }),
+            el('div', { text: `2) ${acc.secQ2Label}`, className: 'sub' })
+          ]);
+
+          const timeCell = el('td', null, [
+            el('div', { text: fmtTime(acc.lastLoginAt), className: 'sub' }),
+            el('div', { text: `创建: ${fmtTime(acc.createdAt)}`, className: 'sub' })
+          ]);
+
+          const actionWrap = el('div', { className: 'actions' });
+          actionWrap.appendChild(el('button', {
+            type: 'button',
+            className: 'btn-sm btn-warn',
+            text: '🔑 重置临时密码',
+            onclick: () => handleRegeneratePassword(acc)
+          }));
+
+          const nextStatus = acc.status === 'active' ? 'suspended' : 'active';
+          actionWrap.appendChild(el('button', {
+            type: 'button',
+            className: 'btn-sm ' + (acc.status === 'active' ? 'btn-danger' : 'btn-ok'),
+            text: acc.status === 'active' ? '暂停账号' : '恢复启用',
+            onclick: () => handleSetStatus(acc, nextStatus)
+          }));
+
+          if (acc.recoveryLocked || acc.failedRecoveryCount > 0) {
+            actionWrap.appendChild(el('button', {
+              type: 'button',
+              className: 'btn-sm',
+              text: '解除密保锁定',
+              onclick: () => handleUnlockRecovery(acc)
+            }));
+          }
+
+          tbody.appendChild(el('tr', null, [
+            idCell,
+            el('td', null, statusPills),
+            progCell,
+            secCell,
+            timeCell,
+            el('td', null, [actionWrap])
+          ]));
+        });
+      }
+
+      async function handleRegeneratePassword(acc) {
+        if (!confirm(`确定为玩家「${acc.nickname}」生成新的临时密码吗？旧密码将立即失效。`)) return;
+        const { res, data } = await apiFetch('/api/admin/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'regenerate_password', playerId: acc.playerId })
+        });
+        if (!res.ok || !data.ok) {
+          alert(data.message || '操作失败');
+          return;
+        }
+        $('temp-modal-sub').textContent = `玩家「${data.nickname}」的新临时密码已生成。请发送给玩家，登录后需立即修改密码。`;
+        $('temp-modal-code').textContent = data.tempPassword;
+        $('temp-modal').classList.remove('hidden');
+        await Promise.all([loadAccounts(), loadStats()]);
+      }
+
+      async function handleSetStatus(acc, nextStatus) {
+        const label = nextStatus === 'suspended' ? '暂停' : '恢复';
+        if (!confirm(`确定${label}账号「${acc.nickname}」吗？`)) return;
+        const { res, data } = await apiFetch('/api/admin/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set_status', playerId: acc.playerId, status: nextStatus })
+        });
+        if (!res.ok || !data.ok) {
+          alert(data.message || '操作失败');
+          return;
+        }
+        await Promise.all([loadAccounts(), loadStats()]);
+      }
+
+      async function handleUnlockRecovery(acc) {
+        const { res, data } = await apiFetch('/api/admin/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'unlock_recovery', playerId: acc.playerId })
+        });
+        if (!res.ok || !data.ok) {
+          alert(data.message || '操作失败');
+          return;
+        }
+        await loadAccounts();
+      }
+
+      async function loadInvites() {
+        const { res, data } = await apiFetch('/api/admin/invites');
+        if (!res.ok || !data.ok) return;
+
+        const tbody = $('invites-body');
+        clearEl(tbody);
+        if (!data.invites.length) {
+          tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: '还没有邀请码，请在上方生成一个', className: 'sub' })]));
+          return;
+        }
+
+        const now = Date.now();
+        data.invites.forEach((inv) => {
+          const expired = Boolean(inv.expiresAt && inv.expiresAt <= now);
+          const maxed = Boolean(inv.maxUses > 0 && inv.usedCount >= inv.maxUses);
+          const statusLabel = !inv.active ? '已停用' : expired ? '已过期' : maxed ? '已用完' : '可用';
+          const pillCls = (!inv.active || expired || maxed) ? 'pill-muted' : 'pill-ok';
+
+          const ops = el('div', { className: 'actions' }, [
+            el('button', {
+              type: 'button',
+              className: 'btn-sm',
+              text: '复制',
+              onclick: async () => {
+                try {
+                  await navigator.clipboard.writeText(inv.code);
+                } catch {}
+              }
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn-sm ' + (inv.active ? 'btn-warn' : 'btn-ok'),
+              text: inv.active ? '停用' : '启用',
+              onclick: async () => {
+                await apiFetch('/api/admin/invites', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'toggle', code: inv.code, active: !inv.active })
+                });
+                await Promise.all([loadInvites(), loadStats()]);
+              }
+            }),
+            el('button', {
+              type: 'button',
+              className: 'btn-sm btn-danger',
+              text: '删除',
+              onclick: async () => {
+                if (!confirm(`确定删除邀请码 ${inv.code} 吗？`)) return;
+                await apiFetch('/api/admin/invites', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'delete', code: inv.code })
+                });
+                await Promise.all([loadInvites(), loadStats()]);
+              }
+            })
+          ]);
+
+          tbody.appendChild(el('tr', null, [
+            el('td', { text: inv.code, className: 'mono', style: 'font-weight:700;' }),
+            el('td', { text: inv.label || '-', className: 'sub' }),
+            el('td', { text: inv.maxUses === 0 ? `${inv.usedCount} / ∞` : `${inv.usedCount} / ${inv.maxUses}` }),
+            el('td', { text: inv.expiresAt ? fmtTime(inv.expiresAt) : '永不过期', className: 'sub' }),
+            el('td', null, [el('span', { className: 'pill ' + pillCls, text: statusLabel })]),
+            el('td', null, [ops])
+          ]));
+        });
+      }
+
+      async function loadAll() {
+        await Promise.all([loadStats(), loadAccounts(), loadInvites()]);
+      }
+
+      $('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.classList.add('hidden');
+        const btn = $('btn-login');
+        btn.disabled = true;
+        try {
+          const { res, data } = await apiFetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: $('admin-password').value })
+          });
+          if (!res.ok || !data.ok) {
+            loginError.textContent = data.message || '登录失败';
+            loginError.classList.remove('hidden');
+            return;
+          }
+          $('admin-password').value = '';
+          showDashboard();
+          await loadAll();
+        } catch (err) {
+          loginError.textContent = err.message || '网络错误';
+          loginError.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      $('btn-logout').addEventListener('click', async () => {
+        await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+        showLogin(true);
+      });
+
+      $('btn-refresh').addEventListener('click', loadAll);
+      $('btn-acc-search').addEventListener('click', loadAccounts);
+      $('acc-status-filter').addEventListener('change', loadAccounts);
+      $('acc-search').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadAccounts();
+      });
+
+      $('tab-accounts').addEventListener('click', () => {
+        $('tab-accounts').classList.add('active');
+        $('tab-invites').classList.remove('active');
+        $('panel-accounts').classList.remove('hidden');
+        $('panel-invites').classList.add('hidden');
+      });
+
+      $('tab-invites').addEventListener('click', () => {
+        $('tab-invites').classList.add('active');
+        $('tab-accounts').classList.remove('active');
+        $('panel-invites').classList.remove('hidden');
+        $('panel-accounts').classList.add('hidden');
+      });
+
+      $('invite-create-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fb = $('invite-feedback');
+        fb.classList.add('hidden');
+        const { res, data } = await apiFetch('/api/admin/invites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            label: $('inv-label').value.trim(),
+            maxUses: Number($('inv-max-uses').value),
+            expiresInDays: Number($('inv-days').value),
+            code: $('inv-custom').value.trim()
+          })
+        });
+        fb.className = 'notice ' + (res.ok && data.ok ? 'notice-ok' : 'notice-err');
+        fb.textContent = res.ok && data.ok
+          ? `已生成邀请码：${data.invite.code}`
+          : (data.message || '生成失败');
+        fb.classList.remove('hidden');
+        if (res.ok && data.ok) {
+          $('inv-label').value = '';
+          $('inv-custom').value = '';
+          await Promise.all([loadInvites(), loadStats()]);
+        }
+      });
+
+      $('btn-copy-temp').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText($('temp-modal-code').textContent);
+          $('btn-copy-temp').textContent = '已复制 ✓';
+          setTimeout(() => { $('btn-copy-temp').textContent = '复制临时密码'; }, 1500);
+        } catch {}
+      });
+      $('btn-close-temp').addEventListener('click', () => {
+        $('temp-modal').classList.add('hidden');
+      });
+
+      (async function init() {
+        try {
+          const { res, data } = await apiFetch('/api/admin/me');
+          if (!res.ok) {
+            showLogin(false);
+            return;
+          }
+          if (data.authenticated) {
+            showDashboard();
+            await loadAll();
+          } else {
+            showLogin(Boolean(data.configured));
+          }
+        } catch {
+          showLogin(false);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
