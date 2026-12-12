@@ -179,10 +179,24 @@
     }
   `;
 
+  let langOverride = null;
+  let currentAccount = null;
+  let currentRooms = [];
+  let currentQuestions = [];
+  let currentSessionExpiresAt = 0;
+  let autoLogoutTimer = null;
+  let openModalType = null;
+  let openModalArgs = null;
+
   function getLang() {
+    if (langOverride === 'en' || langOverride === 'zh') return langOverride;
     try {
       const i18n = global.GHIBLI_RPG && global.GHIBLI_RPG.I18N;
       if (i18n && typeof i18n.getLang === 'function') return i18n.getLang();
+    } catch (_) {}
+    try {
+      const docLang = document.documentElement && document.documentElement.lang;
+      if (docLang) return /^en/i.test(docLang) ? 'en' : 'zh';
     } catch (_) {}
     return 'zh';
   }
@@ -273,6 +287,13 @@
   function showRoomSwitchModal(account, rooms) {
     const prev = document.getElementById('emi-auth-overlay');
     if (prev) prev.remove();
+    openModalType = 'roomSwitch';
+    openModalArgs = { account, rooms };
+    const closeModal = () => {
+      openModalType = null;
+      openModalArgs = null;
+      overlay.remove();
+    };
 
     const list = Array.isArray(rooms) ? rooms : [];
     const curRoom = account.roomCode || 'wind-valley';
@@ -290,7 +311,7 @@
         style: `width:100%;text-align:left;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;${isCurrent ? 'border-color:rgba(251,191,36,0.75);background:rgba(251,191,36,0.12);' : ''}`,
         onclick: async () => {
           if (isCurrent) {
-            overlay.remove();
+            closeModal();
             return;
           }
           msgBox.className = 'emi-auth-msg';
@@ -302,6 +323,11 @@
               body: JSON.stringify({ roomCode: rm.roomCode })
             });
             if (!res.ok || !data.ok) {
+              if (res.status === 401) {
+                closeModal();
+                triggerExpiredLogout();
+                return;
+              }
               msgBox.className = 'emi-auth-msg err';
               msgBox.textContent = data.message || txt('切换失败', 'Failed to switch room');
               btn.disabled = false;
@@ -311,7 +337,7 @@
             if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
               PS.applyAuthenticatedAccount(data.account);
             }
-            overlay.remove();
+            closeModal();
             location.reload();
           } catch (err) {
             msgBox.className = 'emi-auth-msg err';
@@ -345,7 +371,7 @@
           type: 'button',
           className: 'emi-auth-btn-sec',
           text: txt('关闭', 'Close'),
-          onclick: () => overlay.remove()
+          onclick: closeModal
         })
       ])
     ]);
@@ -357,8 +383,12 @@
   function mountAccountPill(account, rooms, onOpenChangePassword) {
     const existing = document.getElementById('emi-account-pill');
     if (existing) existing.remove();
+    if (!account) return;
 
-    const roomList = Array.isArray(rooms) ? rooms : [];
+    currentAccount = account;
+    currentRooms = Array.isArray(rooms) ? rooms : [];
+
+    const roomList = currentRooms;
     const curRoom = account.roomCode || 'wind-valley';
     const children = [
       el('span', { text: `👤 ${account.nickname} · 🏰 ${curRoom}` })
@@ -382,6 +412,12 @@
         type: 'button',
         text: txt('退出', 'Logout'),
         onclick: async () => {
+          currentAccount = null;
+          currentSessionExpiresAt = 0;
+          if (autoLogoutTimer) {
+            clearTimeout(autoLogoutTimer);
+            autoLogoutTimer = null;
+          }
           await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
           const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
           if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
@@ -392,12 +428,17 @@
       })
     );
 
-    const pill = el('div', { id: 'emi-account-pill' }, children);
+    const pill = el('div', { id: 'emi-account-pill', className: 'hud-layer' }, children);
 
     const topRight = document.querySelector('.hud-top-right');
     if (topRight) {
       pill.style.alignSelf = 'flex-end';
-      topRight.appendChild(pill);
+      const bgmBtn = document.getElementById('btn-bgm-toggle');
+      if (bgmBtn && bgmBtn.parentNode === topRight && bgmBtn.classList.contains('in-hud-flow')) {
+        topRight.insertBefore(pill, bgmBtn);
+      } else {
+        topRight.appendChild(pill);
+      }
     } else {
       pill.style.position = 'fixed';
       pill.style.top = '12px';
@@ -410,6 +451,13 @@
   function showChangePasswordModal(forced, onDone) {
     const prev = document.getElementById('emi-auth-overlay');
     if (prev) prev.remove();
+    openModalType = 'changePassword';
+    openModalArgs = { forced: Boolean(forced), onDone };
+    const closeModal = () => {
+      openModalType = null;
+      openModalArgs = null;
+      overlay.remove();
+    };
 
     const curInput = el('input', {
       type: 'password',
@@ -455,7 +503,7 @@
               type: 'button',
               className: 'emi-auth-btn-sec',
               text: txt('取消', 'Cancel'),
-              onclick: () => overlay.remove()
+              onclick: closeModal
             })
           ])
         : null,
@@ -490,7 +538,7 @@
           msgBox.textContent = data.message || txt('修改失败', 'Failed to update password');
           return;
         }
-        overlay.remove();
+        closeModal();
         if (typeof onDone === 'function') onDone();
       } catch (err) {
         msgBox.className = 'emi-auth-msg err';
@@ -515,11 +563,53 @@
     document.body.appendChild(overlay);
   }
 
-  function showAuthModal(questions, noticeCode, rooms) {
+  function triggerExpiredLogout() {
+    if (autoLogoutTimer) {
+      clearTimeout(autoLogoutTimer);
+      autoLogoutTimer = null;
+    }
+    currentAccount = null;
+    currentSessionExpiresAt = 0;
+    const pill = document.getElementById('emi-account-pill');
+    if (pill) pill.remove();
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+    if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
+      PS.clearLocalSessionForLogout();
+    }
+    showAuthModal(currentQuestions, 'expired', currentRooms);
+  }
+
+  function scheduleAutoLogout(expiresAt) {
+    if (autoLogoutTimer) {
+      clearTimeout(autoLogoutTimer);
+      autoLogoutTimer = null;
+    }
+    const exp = Number(expiresAt) || 0;
+    if (!exp) return;
+    currentSessionExpiresAt = exp;
+    const check = () => {
+      if (!currentAccount || !currentSessionExpiresAt) return;
+      const rem = currentSessionExpiresAt - Date.now();
+      if (rem <= 0) {
+        triggerExpiredLogout();
+      } else {
+        autoLogoutTimer = setTimeout(check, Math.min(2147483647, rem));
+      }
+    };
+    check();
+  }
+
+  function showAuthModal(questions, noticeCode, rooms, initialTabOpt) {
     const prev = document.getElementById('emi-auth-overlay');
     if (prev) prev.remove();
 
-    let activeTab = 'login';
+    currentQuestions = Array.isArray(questions) ? questions : currentQuestions;
+    currentRooms = Array.isArray(rooms) ? rooms : currentRooms;
+    let activeTab = initialTabOpt || 'login';
+    openModalType = 'auth';
+    openModalArgs = { questions: currentQuestions, noticeCode, rooms: currentRooms, activeTab };
+
     const bodyWrap = el('div');
     const globalMsg = el('div', { className: 'emi-auth-msg' });
 
@@ -535,14 +625,18 @@
     } else if (noticeCode === 'room_closed') {
       globalMsg.className = 'emi-auth-msg warn';
       globalMsg.textContent = txt('原房间已被管理员关闭，请选择开放的房间重新进入。', 'Your previous room was closed by an administrator. Please choose an open server.');
+    } else if (noticeCode === 'expired') {
+      globalMsg.className = 'emi-auth-msg warn';
+      globalMsg.textContent = txt('登录已超过 24 小时并自动退出，请重新登录。', 'Your 24-hour session has expired and signed you out. Please sign in again.');
     }
 
-    const tabLogin = el('button', { type: 'button', className: 'emi-auth-tab active', text: txt('登录', 'Login') });
-    const tabReg = el('button', { type: 'button', className: 'emi-auth-tab', text: txt('邀请码注册', 'Register') });
-    const tabRecover = el('button', { type: 'button', className: 'emi-auth-tab', text: txt('忘记密码', 'Forgot Password') });
+    const tabLogin = el('button', { type: 'button', className: 'emi-auth-tab' + (activeTab === 'login' ? ' active' : ''), text: txt('登录', 'Login') });
+    const tabReg = el('button', { type: 'button', className: 'emi-auth-tab' + (activeTab === 'register' ? ' active' : ''), text: txt('邀请码注册', 'Register') });
+    const tabRecover = el('button', { type: 'button', className: 'emi-auth-tab' + (activeTab === 'recover' ? ' active' : ''), text: txt('忘记密码', 'Forgot Password') });
 
     function setTab(name) {
       activeTab = name;
+      if (openModalType === 'auth' && openModalArgs) openModalArgs.activeTab = name;
       tabLogin.classList.toggle('active', name === 'login');
       tabReg.classList.toggle('active', name === 'register');
       tabRecover.classList.toggle('active', name === 'recover');
@@ -553,18 +647,21 @@
     tabReg.addEventListener('click', () => setTab('register'));
     tabRecover.addEventListener('click', () => setTab('recover'));
 
-    function finishLogin(account, nextRooms) {
+    function finishLogin(account, nextRooms, sessionExpiresAt) {
       if (history.replaceState && location.search.includes('auth=')) {
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('auth');
         history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
       }
+      openModalType = null;
+      openModalArgs = null;
       const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
       if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
         PS.applyAuthenticatedAccount(account);
       }
       overlay.remove();
       mountAccountPill(account, nextRooms || rooms || [], () => showChangePasswordModal(false));
+      scheduleAutoLogout(sessionExpiresAt);
       if (account.mustChangePassword) {
         showChangePasswordModal(true);
       }
@@ -604,7 +701,7 @@
             msg.textContent = data.message || txt('登录失败', 'Login failed');
             return;
           }
-          finishLogin(data.account, data.rooms);
+          finishLogin(data.account, data.rooms, data.sessionExpiresAt);
         } catch (err) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = err.message || 'Network error';
@@ -679,7 +776,7 @@
             msg.textContent = data.message || txt('注册失败', 'Registration failed');
             return;
           }
-          finishLogin(data.account, data.rooms);
+          finishLogin(data.account, data.rooms, data.sessionExpiresAt);
         } catch (err) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = err.message || 'Network error';
@@ -810,6 +907,46 @@
     document.body.appendChild(overlay);
   }
 
+  function refreshLanguage(langOpt) {
+    if (langOpt === 'en' || langOpt === 'zh') {
+      langOverride = langOpt;
+    } else {
+      langOverride = null;
+    }
+    if (currentAccount && document.getElementById('emi-account-pill')) {
+      mountAccountPill(currentAccount, currentRooms, () => showChangePasswordModal(false));
+    }
+    if (document.getElementById('emi-auth-overlay') && openModalType) {
+      if (openModalType === 'auth' && openModalArgs) {
+        showAuthModal(openModalArgs.questions, openModalArgs.noticeCode, openModalArgs.rooms, openModalArgs.activeTab);
+      } else if (openModalType === 'roomSwitch' && openModalArgs) {
+        showRoomSwitchModal(openModalArgs.account, openModalArgs.rooms);
+      } else if (openModalType === 'changePassword' && openModalArgs) {
+        showChangePasswordModal(openModalArgs.forced, openModalArgs.onDone);
+      }
+    }
+  }
+
+  global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  global.GHIBLI_RPG.AuthGate = {
+    refreshLanguage
+  };
+  if (global.GHIBLI_RPG.I18N && typeof global.GHIBLI_RPG.I18N.subscribe === 'function') {
+    global.GHIBLI_RPG.I18N.subscribe((nextLang) => refreshLanguage(nextLang));
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    const checkWakeExpiry = () => {
+      if (currentAccount && currentSessionExpiresAt && Date.now() >= currentSessionExpiresAt) {
+        triggerExpiredLogout();
+      }
+    };
+    global.addEventListener('focus', checkWakeExpiry);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkWakeExpiry();
+    });
+  }
+
   async function boot() {
     try {
       const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
@@ -819,6 +956,8 @@
       if (!data || typeof data.authenticated !== 'boolean') return;
 
       injectStyles();
+      currentQuestions = Array.isArray(data.questions) ? data.questions : [];
+      currentRooms = Array.isArray(data.rooms) ? data.rooms : [];
 
       const params = new URLSearchParams(location.search);
       const authNotice = params.get('auth');
@@ -828,15 +967,23 @@
         if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
           PS.applyAuthenticatedAccount(data.account);
         }
-        mountAccountPill(data.account, data.rooms || [], () => showChangePasswordModal(false));
+        mountAccountPill(data.account, currentRooms, () => showChangePasswordModal(false));
+        scheduleAutoLogout(data.sessionExpiresAt);
         if (data.account.mustChangePassword) {
           showChangePasswordModal(true);
         }
         return;
       }
 
-      const notice = data.suspended ? 'suspended' : authNotice;
-      showAuthModal(data.questions || [], notice, data.rooms || []);
+      if (data.expired) {
+        const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+        if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
+          PS.clearLocalSessionForLogout();
+        }
+      }
+
+      const notice = data.suspended ? 'suspended' : (data.expired ? 'expired' : authNotice);
+      showAuthModal(currentQuestions, notice, currentRooms);
     } catch (_) {
       // Network unreachable -> allow offline local fallback
     }

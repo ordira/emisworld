@@ -600,10 +600,10 @@
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
-  <script src="game/player-store.js?v=20261211-rooms"></script>
-  <script src="game/auth-gate.js?v=20261211-rooms"></script>
+  <script src="game/player-store.js?v=20261211-auth3"></script>
+  <script src="game/auth-gate.js?v=20261211-auth3"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/bgm-manager.js?v=20261129-mood"></script>
+  <script src="game/bgm-manager.js?v=20261211-auth3"></script>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -4052,6 +4052,10 @@
         subStrata.refreshLanguage(lang);
         rebuildRouteBar();
         window.GHIBLI_RPG?.BgmManager?.setLang?.(lang);
+        if (_i18n && typeof _i18n.getLang === 'function' && typeof _i18n.setLang === 'function' && _i18n.getLang() !== lang) {
+          _i18n.setLang(lang);
+        }
+        window.GHIBLI_RPG?.AuthGate?.refreshLanguage?.(lang);
         if (selectedStopId) {
           const future = FUTURE_ANCHORS.find(f => f.id === selectedStopId);
           if (future) showWorldCard(future, true);

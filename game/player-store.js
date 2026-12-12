@@ -5121,6 +5121,14 @@
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
+        if (res.status === 401 && typeof global.location !== 'undefined') {
+          const pn = String(global.location.pathname || '');
+          if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
+            clearLocalSessionForLogout();
+            global.location.href = '/?auth=expired';
+            return { ok: false, status: 'expired' };
+          }
+        }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
         if (res.status === 422) {
           hasPendingCloudSync = false;
@@ -5154,6 +5162,14 @@
         credentials: 'same-origin'
       });
       if (!res.ok) {
+        if (res.status === 401 && typeof global.location !== 'undefined') {
+          const pn = String(global.location.pathname || '');
+          if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
+            clearLocalSessionForLogout();
+            global.location.href = '/?auth=expired';
+            return { ok: false, status: 'expired' };
+          }
+        }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
         cloudStatus = 'offline-local';
         notify();
@@ -5229,15 +5245,78 @@
 
   syncDisplayUrlParams();
 
+  let sessionExpiresAt = 0;
+  let sessionExpiryTimer = null;
+
+  function handleSessionExpiredRedirect() {
+    if (cloudDisabled || !global.location) return;
+    const pathname = String(global.location.pathname || '');
+    const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
+    const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
+    if (isIndex || isAdmin) return;
+    if (sessionExpiryTimer) {
+      clearTimeout(sessionExpiryTimer);
+      sessionExpiryTimer = null;
+    }
+    sessionExpiresAt = 0;
+    clearLocalSessionForLogout();
+    global.location.href = '/?auth=expired';
+  }
+
+  function scheduleSessionExpiryCheck(expiresAt) {
+    if (sessionExpiryTimer) {
+      clearTimeout(sessionExpiryTimer);
+      sessionExpiryTimer = null;
+    }
+    const exp = Number(expiresAt) || 0;
+    if (!exp) return;
+    sessionExpiresAt = exp;
+    const check = () => {
+      if (!sessionExpiresAt) return;
+      const rem = sessionExpiresAt - Date.now();
+      if (rem <= 0) {
+        handleSessionExpiredRedirect();
+      } else {
+        sessionExpiryTimer = setTimeout(check, Math.min(2147483647, rem));
+      }
+    };
+    check();
+  }
+
   if (!cloudDisabled && typeof global.fetch === 'function' && global.location) {
     const pathname = String(global.location.pathname || '');
     const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
     const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
     if (!isIndex && !isAdmin) {
+      if (typeof global.addEventListener === 'function') {
+        global.addEventListener('focus', () => {
+          if (sessionExpiresAt && Date.now() >= sessionExpiresAt) handleSessionExpiredRedirect();
+        });
+        if (typeof global.document !== 'undefined') {
+          global.document.addEventListener('visibilitychange', () => {
+            if (!global.document.hidden && sessionExpiresAt && Date.now() >= sessionExpiresAt) {
+              handleSessionExpiredRedirect();
+            }
+          });
+        }
+      }
       global.fetch('/api/auth/me', { credentials: 'same-origin' })
-        .then((res) => (res && res.ok ? res.json().catch(() => null) : null))
+        .then((res) => {
+          if (res && res.status === 401) {
+            handleSessionExpiredRedirect();
+            return null;
+          }
+          return res && res.ok ? res.json().catch(() => null) : null;
+        })
         .then((data) => {
-          if (!data || !data.authenticated || !data.account) return;
+          if (!data) return;
+          if (!data.authenticated || !data.account) {
+            if (data.expired) handleSessionExpiredRedirect();
+            return;
+          }
+          if (data.sessionExpiresAt) {
+            scheduleSessionExpiryCheck(data.sessionExpiresAt);
+          }
           const accRoom = String(data.account.roomCode || 'wind-valley').toLowerCase();
           if (
             state.playerId !== String(data.account.playerId) ||

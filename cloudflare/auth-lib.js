@@ -2,7 +2,8 @@
 
 export const PLAYER_COOKIE = 'emi_session';
 export const ADMIN_COOKIE = 'emi_admin';
-export const PLAYER_SESSION_TTL_SEC = 60 * 60 * 24 * 14; // 14 days
+export const PLAYER_SESSION_TTL_SEC = 60 * 60 * 24; // 24 hours
+export const PLAYER_SESSION_TTL_MS = PLAYER_SESSION_TTL_SEC * 1000;
 export const ADMIN_SESSION_TTL_SEC = 60 * 60 * 8; // 8 hours
 export const RECOVERY_MAX_FAILS = 5;
 export const RECOVERY_LOCK_MS = 15 * 60 * 1000;
@@ -257,6 +258,8 @@ export async function getPlayerSession(request, env) {
   const raw = cookies[PLAYER_COOKIE];
   const payload = await verifyToken(raw, env.SESSION_SECRET);
   if (!payload || payload.role !== 'player' || !payload.playerId) return null;
+  const loginAt = Number(payload.loginAt || payload.iat || 0);
+  if (!loginAt || (Date.now() - loginAt) > PLAYER_SESSION_TTL_MS) return null;
   return payload;
 }
 

@@ -72,6 +72,7 @@ export async function onRequestPost(context) {
   }
 
   const now = Date.now();
+  const expiresAt = now + PLAYER_SESSION_TTL_SEC * 1000;
   await env.DB.prepare('UPDATE player_accounts SET last_login_at = ? WHERE player_id = ?').bind(now, row.player_id).run();
 
   const token = await signToken(
@@ -81,7 +82,8 @@ export async function onRequestPost(context) {
       playerId: resolved.player.playerId,
       roomCode: resolved.room.roomCode,
       nickname: row.nickname,
-      exp: now + PLAYER_SESSION_TTL_SEC * 1000
+      loginAt: now,
+      exp: expiresAt
     },
     env.SESSION_SECRET
   );
@@ -92,6 +94,7 @@ export async function onRequestPost(context) {
     {
       ok: true,
       isNewCharacter: Boolean(resolved.isNewCharacter),
+      sessionExpiresAt: expiresAt,
       account: {
         accountId: row.player_id,
         playerId: resolved.player.playerId,

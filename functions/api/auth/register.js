@@ -145,6 +145,7 @@ export async function onRequestPost(context) {
     }
     createdPlayerId = resolved.player.playerId;
 
+    const expiresAt = now + PLAYER_SESSION_TTL_SEC * 1000;
     const token = await signToken(
       {
         role: 'player',
@@ -152,7 +153,8 @@ export async function onRequestPost(context) {
         playerId: resolved.player.playerId,
         roomCode: activeRoom.roomCode,
         nickname,
-        exp: now + PLAYER_SESSION_TTL_SEC * 1000
+        loginAt: now,
+        exp: expiresAt
       },
       env.SESSION_SECRET
     );
@@ -162,6 +164,7 @@ export async function onRequestPost(context) {
     return jsonResponse(
       {
         ok: true,
+        sessionExpiresAt: expiresAt,
         account: {
           accountId,
           playerId: resolved.player.playerId,

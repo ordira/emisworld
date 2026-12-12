@@ -2,6 +2,7 @@ import {
   PLAYER_COOKIE,
   PLAYER_SESSION_TTL_SEC,
   buildCookieHeader,
+  clearCookieHeader,
   getPlayerSession,
   isSecureRequest,
   jsonResponse,
@@ -60,6 +61,21 @@ export async function onRequestPost(context) {
   }
 
   const now = Date.now();
+  const loginAt = Number(session.loginAt || session.iat || now);
+  const expiresAt = loginAt + PLAYER_SESSION_TTL_SEC * 1000;
+  const remainingMs = expiresAt - now;
+  if (remainingMs <= 0) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'SESSION_EXPIRED',
+        message: '登录已超过 24 小时，请重新登录 / Your 24-hour session expired. Please sign in again.'
+      },
+      401,
+      { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+    );
+  }
+
   const token = await signToken(
     {
       role: 'player',
@@ -67,7 +83,8 @@ export async function onRequestPost(context) {
       playerId: resolved.player.playerId,
       roomCode: resolved.room.roomCode,
       nickname: acc.nickname,
-      exp: now + PLAYER_SESSION_TTL_SEC * 1000
+      loginAt,
+      exp: expiresAt
     },
     env.SESSION_SECRET
   );
@@ -78,6 +95,7 @@ export async function onRequestPost(context) {
     {
       ok: true,
       isNewCharacter: Boolean(resolved.isNewCharacter),
+      sessionExpiresAt: expiresAt,
       account: {
         accountId: acc.player_id,
         playerId: resolved.player.playerId,
@@ -94,7 +112,7 @@ export async function onRequestPost(context) {
     200,
     {
       'Set-Cookie': buildCookieHeader(PLAYER_COOKIE, token, {
-        maxAge: PLAYER_SESSION_TTL_SEC,
+        maxAge: Math.max(1, Math.floor(remainingMs / 1000)),
         secure: isSecureRequest(request),
         sameSite: 'Lax'
       })

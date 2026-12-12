@@ -3,7 +3,8 @@ import {
   clearCookieHeader,
   getPlayerSession,
   isSecureRequest,
-  jsonResponse
+  jsonResponse,
+  parseCookies
 } from '../cloudflare/auth-lib.js';
 import {
   DEFAULT_ROOM_CODE,
@@ -44,6 +45,8 @@ export async function onRequest(context) {
     return next();
   }
 
+  const cookies = parseCookies(request);
+  const hadCookie = Boolean(cookies[PLAYER_COOKIE]);
   const session = await getPlayerSession(request, env);
   const accountId = session ? String(session.accountId || session.playerId || '').trim() : '';
   let account = null;
@@ -59,19 +62,25 @@ export async function onRequest(context) {
   });
 
   if (!session || !account) {
+    const expired = Boolean(hadCookie && !session);
     if (isApi) {
       return jsonResponse(
-        { error: 'AUTH_REQUIRED', message: '请先登录账号 / Please sign in first.' },
+        {
+          error: expired ? 'SESSION_EXPIRED' : 'AUTH_REQUIRED',
+          message: expired
+            ? '登录已超过 24 小时，请重新登录 / Your 24-hour session expired. Please sign in again.'
+            : '请先登录账号 / Please sign in first.'
+        },
         401,
-        session ? { 'Set-Cookie': clearCookie } : {}
+        hadCookie ? { 'Set-Cookie': clearCookie } : {}
       );
     }
-    const target = new URL('/?auth=required', url.origin);
+    const target = new URL(expired ? '/?auth=expired' : '/?auth=required', url.origin);
     return new Response(null, {
       status: 302,
       headers: {
         Location: target.toString(),
-        ...(session ? { 'Set-Cookie': clearCookie } : {})
+        ...(hadCookie ? { 'Set-Cookie': clearCookie } : {})
       }
     });
   }

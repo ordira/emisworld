@@ -1,10 +1,12 @@
 import {
   PLAYER_COOKIE,
+  PLAYER_SESSION_TTL_MS,
   SECURITY_QUESTIONS,
   clearCookieHeader,
   getPlayerSession,
   isSecureRequest,
-  jsonResponse
+  jsonResponse,
+  parseCookies
 } from '../../../cloudflare/auth-lib.js';
 import {
   DEFAULT_ROOM_CODE,
@@ -24,15 +26,24 @@ export async function onRequestGet(context) {
 
   await ensureRoomsSchema(env.DB);
   const configured = Boolean(env.SESSION_SECRET);
+  const hadCookie = Boolean(parseCookies(request)[PLAYER_COOKIE]);
   const session = await getPlayerSession(request, env);
   if (!session) {
     const rooms = await listActiveRooms(env.DB);
-    return jsonResponse({
-      authenticated: false,
-      configured,
-      rooms,
-      questions: SECURITY_QUESTIONS
-    });
+    const headers = hadCookie
+      ? { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+      : {};
+    return jsonResponse(
+      {
+        authenticated: false,
+        expired: hadCookie,
+        configured,
+        rooms,
+        questions: SECURITY_QUESTIONS
+      },
+      200,
+      headers
+    );
   }
 
   const accountId = String(session.accountId || session.playerId || '').trim();
@@ -72,11 +83,14 @@ export async function onRequestGet(context) {
     activeRoom ? activeRoom.roomCode : DEFAULT_ROOM_CODE
   );
   const rooms = await listAccountRoomSummaries(env.DB, row.player_id);
+  const loginAt = Number(session.loginAt || session.iat || Date.now());
+  const sessionExpiresAt = Math.min(Number(session.exp || Infinity), loginAt + PLAYER_SESSION_TTL_MS);
 
   return jsonResponse({
     authenticated: true,
     configured,
     roomClosed,
+    sessionExpiresAt,
     account: {
       accountId: row.player_id,
       playerId: resolved.ok ? resolved.player.playerId : row.player_id,

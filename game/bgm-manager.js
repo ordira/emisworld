@@ -1127,6 +1127,13 @@
           top: 112px;
           bottom: auto;
         }
+        #btn-bgm-toggle.pos-atlas.in-hud-flow {
+          position: static;
+          right: auto;
+          top: auto;
+          bottom: auto;
+          align-self: flex-end;
+        }
         #btn-bgm-toggle.pos-battle {
           left: 50%;
           right: auto;
@@ -1187,8 +1194,15 @@
       }
       if (existing) {
         btnEl = existing;
-        btnEl.classList.remove('pos-atlas', 'pos-battle', 'pos-world');
+        btnEl.classList.remove('pos-atlas', 'pos-battle', 'pos-world', 'in-hud-flow');
         btnEl.classList.add(`pos-${positionMode}`);
+        if (positionMode === 'atlas') {
+          const topRight = doc.querySelector('.hud-top-right');
+          if (topRight) {
+            if (btnEl.parentNode !== topRight) topRight.appendChild(btnEl);
+            btnEl.classList.add('in-hud-flow');
+          }
+        }
         updateButtonUi();
       }
     };
