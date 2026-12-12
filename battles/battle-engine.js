@@ -17,6 +17,91 @@
   const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
   I18N.initLang();
 
+  const COMPACT_MEDIA_QUERY = '(pointer: coarse), (hover: none), (max-width: 1024px)';
+  const compactMq = window.matchMedia ? window.matchMedia(COMPACT_MEDIA_QUERY) : null;
+  let isCompactTouchUi = Boolean(compactMq && compactMq.matches);
+  let coopDrawerOpen = false;
+  let coopToggleBtn = null;
+
+  function syncBgmButtonPlacement() {
+    const bgmBtn = document.getElementById('btn-bgm-toggle');
+    const topCenter = document.querySelector('.top-center');
+    if (bgmBtn) {
+      if (isCompactTouchUi && topCenter) {
+        if (bgmBtn.parentNode !== topCenter) {
+          topCenter.appendChild(bgmBtn);
+        }
+      } else if (!isCompactTouchUi && document.body && bgmBtn.parentNode !== document.body) {
+        document.body.appendChild(bgmBtn);
+      }
+    }
+    window.GHIBLI_RPG?.BgmManager?.refreshUi?.();
+  }
+
+  function setCoopDrawerOpen(nextOpen) {
+    coopDrawerOpen = Boolean(nextOpen && isCompactTouchUi);
+    document.getElementById('coop-panel')?.classList.toggle('mobile-open', coopDrawerOpen);
+    coopToggleBtn?.classList.toggle('active', coopDrawerOpen);
+  }
+
+  function syncCompactUiClass() {
+    isCompactTouchUi = Boolean(compactMq && compactMq.matches);
+    document.body.classList.toggle('battle-compact-ui', isCompactTouchUi);
+    if (!isCompactTouchUi) {
+      setCoopDrawerOpen(false);
+    }
+    syncBgmButtonPlacement();
+  }
+  syncCompactUiClass();
+
+  (function setupMobileCoopDrawerControls() {
+    const topCenter = document.querySelector('.top-center');
+    const langBtn = document.getElementById('btn-lang');
+    if (topCenter && !document.getElementById('btn-coop-toggle')) {
+      coopToggleBtn = document.createElement('button');
+      coopToggleBtn.type = 'button';
+      coopToggleBtn.id = 'btn-coop-toggle';
+      coopToggleBtn.className = 'lang-pill-btn coop-toggle-btn';
+      coopToggleBtn.textContent = '🤝 组队';
+      coopToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setCoopDrawerOpen(!coopDrawerOpen);
+      });
+      if (langBtn && langBtn.parentNode === topCenter) {
+        topCenter.insertBefore(coopToggleBtn, langBtn);
+      } else {
+        topCenter.appendChild(coopToggleBtn);
+      }
+    } else {
+      coopToggleBtn = document.getElementById('btn-coop-toggle');
+    }
+
+    const coopHead = document.querySelector('#coop-panel .coop-head');
+    if (coopHead && !document.getElementById('btn-coop-close')) {
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.id = 'btn-coop-close';
+      closeBtn.className = 'coop-close-btn';
+      closeBtn.setAttribute('aria-label', 'Close');
+      closeBtn.textContent = '×';
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setCoopDrawerOpen(false);
+      });
+      coopHead.appendChild(closeBtn);
+    }
+  })();
+
+  function getSkillMetaText(sk, check, lang) {
+    if (!isCompactTouchUi) {
+      return check.badge || '';
+    }
+    const isEn = lang === 'en';
+    if (sk.targetMode === 'all') return isEn ? 'AoE' : '群攻';
+    if (sk.targetMode === 'single') return isEn ? 'Single' : '单体';
+    return check.badge || '';
+  }
+
   const SKILLS = (window.GHIBLI_SKILLS || []).slice().sort((a, b) => (a.order || 99) - (b.order || 99));
 
   const params = new URLSearchParams(window.location.search);
@@ -30,6 +115,7 @@
   const requiredClueIds = cluesParam ? cluesParam.split(',').map((s) => s.trim()).filter(Boolean) : null;
   const leadDef = DATA.BEASTS[beastId] || DATA.BEASTS[config.defaultBeastId] || DATA.BEASTS.boar;
   window.GHIBLI_RPG?.BgmManager?.init?.(leadDef.isMidBoss ? 'battle-boss' : 'battle-normal', { position: 'battle' });
+  syncBgmButtonPlacement();
 
   const returnPage = /^[a-z0-9-]+\.html$/i.test(rawReturn)
     ? rawReturn
@@ -72,8 +158,29 @@
 
   const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 320);
   const baseCamPos = new THREE.Vector3(-0.2, 6.8, 17.5);
-  camera.position.copy(baseCamPos);
-  camera.lookAt(0.4, 1.5, 0);
+  const baseCamLookAt = new THREE.Vector3(0.4, 1.5, 0);
+  function updateBattleCameraForViewport() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera.aspect = aspect;
+    if (isCompactTouchUi && aspect < 1.0) {
+      const portraitFov = 58;
+      const tanHalf = Math.tan(THREE.MathUtils.degToRad(portraitFov * 0.5));
+      const neededDist = 7.5 / Math.max(0.22, tanHalf * aspect);
+      const clampedZ = Math.min(31.0, Math.max(18.0, neededDist * 0.94));
+      const frac = Math.min(1, Math.max(0, (clampedZ - 17.5) / 13.5));
+      camera.fov = portraitFov;
+      baseCamPos.set(0.0, 6.8 + frac * 3.2, clampedZ);
+      baseCamLookAt.set(0.1, 1.5 - frac * 0.45, 0);
+    } else {
+      camera.fov = 48;
+      baseCamPos.set(-0.2, 6.8, 17.5);
+      baseCamLookAt.set(0.4, 1.5, 0);
+    }
+    camera.position.copy(baseCamPos);
+    camera.lookAt(baseCamLookAt);
+    camera.updateProjectionMatrix();
+  }
+  updateBattleCameraForViewport();
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -847,6 +954,9 @@
   const raycaster = new THREE.Raycaster();
   const pNdc = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerup', (e) => {
+    if (isCompactTouchUi && coopDrawerOpen) {
+      setCoopDrawerOpen(false);
+    }
     if (battleEnded) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -927,7 +1037,7 @@
         <div class="enemy-mini-card ${isSel ? 'selected' : ''} ${!e.alive ? 'dead' : ''}" data-eidx="${idx}">
           <div class="fighter-head" style="margin-bottom:4px;font-size:13px;">
             <span>${eName}${e.isBoss ? `<span class="boss-badge">${e.isMidBoss ? 'MID-BOSS' : 'BOSS'}</span>` : ''}${enrageTag}${debuffTags.join('')}</span>
-            <span>Lv.${e.def.level} · SPD ${e.speed.toFixed(1)}</span>
+            <span>${isCompactTouchUi ? `Lv.${e.def.level}` : `Lv.${e.def.level} · SPD ${e.speed.toFixed(1)}`}</span>
           </div>
           <div class="bar-row" style="margin-bottom:4px;">
             <div class="bar-label"><span>HP</span><span>${Math.max(0, e.hp)} / ${e.maxHp}</span></div>
@@ -1140,6 +1250,7 @@
   }
 
   let lastCoopSignature = '';
+  let coopInviteCopiedUntil = 0;
   function renderCoopPanel() {
     const lang = I18N.getLang();
     const isEn = lang === 'en';
@@ -1178,9 +1289,18 @@
         <span style="color:#ffe49b;font-weight:700;">${r.right}</span>
       </div>
     `).join('');
-    const sig = `${lang}|${st.roomCode}|${coopMode}|${aiAlliesEnabled}|${nextHtml}`;
+    const inviteCopied = Date.now() < coopInviteCopiedUntil;
+    const partyCount = rows.length;
+    const sig = `${lang}|${st.roomCode}|${coopMode}|${aiAlliesEnabled}|${inviteCopied}|${isCompactTouchUi}|${nextHtml}`;
     if (sig === lastCoopSignature) return;
     lastCoopSignature = sig;
+
+    if (coopToggleBtn) {
+      coopToggleBtn.textContent = partyCount > 1
+        ? `🤝 ${isEn ? 'Party' : '组队'}(${partyCount})`
+        : `🤝 ${isEn ? 'Party' : '组队'}`;
+      coopToggleBtn.classList.toggle('has-allies', partyCount > 1);
+    }
 
     document.getElementById('lbl-coop-title').textContent = isEn
       ? `🤝 Co-op Party (${st.roomCode})`
@@ -1188,7 +1308,9 @@
     document.getElementById('lbl-coop-mode').textContent = coopMode === 'online'
       ? (isEn ? '☁️ Cloudflare Online' : '☁️ 云端实时联机')
       : (isEn ? '💻 Local / Multi-Tab' : '💻 本地 / 多开同战');
-    document.getElementById('btn-coop-invite').textContent = isEn ? '📋 Copy Co-op Invite' : '📋 复制组队链接';
+    document.getElementById('btn-coop-invite').textContent = inviteCopied
+      ? (isEn ? '✅ Invite Copied!' : '✅ 已复制组队链接')
+      : (isEn ? '📋 Copy Co-op Invite' : '📋 复制组队链接');
     const summonBtn = document.getElementById('btn-summon-allies');
     summonBtn.classList.toggle('active', aiAlliesEnabled);
     summonBtn.textContent = aiAlliesEnabled
@@ -1210,8 +1332,8 @@
     const titleZh = config.titleZh || '风之河谷 · 战斗遭遇';
     document.title = isEn ? titleEn : titleZh;
     document.getElementById('btn-lang').textContent = isEn ? '中文' : 'EN';
-    document.getElementById('lbl-hp-title').textContent = isEn ? 'HP' : '气血 HP';
-    document.getElementById('lbl-mp-title').textContent = isEn ? 'MP' : '灵力 MP';
+    document.getElementById('lbl-hp-title').textContent = isCompactTouchUi ? 'HP' : (isEn ? 'HP' : '气血 HP');
+    document.getElementById('lbl-mp-title').textContent = isCompactTouchUi ? 'MP' : (isEn ? 'MP' : '灵力 MP');
 
     const p = Store.getState();
     const eqStats = EQUIP.computeStats(p);
@@ -1224,9 +1346,11 @@
     document.getElementById('bar-player-mp').style.width = `${Math.max(0, Math.min(100, (p.mp / eqStats.effectiveMaxMp) * 100))}%`;
     const hasteActivePct = playerSpeedBuff.remaining > 0 ? playerSpeedBuff.pct : 0;
     const totalSpeedPct = Math.round(eqStats.speedMult * (1 + hasteActivePct / 100) * 100);
-    document.getElementById('lbl-atb-title').textContent = isEn
-      ? `ATB · Speed ${totalSpeedPct}%${hasteActivePct > 0 ? ` (+${hasteActivePct}% 🌺)` : ''}`
-      : `行动条 · 速度 ${totalSpeedPct}%${hasteActivePct > 0 ? ` (+${hasteActivePct}% 🌺)` : ''}`;
+    document.getElementById('lbl-atb-title').textContent = isCompactTouchUi
+      ? (hasteActivePct > 0 ? `ATB +${hasteActivePct}%` : 'ATB')
+      : (isEn
+        ? `ATB · Speed ${totalSpeedPct}%${hasteActivePct > 0 ? ` (+${hasteActivePct}% 🌺)` : ''}`
+        : `行动条 · 速度 ${totalSpeedPct}%${hasteActivePct > 0 ? ` (+${hasteActivePct}% 🌺)` : ''}`);
     const setHint = (eqStats.activeSets && eqStats.activeSets.length > 0)
       ? ' · ' + eqStats.activeSets.map((s) => `${s.set.icon} ${s.highestTier.count}${isEn ? 'pc' : '件套'}`).join(' ')
       : '';
@@ -1245,14 +1369,17 @@
       const lvBadge = skLv > 1 ? ` Lv.${skLv}` : '';
       const check = sk.canUse({ playerState: p, lang, activeDebuffs: playerDebuffs });
       ref.nameEl.textContent = `${sk.icon} ${I18N.pick(sk, 'name', lang)}${lvBadge}`;
-      ref.metaEl.textContent = check.badge || '';
+      ref.metaEl.textContent = getSkillMetaText(sk, check, lang);
       ref.btn.title = check.ok ? I18N.pick(sk, 'desc', lang) : check.reason;
     });
 
     const fleeBtn = document.getElementById('btn-flee');
     if (fleeBtn) {
-      fleeBtn.querySelector('.skill-name').textContent = `🏃 ${isEn ? 'Flee' : '撤退逃跑'}`;
-      fleeBtn.querySelector('.skill-meta').textContent = getReturnLabel(isEn);
+      fleeBtn.querySelector('.skill-name').textContent = isEn ? '🏃 Flee' : '🏃 撤退';
+      fleeBtn.querySelector('.skill-meta').textContent = playerDebuffs.root > 0
+        ? (isEn ? '⛓️ Rooted' : '⛓️ 定身')
+        : '';
+      fleeBtn.title = getReturnLabel(isEn);
     }
   }
 
@@ -1288,7 +1415,30 @@
     }
 
     const turnPill = document.getElementById('turn-pill');
-    if (battleEnded) {
+    if (isCompactTouchUi) {
+      if (battleEnded) {
+        if (outcome === 'locked') {
+          turnPill.textContent = isEn ? '✨ Unlocked' : '✨ 已开放';
+        } else {
+          turnPill.textContent = outcome === 'victory'
+            ? (isEn ? '🏆 Victory!' : '🏆 胜利！')
+            : (isEn ? '💫 Retreated' : '💫 已撤退');
+        }
+      } else if (playerDebuffs.stun > 0) {
+        turnPill.textContent = isEn
+          ? `💫 Stun ${Math.ceil(playerDebuffs.stun)}s`
+          : `💫 眩晕 ${Math.ceil(playerDebuffs.stun)}s`;
+      } else if (actionBusy && activeTurnBanner) {
+        turnPill.textContent = activeTurnBanner;
+      } else if (playerAtb >= 100) {
+        turnPill.textContent = isEn ? '⚡ Ready' : '⚡ 就绪';
+      } else {
+        const shortSpd = playerDebuffs.slow > 0
+          ? (isEn ? ' Slow' : ' 减速')
+          : (playerSpeedBuff.remaining > 0 ? ` 🌺+${playerSpeedBuff.pct}%` : '');
+        turnPill.textContent = `⏳ ${pAtbPct}%${shortSpd}`;
+      }
+    } else if (battleEnded) {
       if (outcome === 'locked') {
         turnPill.textContent = isEn ? '✨ Portal Unlocked' : '✨ 时空隧道已开放';
       } else {
@@ -1324,12 +1474,18 @@
       const readyToClick = !actionBusy && !battleEnded && (playerAtb >= 100 || stunBreakHerb) && rem <= 0 && check.ok && !sealDef;
       ref.btn.disabled = !readyToClick;
       ref.btn.classList.toggle('sealed', Boolean(sealDef));
+      let nextMeta = '';
       if (sealDef) {
-        ref.metaEl.textContent = `${sealDef.icon} ${I18N.pick(sealDef, 'name', lang)}`;
+        nextMeta = `${sealDef.icon} ${I18N.pick(sealDef, 'name', lang)}`;
       } else if (stunBreakHerb) {
-        ref.metaEl.textContent = `💫 ${isEn ? 'Tap to Cleanse Stun!' : '点击立即解晕！'}`;
+        nextMeta = isCompactTouchUi
+          ? (isEn ? '💫 Cleanse!' : '💫 解晕!')
+          : (isEn ? '💫 Tap to Cleanse Stun!' : '💫 点击立即解晕！');
       } else {
-        ref.metaEl.textContent = check.badge || '';
+        nextMeta = getSkillMetaText(sk, check, lang);
+      }
+      if (ref.metaEl.textContent !== nextMeta) {
+        ref.metaEl.textContent = nextMeta;
       }
 
       if (rem > 0 && totalCd > 0) {
@@ -1346,10 +1502,10 @@
     if (fleeBtn) {
       const rooted = playerDebuffs.root > 0 || playerDebuffs.stun > 0;
       fleeBtn.disabled = actionBusy || battleEnded || rooted;
-      if (playerDebuffs.root > 0) {
-        fleeBtn.querySelector('.skill-meta').textContent = isEn ? '⛓️ Rooted' : '⛓️ 定身无法撤退';
-      } else {
-        fleeBtn.querySelector('.skill-meta').textContent = getReturnLabel(isEn);
+      const nextFleeMeta = playerDebuffs.root > 0 ? (isEn ? '⛓️ Rooted' : '⛓️ 定身') : '';
+      const fleeMetaEl = fleeBtn.querySelector('.skill-meta');
+      if (fleeMetaEl && fleeMetaEl.textContent !== nextFleeMeta) {
+        fleeMetaEl.textContent = nextFleeMeta;
       }
     }
   }
@@ -1372,7 +1528,9 @@
 
     actionBusy = true;
     const skName = I18N.pick(skill, 'name', lang);
-    activeTurnBanner = isEn ? `✨ Casting ${skName}...` : `✨ 正在施展「${skName}」...`;
+    activeTurnBanner = isCompactTouchUi
+      ? `✨ ${skName}`
+      : (isEn ? `✨ Casting ${skName}...` : `✨ 正在施展「${skName}」...`);
     updateDynamicBarsAndCooldowns();
 
     if (skill.mpCost > 0) {
@@ -1408,7 +1566,6 @@
     if (result.cancelled) {
       actionBusy = false;
       activeTurnBanner = '';
-      document.getElementById('combat-log').textContent = result.log;
       updateStaticHud();
       return;
     }
@@ -1528,7 +1685,6 @@
     }
 
     getSelectedEnemy();
-    document.getElementById('combat-log').textContent = result.log;
 
     if (enemies.every((e) => !e.alive)) {
       finishVictory();
@@ -1609,10 +1765,6 @@
           shakeTime = 0.25;
           showFloatNumber(target.basePos, `-${dmg}`, '#ff6f6f');
           spawnBurst(target.basePos.clone().add(new THREE.Vector3(0, 1.3, 0)), fxColor || 0xff4d6d, 16);
-          const curEn = I18N.getLang() === 'en';
-          document.getElementById('combat-log').textContent = curEn
-            ? logEnFn(I18N.pick(enemy.def, 'name'), I18N.pick(target.def, 'name'), isSelf, dmg)
-            : logZhFn(I18N.pick(enemy.def, 'name'), I18N.pick(target.def, 'name'), isSelf, dmg);
           completeEnemySpecialTurn();
           return false;
         }
@@ -1622,11 +1774,10 @@
 
     if (enemy.debuffs.stun > 0) {
       enemy.debuffs.stun -= 1;
-      activeTurnBanner = isEn ? `💫 ${eName} is STUNNED!` : `💫 ${eName} 陷入「眩晕」！`;
+      activeTurnBanner = isCompactTouchUi
+        ? (isEn ? `💫 ${eName}` : `💫 ${eName} 眩晕`)
+        : (isEn ? `💫 ${eName} is STUNNED!` : `💫 ${eName} 陷入「眩晕」！`);
       updateDynamicBarsAndCooldowns();
-      document.getElementById('combat-log').textContent = isEn
-        ? `💫 ${eName} is stunned and cannot act this turn!`
-        : `💫 ${eName} 处于「眩晕」状态，本回合无法行动！`;
       showFloatNumber(enemy.basePos.clone().add(new THREE.Vector3(0, 1.4, 0)), isEn ? '💫 Stunned!' : '💫 眩晕跳过', '#ffe066');
       spawnBurst(enemy.basePos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffe066, 14);
       setTimeout(() => completeEnemySpecialTurn(), 520);
@@ -1635,7 +1786,9 @@
 
     if (enemy.debuffs.frenzy > 0) {
       enemy.debuffs.frenzy -= 1;
-      activeTurnBanner = isEn ? `🔥 ${eName} goes FRENZIED!` : `🔥 ${eName} 陷入「疯魔」！`;
+      activeTurnBanner = isCompactTouchUi
+        ? (isEn ? `🔥 ${eName}` : `🔥 ${eName} 疯魔`)
+        : (isEn ? `🔥 ${eName} goes FRENZIED!` : `🔥 ${eName} 陷入「疯魔」！`);
       updateDynamicBarsAndCooldowns();
       enemy.glbCtrl?.playAction?.('attack');
       strikeRandomEnemyAlly(
@@ -1656,15 +1809,14 @@
       enemy.debuffs.confusion -= 1;
       const cRoll = Math.random();
       if (cRoll < 0.20) {
-        document.getElementById('combat-log').textContent = isEn
-          ? `🌀 ${eName} is lost in starry hallucinations and skipped its turn!`
-          : `🌀 ${eName} 沉醉于星月幻觉中发呆，白白跳过了本回合！`;
         showFloatNumber(enemy.basePos.clone().add(new THREE.Vector3(0, 1.4, 0)), isEn ? '🌀 Dazed!' : '🌀 幻觉发呆', '#ff9ce6');
         completeEnemySpecialTurn();
         return;
       }
       if (cRoll < 0.45) {
-        activeTurnBanner = isEn ? `🌀 ${eName} (Confused)` : `🌀 ${eName}（混乱错乱中）`;
+        activeTurnBanner = isCompactTouchUi
+          ? `🌀 ${eName}`
+          : (isEn ? `🌀 ${eName} (Confused)` : `🌀 ${eName}（混乱错乱中）`);
         updateDynamicBarsAndCooldowns();
         strikeRandomEnemyAlly(
           0.85,
@@ -1685,9 +1837,6 @@
         Store.setHpMp(Math.min(eqStats.effectiveMaxHp, p.hp + hAmt), p.mp);
         showFloatNumber(playerPos.clone().add(new THREE.Vector3(0, 1.2, 0)), `+${hAmt} HP`, '#80ff9e');
         spawnBurst(playerPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x80ff9e, 12);
-        document.getElementById('combat-log').textContent = isEn
-          ? `🌀 CONFUSED! ${eName} hallucinated and healed YOU for +${hAmt} HP!`
-          : `🌀 「混乱」幻觉！${eName} 把你认成了伙伴，为你治疗了 +${hAmt} HP！`;
         completeEnemySpecialTurn();
         return;
       }
@@ -1698,10 +1847,6 @@
         randAlly.hp = Math.min(randAlly.maxHp, randAlly.hp + hAmt);
         showFloatNumber(randAlly.basePos.clone().add(new THREE.Vector3(0, 1.2, 0)), `+${hAmt}`, '#80ff9e');
         spawnBurst(randAlly.basePos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x80ff9e, 10);
-        const tgNm = I18N.pick(randAlly.def, 'name');
-        document.getElementById('combat-log').textContent = isEn
-          ? `🌀 CONFUSED! ${eName} healed ${tgNm} for +${hAmt} HP!`
-          : `🌀 「混乱」幻觉！${eName} 手忙脚乱地给「${tgNm}」恢复了 +${hAmt} 点生命！`;
         completeEnemySpecialTurn();
         return;
       }
@@ -1729,9 +1874,11 @@
     }
     enemy.turnCount += 1;
 
-    activeTurnBanner = chosenSk
-      ? `${chosenSk.icon} ${eName}: ${I18N.pick(chosenSk, 'name')}!`
-      : (isEn ? `🐾 ${eName} strikes!` : `🐾 ${eName} 发动攻击！`);
+    activeTurnBanner = isCompactTouchUi
+      ? (chosenSk ? `${chosenSk.icon} ${I18N.pick(chosenSk, 'name')}` : `🐾 ${eName}`)
+      : (chosenSk
+        ? `${chosenSk.icon} ${eName}: ${I18N.pick(chosenSk, 'name')}!`
+        : (isEn ? `🐾 ${eName} strikes!` : `🐾 ${eName} 发动攻击！`));
     updateDynamicBarsAndCooldowns();
     enemy.glbCtrl?.playAction?.('attack');
 
@@ -1795,15 +1942,6 @@
             }
           }
         }
-
-        const curEn = I18N.getLang() === 'en';
-        const nm = I18N.pick(enemy.def, 'name');
-        const confPrefix = confusionAttackedPlayer ? (curEn ? '🌀 (Confused) ' : '🌀 (混乱失手) ') : '';
-        document.getElementById('combat-log').textContent = chosenSk
-          ? `${confPrefix}${chosenSk.icon} ${nm} ${I18N.pick(chosenSk, 'log', I18N.getLang())} (-${dmg} HP)`
-          : (curEn
-            ? `${confPrefix}🐾 ${nm} lunged and dealt ${dmg} damage to you!`
-            : `${confPrefix}🐾 ${nm} 猛烈冲撞，对你造成了 ${dmg} 点伤害！`);
 
         if (nextHp <= 0) {
           finishDefeat();
@@ -1983,29 +2121,18 @@
 
   document.getElementById('btn-summon-allies').addEventListener('click', () => {
     aiAlliesEnabled = !aiAlliesEnabled;
-    const isEn = I18N.getLang() === 'en';
-    document.getElementById('combat-log').textContent = aiAlliesEnabled
-      ? (useCyberYouthAllies
-        ? (isEn
-          ? '🤝 Zero-7 & Xiao Kui joined your party battle!'
-          : '🤝 「觉醒少年 · 零七」与「觉醒少女 · 小葵」并肩迎敌！')
-        : (isEn
-          ? '🤝 Wind Guide Asha & Smith Pazu joined your party battle!'
-          : '🤝 「林风向导 · 阿夏」与「风车工匠 · 巴鲁」加入战斗协力迎敌！'))
-      : (isEn ? 'Allies stepped back from battle.' : '伙伴已暂离战场。');
     updateStaticHud();
   });
 
   document.getElementById('btn-coop-invite').addEventListener('click', async () => {
     if (!coopSync) return;
-    const isEn = I18N.getLang() === 'en';
     const url = coopSync.getInviteUrl(I18N.getLang());
     try {
       await navigator.clipboard.writeText(url);
     } catch (_) {}
-    document.getElementById('combat-log').textContent = isEn
-      ? `📋 Co-op Boss link copied! Open in another tab or send to friends: ${url}`
-      : `📋 组队链接已复制！在同一房间打开或发给好友即可并肩打Boss：${url}`;
+    coopInviteCopiedUntil = Date.now() + 1800;
+    renderCoopPanel();
+    setTimeout(() => renderCoopPanel(), 1850);
   });
 
   window.addEventListener('beforeunload', () => {
@@ -2048,10 +2175,6 @@
           for (const ev of newEvents || []) {
             if (!ev || ev.playerId === myId) continue;
             remoteDamageApplied = true;
-            const skName = (I18N.getLang() === 'en') ? (ev.skillNameEn || ev.skillName) : ev.skillName;
-            document.getElementById('combat-log').textContent = (I18N.getLang() === 'en')
-              ? `🤝 Teammate ${ev.nickname} cast ${skName} for ${ev.totalDmg} damage!`
-              : `🤝 联机队友「${ev.nickname}」施放 ${skName}，造成 ${ev.totalDmg} 点伤害！`;
           }
 
           if (Array.isArray(remoteEnemies) && remoteEnemies.length > 0 && !battleEnded) {
@@ -2082,9 +2205,28 @@
       })
     : null;
 
+  const handleCompactMqChange = () => {
+    const prev = isCompactTouchUi;
+    syncCompactUiClass();
+    updateBattleCameraForViewport();
+    if (prev !== isCompactTouchUi) {
+      updateStaticHud();
+      updateDynamicBarsAndCooldowns();
+    }
+  };
+  if (compactMq) {
+    if (typeof compactMq.addEventListener === 'function') compactMq.addEventListener('change', handleCompactMqChange);
+    else if (typeof compactMq.addListener === 'function') compactMq.addListener(handleCompactMqChange);
+  }
+
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    const prev = isCompactTouchUi;
+    syncCompactUiClass();
+    updateBattleCameraForViewport();
+    if (prev !== isCompactTouchUi) {
+      updateStaticHud();
+      updateDynamicBarsAndCooldowns();
+    }
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer?.setSize(window.innerWidth, window.innerHeight);
   });
@@ -2106,16 +2248,13 @@
     getParty: () => ({ mode: coopMode, syncedParty, aiAlliesEnabled, aiAllies })
   };
 
+  document.getElementById('combat-log')?.remove();
   buildSkillBarOnce();
   const isPreviewBattle = params.get('preview') === '1';
   if (!isPreviewBattle && leadDef.isMidBoss && typeof Store.canChallengeBoss === 'function' && !Store.canChallengeBoss(instanceId, { maxClears: leadDef.maxClears || 3, portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3, requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds), requiredClueIds })) {
     battleEnded = true;
     outcome = 'locked';
     document.getElementById('result-modal').classList.add('active');
-  } else {
-    document.getElementById('combat-log').textContent = I18N.getLang() === 'en'
-      ? `Encountered ${I18N.pick(packDef, 'name')} (${enemies.length} foes)! Click any enemy to switch target.`
-      : `遭遇「${I18N.pick(packDef, 'name')}」（共 ${enemies.length} 名敌人）！点击敌人可切换目标。`;
   }
   updateStaticHud();
   updateDynamicBarsAndCooldowns();
@@ -2197,9 +2336,6 @@
       }
     }
 
-    document.getElementById('combat-log').textContent = isEn
-      ? `🤝 ${I18N.pick(ally, 'name')} used ${usedSkillName}, dealing ${totalHitDmg} total damage${healNote || '!'}`
-      : `🤝 伙伴「${I18N.pick(ally, 'name')}」使出 ${usedSkillName}，共造成 ${totalHitDmg} 点伤害${healNote || '！'}`;
     coopSync?.broadcastHit({
       hits: broadcastHits,
       skillName: `${ally.name}·${usedSkillName}`,

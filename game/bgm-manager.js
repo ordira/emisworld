@@ -1078,7 +1078,16 @@
     const running = isMp3Mode()
       ? Boolean(audioEl && !audioEl.paused)
       : Boolean(audioCtx && audioCtx.state === 'running');
-    if (!enabled) {
+    const compactBattle = Boolean(global.document && global.document.body && global.document.body.classList.contains('battle-compact-ui'));
+    if (compactBattle) {
+      if (!enabled) {
+        btnEl.textContent = '🔇';
+        btnEl.classList.add('muted');
+      } else {
+        btnEl.textContent = '🎵';
+        btnEl.classList.remove('muted');
+      }
+    } else if (!enabled) {
       btnEl.textContent = isEn ? '🔇 BGM: Off' : '🔇 音乐: 关';
       btnEl.classList.add('muted');
     } else if (running) {
@@ -1447,6 +1456,7 @@
     setDuck,
     setLang,
     playCue,
+    refreshUi: updateButtonUi,
     getState
   };
 })(window);
