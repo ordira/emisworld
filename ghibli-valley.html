@@ -746,14 +746,14 @@
   <script src="game/age-quiz-bank.js"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
-  <script src="game/multiplayer-sync.js"></script>
+  <script src="game/multiplayer-sync.js?v=20261211-mp2"></script>
   <script src="game/coop-battle-sync.js"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/npc-manager.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
-  <script src="game/glb-model-loader.js?v=glb7"></script>
+  <script src="game/glb-model-loader.js?v=20261211-mp2"></script>
   <script src="game/avatar-loader.js?v=glb7"></script>
 
   <!-- 左上角标题与操作提示 -->
@@ -8670,9 +8670,19 @@
       components.multiplayer = window.GHIBLI_RPG.MultiplayerSync.create({
         THREE,
         scene,
+        worldId: 'ghibli-valley',
+        store: RPG_STORE,
         getPlayerMeta: () => {
           const st = RPG_STORE.getState();
-          return { playerId: st.playerId, nickname: st.nickname, roomCode: st.roomCode };
+          return {
+            playerId: st.playerId,
+            publicHandle: st.publicHandle,
+            nickname: st.nickname,
+            roomCode: st.roomCode,
+            avatarId: st.avatarId || 'casual-girl',
+            equipped: st.equipped || {},
+            isFlying: Boolean(thirdPerson && thirdPerson.isFlying && thirdPerson.isFlying())
+          };
         },
         onBattlesUpdate: (battles) => {
           remoteActiveBattles = Array.isArray(battles) ? battles : [];
@@ -8681,7 +8691,13 @@
         getLocalPose: () => {
           if (thirdPerson && thirdPerson.isActive()) {
             const p = thirdPerson.getPosition();
-            return { x: p.x, y: p.y, z: p.z, yaw: thirdPerson.getYaw() };
+            return {
+              x: p.x,
+              y: p.y,
+              z: p.z,
+              yaw: thirdPerson.getYaw(),
+              isFlying: Boolean(thirdPerson.isFlying && thirdPerson.isFlying())
+            };
           }
           const d = new THREE.Vector3();
           camera.getWorldDirection(d);
@@ -8689,7 +8705,8 @@
             x: camera.position.x,
             y: Math.max(0.5, camera.position.y - 2.0),
             z: camera.position.z,
-            yaw: Math.atan2(d.x, d.z)
+            yaw: Math.atan2(d.x, d.z),
+            isFlying: false
           };
         }
       });
@@ -10185,7 +10202,7 @@
         components.portal.update(dt, elapsed);
         components.npcs.update(dt, elapsed, pWorldPos);
         components.herbs.update(dt, elapsed);
-        components.multiplayer.update(dt);
+        components.multiplayer.update(dt, elapsed);
 
         const aggroOk = !isRpgModalOpen() && !isEnteringBattle && !isWarping && !flyAnim && (Date.now() > beastGraceUntil);
         const triggeredBeast = components.beasts.update(dt, elapsed, pWorldPos, aggroOk);

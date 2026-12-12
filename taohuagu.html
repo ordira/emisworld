@@ -5689,6 +5689,15 @@
           groundY: (x, z, footY) => this._sampleSurfaceY(x, z, footY)
         };
         window.GHIBLI_RPG.WorldViewOptions?.setPresets(this.presets);
+        this.multiplayer = window.GHIBLI_RPG?.MultiplayerSync?.mountForWorld?.({
+          THREE,
+          scene: this.scene,
+          camera: this.camera,
+          controller: this.thirdPerson,
+          store: window.GHIBLI_RPG?.PlayerStore,
+          worldId: 'taohuagu',
+          getGroundY: (x, z, footY) => this._sampleSurfaceY(x, z, footY)
+        }) || null;
 
         const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
         const urlParams = new URLSearchParams(window.location.search);
@@ -6067,6 +6076,7 @@
 
         const tpSuspended = Boolean(document.querySelector('.wrpg-modal-bg.active, .npcm-modal-bg.active, #amys-scene-opening-modal'));
         this.thirdPerson?.update(delta, elapsed, tpSuspended);
+        this.multiplayer?.update(delta, elapsed);
         this.fpExplorer.update(delta);
         this.portalAutoEntry?.update();
         this.worldRpg?.update(delta, elapsed);
@@ -6141,9 +6151,10 @@
   <script src="game/story-openings.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js?v=20261204-fox"></script>
-  <script src="game/glb-model-loader.js"></script>
+  <script src="game/glb-model-loader.js?v=20261211-mp2"></script>
   <script src="game/avatar-loader.js"></script>
-  <script src="game/world-avatar-controller.js?v=20261204-sync"></script>
+  <script src="game/world-avatar-controller.js?v=20261211-mp2"></script>
+  <script src="game/multiplayer-sync.js?v=20261211-mp2"></script>
   <script src="game/beast-visuals.js"></script>
   <script src="minigames/minigame-host.js"></script>
   <script src="game/npc-manager.js"></script>

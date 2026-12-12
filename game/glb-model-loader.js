@@ -128,6 +128,8 @@
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         if (!m) continue;
+        if (m.userData && m.userData.__glbHarmonized) continue;
+        m.userData = Object.assign({}, m.userData, { __glbHarmonized: true });
         if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) {
           const isMetallic = (m.metalness >= 0.35) || metalRe.test(m.name || '') || metalRe.test(obj.name || '');
           if (isMetallic) {
@@ -359,6 +361,7 @@
   }
 
   async function loadGlbAvatar(THREE, spec, opts = {}) {
+    const isCached = typeof spec.url === 'string' && !spec.url.startsWith('blob:');
     const gltf = await loadGltfCached(spec.url);
     const root = new THREE.Group();
     root.name = `GlbAvatar_${spec.id || 'custom'}`;
@@ -472,7 +475,18 @@
       },
       dispose() {
         animCtrl.dispose();
-        disposeObject3D(root);
+        if (isCached) {
+          // Cached GLB shares geometries/materials with other instances; only dispose equipment mounts.
+          const equipRoots = [];
+          root.traverse((obj) => {
+            if (obj.userData && obj.userData.__ghibliEquipMount) equipRoots.push(obj);
+          });
+          for (const eqRoot of equipRoots) {
+            disposeObject3D(eqRoot);
+          }
+        } else {
+          disposeObject3D(root);
+        }
       }
     };
   }

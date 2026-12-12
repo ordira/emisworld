@@ -33,15 +33,20 @@ CREATE TABLE IF NOT EXISTS room_presence (
   player_id TEXT PRIMARY KEY,
   public_handle TEXT,
   room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  world_id TEXT NOT NULL DEFAULT 'ghibli-valley',
   nickname TEXT NOT NULL DEFAULT '风谷旅人',
   x REAL NOT NULL DEFAULT 42,
   y REAL NOT NULL DEFAULT 3.65,
   z REAL NOT NULL DEFAULT 18,
   yaw REAL NOT NULL DEFAULT 0,
+  avatar_id TEXT NOT NULL DEFAULT 'casual-girl',
+  equipped_json TEXT NOT NULL DEFAULT '{}',
+  is_flying INTEGER NOT NULL DEFAULT 0,
   last_seen INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_presence_room_seen ON room_presence (room_code, last_seen);
+CREATE INDEX IF NOT EXISTS idx_presence_room_world_seen ON room_presence (room_code, world_id, last_seen);
 
 CREATE TABLE IF NOT EXISTS battle_rooms (
   battle_id TEXT PRIMARY KEY,

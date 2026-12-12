@@ -1141,9 +1141,18 @@
     }, true);
 
     const isSuspended = () => Boolean((typeof isBusy === 'function' && isBusy()) || doc.querySelector(MODAL_SEL));
+    const multiplayer = RPG.MultiplayerSync?.mountForWorld?.({
+      THREE,
+      scene,
+      camera,
+      controller,
+      store: Store,
+      getGroundY: groundY
+    }) || null;
     const api = {
       controller,
       binding,
+      multiplayer,
       surfaceIndex: index,
       groundY,
       isActive: () => controller.isActive(),
@@ -1151,9 +1160,13 @@
       getPlayerPos: () => (controller.isActive() ? controller.getPosition() : camera.position),
       getYaw: () => controller.getYaw(),
       refreshLang: (lang) => binding.refreshOptions(lang || getLang()),
-      update: (dt, elapsed) => controller.update(dt, elapsed, isSuspended())
+      update: (dt, elapsed) => {
+        controller.update(dt, elapsed, isSuspended());
+        multiplayer?.update(dt, elapsed);
+      }
     };
     RPG.WorldAvatar = api;
+    RPG.Multiplayer = multiplayer;
     // Common handle used by game/world-view-options.js (presets & Hero Close-Up) in every world.
     RPG.WorldHero = {
       isActive: () => controller.isActive(),
@@ -1178,6 +1191,18 @@
         api.update(dt, elapsed);
       };
       global.requestAnimationFrame(tick);
+    } else if (multiplayer) {
+      let last = performance.now();
+      let elapsed = 0;
+      const tickMp = () => {
+        global.requestAnimationFrame(tickMp);
+        const now = performance.now();
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+        last = now;
+        elapsed += dt;
+        multiplayer.update(dt, elapsed);
+      };
+      global.requestAnimationFrame(tickMp);
     }
 
     if (index) {
