@@ -3829,7 +3829,10 @@
         `;
       } else {
         const qText = formatTemplate(isEn ? (qObj.qEn || qObj.q) : qObj.q, hero, isEn);
-        const rawOpts = (isEn && Array.isArray(qObj.optionsEn)) ? qObj.optionsEn : (qObj.options || []);
+        const hasObjectOpts = Array.isArray(qObj.options) && qObj.options.some((o) => o && typeof o === 'object');
+        const rawOpts = (!hasObjectOpts && isEn && Array.isArray(qObj.optionsEn))
+          ? qObj.optionsEn
+          : (qObj.options || []);
         const optsHtml = rawOpts.map((o, idx) => {
           const optTxt = (o && typeof o === 'object') ? (isEn ? (o.textEn || o.text) : (o.text || o.textEn)) : String(o || '');
           return `<button type="button" class="npcm-opt-btn" data-npcm-opt="${idx}">${formatTemplate(optTxt, hero, isEn)}</button>`;

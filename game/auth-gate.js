@@ -35,6 +35,34 @@
       font-size: 21px;
       color: #fde68a;
     }
+    .emi-auth-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .emi-auth-head h2 {
+      flex: 1;
+      min-width: 0;
+    }
+    .emi-auth-lang-btn {
+      flex-shrink: 0;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fef3c7;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .emi-auth-lang-btn:hover {
+      background: rgba(251, 191, 36, 0.22);
+      border-color: rgba(251, 191, 36, 0.8);
+    }
     .emi-auth-sub {
       font-size: 13px;
       color: #94a3b8;
@@ -253,6 +281,36 @@
     return isEn() ? en : zh;
   }
 
+  function toggleModalLang() {
+    const nextLang = isEn() ? 'zh' : 'en';
+    const i18n = global.GHIBLI_RPG && global.GHIBLI_RPG.I18N;
+    if (i18n && typeof i18n.setLang === 'function') {
+      i18n.setLang(nextLang);
+      return;
+    }
+    try {
+      global.localStorage && global.localStorage.setItem('ghibli_valley_lang', nextLang);
+    } catch (_) {}
+    if (document.documentElement) {
+      document.documentElement.lang = nextLang === 'en' ? 'en' : 'zh-CN';
+    }
+    refreshLanguage(nextLang);
+  }
+
+  function makeCardHead(titleText) {
+    return el('div', { className: 'emi-auth-head' }, [
+      el('h2', { text: titleText }),
+      el('button', {
+        type: 'button',
+        className: 'emi-auth-lang-btn',
+        text: isEn() ? '中' : 'En',
+        title: txt('Switch to English', '切换为中文'),
+        'aria-label': txt('Switch to English', '切换为中文'),
+        onclick: toggleModalLang
+      })
+    ]);
+  }
+
   function injectStyles() {
     if (document.getElementById('emi-auth-styles')) return;
     const style = document.createElement('style');
@@ -406,7 +464,7 @@
     });
 
     const card = el('div', { id: 'emi-auth-card' }, [
-      el('h2', { text: txt('🏰 切换游戏房间 / 区服', '🏰 Switch Server / Room') }),
+      makeCardHead(txt('🏰 切换游戏房间 / 区服', '🏰 Switch Server / Room')),
       el('div', {
         className: 'emi-auth-sub',
         text: txt('同一账号在不同房间拥有独立存档。进入未探索的新房间将从 Lv.1 重新出发。', 'Your account keeps a separate character save per room. New rooms start at Lv.1.')
@@ -424,6 +482,7 @@
     ]);
 
     const overlay = el('div', { id: 'emi-auth-overlay' }, [card]);
+    overlay.dataset.lang = getLang();
     document.body.appendChild(overlay);
   }
 
@@ -596,7 +655,7 @@
     });
 
     const card = el('div', { id: 'emi-auth-card' }, [
-      el('h2', { text: forced ? txt('🔐 请设置新密码', '🔐 Set Your New Password') : txt('🔑 修改密码', '🔑 Change Password') }),
+      makeCardHead(forced ? txt('🔐 请设置新密码', '🔐 Set Your New Password') : txt('🔑 修改密码', '🔑 Change Password')),
       el('div', {
         className: 'emi-auth-sub',
         text: forced
@@ -607,6 +666,7 @@
     ]);
 
     const overlay = el('div', { id: 'emi-auth-overlay' }, [card]);
+    overlay.dataset.lang = getLang();
     document.body.appendChild(overlay);
   }
 
@@ -976,7 +1036,7 @@
     renderTab();
 
     const card = el('div', { id: 'emi-auth-card' }, [
-      el('h2', { text: txt("✨ 艾米的奇幻世界 · 冒险者通行证", "✨ Emi's World · Adventurer Pass") }),
+      makeCardHead(txt("✨ 艾米的奇幻世界 · 冒险者通行证", "✨ Emi's World · Adventurer Pass")),
       el('div', { className: 'emi-auth-sub', text: txt('在线云端模式需登录账号；本地直接打开 HTML 文件仍可离线畅玩。', 'Sign in to play online & sync your D1 cloud save.') }),
       globalMsg,
       el('div', { className: 'emi-auth-tabs' }, [tabLogin, tabReg, tabRecover]),
@@ -984,6 +1044,7 @@
     ]);
 
     const overlay = el('div', { id: 'emi-auth-overlay' }, [card]);
+    overlay.dataset.lang = getLang();
     document.body.appendChild(overlay);
   }
 
@@ -996,7 +1057,8 @@
     if (currentAccount && document.getElementById('emi-account-pill')) {
       mountAccountPill(currentAccount, currentRooms, () => showChangePasswordModal(false));
     }
-    if (document.getElementById('emi-auth-overlay') && openModalType) {
+    const overlay = document.getElementById('emi-auth-overlay');
+    if (overlay && openModalType && overlay.dataset.lang !== getLang()) {
       if (openModalType === 'auth' && openModalArgs) {
         showAuthModal(openModalArgs.questions, openModalArgs.noticeCode, openModalArgs.rooms, openModalArgs.activeTab, openModalArgs.extraArgs);
       } else if (openModalType === 'roomSwitch' && openModalArgs) {

@@ -601,7 +601,7 @@
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
   <script src="game/player-store.js?v=20261211-herbcd1"></script>
-  <script src="game/auth-gate.js?v=20261211-antiaddiction1"></script>
+  <script src="game/auth-gate.js?v=20261211-authlang1"></script>
   <script src="game/story-openings.js?v=20261211-syncfix1"></script>
   <script src="game/bgm-manager.js?v=20261211-auth3"></script>
   <script type="module">
@@ -4089,6 +4089,13 @@
       }
 
       applyLanguage(lang);
+      if (window.GHIBLI_RPG && window.GHIBLI_RPG.I18N && typeof window.GHIBLI_RPG.I18N.subscribe === 'function') {
+        window.GHIBLI_RPG.I18N.subscribe((nextL) => {
+          if ((nextL === 'en' || nextL === 'zh') && nextL !== lang) {
+            applyLanguage(nextL);
+          }
+        });
+      }
       refreshUnlockState();
       if (window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore && typeof window.GHIBLI_RPG.PlayerStore.subscribe === 'function') {
         window.GHIBLI_RPG.PlayerStore.subscribe(() => {
