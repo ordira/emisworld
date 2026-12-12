@@ -15,7 +15,7 @@ export async function onRequestPost(context) {
       {
         ok: false,
         error: 'ADMIN_NOT_CONFIGURED',
-        message: 'SESSION_SECRET is not configured in Cloudflare Pages Secrets.'
+        message: 'SESSION_SECRET is not configured in Cloudflare Workers Runtime Secrets.'
       },
       503
     );
@@ -34,14 +34,14 @@ export async function onRequestPost(context) {
       {
         ok: false,
         error: 'ADMIN_NOT_CONFIGURED',
-        message: 'ADMIN_PASSWORD (or ADMIN_PASSWORD_HASH) is not configured in Cloudflare Pages Secrets.'
+        message: 'ADMIN_PASSWORD (or ADMIN_PASSWORD_HASH) is not configured in Cloudflare Workers Runtime Secrets.'
       },
       503
     );
   }
 
   if (!check.ok) {
-    return jsonResponse({ ok: false, error: 'INVALID_ADMIN_PASSWORD', message: '管理员密码不正确 / Invalid admin password.' }, 401);
+    return jsonResponse({ ok: false, error: 'INVALID_ADMIN_PASSWORD', message: 'Invalid admin password.' }, 401);
   }
 
   const now = Date.now();

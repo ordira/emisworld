@@ -38,7 +38,7 @@ export async function onRequestPost(context) {
     const rawCode = String(body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
     const code = rawCode || genInviteCode();
     if (code.length < 4) {
-      return jsonResponse({ ok: false, error: 'INVALID_CODE', message: '邀请码至少需要 4 个字符 / Code must be at least 4 characters.' }, 400);
+      return jsonResponse({ ok: false, error: 'INVALID_CODE', message: 'Code must be at least 4 characters.' }, 400);
     }
 
     const label = String(body.label || '').trim().slice(0, 60);
@@ -52,7 +52,7 @@ export async function onRequestPost(context) {
 
     const existing = await env.DB.prepare('SELECT code FROM invite_codes WHERE code = ? LIMIT 1').bind(code).first();
     if (existing) {
-      return jsonResponse({ ok: false, error: 'CODE_EXISTS', message: '该邀请码已存在 / Invite code already exists.' }, 409);
+      return jsonResponse({ ok: false, error: 'CODE_EXISTS', message: 'Invite code already exists.' }, 409);
     }
 
     await env.DB.prepare(`
