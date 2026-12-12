@@ -2875,19 +2875,27 @@ scene.add(boy.root);</pre>
     function applyHandPose(prefix, side, gesture, blendLerp) {
       const fNames = ['Index', 'Middle', 'Ring', 'Pinky'];
       let curl1 = 0.25, curl2 = 0.30, thumbCurl = 0.20, spread = 0.04;
+      let thumbRotX = -0.52 + thumbCurl * 0.34;
+      let thumbTipZ = -side * thumbCurl * 0.65;
       if (gesture === 'fist') {
-        curl1 = 1.25; curl2 = 1.35; thumbCurl = 0.85; spread = 0.0;
+        curl1 = 1.52; curl2 = 1.68; thumbCurl = 1.15; spread = 0.0;
+        thumbRotX = -0.28;
+        thumbTipZ = -side * 0.95;
       } else if (gesture === 'open') {
         curl1 = -0.08; curl2 = -0.05; thumbCurl = -0.15; spread = 0.16;
+        thumbRotX = -0.52 + thumbCurl * 0.34;
+        thumbTipZ = -side * thumbCurl * 0.65;
       } else if (gesture === 'grip') {
         curl1 = 0.95; curl2 = 1.05; thumbCurl = 0.55; spread = 0.02;
+        thumbRotX = -0.52 + thumbCurl * 0.34;
+        thumbTipZ = -side * thumbCurl * 0.65;
       }
 
       const t1 = bones[`${prefix}Thumb1`];
       const t2 = bones[`${prefix}Thumb2`];
       t1.rotation.z = THREE.MathUtils.lerp(t1.rotation.z, -side * (0.18 + thumbCurl * 0.72), blendLerp);
-      t1.rotation.x = THREE.MathUtils.lerp(t1.rotation.x, -0.52 + thumbCurl * 0.34, blendLerp);
-      t2.rotation.z = THREE.MathUtils.lerp(t2.rotation.z, -side * thumbCurl * 0.65, blendLerp);
+      t1.rotation.x = THREE.MathUtils.lerp(t1.rotation.x, thumbRotX, blendLerp);
+      t2.rotation.z = THREE.MathUtils.lerp(t2.rotation.z, thumbTipZ, blendLerp);
       t2.rotation.x = 0;
 
       fNames.forEach((fn, idx) => {
@@ -3140,14 +3148,16 @@ scene.add(boy.root);</pre>
         rThighZ += -0.14 * bFight;
         rShinX += 0.26 * bFight;
 
-        // 左右交替直拳突刺
+        // 左右交替直拳突刺 + 拳面内旋发力
         rArmZ += (-0.36 - pRight * 0.14) * bFight;
         rArmX += (-0.68 - pRight * 0.78) * bFight;
         rForeX += (-1.20 + pRight * 1.05) * bFight;
+        rHandY += (0.35 + pRight * 0.55) * bFight;
 
         lArmZ += (0.36 + pLeft * 0.14) * bFight;
         lArmX += (-0.64 - pLeft * 0.78) * bFight;
         lForeX += (-1.20 + pLeft * 1.05) * bFight;
+        lHandY += (-0.35 - pLeft * 0.55) * bFight;
 
         slashOpacity = Math.max(pRight, pLeft) * 0.72 * bFight;
         propsComp.slashArc.rotation.z = pRight > 0 ? (-0.9 + cycle * Math.PI * 2.2) : (0.9 - cycle * Math.PI * 2.2);
@@ -3215,7 +3225,7 @@ scene.add(boy.root);</pre>
       if (internalState.handMode !== 'auto') {
         leftGesture = internalState.handMode;
         rightGesture = internalState.handMode;
-      } else if (bFight > 0.5 || bRun > 0.5) {
+      } else if (activePose === 'fight' || bFight > 0.12 || bRun > 0.5) {
         leftGesture = 'fist';
         rightGesture = 'fist';
       } else if (bWave > 0.5) {
@@ -3225,8 +3235,10 @@ scene.add(boy.root);</pre>
         leftGesture = 'open';
         rightGesture = 'open';
       }
-      applyHandPose('left', 1, leftGesture, lerpFast);
-      applyHandPose('right', -1, rightGesture, lerpFast);
+      const leftBlend = leftGesture === 'fist' ? Math.min(1, lerpFast * 1.6) : lerpFast;
+      const rightBlend = rightGesture === 'fist' ? Math.min(1, lerpFast * 1.6) : lerpFast;
+      applyHandPose('left', 1, leftGesture, leftBlend);
+      applyHandPose('right', -1, rightGesture, rightBlend);
 
       // 腰包次级惯性随动
       bones.pouch.rotation.x = -bMove * (0.10 + bRun * 0.20) - bFly * 0.30 + swing * bMove * 0.06;

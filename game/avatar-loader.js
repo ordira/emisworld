@@ -35,7 +35,7 @@
       name: '田园冒险男孩',
       nameEn: 'Adventure Boy',
       icon: '🧭',
-      src: './avatar/adventure-boy.html?embed=1&v=20261212-advboy1',
+      src: './avatar/adventure-boy.html?embed=1&v=20261212-advboy2',
       globalName: 'AdventureBoyAvatar'
     },
     'glb_link': {
