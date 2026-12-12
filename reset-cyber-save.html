@@ -240,7 +240,7 @@
     <section class="card">
       <div class="head-row">
         <div>
-          <div class="kicker" id="ui-kicker">AMY'S WORLD · LOCAL SAVE UTILITY</div>
+          <div class="kicker" id="ui-kicker">EMI'S WORLD · LOCAL SAVE UTILITY</div>
           <h1 id="ui-title">东方赛博与火星世界 · 存档测试重置工具</h1>
           <p class="sub" id="ui-sub">使用同一个浏览器直接打开本页即可读写当前存档：按世界清零情报、NPC 试炼与剧情状态，同时完整保留您的等级、经验、金币、装备与背包。</p>
         </div>
@@ -387,7 +387,7 @@
       const STR = {
         zh: {
           title: '世界存档测试工具 · Cyber & Mars Save Reset',
-          kicker: "AMY'S WORLD · LOCAL SAVE UTILITY",
+          kicker: "EMI'S WORLD · LOCAL SAVE UTILITY",
           h1: '东方赛博与火星世界 · 存档测试重置工具',
           sub: '使用同一个浏览器直接打开本页即可读写当前存档：按世界清零情报、NPC 试炼与剧情状态，同时完整保留您的等级、经验、金币、装备与背包。',
           tabCyber: '🌆 东方赛博世界',
@@ -454,7 +454,7 @@
         },
         en: {
           title: 'World Save Reset Test Tool · Cyber & Mars',
-          kicker: "AMY'S WORLD · LOCAL SAVE UTILITY",
+          kicker: "EMI'S WORLD · LOCAL SAVE UTILITY",
           h1: 'Cyber & Mars Worlds · Save Reset Test Tool',
           sub: 'Open this file in the same browser you play in to reset clues, NPC trials, and story flags for a chosen world while keeping your Level, XP, Gold, Equipment, and Backpack intact.',
           tabCyber: '🌆 Oriental Cyberpunk',
@@ -1024,7 +1024,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `amys-world-save-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `emis-world-save-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });

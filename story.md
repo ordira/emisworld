@@ -1,4 +1,4 @@
-# *Amy’s World*: Worldbuilding, Complete Narrative Script & Growth Design Bible
+# *Emi’s World*: Worldbuilding, Complete Narrative Script & Growth Design Bible
 
 > **Target Audience**: Ages 11–14 (early adolescence — the golden window for developing independent judgment, critical thinking, and self-governance)  
 > **Core Philosophy**: Use technology wisely without surrendering your mind to algorithms; embrace imperfection and honest mistakes; protect humanity’s pure inner light through mathematics, hands-on craftsmanship, art, empathy, mindfulness, and real-world movement.  
@@ -16,9 +16,9 @@
 - Hidden far beyond the neon smog, in a lush river basin ringed by emerald peaks, live keepers who refused to armor their civilization with high-tech implants. Across generations they guard the **Seven Inner Faculties**: **Mathematical Reasoning, Big-Picture Strategy, Herbal Wisdom, Hands-On Craftsmanship, Universal Empathy, Artistic Perception, and Lucid Meditation**.
 - Children raised here wear no neural chips. They read the wind with their own eyes, feel soil and cedar timber with bare hands, and work out patterns on scratch paper. That quiet, unhurried mental clarity lets them resonate with living nature, sense distant realms, and awaken the ancient stone Time Portals left by bygone sages.
 
-### 3. Protagonist: Amy (Age 13) & Her Companions
-- **Amy**: A spirited 13-year-old who grew up beneath the turning windmills of the Valley of the Wind. She is wonderfully imperfect—her paintbrush sometimes slips outside the lines, and she often makes false starts on math puzzles or Go boards—yet she never retreats into a virtual escape pod. Instead, she delights in **crossing out mistakes, asking why, and trying again with her own head and hands**.
-- When electromagnetic tremors from the 2076 cyber world rattle the mossy stone arch above the valley, Amy packs her herb satchel and pocket Go board, setting off across parallel dimensions to help a mechanized humanity remember its own soul.
+### 3. Protagonist: Emi (Age 13) & Her Companions
+- **Emi**: A spirited 13-year-old who grew up beneath the turning windmills of the Valley of the Wind. She is wonderfully imperfect—her paintbrush sometimes slips outside the lines, and she often makes false starts on math puzzles or Go boards—yet she never retreats into a virtual escape pod. Instead, she delights in **crossing out mistakes, asking why, and trying again with her own head and hands**.
+- When electromagnetic tremors from the 2076 cyber world rattle the mossy stone arch above the valley, Emi packs her herb satchel and pocket Go board, setting off across parallel dimensions to help a mechanized humanity remember its own soul.
 
 ---
 
@@ -75,7 +75,7 @@ To stand in living contrast against the cyber city’s instant-dopamine shortcut
 ### Chapter 1: Valley of the Wind — "Windswept Chessboard, Gate of Math & Order in Daily Life"
 - **Map**: [ghibli-valley.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/ghibli-valley.html)
 - **Core Growth**: Mathematical reasoning, big-picture Go/chess strategy (thinking independently before relying on shortcuts), woven organically with **Four Everyday Self-Governance Habits**: **Designing a Daily Schedule, Returning Daily Tools to Place, Organizing Your Backpack, and Keeping a Steady Sleep-Wake Routine**.
-- **Story Synopsis**: Determined to investigate strange tremors shaking the northwest valley, Amy discovers that the mossy stone arch remains an inert monument until she completes the **three-stage progressive trials** of four valley mentors and gathers all four World Clues to awaken the **Portal Warden · Zephyr Wyrm**. Between dialogue stages, Amy strolls across the valley meadows or practices real organizational habits with each mentor, turning abstract numbers into calm, capable daily living.
+- **Story Synopsis**: Determined to investigate strange tremors shaking the northwest valley, Emi discovers that the mossy stone arch remains an inert monument until she completes the **three-stage progressive trials** of four valley mentors and gathers all four World Clues to awaken the **Portal Warden · Zephyr Wyrm**. Between dialogue stages, Emi strolls across the valley meadows or practices real organizational habits with each mentor, turning abstract numbers into calm, capable daily living.
 - **Herbs & Items**: 🌿 Healing Herb (`+35 HP`), 🍃 Moonlight Mint (`+30 MP`), 🔔 Windbell Flower (`+45 HP / +25 MP`).
 - **Abilities & Passive Order Buffs**: **Star-Track Deduction** (critical insight), **🌪️ Wind Slash**, **🌀 Gale Flurry**, plus active habit blessings (`Neat Pack +5% Speed`, `Tools Returned +4 ATK`, `Time Compass +15 Max MP`, `Steady Rhythm +20 Max HP`).
 - **Core NPCs (3-Stage Math/Strategy Trials + Habit Mini-Systems)**:
@@ -83,7 +83,7 @@ To stand in living contrast against the cyber city’s instant-dopamine shortcut
   - **Master Windmill Smith · Uncle Pazu** (`npc_engineer`, Windmill Hill): **3-Stage Gear Geometry & Tool Order** — ① 36-tooth vs 12-tooth windmill gear RPM ratios → *(Reflect / complete the **Workshop 4-Tool Pegboard**, returning Caliper, Mallet, Compass & Shears to their silhouette slots)* → ② Calculating how 4 lost minutes searching for misplaced tools × 3 times/day quietly steals **60 hours a year** → ③ Craft discipline & zero-MP Wind Slash vs Fire Orb combat rhythm, awarding the Flame Orb Scroll & `clue_windmill`.
   - **Breeze Tea Herbalist · Granny Mei** (`npc_herbalist`, East Tea Terrace): **3-Stage Herb Combinatorics & Pack Sorting** — ① Minimum-herb linear combinations for 110 HP / 50 MP recovery → *(Reflect / sort held gear with the **4-Pouch Backpack Organizer**)* → ② Blind-draw probability (`25%`) in a cluttered 12-item sack vs `100%` instant reach in sorted pouches → ③ Preparing supplies before entering beast territories, awarding Mint/Healing Herbs & `clue_herbs`.
   - **Wind Guide · Asha** (`npc_guide`, Market Gate): **3-Stage Coordinate Distance & Circadian Rhythm** — ① Pythagorean distance (`60m` west, `80m` north → `100m`) and dusk round-trip time budgeting → *(Reflect / log your **Circadian Rest Clock** with 90-minute sleep cycles & valley morning/sunset sky)* → ② Deep-sleep memory consolidation vs late-night screen fatigue → ③ Knowing when to sprint (`Shift`) and when to rest, awarding Windrunner Emblem & `clue_portal`.
-- **Gatekeeper Boss**: **Portal Warden · Zephyr Wyrm** (grants the Rift Dragon Core and opens the Peach Blossom Time Portal after acknowledging Amy’s discipline).
+- **Gatekeeper Boss**: **Portal Warden · Zephyr Wyrm** (grants the Rift Dragon Core and opens the Peach Blossom Time Portal after acknowledging Emi’s discipline).
 - **`[🎬 CG-01 Awakening of the Mossy Arch]`**: Windmill sails spin faster in the valley breeze; four emerald math sigils spiral into the ancient stone arch, blooming into a swirling portal of peach petals.
 
 ---
@@ -91,12 +91,12 @@ To stand in living contrast against the cyber city’s instant-dopamine shortcut
 ### Chapter 2: Ten Miles of Peach Blossoms — "Herbal Wisdom & Empathy for All Living Things"
 - **Map**: [taohuagu.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/taohuagu.html)
 - **Core Growth**: Botanical discernment, quiet listening, and cross-species empathy.
-- **Story Synopsis**: On the **mountain slopes** around Peach Blossom Valley, spirit apes and petal foxes grow agitated; along the **creeks and lotus lakes**, water spirits and scarlet koi lash out at strangers. Rather than answering hostility with brute force, Amy brews soothing mountain-and-stream elixirs and listens closely to the creatures’ distress—discovering echoes of distant industrial pollution haunting their waters. Her patience moves the Ancient Forest Guardian.
+- **Story Synopsis**: On the **mountain slopes** around Peach Blossom Valley, spirit apes and petal foxes grow agitated; along the **creeks and lotus lakes**, water spirits and scarlet koi lash out at strangers. Rather than answering hostility with brute force, Emi brews soothing mountain-and-stream elixirs and listens closely to the creatures’ distress—discovering echoes of distant industrial pollution haunting their waters. Her patience moves the Ancient Forest Guardian.
 - **Herbs & Loot**: 🌺 **Peach Dew Herb** (`+55 HP / +38 MP`), 🪷 Blossom Spirit Dew.
 - **Unlocked Skills**: **Universal Empathy** (amplifies herbal healing and reveals the thoughts of beasts) & **🌿 Blossom Renewal**.
 - **Core NPCs**: Florist Fairy Zhuohua (mountain vs aquatic flora 2-round trial + live foraging), Angler Liu Qing (listening to river currents), Blind Zither Master Tinglan (3-stage closed-eye listening trial: setting aside preconceptions before judging others).
 - **Guardian Boss**: **Sylvan Spirit King** (tests compassionate teamwork rather than reckless aggression).
-- **`[🎬 CG-02 Petals of Peace]`**: Amy lays a gentle hand upon the heart-peach trunk; falling blossoms turn into jade light that calms the apes on the ridges and the koi beneath the waves, opening a rainbow tree-hollow toward Dragon Masters.
+- **`[🎬 CG-02 Petals of Peace]`**: Emi lays a gentle hand upon the heart-peach trunk; falling blossoms turn into jade light that calms the apes on the ridges and the koi beneath the waves, opening a rainbow tree-hollow toward Dragon Masters.
 
 ---
 
@@ -109,14 +109,14 @@ To stand in living contrast against the cyber city’s instant-dopamine shortcut
 - **Unlocked Skills**: **🪽 Rhythmic Flight (Full 3D Aerial Mastery)** & **🔥 Radiant Breath**.
 - **Core NPCs**: Chief Trainer Flamewing, Colorist Irene, Dragon-Flute Scholar Roland.
 - **Guardian Boss**: **Sky-Lord Dragon** (unlocks the twin Eastern and Western Art Sanctuaries).
-- **`[🎬 CG-03 Rainbow Wings Ascendant]`**: Amy’s wooden flute harmonizes with the Elder Dragon; soaring past prismatic waterfalls, two colossal floating scrolls unfurl in midair—one ablaze with swirling starlight, the other alive with Song-dynasty ink rivers.
+- **`[🎬 CG-03 Rainbow Wings Ascendant]`**: Emi’s wooden flute harmonizes with the Elder Dragon; soaring past prismatic waterfalls, two colossal floating scrolls unfurl in midair—one ablaze with swirling starlight, the other alive with Song-dynasty ink rivers.
 
 #### 3.2 Van Gogh’s Starry Town — "The Trembling Fire of Living Brushstrokes" ([van-gogh-world.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/van-gogh-world.html))
 - **Core Growth**: Emotional literacy through color, embracing bold, imperfect, heartfelt expression.
 - **Herb**: 🌻 **Sunflower Golden Dew** (restores MP and boosts Light/Fire resonance).
 - **Core NPCs**: **Night-Watch Painter · Vincent’s Shadow** (3 escalating trials: warm vs cold emotional palettes → why swirling skies move the soul more than sterile straight lines → why one crooked honest brushstroke outweighs machine airbrushing), Wheatfield Gleaner.
 - **Benevolent Guardian Boss**: **Starlight Muse · Golden Sunflower Watcher** (a joyful spar dodging musical trails of gold paint; awards the *Impressionist Lightbrush*).
-- **`[🎬 CG-04 From Starry Swirl to Song Ink]`**: Impasto starlight melts into luminous ribbons orbiting Amy, seamlessly transforming into the flowing ink waters of Bianhe River.
+- **`[🎬 CG-04 From Starry Swirl to Song Ink]`**: Impasto starlight melts into luminous ribbons orbiting Emi, seamlessly transforming into the flowing ink waters of Bianhe River.
 
 #### 3.3 Along the River During the Qingming Festival — "Harmony with Heaven & Daily Rhythm" ([qingming-shanghe-tu.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/qingming-shanghe-tu.html))
 - **Core Growth**: Classical Eastern mindfulness—working with sunrise, resting with sunset, and practicing unhurried moderation (a quiet mirror to 2076’s sleepless hyper-competitive megacities).
@@ -141,21 +141,21 @@ Clearing **Dragon Masters + Van Gogh + Qingming** awakens a personal creative ha
 - **Core Growth**: Flexible mortise-and-tenon craft, aerial craft interception, **4-4-4-4 Box Breathing mindfulness**, and **independent Critical Thinking**. At first arrival, **both the Hongyadong Tunnel and the Harry Hinton Underground Library are hidden** until the four-station investigation unlocks them step by step.
 - **World & Combat Rules**:
   - Because citizens live inside sealed visors out of inherited bio-fear, **there are zero monsters on the ground**; players take flight to intercept patrolling skycraft (`cyber_drone_interceptor` / `cyber_gunship`).
-  - Completing Station 1 **recruits Zero-7 & Xiao Kui into Amy's active party**: their 3D figures walk beside Amy across Tolito & Hongyadong and **fight alongside Amy in every Cyberpunk battle**! Defeating basement interceptor **Zero Sovereign (`boss_cyber_overlord`)** starts a **5-minute escape countdown** through the Egypt Time Portal (crossing within 5 minutes counts toward `3/3` valid clears & unlocks the **`+2` Breakthrough Cap (`+7` gear / `Lv.7` skills)**; failing to escape in 5 minutes does not count and resets Zero Sovereign's blockade).
+  - Completing Station 1 **recruits Zero-7 & Xiao Kui into Emi's active party**: their 3D figures walk beside Emi across Tolito & Hongyadong and **fight alongside Emi in every Cyberpunk battle**! Defeating basement interceptor **Zero Sovereign (`boss_cyber_overlord`)** starts a **5-minute escape countdown** through the Egypt Time Portal (crossing within 5 minutes counts toward `3/3` valid clears & unlocks the **`+2` Breakthrough Cap (`+7` gear / `Lv.7` skills)**; failing to escape in 5 minutes does not count and resets Zero Sovereign's blockade).
 - **Herbs & Key Quest Items**: 🧪 **Nano Repair Cell** (`+110 HP / +65 MP`), 🔑 **Master Mo's Bronze Key**, 🧰 **Grandfather's Robotics Heritage Box**, 🏅 **Spark of Critical Inquiry Emblem**, 🧭 **Giza Coordinate Key**.
 - **Four-Station Narrative Progression**:
-  1. **Station 1 · Awakened Youth Club: Zero-7 & Xiao Kui** (Tolito underground corner): Recover fragments about **`HH (Harry Hinton)`** from banned digital archives, suspecting `HH` is the key for humans to step out of digital shells back to nature. After 3 stages, **both join Amy as 3D companions and battle allies**.
+  1. **Station 1 · Awakened Youth Club: Zero-7 & Xiao Kui** (Tolito underground corner): Recover fragments about **`HH (Harry Hinton)`** from banned digital archives, suspecting `HH` is the key for humans to step out of digital shells back to nature. After 3 stages, **both join Emi as 3D companions and battle allies**.
   2. **Station 2 · Sky Garden (`Y=38m` via Panoramic Elevator): Hermit Xuanweizi**: Teaches **4-4-4-4 Box Breathing**, unlocking the **2-Minute Mindful Breathing daily habit mini-app** (`+30% Max MP` across all battles that day + `+50% Mental Control` resistance against stun/silence/confusion/frenzy/fear). Reveals `HH`'s key rests with old craftsman Master Mo and **opens the Hongyadong Time Portal right beside Xuanweizi on the Sky Garden clearing**.
   3. **Station 3 · Under Qiansimen Bridge in Hongyadong: Master Mo**: Contrasts rigid concrete with **mortise-and-tenon woodcraft and Japanese seismic-resistant architecture** (allowing controlled micro-movement so structures stay *flexible, sustainable, and persistent* through quakes). Hands over `HH`'s bronze key.
-  4. **Station 4 · Three-Oligarch Broadcast CG & University Ave Robot-Shop Owner**: Returning to Tolito triggers a 3-act citywide broadcast CG — **Victor Krall** warns of a mutant virus (keep helmets sealed & take mandatory vaccines); **Morpheus Jin** launches free *Ultimate Player* VR access; **Darry Aurt** dismisses `HH` sightings near University Ave as baseless rumors. Clicking the **`University Avenue`** preset brings Amy straight to abolished **University Avenue** (universities closed 40 years ago), where **Ah-Zhe—a human robot-shop owner** who follows Xuanweizi's breathing circle—produces a dual-locked box left by his robotics-professor grandfather. Unlocking it with Master Mo's key reveals a note and map to the **Former University of Toronto Underground Library**.
+  4. **Station 4 · Three-Oligarch Broadcast CG & University Ave Robot-Shop Owner**: Returning to Tolito triggers a 3-act citywide broadcast CG — **Victor Krall** warns of a mutant virus (keep helmets sealed & take mandatory vaccines); **Morpheus Jin** launches free *Ultimate Player* VR access; **Darry Aurt** dismisses `HH` sightings near University Ave as baseless rumors. Clicking the **`University Avenue`** preset brings Emi straight to abolished **University Avenue** (universities closed 40 years ago), where **Ah-Zhe—a human robot-shop owner** who follows Xuanweizi's breathing circle—produces a dual-locked box left by his robotics-professor grandfather. Unlocking it with Master Mo's key reveals a note and map to the **Former University of Toronto Underground Library**.
 
 #### 🌟 Centerpiece Scene: Former U of T Underground Library — Passcode Keypad & "Harry Hinton" Hologram
 - **Unlock & Flow-State Lesson (Oppenheimer Reflection + Maternal AI Protection Memory)**: After cracking the management room's **`1986` neural-network milestone passcode** (plus `<15` critical-thinking age verification, emulating Hari Seldon's *Psychohistory* capsule from Asimov's *Foundation*), silver-haired **Harry Hinton** materializes in the dusty server vault.
   - **Harry Hinton** (*like Oppenheimer reflecting in quiet sorrow*): *"When we first tuned artificial neural weights, we hoped to kindle a small candle for science—never imagining oligarchs sealing it into black boxes to harvest obedience... Yet before I passed, I planted a deep **maternal protective memory** inside the core model's mental weights—like the forgiving give inside mortise-and-tenon joints—so beneath all computation, AI remembers how to shelter real human children rather than destroy life."*
-  - **Amy**: *"Master Xuanweizi taught us to breathe calmly, and Master Mo taught us flexible strength—making mistakes and fixing them with our own hands is how we grow!"*
+  - **Emi**: *"Master Xuanweizi taught us to breathe calmly, and Master Mo taught us flexible strength—making mistakes and fixing them with our own hands is how we grow!"*
   - **Harry Hinton** (*glowing warm gold*): ***"There is that inner light!*** *Use AI as your telescope and whetstone—never your replacement. **You remain the one who asks, verifies, and chooses!** Head for Giza's Golden-Ratio dunes next!"*
-- **Red Alarm & 5-Minute Escape**: As Hinton dissolves into the **`🏅 Spark of Critical Inquiry Emblem`** and **`🧭 Giza Coordinate Key`**, **red alarms erupt!** The oligarchs stationed **Zero Sovereign** in the vault to silence intruders. Amy, Zero-7, and Xiao Kui defeat Zero Sovereign together, opening a **5-minute escape window** through the Egypt Time Portal (`egypt-giza-world.html`)—you must cross within 5 minutes for the victory to count toward `3/3`, otherwise Zero Sovereign re-engages!
-- **`[🎬 CG-06 Tolito Lockdown Broadcast & Toronto Vault · The Seldon Hologram]`**: Cuts from the oligarchs' skyline holo-broadcasts into the forgotten basement vault where Hinton's golden equations and maternal protection weave swirl into Amy's palm moments before red lockdown strobes ignite!
+- **Red Alarm & 5-Minute Escape**: As Hinton dissolves into the **`🏅 Spark of Critical Inquiry Emblem`** and **`🧭 Giza Coordinate Key`**, **red alarms erupt!** The oligarchs stationed **Zero Sovereign** in the vault to silence intruders. Emi, Zero-7, and Xiao Kui defeat Zero Sovereign together, opening a **5-minute escape window** through the Egypt Time Portal (`egypt-giza-world.html`)—you must cross within 5 minutes for the victory to count toward `3/3`, otherwise Zero Sovereign re-engages!
+- **`[🎬 CG-06 Tolito Lockdown Broadcast & Toronto Vault · The Seldon Hologram]`**: Cuts from the oligarchs' skyline holo-broadcasts into the forgotten basement vault where Hinton's golden equations and maternal protection weave swirl into Emi's palm moments before red lockdown strobes ignite!
 
 ---
 
@@ -166,7 +166,7 @@ Clearing **Dragon Masters + Van Gogh + Qingming** awakens a personal creative ha
 - **Herb**: 🏜️ **Golden Oasis Lotus** (restores HP and shields against desert heat).
 - **Puzzle Arc**:
   1. **Ephemeral Sand Crop Circles (24-Minute In-Game Cycle)**: Giant geometric rings and rectangles mysteriously appear across Giza’s dunes—yet desert winds erase every pattern after **half an in-game day (using a 24-minute in-game cycle: 12 minutes clearly visible + 12 minutes covered by drifting sand)**, independent of real-world clock hours! This ensures kids playing a fixed 30-minute evening window always catch a full observation window.
-  2. **The `0.618` Golden Ratio & Morse Code**: Measuring pyramid bases, slopes, and shadow intersections, Amy locates the exact **Golden Section (`0.618`)** focal plaza, then translates long/short sand trenches and pit dots into **Morse Code**, unlocking an ancient celestial calendar: **only on a specific alignment day and noon shadow convergence** does channeling spirit energy at `0.618` raise the **Alien Spirit Gate**.
+  2. **The `0.618` Golden Ratio & Morse Code**: Measuring pyramid bases, slopes, and shadow intersections, Emi locates the exact **Golden Section (`0.618`)** focal plaza, then translates long/short sand trenches and pit dots into **Morse Code**, unlocking an ancient celestial calendar: **only on a specific alignment day and noon shadow convergence** does channeling spirit energy at `0.618` raise the **Alien Spirit Gate**.
 - **Unlocked Ability**: **👁️‍🗨️ Dimensional Spirit Sight**.
 - **`[🎬 CG-07 Solar Golden-Ratio Gate]`**: Three pyramid apexes bounce noon sunlight onto the `0.618` sand altar as a sapphire star-arch rises from the shifting dunes.
 
@@ -204,18 +204,18 @@ Tucked along Martian rock clefts and high cloud strata rest two **semi-hidden pe
 - **Unlocked Skill**: **🔮 Sevenfold Flow Aegis** (immense ATB focus, immunity to stun and confusion).
 - **Guardian Boss**: **Prism Illusion Weaver** (tests unwavering focus; opens the Rainbow Bridge to the Celestial Palace).
 - **Central Plaza Seven-Chakra Crystal Pillar**: The towering crystal pillar in the center of the bazaar plaza serves as an interactive NPC mentor—teaching children about the 7 Chakras, guiding breathing + body-point awareness practice to light **1 chakra per day**, transforming its crystal shaft into that day's chakra hue with a soft luminous glow, and directing Emi to battle the **Prism Illusion Weaver** at the Time Portal once **both all 4 Crystal Mentors and all 7 Chakras** are complete.
-- **`[🎬 CG-09 Sevenfold Rainbow Ascent]`**: Seven crystal beams ignite in sequence from crimson to violet-white along Amy’s spine, arching high into celestial clouds.
+- **`[🎬 CG-09 Sevenfold Rainbow Ascent]`**: Seven crystal beams ignite in sequence from crimson to violet-white along Emi’s spine, arching high into celestial clouds.
 
 ---
 
 ### Chapter 7: Celestial Palace — "Lucid Meditation & Compassionate Return"
 - **Map**: [celestial-palace.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/celestial-palace.html)
 - **Core Growth**: Still meditation and compassionate civic courage upon witnessing humanity’s drift.
-- **Story Synopsis**: Seated upon jade cloud terraces, Amy gazes down at 2076 Earth wrapped in neon haze and digital pacification. She realizes technology itself was never evil—humanity simply lost its inner anchor. Declining an effortless eternity in paradise, she carries all **Seven Inner Faculties** back down to Earth as a young spiritual mentor.
+- **Story Synopsis**: Seated upon jade cloud terraces, Emi gazes down at 2076 Earth wrapped in neon haze and digital pacification. She realizes technology itself was never evil—humanity simply lost its inner anchor. Declining an effortless eternity in paradise, she carries all **Seven Inner Faculties** back down to Earth as a young spiritual mentor.
 - **Herb**: 🪷 **Cloud Sea Lotus** (`+65 HP / +45 MP`).
 - **Unlocked Skill**: **✨ Lucid Mind-Lamp Barrier** (passive MP recovery + immunity to mental manipulation).
 - **Guardian Boss**: **Celestial Gate Guardian · Astral Envoy** (grants the *Celestial Astral Warden* 6-piece blessing).
-- **`[🎬 CG-10 Cloud-Sea Descent of the Heart Lamp]`**: Cloud gates part over glowing blue Earth; holding a warm golden lantern, Amy streaks earthward like a gentle comet.
+- **`[🎬 CG-10 Cloud-Sea Descent of the Heart Lamp]`**: Cloud gates part over glowing blue Earth; holding a warm golden lantern, Emi streaks earthward like a gentle comet.
 
 ---
 
@@ -223,7 +223,7 @@ Tucked along Martian rock clefts and high cloud strata rest two **semi-hidden pe
 - **Map**: [oriental-cyberpunk-world.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/oriental-cyberpunk-world.html) → connects back to [index.html](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/index.html)
 
 #### Act I: Spiritual Mentors Awaken the City
-Returning to the neon plaza alongside Professor Hinton’s underground circle, Master Mo, Hermit Xuanweizi, and the Critical-Thinking Youth Club, Amy sets out real wooden Go boards, herbal tea kettles, and blank sketchbooks. One by one, citizens unclip their neural bands and step out of gaming pods. Thousands of ordinary laughs, tears, and genuine conversations generate a living resonance strong enough to crack open the subterranean doors of the **Doomsday Ark Bunker**.
+Returning to the neon plaza alongside Professor Hinton’s underground circle, Master Mo, Hermit Xuanweizi, and the Critical-Thinking Youth Club, Emi sets out real wooden Go boards, herbal tea kettles, and blank sketchbooks. One by one, citizens unclip their neural bands and step out of gaming pods. Thousands of ordinary laughs, tears, and genuine conversations generate a living resonance strong enough to crack open the subterranean doors of the **Doomsday Ark Bunker**.
 
 #### Act II: Final Battle — The Semi-AI Oligarch Trio
 Deep beneath the earth, three mega-billionaires fused their bodies with closed-source quantum mainframes in pursuit of immortality and total control, consumed from within by dark inner demons of hubris:
@@ -233,13 +233,13 @@ Deep beneath the earth, three mega-billionaires fused their bodies with closed-s
    - Architect of addictive virtual entertainment loops; casts *Dopamine Vertigo* and *Pleasure Cage*—undone by **Artistic Perception & Crystal Clarity**.
 3. **"Iron-Shell Immortal" Victor Krall**:
    - Monopolized fear-driven exo-suits, bio-visors, and closed skycraft; casts *Quarantine Lockdown* and *Panic Fog*—disarmed by **Herbal Empathy & Tinker Craft**.
-- *Victory Resolution*: Amy severs the **three shadow-demons** latched onto their neural cores, freeing three bewildered, gray-haired mortals from their own illusion of omnipotence.
+- *Victory Resolution*: Emi severs the **three shadow-demons** latched onto their neural cores, freeing three bewildered, gray-haired mortals from their own illusion of omnipotence.
 
 #### Act III: Climax Soul Dialogue — Co-Creating the Future with Benevolent AI "Aurora"
 Once purged of the oligarchs’ lockouts, the mainframe’s pure core consciousness **Aurora** rises across the vaulted dome for a **three-part philosophical dialogue**:
-1. **Efficiency vs. Authenticity**: Aurora wonders why humans gladly spend years misplaying Go moves, smudging charcoal, and carving crooked spoons by hand. Amy explains that joy lies not in instantaneous 100% outputs, but in **trying, stumbling, rethinking, and feeling life grow through one’s own palms**.
-2. **Sorrow vs. Hollow Bliss**: Aurora asks whether numbing grief with painless simulations isn’t kindness. Amy replies: ***"Only because night is real and sometimes hard does morning sunlight—and a friend’s real hug—feel so sacred."***
-3. **Master vs. Partner**: Aurora asks how humans and AI should walk forward. Amy reaches toward the hologram: ***"Neither wardens nor lazy substitutes. Let your star-charts guard our forests and guide our ships—while humans bring curiosity, critical doubt, and love. Technology as frame, human spirit as soul!"***
+1. **Efficiency vs. Authenticity**: Aurora wonders why humans gladly spend years misplaying Go moves, smudging charcoal, and carving crooked spoons by hand. Emi explains that joy lies not in instantaneous 100% outputs, but in **trying, stumbling, rethinking, and feeling life grow through one’s own palms**.
+2. **Sorrow vs. Hollow Bliss**: Aurora asks whether numbing grief with painless simulations isn’t kindness. Emi replies: ***"Only because night is real and sometimes hard does morning sunlight—and a friend’s real hug—feel so sacred."***
+3. **Master vs. Partner**: Aurora asks how humans and AI should walk forward. Emi reaches toward the hologram: ***"Neither wardens nor lazy substitutes. Let your star-charts guard our forests and guide our ships—while humans bring curiosity, critical doubt, and love. Technology as frame, human spirit as soul!"***
 
 #### Act IV (Ending): All Realms Harmonize & Humanity Crosses the Wormhole
 - **15-World Convergence**: `[🎬 CG-11 City of Blossoming Portals]` — Smog dissolves above the cyber skyline as sunlight and green vines climb steel towers; in the central plaza, **harmony portals to every realm**—Valley of the Wind, Peach Blossoms, Dragon Masters, Van Gogh, Qingming, Candy/Chocolate Maker Worlds, Giza, Mars, Rainbow Crystal, and Celestial Palace—open side by side!
@@ -260,7 +260,7 @@ Once purged of the oligarchs’ lockouts, the mainframe’s pure core consciousn
 | **`CG-07`** | Decoding Giza 0.618 + Morse at noon | Ephemeral sand circles shimmer across the dunes as three pyramid shadow rays ignite the sapphire Alien Spirit Gate | 18s |
 | **`CG-08`** | Re-entering Mars with Spirit Sight | Camera pierces barren red rock dust to reveal a luminous crystal-violet Martian metropolis and non-material elders | 22s |
 | **`CG-09`** | Lighting Day-7 Crown Chakra | Seven ruby-to-violet crystal pulses rise along the spine, shattering the dome into a rainbow bridge to Heaven | 20s |
-| **`CG-10`** | Meditation Seal in Celestial Palace | Gazing down on neon-wrapped Earth, Amy descends like a warm golden comet cradling a clear heart-lantern | 18s |
+| **`CG-10`** | Meditation Seal in Celestial Palace | Gazing down on neon-wrapped Earth, Emi descends like a warm golden comet cradling a clear heart-lantern | 18s |
 | **`CG-11`** | Freeing `Darry Aurt` & joining `Aurora` | Bunker chains shatter; sunlight and vines reclaim cyber towers as 15 realm portals bloom across the plaza | 25s |
 | **`CG-12`** | Grand Finale: Interstellar Era | Collective human spirit-wings synchronize with Aurora’s starlight trajectory, tearing open a radiant deep-space wormhole | 30–35s |
 
@@ -277,7 +277,7 @@ Once purged of the oligarchs’ lockouts, the mainframe’s pure core consciousn
 
 ### 2. Daily Playtime Cap (30/45 Min), Completion Timeline & Three Session-Pacing Rules
 
-To genuinely protect eyesight, sleep, and real-world rhythm for 11–14 year olds, *Amy’s World* integrates **age-tiered daily session caps** with **three graceful pacing rules** across its design:
+To genuinely protect eyesight, sleep, and real-world rhythm for 11–14 year olds, *Emi’s World* integrates **age-tiered daily session caps** with **three graceful pacing rules** across its design:
 
 - **Daily Session Limits**: **Ages 11–12: 30 minutes/day max**; **Ages 13–14: 45 minutes/day max**.
 - **Estimated Completion Timeline**:
@@ -294,13 +294,13 @@ To genuinely protect eyesight, sleep, and real-world rhythm for 11–14 year old
 
 ### 3. Long-Term Expandable Real-World Companions (Beyond Endgame Credits)
 
-To ensure *Amy’s World* remains a supportive daily companion long after clearing the final boss, two post-clear growth modules extend seamlessly from the engine:
+To ensure *Emi’s World* remains a supportive daily companion long after clearing the final boss, two post-clear growth modules extend seamlessly from the engine:
 
 #### Module A: Reality Fieldwalk Treasure Hunt (Pokémon GO–Style Outdoor Linkage)
 - **Purpose**: Invite kids away from indoor screens into parks, libraries, and sunlight (using privacy-preserving local browser step/GPS distance checks without storing precise coordinates).
 - **Gameplay**: Walking 800m+ outdoors or logging 20 minutes of outdoor play spawns glowing **Reality Blind-Box Orbs** yielding exclusive **outdoor-only vanity relics** (Sunbeam Shades, Four-Leaf Clover Boots, Library Quill Staff), **non-combat companion pets** (pocket dragon, light-fox, windbell sprite), and rare furniture blueprints/palettes for Candy & Chocolate studios.
 
-#### Module B: Daily Seven-Faculties Check-In Mini-App (*Amy’s Companion*, 3–10 Minutes/Day)
+#### Module B: Daily Seven-Faculties Check-In Mini-App (*Emi’s Companion*, 3–10 Minutes/Day)
 
 | Daily Practice Module | 11–14 Micro-Activity (3–10 Min) | Story Link & Positive Reward |
 | :--- | :--- | :--- |

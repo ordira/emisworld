@@ -1,7 +1,7 @@
 // Shared Web Crypto, session cookie, and security-question helpers for Cloudflare Pages Functions.
 
-export const PLAYER_COOKIE = 'amy_session';
-export const ADMIN_COOKIE = 'amy_admin';
+export const PLAYER_COOKIE = 'emi_session';
+export const ADMIN_COOKIE = 'emi_admin';
 export const PLAYER_SESSION_TTL_SEC = 60 * 60 * 24 * 14; // 14 days
 export const ADMIN_SESSION_TTL_SEC = 60 * 60 * 8; // 8 hours
 export const RECOVERY_MAX_FAILS = 5;
@@ -150,7 +150,7 @@ export function genPlayerId() {
 }
 
 export function genUniqueId() {
-  return `AMY-${randomReadableChars(4)}-${randomReadableChars(4)}`;
+  return `EMI-${randomReadableChars(4)}-${randomReadableChars(4)}`;
 }
 
 export function genPublicHandle() {

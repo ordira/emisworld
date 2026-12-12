@@ -359,7 +359,7 @@
    */
   const CG_CATALOG = {
     index: {
-      opening: "CG/index/Amy's_world_opening.mp4"
+      opening: "CG/index/Emi's_world_opening.mp4"
     },
     'ghibli-valley': { opening: null, battle: null, ending: null },
     taohuagu: { opening: null, battle: null, ending: null },

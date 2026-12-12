@@ -1,5 +1,5 @@
 /*
- * Amy's World · Unified world HUD layout  (game/world-hud-layout.js)
+ * Emi's World · Unified world HUD layout  (game/world-hud-layout.js)
  *
  * Gives every 3D world page the HUD layout of Valley of the Wind
  * (ghibli-valley.html):

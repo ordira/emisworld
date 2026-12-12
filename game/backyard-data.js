@@ -540,7 +540,7 @@
   const SIM_FRIENDS = [
     {
       publicHandle: 'sim_candy_01',
-      testUniqueId: 'AMY-TEST-1001',
+      testUniqueId: 'EMI-TEST-1001',
       nickname: '云朵棉花糖',
       level: 28,
       likes: 19,
@@ -593,7 +593,7 @@
     },
     {
       publicHandle: 'sim_choco_02',
-      testUniqueId: 'AMY-TEST-2002',
+      testUniqueId: 'EMI-TEST-2002',
       nickname: '焦糖小齿轮',
       level: 42,
       likes: 27,
@@ -644,7 +644,7 @@
     },
     {
       publicHandle: 'sim_star_03',
-      testUniqueId: 'AMY-TEST-3003',
+      testUniqueId: 'EMI-TEST-3003',
       nickname: '星夜小画师',
       level: 55,
       likes: 34,
@@ -690,7 +690,7 @@
     },
     {
       publicHandle: 'sim_peach_04',
-      testUniqueId: 'AMY-TEST-4004',
+      testUniqueId: 'EMI-TEST-4004',
       nickname: '桃林听风客',
       level: 68,
       likes: 41,
@@ -740,7 +740,7 @@
     },
     {
       publicHandle: 'sim_sky_05',
-      testUniqueId: 'AMY-TEST-5005',
+      testUniqueId: 'EMI-TEST-5005',
       nickname: '九霄摘星童',
       level: 85,
       likes: 56,

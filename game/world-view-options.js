@@ -1,5 +1,5 @@
 /*
- * Amy's World · Shared world view options  (game/world-view-options.js)
+ * Emi's World · Shared world view options  (game/world-view-options.js)
  *
  * One place for the per-world view rules that every 3D world follows:
  *   1. At most 5 camera presets per world (the rest are hidden).

@@ -146,7 +146,7 @@
   function generateUniqueId() {
     const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-    return `AMY-${seg()}-${seg()}`;
+    return `EMI-${seg()}-${seg()}`;
   }
 
   function generatePublicHandle() {
@@ -1436,9 +1436,9 @@
       .replace(/\{possEn\}/g, info.possEn)
       .replace(/\{objEn\}/g, info.objEn)
       .replace(/\{reflEn\}/g, info.reflEn)
-      .replace(/Amy[’']s\s+World/g, info.titleEn)
-      .replace(/Amy[’']s/g, `${info.en}’s`)
-      .replace(/\bAmy\b/g, info.en)
+      .replace(/Emi[’']s\s+World/g, info.titleEn)
+      .replace(/Emi[’']s/g, `${info.en}’s`)
+      .replace(/\bEmi\b/g, info.en)
       .replace(/艾米的奇幻世界/g, info.titleZh)
       .replace(/艾米/g, info.zh);
   }

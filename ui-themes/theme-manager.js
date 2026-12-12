@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Amy's World · UI Theme Manager
+   Emi's World · UI Theme Manager
    --------------------------------------------------------------------------
    One small, dependency-free script that:
      1. keeps a registry of UI themes (THEMES below — add yours here),

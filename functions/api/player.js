@@ -14,7 +14,7 @@ function jsonResponse(data, status = 200) {
 function genUniqueId() {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-  return `AMY-${seg()}-${seg()}`;
+  return `EMI-${seg()}-${seg()}`;
 }
 
 function genPublicHandle() {

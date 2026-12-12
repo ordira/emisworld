@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Amy's World · Backpack UI  (GHIBLI_RPG.BackpackUI)
+   Emi's World · Backpack UI  (GHIBLI_RPG.BackpackUI)
    --------------------------------------------------------------------------
    One module for every backpack screen:
      • VIEWS — items / herbs / clues / quests / habits / profile + stats hero.
@@ -1286,7 +1286,7 @@
         <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:800;">🔍 ${isEn ? 'Add a Friend I Know (Exact Secret Code)' : '添加我认识的好友（输入对方专属密令）'}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <input type="text" class="ui-input" data-fr-search style="flex:1;min-width:190px;text-transform:uppercase;" placeholder="${isEn ? 'Enter exact code e.g. AMY-TEST-1001' : '输入好友告知的完整密令（如 AMY-TEST-1001）'}" />
+            <input type="text" class="ui-input" data-fr-search style="flex:1;min-width:190px;text-transform:uppercase;" placeholder="${isEn ? 'Enter exact code e.g. EMI-TEST-1001' : '输入好友告知的完整密令（如 EMI-TEST-1001）'}" />
             <button type="button" class="ui-btn is-primary" data-fr-find>${isEn ? 'Search' : '查找好友'}</button>
           </div>
           ${previewCard}
