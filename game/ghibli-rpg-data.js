@@ -187,15 +187,38 @@
   function sanitizeWorldFile(raw) {
     if (!raw) return null;
     const str = String(raw).trim();
-    if (!str || /^[a-z]+:\/\//i.test(str) && !str.includes('.html')) return null;
-    let candidate = str.split('#')[0].split('?')[0];
-    if (candidate.includes('/')) {
+    if (!str) return null;
+    const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(str);
+    if (hasScheme && !/^(?:https?|file):/i.test(str)) return null;
+    let pathname = '';
+    if (/^https?:\/\//i.test(str)) {
       try {
-        if (/^https?:\/\//i.test(str)) {
-          candidate = new URL(str).pathname;
-        }
-      } catch (_) {}
-      candidate = candidate.split('/').filter(Boolean).pop() || '';
+        pathname = new URL(str).pathname || '';
+      } catch (_) {
+        pathname = str.split('#')[0].split('?')[0];
+      }
+    } else if (/^file:\/\//i.test(str)) {
+      try {
+        pathname = new URL(str).pathname || '';
+      } catch (_) {
+        pathname = str.split('#')[0].split('?')[0];
+      }
+    } else {
+      pathname = str.split('#')[0].split('?')[0];
+    }
+    const trimmed = pathname.replace(/\/+$/, '');
+    let candidate = '';
+    if (!trimmed) {
+      if (pathname === '/' || /^\/+$/.test(pathname)) {
+        candidate = 'index.html';
+      } else {
+        return null;
+      }
+    } else {
+      candidate = trimmed.split('/').filter(Boolean).pop() || '';
+    }
+    if (/^[a-z0-9-]+$/i.test(candidate)) {
+      candidate += '.html';
     }
     if (!/^[a-z0-9-]+\.html$/i.test(candidate)) return null;
     const lower = candidate.toLowerCase();

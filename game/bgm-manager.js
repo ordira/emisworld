@@ -1368,8 +1368,9 @@
   }
 
   function autoDetectTrack() {
-    const p = ((global.location && global.location.pathname) || '').toLowerCase();
-    const file = p.split('/').pop() || '';
+    const p = ((global.location && global.location.pathname) || '').toLowerCase().replace(/\/+$/, '');
+    const raw = p.split('/').pop() || '';
+    const file = raw && !raw.endsWith('.html') ? (raw + '.html') : raw;
     if (file === 'ghibli-valley.html') return { id: 'ghibli-valley', position: 'world' };
     if (file === 'taohuagu.html') return { id: 'taohuagu', position: 'world' };
     if (file === 'dragon-masters-world.html') return { id: 'dragon-masters-world', position: 'world' };

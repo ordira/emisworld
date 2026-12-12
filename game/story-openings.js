@@ -1282,7 +1282,7 @@
   }
 
   function detectSceneIdFromPath() {
-    const path = (global.location && global.location.pathname) || '';
+    const path = ((global.location && global.location.pathname) || '').replace(/\/+$/, '');
     const file = path.split('/').pop() || '';
     const id = file.replace(/\.html$/i, '');
     return SCENES[id] ? id : null;

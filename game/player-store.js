@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'ghibli_valley_rpg_v1';
+  const DISPLAY_SID_KEY = 'emi_display_sid_v1';
   const REFLECTION_TARGETS = { herbs: 3, calms: 2, battles: 1 };
   const WORLD_PROGRESSION_ORDER = [
     'ghibli-valley',
@@ -1476,6 +1477,7 @@
       if (cleanGender !== null) state.playerGender = cleanGender;
     }
     commit(true);
+    syncDisplayUrlParams();
     return { ok: true, state: getState() };
   }
 
@@ -3042,6 +3044,7 @@
     }
     state = normalizeState(parsed);
     commit(true);
+    syncDisplayUrlParams();
     return { ok: true, state: getState() };
   }
 
@@ -4894,6 +4897,57 @@
     return getState();
   }
 
+  function getOrCreateDisplaySid() {
+    try {
+      const existing = global.sessionStorage ? global.sessionStorage.getItem(DISPLAY_SID_KEY) : '';
+      if (existing && /^[a-z0-9]{6,16}$/i.test(existing)) return existing;
+    } catch (_) {}
+    let sid = '';
+    try {
+      if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(6);
+        global.crypto.getRandomValues(bytes);
+        sid = Array.from(bytes, (b) => (b % 36).toString(36)).join('').slice(0, 8);
+      }
+    } catch (_) {}
+    if (!sid || sid.length < 6) {
+      sid = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 8) || 'emi00001';
+    }
+    try {
+      if (global.sessionStorage) global.sessionStorage.setItem(DISPLAY_SID_KEY, sid);
+    } catch (_) {}
+    return sid;
+  }
+
+  function syncDisplayUrlParams(opts = {}) {
+    if (!global.location || global.location.protocol === 'file:') return;
+    if (!global.history || typeof global.history.replaceState !== 'function') return;
+    const pathname = String(global.location.pathname || '');
+    if (/^\/admin(\.html)?\/?$/i.test(pathname)) return;
+    const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
+    if (isIndex && opts.authenticated !== true) {
+      let hasSid = false;
+      try {
+        hasSid = Boolean(global.sessionStorage && global.sessionStorage.getItem(DISPLAY_SID_KEY));
+      } catch (_) {}
+      if (!hasSid) return;
+    }
+    const nick = String((opts.nickname || state.nickname || '')).trim().slice(0, 16);
+    if (!nick) return;
+    const sid = getOrCreateDisplaySid();
+    try {
+      const u = new URL(global.location.href);
+      if (opts.clearAuth) u.searchParams.delete('auth');
+      u.searchParams.set('u', nick);
+      u.searchParams.set('sid', sid);
+      const nextRel = u.pathname + u.search + u.hash;
+      const curRel = global.location.pathname + global.location.search + global.location.hash;
+      if (nextRel !== curRel) {
+        global.history.replaceState(null, '', nextRel);
+      }
+    } catch (_) {}
+  }
+
   function applyAuthenticatedAccount(account) {
     if (!account || !account.playerId) return getState();
     const switched = state.playerId !== account.playerId;
@@ -4910,6 +4964,7 @@
     if (account.publicHandle) state.publicHandle = String(account.publicHandle);
     saveToLocal(state);
     notify();
+    syncDisplayUrlParams({ authenticated: true, clearAuth: true, nickname: state.nickname });
     if (!cloudDisabled) {
       syncFromCloud();
     }
@@ -4920,6 +4975,9 @@
     clearTimeout(syncTimer);
     try {
       localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {}
+    try {
+      if (global.sessionStorage) global.sessionStorage.removeItem(DISPLAY_SID_KEY);
     } catch (_) {}
     state = createDefaultState();
     cloudStatus = 'offline-local';
@@ -5007,6 +5065,7 @@
       if (remotePlayer && remoteUpdatedAt > state.updatedAt && !staleLevelRegression) {
         state = normalizeState(remotePlayer);
         saveToLocal(state);
+        syncDisplayUrlParams();
       } else {
         await syncToCloud();
         return { ok: true, status: cloudStatus };
@@ -5048,6 +5107,27 @@
     global.addEventListener('pageshow', (e) => {
       if (e && e.persisted) reloadFromLocal();
     });
+  }
+
+  syncDisplayUrlParams();
+
+  if (!cloudDisabled && typeof global.fetch === 'function' && global.location) {
+    const pathname = String(global.location.pathname || '');
+    const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
+    const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
+    if (!isIndex && !isAdmin) {
+      global.fetch('/api/auth/me', { credentials: 'same-origin' })
+        .then((res) => (res && res.ok ? res.json().catch(() => null) : null))
+        .then((data) => {
+          if (!data || !data.authenticated || !data.account) return;
+          if (state.playerId !== String(data.account.playerId) || (data.account.nickname && state.nickname !== String(data.account.nickname).slice(0, 16))) {
+            applyAuthenticatedAccount(data.account);
+          } else {
+            syncDisplayUrlParams({ authenticated: true, nickname: data.account.nickname });
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
@@ -5161,6 +5241,7 @@
     reset,
     applyAuthenticatedAccount,
     clearLocalSessionForLogout,
+    syncDisplayUrlParams,
     syncToCloud,
     syncFromCloud,
     getCloudStatus,

@@ -562,8 +562,9 @@
     const NAV = rpg().NAV;
     const fromNav = NAV && typeof NAV.getCurrentWorldFile === 'function' ? NAV.getCurrentWorldFile() : '';
     if (fromNav) return fromNav;
-    const path = (global.location && global.location.pathname) || '';
-    return decodeURIComponent(path.split('/').pop() || '');
+    const path = ((global.location && global.location.pathname) || '').replace(/\/+$/, '');
+    const raw = decodeURIComponent(path.split('/').pop() || '');
+    return raw && !raw.endsWith('.html') ? (raw + '.html') : raw;
   }
 
   /** The page language: the world's own toggle is the source of truth (it offers the other language). */

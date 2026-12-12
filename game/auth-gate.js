@@ -411,14 +411,16 @@
     tabRecover.addEventListener('click', () => setTab('recover'));
 
     function finishLogin(account) {
+      if (history.replaceState && location.search.includes('auth=')) {
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete('auth');
+        history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
       const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
       if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
         PS.applyAuthenticatedAccount(account);
       }
       overlay.remove();
-      if (history.replaceState && location.search.includes('auth=')) {
-        history.replaceState(null, '', location.pathname);
-      }
       mountAccountPill(account, () => showChangePasswordModal(false));
       if (account.mustChangePassword) {
         showChangePasswordModal(true);

@@ -105,7 +105,10 @@
   const file = (() => {
     const NAV = RPG.NAV;
     const f = NAV && typeof NAV.getCurrentWorldFile === 'function' ? NAV.getCurrentWorldFile() : '';
-    return f || decodeURIComponent(String((global.location && global.location.pathname) || '').split('/').pop() || '');
+    if (f) return f;
+    const raw = decodeURIComponent(String((global.location && global.location.pathname) || '').replace(/\/+$/, '').split('/').pop() || '');
+    if (!raw) return '';
+    return CONFIG[raw] ? raw : (CONFIG[raw + '.html'] ? raw + '.html' : raw);
   })();
   const cfg = CONFIG[file];
   if (!cfg) return;
