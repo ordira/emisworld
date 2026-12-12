@@ -437,6 +437,7 @@
     const animCtrl = createAnimationController(THREE, gltf.scene, gltf.animations || [], spec.animMap || {});
     let currentPose = opts.pose || 'idle';
     let castTimer = 0;
+    let flyBlend = 0;
 
     return {
       id: spec.id,
@@ -458,16 +459,28 @@
         return false;
       },
       update(dt, elapsed, motionState = {}) {
-        const isRunning = Boolean(motionState.isRunning);
-        const isMoving = Boolean(motionState.isMoving);
-        const isFlying = Boolean(motionState.isFlying);
+        const delta = Math.min(dt || 0.016, 0.05);
+        const isFlying = Boolean(motionState.isFlying || currentPose === 'fly');
+        const isRunning = !isFlying && Boolean(motionState.isRunning);
+        const isMoving = !isFlying && !isRunning && Boolean(motionState.isMoving);
         const desiredState = isFlying
           ? 'fly'
           : (isRunning ? 'run' : (isMoving ? 'walk' : (currentPose || 'idle')));
         animCtrl.playState(desiredState);
 
+        flyBlend += ((isFlying ? 1 : 0) - flyBlend) * (1 - Math.exp(-delta * 9.0));
+        const pivotH = targetHeight * 0.52;
+        const flyPitchTarget = 0.52 + Math.sin(elapsed * 2.4) * 0.035;
+        const flyRollTarget = (motionState.turnRate || 0) * 0.24 + Math.sin(elapsed * 2.8) * 0.05;
+        const flyBobY = Math.sin(elapsed * 2.6) * 0.035 * flyBlend;
+
         if (animCtrl.hasAnims) {
           animCtrl.update(dt);
+          const animFlyPitch = flyPitchTarget * flyBlend;
+          const animPivotCompY = pivotH * (1 - Math.cos(animFlyPitch));
+          const animPivotCompZ = -pivotH * Math.sin(animFlyPitch);
+          holder.position.set(0, flyBobY + animPivotCompY, animPivotCompZ);
+          holder.rotation.set(animFlyPitch, 0, flyRollTarget * flyBlend);
           return;
         }
 
@@ -479,11 +492,7 @@
         let scaleY = 1;
         let scaleXZ = 1;
 
-        if (isFlying) {
-          posY = Math.sin(elapsed * 3.6) * 0.08;
-          rotX = 0.26 + Math.sin(elapsed * 2.4) * 0.04;
-          rotZ = Math.sin(elapsed * 2.8) * 0.08;
-        } else if (isRunning || desiredState === 'run') {
+        if (isRunning || desiredState === 'run') {
           const phase = elapsed * 12.5;
           const hop = Math.abs(Math.sin(phase));
           posY = hop * 0.16;
@@ -512,7 +521,7 @@
         }
 
         if (castTimer > 0) {
-          castTimer = Math.max(0, castTimer - dt);
+          castTimer = Math.max(0, castTimer - delta);
           const cu = Math.sin((1 - castTimer / 0.45) * Math.PI);
           posY += cu * 0.22;
           rotX += cu * 0.18;
@@ -520,9 +529,25 @@
           scaleXZ -= cu * 0.03;
         }
 
-        holder.position.y = posY;
-        holder.rotation.set(rotX, rotY, rotZ);
-        holder.scale.set(scaleXZ, scaleY, scaleXZ);
+        const blendedRotX = THREE.MathUtils.lerp(rotX, flyPitchTarget, flyBlend);
+        const flyAngleWeight = flyPitchTarget * flyBlend;
+        const pivotCompY = pivotH * (1 - Math.cos(flyAngleWeight));
+        const pivotCompZ = -pivotH * Math.sin(flyAngleWeight);
+        holder.position.set(
+          0,
+          THREE.MathUtils.lerp(posY, flyBobY, flyBlend) + pivotCompY,
+          pivotCompZ
+        );
+        holder.rotation.set(
+          blendedRotX,
+          rotY * (1 - flyBlend),
+          THREE.MathUtils.lerp(rotZ, flyRollTarget, flyBlend)
+        );
+        holder.scale.set(
+          THREE.MathUtils.lerp(scaleXZ, 1, flyBlend),
+          THREE.MathUtils.lerp(scaleY, 1, flyBlend),
+          THREE.MathUtils.lerp(scaleXZ, 1, flyBlend)
+        );
       },
       dispose() {
         animCtrl.dispose();

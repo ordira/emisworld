@@ -8,7 +8,7 @@
       name: '休闲女孩',
       nameEn: 'Casual Girl',
       icon: '👧',
-      src: './avatar/casual-girl.html?embed=1',
+      src: './avatar/casual-girl.html?embed=1&v=20261212-fly1',
       globalName: 'CasualGirlAvatar'
     },
     'casual-boy': {
@@ -17,7 +17,7 @@
       name: '休闲男孩',
       nameEn: 'Casual Boy',
       icon: '👦',
-      src: './avatar/casual-boy.html?embed=1&v=20261212-casualboy1',
+      src: './avatar/casual-boy.html?embed=1&v=20261212-fly1',
       globalName: 'CasualBoyAvatar'
     },
     'pastoral-adventurer': {
@@ -28,6 +28,15 @@
       icon: '🌿',
       src: './avatar/pastoral-adventurer.html?embed=1',
       globalName: 'PastoralAdventurerAvatar'
+    },
+    'adventure-boy': {
+      id: 'adventure-boy',
+      type: 'html',
+      name: '田园冒险男孩',
+      nameEn: 'Adventure Boy',
+      icon: '🧭',
+      src: './avatar/adventure-boy.html?embed=1&v=20261212-advboy1',
+      globalName: 'AdventureBoyAvatar'
     },
     'glb_link': {
       id: 'glb_link',

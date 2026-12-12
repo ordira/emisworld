@@ -505,10 +505,11 @@
 
     <div class="inspector-section">
       <div class="section-title"><span id="lbl-pose">动作姿态</span></div>
-      <div class="chip-grid">
+      <div class="chip-grid three">
         <button class="chip-btn active" data-pose="idle" type="button" id="pose-idle">站立</button>
         <button class="chip-btn" data-pose="walk" type="button" id="pose-walk">走路</button>
         <button class="chip-btn" data-pose="run" type="button" id="pose-run">快跑</button>
+        <button class="chip-btn" data-pose="fly" type="button" id="pose-fly">飞行</button>
         <button class="chip-btn" data-pose="greet" type="button" id="pose-greet">打招呼</button>
       </div>
     </div>
@@ -2682,6 +2683,32 @@ scene.add(girl.root);</pre>
 
     enableShadows(root, opts.castShadow, opts.receiveShadow);
 
+    // 飞行风旋气流特效（仅在飞行姿态可见）
+    const flightVfxGroup = new THREE.Group();
+    const windRibbonMat = new THREE.MeshBasicMaterial({
+      color: 0xcff7ff,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const windRings = [];
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32 + i * 0.14, 0.006, 6, 36, Math.PI * 1.15),
+        windRibbonMat
+      );
+      ring.rotation.x = Math.PI / 2 + 0.18;
+      ring.position.y = 0.25 + i * 0.38;
+      ring.castShadow = false;
+      ring.receiveShadow = false;
+      ring.userData.noCastShadow = true;
+      flightVfxGroup.add(ring);
+      windRings.push(ring);
+    }
+    flightVfxGroup.visible = false;
+    root.add(flightVfxGroup);
+
     const rig = {
       bodyPivot,
       headPivot,
@@ -2708,6 +2735,7 @@ scene.add(girl.root);</pre>
       walkPhase: 0,
       moveBlend: 0,
       runBlend: 0,
+      flyBlend: 0,
       greetBlend: 0
     };
 
@@ -2803,19 +2831,22 @@ scene.add(girl.root);</pre>
       const t = elapsed || 0;
       const moveSpeed = typeof s.speedFactor === 'number' ? s.speedFactor : 1.0;
 
-      const targetRun = (!!s.isRunning || internalState.pose === 'run') ? 1 : 0;
-      const targetMove = (targetRun || !!s.isMoving || internalState.pose === 'walk') ? 1 : 0;
-      const targetGreet = (!targetMove && internalState.pose === 'greet') ? 1 : 0;
+      const targetFly = (!!s.isFlying || internalState.pose === 'fly') ? 1 : 0;
+      const targetRun = (!targetFly && (!!s.isRunning || internalState.pose === 'run')) ? 1 : 0;
+      const targetMove = (!targetFly && (targetRun || !!s.isMoving || internalState.pose === 'walk')) ? 1 : 0;
+      const targetGreet = (!targetFly && !targetMove && internalState.pose === 'greet') ? 1 : 0;
 
-      // 平滑混合权重，防止站立/走路/快跑切换时出现任何跳变
+      // 平滑混合权重，防止站立/走路/快跑/飞行切换时出现任何跳变
       const moveLerp = 1 - Math.exp(-delta * 10.5);
       const runLerp = 1 - Math.exp(-delta * 8.5);
       internalState.moveBlend += (targetMove - internalState.moveBlend) * moveLerp;
       internalState.runBlend += (targetRun - internalState.runBlend) * runLerp;
+      internalState.flyBlend += (targetFly - internalState.flyBlend) * moveLerp;
       internalState.greetBlend += (targetGreet - internalState.greetBlend) * moveLerp;
 
       const mb = internalState.moveBlend;
       const rb = internalState.runBlend;
+      const fb = internalState.flyBlend;
       const gb = internalState.greetBlend;
 
       // 1. 自然眨眼动画（俏皮表情保留右眼微笑眨眼）
@@ -2844,19 +2875,30 @@ scene.add(girl.root);</pre>
       const swing = Math.sin(w);
       const swingCos = Math.cos(w);
 
-      // 身体起伏与前倾
+      // 身体起伏、前倾与飞行悬浮滑翔倾角
       const idleBodyY = breathe * 0.005;
       const walkBodyY = (-Math.cos(2 * w) * 0.012 + 0.010);
       const runBodyY = Math.abs(swing) * 0.042 + 0.010;
       const moveBodyY = THREE.MathUtils.lerp(walkBodyY, runBodyY, rb);
-      rig.bodyPivot.position.y = THREE.MathUtils.lerp(idleBodyY, moveBodyY, mb);
+      const baseBodyY = THREE.MathUtils.lerp(idleBodyY, moveBodyY, mb);
 
       const moveBodyPitch = THREE.MathUtils.lerp(0.032, 0.165, rb);
       const moveBodyYaw = swing * THREE.MathUtils.lerp(0.060, 0.095, rb);
       const moveBodyRoll = swing * THREE.MathUtils.lerp(0.022, 0.032, rb);
-      rig.bodyPivot.rotation.x = moveBodyPitch * mb;
+
+      const hasStandaloneAlt = typeof s.flyAltitude === 'number';
+      const hoverBob = Math.sin(t * 2.6) * (hasStandaloneAlt ? 0.055 : 0.035);
+      const flyLiftY = (hasStandaloneAlt ? (0.28 + s.flyAltitude) : 0) + hoverBob;
+      const flyPitchOnly = (0.62 + Math.sin(t * 2.4) * 0.025) * fb;
+      const FLY_PIVOT_H = 0.62;
+      const pivotCompY = FLY_PIVOT_H * (1 - Math.cos(flyPitchOnly));
+      const pivotCompZ = -FLY_PIVOT_H * Math.sin(flyPitchOnly);
+
+      rig.bodyPivot.position.y = THREE.MathUtils.lerp(baseBodyY, flyLiftY, fb) + pivotCompY;
+      rig.bodyPivot.position.z = pivotCompZ;
+      rig.bodyPivot.rotation.x = moveBodyPitch * mb + flyPitchOnly;
       rig.bodyPivot.rotation.y = moveBodyYaw * mb;
-      rig.bodyPivot.rotation.z = moveBodyRoll * mb;
+      rig.bodyPivot.rotation.z = moveBodyRoll * mb + ((s.turnRate || 0) * 0.28 + Math.sin(t * 2.8) * 0.05) * fb;
 
       // 头部保持平视补偿与生动呼吸微摆
       const idleHeadY = Math.sin(t * 0.72) * 0.042;
@@ -2864,37 +2906,53 @@ scene.add(girl.root);</pre>
       const idleHeadZ = Math.sin(t * 0.55) * 0.015;
       const moveHeadX = THREE.MathUtils.lerp(0.018, -0.115, rb) + Math.sin(w * 2) * 0.018;
       const moveHeadY = -swing * THREE.MathUtils.lerp(0.03, 0.055, rb);
-      rig.headPivot.rotation.x = THREE.MathUtils.lerp(idleHeadX, moveHeadX, mb) - 0.02 * gb;
-      rig.headPivot.rotation.y = THREE.MathUtils.lerp(idleHeadY, moveHeadY, mb) + Math.sin(t * 1.4) * 0.05 * gb;
-      rig.headPivot.rotation.z = THREE.MathUtils.lerp(idleHeadZ, -swing * 0.016, mb) + 0.045 * gb;
+      const baseHeadX = THREE.MathUtils.lerp(idleHeadX, moveHeadX, mb) - 0.02 * gb;
+      const baseHeadY = THREE.MathUtils.lerp(idleHeadY, moveHeadY, mb) + Math.sin(t * 1.4) * 0.05 * gb;
+      const baseHeadZ = THREE.MathUtils.lerp(idleHeadZ, -swing * 0.016, mb) + 0.045 * gb;
+      rig.headPivot.rotation.x = THREE.MathUtils.lerp(baseHeadX, -0.52, fb);
+      rig.headPivot.rotation.y = THREE.MathUtils.lerp(baseHeadY, Math.sin(t * 1.1) * 0.08, fb);
+      rig.headPivot.rotation.z = THREE.MathUtils.lerp(baseHeadZ, 0, fb);
 
-      // 双腿：站立归零 <-> 自然迈步 / 活力大步快跑（含迈步屈膝抬腿与落地缓冲）
+      // 双腿：站立归零 <-> 自然迈步 / 活力大步快跑 <-> 飞行后收错落悬空
       const hipAmp = THREE.MathUtils.lerp(0.36, 0.64, rb) * mb;
-      const leftHipX = -swing * hipAmp;
-      const rightHipX = swing * hipAmp;
+      const groundLeftHipX = -swing * hipAmp;
+      const groundRightHipX = swing * hipAmp;
       const hipSwayZ = swing * 0.018 * mb;
 
       // 迈步向前摆动时膝盖积极弯曲离地，后蹬落地时微屈缓冲
-      const leftKneeBend = mb * (
+      const groundLeftKnee = mb * (
         THREE.MathUtils.lerp(0.46, 0.98, rb) * Math.max(0, -swingCos) +
         THREE.MathUtils.lerp(0.06, 0.16, rb)
       );
-      const rightKneeBend = mb * (
+      const groundRightKnee = mb * (
         THREE.MathUtils.lerp(0.46, 0.98, rb) * Math.max(0, swingCos) +
         THREE.MathUtils.lerp(0.06, 0.16, rb)
       );
 
-      rig.leftLeg.hipPivot.rotation.set(leftHipX, 0, hipSwayZ);
-      rig.rightLeg.hipPivot.rotation.set(rightHipX, 0, hipSwayZ);
+      const flyLeftHipX = 0.26 + Math.sin(t * 2.6 + 0.4) * 0.08;
+      const flyRightHipX = 0.12 + Math.cos(t * 2.6) * 0.08;
+      const flyLeftKnee = 0.34 + Math.sin(t * 2.6) * 0.12;
+      const flyRightKnee = 0.62 + Math.cos(t * 2.6) * 0.12;
+
+      const leftHipX = THREE.MathUtils.lerp(groundLeftHipX, flyLeftHipX, fb);
+      const rightHipX = THREE.MathUtils.lerp(groundRightHipX, flyRightHipX, fb);
+      const leftKneeBend = THREE.MathUtils.lerp(groundLeftKnee, flyLeftKnee, fb);
+      const rightKneeBend = THREE.MathUtils.lerp(groundRightKnee, flyRightKnee, fb);
+      const legHipZ = hipSwayZ * (1 - fb);
+
+      rig.leftLeg.hipPivot.rotation.set(leftHipX, 0, legHipZ);
+      rig.rightLeg.hipPivot.rotation.set(rightHipX, 0, legHipZ);
       rig.leftLeg.kneePivot.rotation.x = leftKneeBend;
       rig.rightLeg.kneePivot.rotation.x = rightKneeBend;
 
-      const leftAnklePitch = mb * (leftHipX > 0 ? leftHipX * 0.28 : leftHipX * 0.14);
-      const rightAnklePitch = mb * (rightHipX > 0 ? rightHipX * 0.28 : rightHipX * 0.14);
-      syncShoeToArticulatedLeg(rig.leftShoe, -1, leftHipX, hipSwayZ, leftKneeBend, leftAnklePitch);
-      syncShoeToArticulatedLeg(rig.rightShoe, 1, rightHipX, hipSwayZ, rightKneeBend, rightAnklePitch);
+      const groundLeftAnkle = mb * (groundLeftHipX > 0 ? groundLeftHipX * 0.28 : groundLeftHipX * 0.14);
+      const groundRightAnkle = mb * (groundRightHipX > 0 ? groundRightHipX * 0.28 : groundRightHipX * 0.14);
+      const leftAnklePitch = THREE.MathUtils.lerp(groundLeftAnkle, 0.30, fb);
+      const rightAnklePitch = THREE.MathUtils.lerp(groundRightAnkle, 0.34, fb);
+      syncShoeToArticulatedLeg(rig.leftShoe, -1, leftHipX, legHipZ, leftKneeBend, leftAnklePitch);
+      syncShoeToArticulatedLeg(rig.rightShoe, 1, rightHipX, legHipZ, rightKneeBend, rightAnklePitch);
 
-      // 双臂：对侧协调自然摆臂 / 快跑屈肘发力摆臂 / 打招呼挥手
+      // 双臂：对侧协调自然摆臂 / 快跑屈肘发力摆臂 / 打招呼挥手 / 飞行舒展平衡
       const armAmp = THREE.MathUtils.lerp(0.35, 0.72, rb) * mb;
       const idleArmZ = 0.36 + breathe * 0.015;
       const runArmZ = THREE.MathUtils.lerp(0.36, 0.28, rb);
@@ -2907,28 +2965,44 @@ scene.add(girl.root);</pre>
       const leftElbowX = baseElbow - Math.max(0, -swing) * THREE.MathUtils.lerp(0.14, 0.28, rb) * mb;
       const rightElbowX = baseElbow - Math.max(0, swing) * THREE.MathUtils.lerp(0.14, 0.28, rb) * mb;
 
-      // 融合打招呼右手抬起挥手
+      // 融合打招呼右手抬起挥手与飞行舒展平衡
       const wave = Math.sin(t * 4.8);
-      rig.leftArm.shoulderPivot.rotation.z = -baseArmZ;
-      rig.leftArm.shoulderPivot.rotation.x = leftArmX;
-      rig.leftArm.elbowPivot.rotation.x = leftElbowX;
+      const wingFlap = Math.sin(t * 3.1) * 0.08;
+      rig.leftArm.shoulderPivot.rotation.z = THREE.MathUtils.lerp(-baseArmZ, -(0.84 + wingFlap), fb);
+      rig.leftArm.shoulderPivot.rotation.x = THREE.MathUtils.lerp(leftArmX, 0.32, fb);
+      rig.leftArm.elbowPivot.rotation.x = THREE.MathUtils.lerp(leftElbowX, -0.24, fb);
 
-      rig.rightArm.shoulderPivot.rotation.z = THREE.MathUtils.lerp(baseArmZ, 1.96 + wave * 0.18, gb);
-      rig.rightArm.shoulderPivot.rotation.x = THREE.MathUtils.lerp(rightArmX, -0.32, gb);
-      rig.rightArm.elbowPivot.rotation.x = THREE.MathUtils.lerp(rightElbowX, -0.52 - wave * 0.20, gb);
+      const greetRightZ = THREE.MathUtils.lerp(baseArmZ, 1.96 + wave * 0.18, gb);
+      const greetRightX = THREE.MathUtils.lerp(rightArmX, -0.32, gb);
+      const greetRightElbowX = THREE.MathUtils.lerp(rightElbowX, -0.52 - wave * 0.20, gb);
+      rig.rightArm.shoulderPivot.rotation.z = THREE.MathUtils.lerp(greetRightZ, 0.84 + wingFlap, fb);
+      rig.rightArm.shoulderPivot.rotation.x = THREE.MathUtils.lerp(greetRightX, 0.32, fb);
+      rig.rightArm.elbowPivot.rotation.x = THREE.MathUtils.lerp(greetRightElbowX, -0.24, fb);
+
+      // 飞行风旋气流环动效
+      flightVfxGroup.visible = fb > 0.25;
+      if (flightVfxGroup.visible) {
+        flightVfxGroup.position.y = flyLiftY + 0.08;
+        windRings.forEach((ring, idx) => {
+          ring.rotation.z = t * (2.2 + idx * 0.7) * (idx % 2 === 0 ? 1 : -1);
+          ring.scale.setScalar(1 + Math.sin(t * 3 + idx) * 0.08);
+        });
+      }
 
       // 3. 卫衣红色抽绳与齐肩内扣发梢微风二次随动
       const cordSwing = mb * (swing * THREE.MathUtils.lerp(0.09, 0.22, rb)) + Math.sin(t * 2.3) * 0.025;
       const cordBounce = mb * (Math.abs(swingCos) * THREE.MathUtils.lerp(0.06, 0.16, rb));
+      const flyCordFlutter = (0.26 + Math.sin(t * 6.5) * 0.05) * fb;
       rig.leftStringPivot.rotation.z = cordSwing;
       rig.rightStringPivot.rotation.z = cordSwing * 0.92;
-      rig.leftStringPivot.rotation.x = -0.05 - cordBounce;
-      rig.rightStringPivot.rotation.x = -0.05 - cordBounce * 0.9;
+      rig.leftStringPivot.rotation.x = -0.05 - cordBounce + flyCordFlutter;
+      rig.rightStringPivot.rotation.x = -0.05 - cordBounce * 0.9 + flyCordFlutter * 0.92;
 
       for (let i = 0; i < rig.hairTipGroups.length; i++) {
         const strand = rig.hairTipGroups[i];
         strand.rotation.x = mb * (0.04 + Math.abs(swing) * THREE.MathUtils.lerp(0.03, 0.08, rb)) +
-          Math.sin(t * 1.9 + i * 0.4) * 0.008;
+          Math.sin(t * 1.9 + i * 0.4) * 0.008 +
+          (0.14 + Math.sin(t * 5.2 + i * 0.5) * 0.03) * fb;
       }
     }
 
@@ -2936,6 +3010,7 @@ scene.add(girl.root);</pre>
       root.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
       });
+      windRibbonMat.dispose();
       Object.values(materials).forEach((m) => m.dispose());
       Object.values(textures).forEach((tx) => tx.dispose());
     }
@@ -3053,6 +3128,7 @@ scene.add(girl.root);</pre>
         poseIdle: '站立',
         poseWalk: '走路',
         poseRun: '快跑',
+        poseFly: '飞行',
         poseGreet: '打招呼',
         lblExpr: '面部表情',
         exprSmile: '自然微笑',
@@ -3111,6 +3187,7 @@ scene.add(girl.root);</pre>
         poseIdle: 'Idle',
         poseWalk: 'Walk',
         poseRun: 'Fast Run',
+        poseFly: 'Fly',
         poseGreet: 'Greet',
         lblExpr: 'Expression',
         exprSmile: 'Gentle Smile',
@@ -3181,6 +3258,7 @@ scene.add(girl.root);</pre>
       document.getElementById('pose-idle').textContent = t.poseIdle;
       document.getElementById('pose-walk').textContent = t.poseWalk;
       document.getElementById('pose-run').textContent = t.poseRun;
+      document.getElementById('pose-fly').textContent = t.poseFly;
       document.getElementById('pose-greet').textContent = t.poseGreet;
 
       document.getElementById('lbl-expr').textContent = t.lblExpr;
@@ -3616,7 +3694,13 @@ scene.add(girl.root);</pre>
           }
         }
 
-        girl.update(dt, elapsed, { isMoving: isWalkingNow, isRunning: isRunningNow });
+        const isFlyingNow = currentPose === 'fly';
+        girl.update(dt, elapsed, {
+          isMoving: isWalkingNow && !isFlyingNow,
+          isRunning: isRunningNow && !isFlyingNow,
+          isFlying: isFlyingNow,
+          flyAltitude: isFlyingNow ? 0 : undefined
+        });
         controls.update();
         renderer.render(scene, camera);
       }

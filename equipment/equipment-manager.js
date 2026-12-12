@@ -50,6 +50,19 @@
       legUseHipPivot: true,
       legOffsetY: -0.115
     },
+    'adventure-boy': {
+      rightHandPos: [0, -0.145, 0.015],
+      leftHandPos: [0, -0.145, 0.015],
+      waistWeaponPos: [0.215, 0.0, 0.025],
+      waistWeaponScale: 0.94,
+      torsoPos: [0, -0.09, 0.004],
+      torsoScale: [0.97, 0.96, 0.96],
+      backPos: [0, -0.02, -0.135],
+      headPos: [0, 0.145, 0.018],
+      headScale: 0.98,
+      legUseHipPivot: true,
+      legOffsetY: -0.115
+    },
     'glb_link': {
       rightHandPos: [0, -0.16, 0.015],
       leftHandPos: [0, -0.16, 0.015],

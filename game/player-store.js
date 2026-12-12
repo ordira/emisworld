@@ -1077,7 +1077,7 @@
       habitStreak: Math.max(0, Math.floor(Number(rawHabits.habitStreak) || 0))
     };
     ensureDailyHabitReset(base, false);
-    const validAvatars = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'none']);
+    const validAvatars = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'adventure-boy', 'none']);
     const rawAvatar = raw.avatarId || cloudMirror.avatarId;
     const loaderValid = Boolean(rawAvatar && global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader && typeof global.GHIBLI_RPG.AvatarLoader.isValidAvatar === 'function' && global.GHIBLI_RPG.AvatarLoader.isValidAvatar(rawAvatar));
     const looksLikeGlbId = typeof rawAvatar === 'string' && rawAvatar !== 'glb_dragon' && rawAvatar !== 'glb_limuny' && !RETIRED_AVATAR_IDS.has(rawAvatar) && /^glb_[a-zA-Z0-9_-]+$/.test(rawAvatar);
@@ -3342,7 +3342,7 @@
   }
 
   function setAvatarId(avatarId) {
-    const valid = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'none']);
+    const valid = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'adventure-boy', 'none']);
     const loaderValid = Boolean(avatarId && global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader && typeof global.GHIBLI_RPG.AvatarLoader.isValidAvatar === 'function' && global.GHIBLI_RPG.AvatarLoader.isValidAvatar(avatarId));
     const looksLikeGlbId = typeof avatarId === 'string' && avatarId !== 'glb_dragon' && avatarId !== 'glb_limuny' && !RETIRED_AVATAR_IDS.has(avatarId) && /^glb_[a-zA-Z0-9_-]+$/.test(avatarId);
     state.avatarId = (valid.has(avatarId) || loaderValid || looksLikeGlbId) ? avatarId : 'casual-girl';
