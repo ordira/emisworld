@@ -464,8 +464,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 2.5,
-        sprintMult = 3.0,
+        moveSpeed = 4.5,
+        sprintMult = 2.25,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -8854,8 +8854,8 @@
           spawnLookAt: [0.0, 4.8, 8.0],
           eyeHeight: 1.85,
           fpTargetDist: 0.28,
-          moveSpeed: 2.5,
-          sprintMult: 3.0,
+          moveSpeed: 4.5,
+          sprintMult: 2.25,
           vertSpeed: 10.5,
           jumpSpeed: 9.2,
           gravity: 19,
@@ -9092,6 +9092,8 @@
           spawnPos: [0.0, 0.0, 21.0],
           spawnYaw: Math.atan2(0.0 - 0.0, 8.0 - 21.0),
           bounds: { minX: -140, maxX: 140, minZ: -150, maxZ: 120, maxY: 110 },
+          walkSpeed: 4.0,
+          sprintSpeed: 9.6,
           // Same wall resolver as 1st-person, so the character cannot walk through the walls.
           resolveCollision: (pos, prevPos) => {
             const col = this.components?.collision;

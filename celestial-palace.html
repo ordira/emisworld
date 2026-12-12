@@ -592,8 +592,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 2.5,
-        sprintMult = 3.0,
+        moveSpeed = 4.5,
+        sprintMult = 2.25,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -5315,6 +5315,8 @@
           spawnPos: [0, this.getWalkableGroundY(0, 30, 20.0), 30],
           spawnYaw: Math.atan2(0 - 0, 0 - 30),
           bounds: { minX: -120, maxX: 120, minZ: -120, maxZ: 120, maxY: 125 },
+          walkSpeed: 4.0,
+          sprintSpeed: 9.6,
           isBusy: () => Boolean(this.camLerp),
           onUserMove: () => { this.camLerp = null; }
         });

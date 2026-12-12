@@ -601,8 +601,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 2.5,
-        sprintMult = 3.0,
+        moveSpeed = 6.0,
+        sprintMult = 2.5,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -4320,8 +4320,8 @@
           spawnPos: [148, TerrainMath.getTerrainHeight(148, 12) + 2.0, 12],
           spawnLookAt: [46, 18, -56],
           eyeHeight: 2.0,
-          moveSpeed: 2.5,
-          sprintMult: 3.0,
+          moveSpeed: 6.0,
+          sprintMult: 2.5,
           bounds: { minX: -305, maxX: 305, minZ: -305, maxZ: 305, minY: 2.0, maxY: 240 },
           // Kept on this.walkGroundY so the 3D character walks the same dunes, causeway and pyramid steps.
           getGroundY: this.walkGroundY = (x, z) => Math.max(TerrainMath.getTerrainHeight(x, z), TerrainMath.getPyramidCollisionMinY(x, z) - 1.8),
@@ -4457,6 +4457,8 @@
           spawnPos: [148, this.walkGroundY(148, 12), 12],
           spawnYaw: Math.atan2(46 - 148, -56 - 12),
           bounds: { minX: -305, maxX: 305, minZ: -305, maxZ: 305, maxY: 240 },
+          walkSpeed: 5.5,
+          sprintSpeed: 13.5,
           isBusy: () => Boolean(this.camLerp),
           onUserMove: () => { this.camLerp = null; }
         });

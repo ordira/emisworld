@@ -2133,6 +2133,8 @@
       spawnPos: spawnPosUse,
       spawnYaw: spawnYawUse,
       bounds: activeAvatarBounds,
+      walkSpeed: 2.8,
+      sprintSpeed: 7.2,
       surfaceIndex: false,
       resolveCollision: resolveBunkerCollision,
       getCarrier: getBunkerCarrier,
@@ -2768,7 +2770,7 @@
           fwdVec.y = 0;
           if (fwdVec.lengthSq() > 1e-5) fwdVec.normalize();
           rightVec.crossVectors(fwdVec, UP).normalize();
-          const speed = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 7.5 : 2.5;
+          const speed = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 8.0 : 3.2;
           const targetVel = new THREE.Vector3().addScaledVector(fwdVec, fInput).addScaledVector(rightVec, sInput);
           if (targetVel.lengthSq() > 1) targetVel.normalize();
           targetVel.y = yInput * 0.75;

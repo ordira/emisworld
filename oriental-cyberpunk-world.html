@@ -777,8 +777,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 2.5,
-        sprintMult = 3.0,
+        moveSpeed = 4.5,
+        sprintMult = 2.25,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -10050,6 +10050,8 @@
             spawnPos: spawnOverride,
             spawnYaw: Math.atan2(0 - spawnOverride[0], 0 - spawnOverride[2]),
             bounds: { minX: -128, maxX: 128, minZ: -128, maxZ: 128, maxY: 110 },
+            walkSpeed: 4.0,
+            sprintSpeed: 9.6,
             isBusy: () => Boolean(cam.fly || cam.autoTour),
             onUserMove: () => {
               cam.fly = null;

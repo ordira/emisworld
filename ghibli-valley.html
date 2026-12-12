@@ -913,8 +913,8 @@
         spawnLookAt,
         eyeHeight = 2.0,
         fpTargetDist = 0.35,
-        moveSpeed = 2.5,
-        sprintMult = 3.0,
+        moveSpeed = 5.0,
+        sprintMult = 2.25,
         vertSpeed = 14,
         turnSpeed = 1.65,
         jumpSpeed = 12.5,
@@ -8293,7 +8293,7 @@
           onUserMove?.();
           moveVec.normalize();
           playerYaw = Math.atan2(moveVec.x, moveVec.z);
-          const baseSpd = (sprinting ? 6.6 : 2.2) * (eqStats.speedMult || 1.0) * (isFlying ? 1.35 : 1.0);
+          const baseSpd = (sprinting ? 9.9 : 4.4) * (eqStats.speedMult || 1.0) * (isFlying ? 1.35 : 1.0);
           const nextPt = resolveSlideMove(
             playerPos.x + moveVec.x * baseSpd * dTime,
             playerPos.z + moveVec.z * baseSpd * dTime,

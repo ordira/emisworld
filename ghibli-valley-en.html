@@ -5858,7 +5858,7 @@
 
         if (moveDelta.lengthSq() > 0) {
           flyAnim = null;
-          moveDelta.normalize().multiplyScalar((keys.has('shift') ? 7.5 : 2.5) * dt);
+          moveDelta.normalize().multiplyScalar((keys.has('shift') ? 11.25 : 5.0) * dt);
           camera.position.add(moveDelta);
           controls.target.add(moveDelta);
         }
