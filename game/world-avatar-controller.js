@@ -321,7 +321,7 @@
         avatarFillLight.visible = false;
         avatarRimLight.visible = false;
         isFlying = false;
-        return;
+        return { resolvedId: 'none', fellBackToDefault: false, fellBackToFirstPerson: false };
       }
 
       const safe = resolveSafeGroundPos(playerPos.x, playerPos.z, playerPos.y);
@@ -330,16 +330,44 @@
       }
 
       const spec = Loader?.AVATAR_CATALOG?.[nextId];
-      const inst = await Loader.loadAvatar(THREE, nextId, { scale: (spec && spec.type === 'glb') ? 1.0 : 1.15, pose: 'idle' });
-      if (seq !== loadSeq) {
-        inst.dispose?.();
-        return;
+      let res;
+      if (Loader && typeof Loader.loadAvatarWithFallback === 'function') {
+        res = await Loader.loadAvatarWithFallback(THREE, nextId, {
+          scale: (spec && spec.type === 'glb') ? 1.0 : 1.15,
+          pose: 'idle'
+        });
+      } else {
+        try {
+          const instFallback = await Loader.loadAvatar(THREE, nextId, { scale: (spec && spec.type === 'glb') ? 1.0 : 1.15, pose: 'idle' });
+          res = { instance: instFallback, resolvedId: nextId, fellBackToDefault: false, fellBackToFirstPerson: false };
+        } catch (_) {
+          res = { instance: null, resolvedId: 'none', fellBackToDefault: false, fellBackToFirstPerson: true };
+        }
       }
+      if (seq !== loadSeq) {
+        res.instance?.dispose?.();
+        return { resolvedId: activeId, fellBackToDefault: false, fellBackToFirstPerson: false, cancelled: true };
+      }
+      if (!res.instance || res.resolvedId === 'none' || res.fellBackToFirstPerson) {
+        activeId = 'none';
+        keys.clear();
+        if (activeAvatar) {
+          scene.remove(activeAvatar.root);
+          activeAvatar.dispose?.();
+          activeAvatar = null;
+        }
+        avatarFillLight.visible = false;
+        avatarRimLight.visible = false;
+        isFlying = false;
+        return { resolvedId: 'none', fellBackToDefault: false, fellBackToFirstPerson: true };
+      }
+
+      const inst = res.instance;
       if (activeAvatar && activeAvatar !== inst) {
         scene.remove(activeAvatar.root);
         activeAvatar.dispose?.();
       }
-      activeId = nextId;
+      activeId = res.resolvedId;
       activeAvatar = inst;
       activeAvatar.root.userData.wacAvatar = true; // never indexed as a walkable surface
       activeAvatar.root.visible = true;
@@ -353,6 +381,11 @@
       avatarRimLight.visible = true;
       scene.add(activeAvatar.root);
       if (snapCamera) syncCameraBehind(true);
+      return {
+        resolvedId: res.resolvedId,
+        fellBackToDefault: Boolean(res.fellBackToDefault),
+        fellBackToFirstPerson: false
+      };
     }
 
     function applyEquipped(equippedMap) {
@@ -614,12 +647,16 @@
     };
   }
 
+  const MODULE_BOOT_START_MS = performance.now();
+
   function bindAvatarSelect(opts = {}) {
     const {
       selectEl,
       controller,
       store,
       controls,
+      renderer = null,
+      bootStartMs = null,
       getGroundY = () => 0,
       getLang = () => 'zh',
       onToast = null,
@@ -629,6 +666,20 @@
     } = opts;
 
     const Loader = global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader;
+    const getFallbackDefaultId = () => (
+      Loader?.resolvePreferredAvatarId?.(store) ||
+      store?.getDefaultAvatarId?.() ||
+      'pastoral-adventurer'
+    );
+    const getAvatarLabel = (avId, lang) => {
+      const isEn = lang === 'en';
+      const avMeta = Loader?.AVATAR_CATALOG?.[avId];
+      return avMeta ? (isEn ? (avMeta.nameEn || avMeta.name) : (avMeta.name || avMeta.nameEn)) : avId;
+    };
+
+    let userManuallyPicked = false;
+    let entryOverloadActive = false;
+    let overloadWatchdog = null;
 
     function warnGlbIfFileProtocol(avatarId, lang) {
       if (!global.location || global.location.protocol !== 'file:') return;
@@ -641,16 +692,35 @@
       }
     }
 
+    async function switchToFirstPersonView(reasonToast) {
+      const wasActive = Boolean(controller && controller.isActive());
+      const p = controller?.getPosition?.();
+      const yaw = controller?.getYaw?.() || 0;
+      if (controller) {
+        await controller.setAvatar('none', store?.getState?.().equipped, false);
+      }
+      if (selectEl) selectEl.value = 'none';
+      if (controls) controls.minDistance = 0.1;
+      if (wasActive && p && controls && controls.object) {
+        const cam = controls.object;
+        cam.position.set(p.x, Math.max(getGroundY(p.x, p.z, p.y), p.y) + 2.0, p.z);
+        controls.target.set(p.x + Math.sin(yaw) * 0.35, cam.position.y, p.z + Math.cos(yaw) * 0.35);
+        controls.update();
+      }
+      if (reasonToast) onToast?.(reasonToast);
+      onModeChanged?.('none');
+    }
+
     function refreshOptions(langOpt) {
       if (!selectEl) return;
       const lang = langOpt || getLang() || 'zh';
       const isEn = lang === 'en';
       selectEl.title = isEn ? AVATAR_SELECT_TITLE.en : AVATAR_SELECT_TITLE.zh;
       if (!Loader) return;
-      const storedId = store?.getState?.().avatarId || 'casual-girl';
-      const prevVal = selectEl.value || storedId || 'casual-girl';
+      const storedId = getFallbackDefaultId();
+      const prevVal = entryOverloadActive ? 'none' : (selectEl.value || storedId);
       const list = typeof Loader.getSelectableAvatars === 'function'
-        ? Loader.getSelectableAvatars(lang)
+        ? Loader.getSelectableAvatars(lang, store)
         : Object.values(Loader.AVATAR_CATALOG || {}).map((spec) => ({
             id: spec.id,
             icon: spec.icon || '👤',
@@ -665,27 +735,73 @@
       }
     }
 
-    const initSt = store?.getState?.() || { avatarId: 'casual-girl', equipped: {} };
-    const initAv = initSt.avatarId || 'casual-girl';
+    const initSt = store?.getState?.() || { avatarId: getFallbackDefaultId(), equipped: {} };
+    const initAv = getFallbackDefaultId();
+    const entryCheck = Loader?.shouldPreferFirstPersonOnEntry?.({
+      bootMs: performance.now() - (Number.isFinite(bootStartMs) ? bootStartMs : MODULE_BOOT_START_MS),
+      renderer
+    });
+    entryOverloadActive = Boolean(entryCheck && entryCheck.preferFirstPerson && initAv !== 'none');
+
     refreshOptions(getLang());
-    if (selectEl && Array.from(selectEl.options).some((o) => o.value === initAv)) {
-      selectEl.value = initAv;
+    const effectiveInitAv = entryOverloadActive ? 'none' : initAv;
+    if (selectEl && Array.from(selectEl.options).some((o) => o.value === effectiveInitAv)) {
+      selectEl.value = effectiveInitAv;
     }
     if (controls) {
-      controls.minDistance = initAv === 'none' ? 0.1 : 0.85;
+      controls.minDistance = effectiveInitAv === 'none' ? 0.1 : 0.85;
     }
 
     Loader?.initManifest?.().then(() => {
       refreshOptions(getLang());
-      const curSt = store?.getState?.();
-      const targetAv = (curSt && curSt.avatarId) || initAv || 'casual-girl';
+      const targetAv = entryOverloadActive ? 'none' : getFallbackDefaultId();
       if (selectEl && Array.from(selectEl.options).some((o) => o.value === targetAv)) {
         selectEl.value = targetAv;
       }
     }).catch(() => {});
 
-    if (initAv !== 'none' && controller) {
-      controller.setAvatar(initAv, initSt.equipped, true).catch(() => {});
+    if (entryOverloadActive) {
+      const isEn = getLang() === 'en';
+      setTimeout(() => {
+        onToast?.(isEn
+          ? '⚡ High device load detected — starting in 1st-Person View for smooth performance'
+          : '⚡ 检测到当前设备负载较高，已优先启用第一人称视角保障流畅体验');
+      }, 450);
+    } else if (initAv !== 'none' && controller) {
+      controller.setAvatar(initAv, initSt.equipped, true).then((res) => {
+        if (!res || res.cancelled) return;
+        const lang = getLang() || 'zh';
+        const isEn = lang === 'en';
+        if (res.fellBackToFirstPerson) {
+          switchToFirstPersonView(isEn
+            ? '⚡ 3D character load restricted — switched to 1st-Person View'
+            : '⚡ 3D 角色加载受限，已自动切换为第一人称视角');
+        } else if (res.fellBackToDefault) {
+          if (selectEl) selectEl.value = res.resolvedId;
+          const avName = getAvatarLabel(res.resolvedId, lang);
+          onToast?.(isEn
+            ? `👤 Switched to default hero (${avName}) due to character load issue`
+            : `👤 原角色加载较慢，已自动切换为默认英雄：${avName}`);
+        }
+      }).catch(() => {
+        const isEn = getLang() === 'en';
+        switchToFirstPersonView(isEn
+          ? '⚡ 3D character load restricted — switched to 1st-Person View'
+          : '⚡ 3D 角色加载受限，已自动切换为第一人称视角');
+      });
+
+      if (Loader && typeof Loader.createOverloadWatchdog === 'function') {
+        overloadWatchdog = Loader.createOverloadWatchdog({
+          onOverload: () => {
+            if (userManuallyPicked || !controller.isActive()) return;
+            entryOverloadActive = true;
+            const isEn = getLang() === 'en';
+            switchToFirstPersonView(isEn
+              ? '⚡ Scene load is heavy — switched to 1st-Person View for smoother play'
+              : '⚡ 场景负载过高，已自动切换为第一人称视角提升流畅度');
+          }
+        });
+      }
     }
 
     if (selectEl) {
@@ -693,6 +809,9 @@
         const nextAv = e.target.value;
         const lang = getLang() || 'zh';
         const isEn = lang === 'en';
+        userManuallyPicked = true;
+        entryOverloadActive = false;
+        overloadWatchdog?.cancel?.();
         selectEl.blur();
         const wasActive = controller.isActive();
         store?.setAvatarId?.(nextAv);
@@ -701,48 +820,78 @@
           controls.minDistance = nextAv === 'none' ? 0.1 : 0.85;
         }
         if (nextAv === 'none') {
-          const p = controller.getPosition();
-          const yaw = controller.getYaw();
-          await controller.setAvatar('none', store?.getState?.().equipped, false);
-          if (controls && controls.object) {
-            const cam = controls.object;
-            cam.position.set(p.x, Math.max(getGroundY(p.x, p.z, p.y), p.y) + 2.0, p.z);
-            controls.target.set(p.x + Math.sin(yaw) * 0.35, cam.position.y, p.z + Math.cos(yaw) * 0.35);
-            controls.update();
-          }
-          onToast?.(isEn ? '👁 Switched to 1st-Person View' : '👁 已切换为第一人称漫游视角');
+          await switchToFirstPersonView(isEn ? '👁 Switched to 1st-Person View' : '👁 已切换为第一人称漫游视角');
+          return;
+        }
+        if (!wasActive && placeAtCamera && controls && controls.object) {
+          const cam = controls.object;
+          const t = controls.target;
+          const dx = t.x - cam.position.x;
+          const dz = t.z - cam.position.z;
+          const yaw = (dx * dx + dz * dz > 1e-6) ? Math.atan2(dx, dz) : controller.getYaw();
+          controller.setPosition(cam.position.x, cam.position.y - 2.0, cam.position.z, yaw);
+        }
+        const res = await controller.setAvatar(nextAv, store?.getState?.().equipped, !wasActive);
+        if (!res || res.cancelled) return;
+        if (res.fellBackToFirstPerson) {
+          await switchToFirstPersonView(isEn
+            ? '⚡ 3D character load failed — switched to 1st-Person View'
+            : '⚡ 3D 角色加载受限，已自动切换为第一人称视角');
+          return;
+        }
+        if (res.fellBackToDefault) {
+          selectEl.value = res.resolvedId;
+          const avName = getAvatarLabel(res.resolvedId, lang);
+          onToast?.(isEn
+            ? `👤 Character load failed — switched to default hero: ${avName}`
+            : `👤 所选角色加载失败，已自动切换为默认英雄：${avName}`);
         } else {
-          if (!wasActive && placeAtCamera && controls && controls.object) {
-            const cam = controls.object;
-            const t = controls.target;
-            const dx = t.x - cam.position.x;
-            const dz = t.z - cam.position.z;
-            const yaw = (dx * dx + dz * dz > 1e-6) ? Math.atan2(dx, dz) : controller.getYaw();
-            controller.setPosition(cam.position.x, cam.position.y - 2.0, cam.position.z, yaw);
-          }
-          await controller.setAvatar(nextAv, store?.getState?.().equipped, !wasActive);
-          const avMeta = Loader?.AVATAR_CATALOG?.[nextAv];
-          const avName = avMeta ? (isEn ? (avMeta.nameEn || avMeta.name) : (avMeta.name || avMeta.nameEn)) : nextAv;
+          const avName = getAvatarLabel(res.resolvedId || nextAv, lang);
           onToast?.(isEn ? `👤 Switched Character: ${avName}` : `👤 已切换 3D 角色：${avName}`);
         }
-        onModeChanged?.(nextAv);
+        onModeChanged?.(res.resolvedId || nextAv);
       });
     }
 
     if (store && typeof store.subscribe === 'function') {
       let lastEquipSig = '';
+      let lastGender = initSt.playerGender || 'girl';
+      let lastAvatarId = initSt.avatarId || initAv;
       store.subscribe((nextSt) => {
         const sig = JSON.stringify(nextSt.equipped || {});
         if (sig !== lastEquipSig) {
           lastEquipSig = sig;
           controller?.applyEquipped?.(nextSt.equipped);
         }
+        const nextGender = nextSt.playerGender || 'girl';
+        const nextAvatarId = nextSt.avatarId || getFallbackDefaultId();
+        if (nextGender !== lastGender) {
+          lastGender = nextGender;
+          refreshOptions(getLang());
+        }
+        if (nextAvatarId !== lastAvatarId) {
+          lastAvatarId = nextAvatarId;
+          if (!entryOverloadActive && controller && controller.getAvatarId() !== nextAvatarId) {
+            if (selectEl && Array.from(selectEl.options).some((o) => o.value === nextAvatarId)) {
+              selectEl.value = nextAvatarId;
+            }
+            if (controls) controls.minDistance = nextAvatarId === 'none' ? 0.1 : 0.85;
+            controller.setAvatar(nextAvatarId, nextSt.equipped, false).catch(() => {});
+          }
+        }
       });
     }
 
+    let lastWatchdogNow = 0;
     return {
       refreshOptions,
-      getCurrentId: () => (selectEl ? selectEl.value : initAv)
+      getCurrentId: () => (selectEl ? selectEl.value : effectiveInitAv),
+      tickWatchdog: (nowMs = performance.now()) => {
+        if (!overloadWatchdog) return;
+        const rawMs = lastWatchdogNow ? (nowMs - lastWatchdogNow) : 16;
+        lastWatchdogNow = nowMs;
+        overloadWatchdog.tick(nowMs, rawMs);
+      }
     };
   }
 
@@ -1099,6 +1248,7 @@
       controller,
       store: Store,
       controls,
+      renderer,
       getGroundY: groundY,
       getLang,
       onToast: toast,
@@ -1161,6 +1311,7 @@
       getYaw: () => controller.getYaw(),
       refreshLang: (lang) => binding.refreshOptions(lang || getLang()),
       update: (dt, elapsed) => {
+        binding?.tickWatchdog?.(performance.now());
         controller.update(dt, elapsed, isSuspended());
         multiplayer?.update(dt, elapsed);
       }

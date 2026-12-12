@@ -279,6 +279,11 @@
     return null;
   }
 
+  function getDefaultAvatarForGender(gender) {
+    const g = normalizePlayerGender(gender) || DEFAULT_PLAYER_GENDER;
+    return g === 'boy' ? 'adventure-boy' : 'pastoral-adventurer';
+  }
+
   function generatePlayerId() {
     if (global.crypto && typeof global.crypto.randomUUID === 'function') {
       return 'p_' + global.crypto.randomUUID().slice(0, 12);
@@ -799,7 +804,8 @@
         totalHerbs: 0,
         worldKills: {}
       },
-      avatarId: 'casual-girl',
+      avatarId: getDefaultAvatarForGender(DEFAULT_PLAYER_GENDER),
+      avatarExplicitlyChosen: false,
       ownedEquip: [
         'wp_wood_sword',
         'wp_wind_saber',
@@ -1079,9 +1085,20 @@
     ensureDailyHabitReset(base, false);
     const validAvatars = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'adventure-boy', 'none']);
     const rawAvatar = raw.avatarId || cloudMirror.avatarId;
+    base.avatarExplicitlyChosen = Boolean(
+      raw.avatarExplicitlyChosen !== undefined
+        ? raw.avatarExplicitlyChosen
+        : cloudMirror.avatarExplicitlyChosen
+    );
+    const genderDefault = getDefaultAvatarForGender(base.playerGender);
     const loaderValid = Boolean(rawAvatar && global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader && typeof global.GHIBLI_RPG.AvatarLoader.isValidAvatar === 'function' && global.GHIBLI_RPG.AvatarLoader.isValidAvatar(rawAvatar));
     const looksLikeGlbId = typeof rawAvatar === 'string' && rawAvatar !== 'glb_dragon' && rawAvatar !== 'glb_limuny' && !RETIRED_AVATAR_IDS.has(rawAvatar) && /^glb_[a-zA-Z0-9_-]+$/.test(rawAvatar);
-    base.avatarId = (validAvatars.has(rawAvatar) || loaderValid || looksLikeGlbId) ? rawAvatar : 'casual-girl';
+    const rawAvatarAllowed = validAvatars.has(rawAvatar) || loaderValid || looksLikeGlbId;
+    if (rawAvatarAllowed && (base.avatarExplicitlyChosen || rawAvatar !== 'casual-girl')) {
+      base.avatarId = rawAvatar;
+    } else {
+      base.avatarId = genderDefault;
+    }
 
     const rawOwned = Array.isArray(raw.ownedEquip)
       ? raw.ownedEquip
@@ -1567,12 +1584,28 @@
     return clean !== null ? clean : DEFAULT_PLAYER_GENDER;
   }
 
+  function getDefaultAvatarId(genderOverride) {
+    const g = normalizePlayerGender(genderOverride) || getPlayerGender();
+    return getDefaultAvatarForGender(g);
+  }
+
+  function applyGenderAvatarDefault(nextGender) {
+    const standardDefaults = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'adventure-boy']);
+    if (!state.avatarExplicitlyChosen || standardDefaults.has(state.avatarId)) {
+      state.avatarId = getDefaultAvatarForGender(nextGender);
+    }
+  }
+
   function setPlayerGender(gender) {
     const clean = normalizePlayerGender(gender);
     if (clean === null) {
       return { ok: false, playerGender: getPlayerGender() };
     }
+    const prev = getPlayerGender();
     state.playerGender = clean;
+    if (clean !== prev) {
+      applyGenderAvatarDefault(clean);
+    }
     commit(true);
     return { ok: true, playerGender: state.playerGender };
   }
@@ -1683,7 +1716,10 @@
     if (playerGender !== undefined) {
       const cleanGender = normalizePlayerGender(playerGender);
       if (cleanGender !== null) {
-        if (cleanGender !== prevGender) genderChanged = true;
+        if (cleanGender !== prevGender) {
+          genderChanged = true;
+          applyGenderAvatarDefault(cleanGender);
+        }
         state.playerGender = cleanGender;
       }
     }
@@ -3345,7 +3381,8 @@
     const valid = new Set(['casual-girl', 'casual-boy', 'pastoral-adventurer', 'adventure-boy', 'none']);
     const loaderValid = Boolean(avatarId && global.GHIBLI_RPG && global.GHIBLI_RPG.AvatarLoader && typeof global.GHIBLI_RPG.AvatarLoader.isValidAvatar === 'function' && global.GHIBLI_RPG.AvatarLoader.isValidAvatar(avatarId));
     const looksLikeGlbId = typeof avatarId === 'string' && avatarId !== 'glb_dragon' && avatarId !== 'glb_limuny' && !RETIRED_AVATAR_IDS.has(avatarId) && /^glb_[a-zA-Z0-9_-]+$/.test(avatarId);
-    state.avatarId = (valid.has(avatarId) || loaderValid || looksLikeGlbId) ? avatarId : 'casual-girl';
+    state.avatarId = (valid.has(avatarId) || loaderValid || looksLikeGlbId) ? avatarId : getDefaultAvatarId();
+    state.avatarExplicitlyChosen = true;
     commit(true);
     return state.avatarId;
   }
@@ -5293,6 +5330,7 @@
         playerAge: state.playerAge,
         playerGender: getPlayerGender(),
         avatarId: state.avatarId,
+        avatarExplicitlyChosen: Boolean(state.avatarExplicitlyChosen),
         ownedEquip: state.ownedEquip,
         equipped: state.equipped,
         skillLevels: state.skillLevels,
@@ -5630,6 +5668,7 @@
     setPlayerAge,
     getPlayerGender,
     setPlayerGender,
+    getDefaultAvatarId,
     getHeroInfo,
     formatHeroText,
     setProfile,

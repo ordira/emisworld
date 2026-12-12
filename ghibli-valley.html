@@ -699,8 +699,8 @@
   <div class="hud-top-actions">
     <div id="rpg-stats-pill" title="Traveler Status">Lv.1 · ❤️ 100 · 💰 20</div>
     <select class="hud-top-btn" id="avatar-mode-select" title="3rd-Person Avatar / 1st-Person" style="background:rgba(20,42,62,0.78);color:#fffaf0;">
-      <option value="casual-girl" id="opt-av-girl">👧 Girl</option>
-      <option value="casual-boy" id="opt-av-boy">👦 Boy</option>
+      <option value="pastoral-adventurer" id="opt-av-girl">🌿 Pastoral Girl</option>
+      <option value="adventure-boy" id="opt-av-boy">🧭 Adventure Boy</option>
       <option value="none" id="opt-av-none">👁 1st Person</option>
     </select>
     <a class="hud-top-btn" id="btn-equip" href="equipment.html?return=ghibli-valley.html" style="text-decoration:none;background:linear-gradient(135deg, rgba(102,196,244,0.85), rgba(56,136,196,0.9));color:#102232;font-weight:700;">🛡️ Equip</a>
@@ -742,7 +742,7 @@
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
-  <script src="game/player-store.js?v=20261212-advboy1"></script>
+  <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
@@ -754,7 +754,7 @@
   <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
-  <script src="game/avatar-loader.js?v=20261212-advboy1"></script>
+  <script src="game/avatar-loader.js?v=20261212-opt1"></script>
 
   <!-- 左上角标题与操作提示 -->
   <div class="hud-header hud-layer">
@@ -779,7 +779,7 @@
     <button class="hud-btn" data-preset="character">Character Close-Up</button>
     <span class="hud-divider"></span>
     <button class="hud-btn" id="btn-mood">Mood: Summer Sky</button>
-    <button class="hud-btn" id="btn-fog">Fog: Soft Mist</button>
+    <button class="hud-btn" id="btn-fog">Fog: Crisp (No Glow)</button>
     <button class="hud-btn" id="btn-quality">Quality: High</button>
     <button class="hud-btn" id="btn-orbit">Auto Orbit</button>
   </div>
@@ -791,6 +791,37 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // Polyfill CanvasRenderingContext2D.roundRect for older iPadOS Safari (< 15.4)
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        const arr = Array.isArray(r) ? r : [r || 0, r || 0, r || 0, r || 0];
+        const tl = Math.max(0, Number(arr[0]) || 0);
+        const tr = Math.max(0, Number(arr[1] !== undefined ? arr[1] : tl) || 0);
+        const br = Math.max(0, Number(arr[2] !== undefined ? arr[2] : tl) || 0);
+        const bl = Math.max(0, Number(arr[3] !== undefined ? arr[3] : tr) || 0);
+        this.moveTo(x + tl, y);
+        this.lineTo(x + w - tr, y);
+        this.quadraticCurveTo(x + w, y, x + w, y + tr);
+        this.lineTo(x + w, y + h - br);
+        this.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+        this.lineTo(x + bl, y + h);
+        this.quadraticCurveTo(x, y + h, x, y + h - bl);
+        this.lineTo(x, y + tl);
+        this.quadraticCurveTo(x, y, x + tl, y);
+        this.closePath();
+        return this;
+      };
+    }
+
+    const deviceProfile = (window.GHIBLI_RPG && window.GHIBLI_RPG.AvatarLoader && typeof window.GHIBLI_RPG.AvatarLoader.detectDeviceProfile === 'function')
+      ? window.GHIBLI_RPG.AvatarLoader.detectDeviceProfile()
+      : {
+          isIpad: /iPad/i.test(navigator.userAgent || '') || (/MacIntel/i.test(navigator.platform || '') && (navigator.maxTouchPoints || 0) > 1),
+          isIOS: /iPhone|iPad|iPod/i.test(navigator.userAgent || ''),
+          isLowMem: /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/MacIntel/i.test(navigator.platform || '') && (navigator.maxTouchPoints || 0) > 1)
+        };
+    const isLowMemDevice = Boolean(deviceProfile.isLowMem || deviceProfile.isIpad || deviceProfile.isIOS);
     function createPortalAutoEntry(opts) {
       const {
         getPortals,
@@ -1357,6 +1388,8 @@
         renderer,
         composer = null,
         bloomPass = null,
+        getComposer = () => composer,
+        getBloomPass = () => bloomPass,
         getBaseTier = () => ({ maxDpr: 1.75, msaaSamples: 4, shadowMapSize: 2048, shadowInterval: 2, bloomScale: 0.5 }),
         onApplyRenderParams = null
       } = opts;
@@ -1364,7 +1397,7 @@
       const initialTier = getBaseTier();
       const state = {
         level: 0,
-        allowComposer: Boolean(composer),
+        allowComposer: true,
         lowStreak: 0,
         highStreak: 0,
         frames: 0,
@@ -1391,7 +1424,7 @@
         let targetDpr = baseDpr;
         let targetBloomScale = baseBloomScale;
         let targetShadowInterval = baseShadowInterval;
-        let allowComp = Boolean(composer);
+        let allowComp = true;
 
         if (state.level === 1) {
           targetShadowInterval = Math.max(baseShadowInterval * 2, 4);
@@ -1424,8 +1457,9 @@
         } else if (renderer) {
           renderer.setPixelRatio(targetDpr);
           renderer.setSize(window.innerWidth, window.innerHeight, false);
-          if (bloomPass) {
-            bloomPass.setSize(
+          const bp = getBloomPass();
+          if (bp) {
+            bp.setSize(
               Math.max(1, Math.floor(window.innerWidth * targetBloomScale)),
               Math.max(1, Math.floor(window.innerHeight * targetBloomScale))
             );
@@ -1483,8 +1517,11 @@
       }
 
       function shouldUseComposer(bloomEnabled) {
-        if (!bloomEnabled || !composer || !state.allowComposer) return false;
-        if (bloomPass && bloomPass.strength <= 0.01) return false;
+        if (!bloomEnabled || !state.allowComposer) return false;
+        const comp = getComposer();
+        const bp = getBloomPass();
+        if (!comp) return false;
+        if (bp && bp.strength <= 0.01) return false;
         return true;
       }
 
@@ -1508,13 +1545,13 @@
        ======================================================================== */
     const SCENE_CONFIG = {
       worldSize: 480,
-      terrainSegments: 270,
+      terrainSegments: isLowMemDevice ? 140 : 270,
       waterLevel: 0.0,
       marketLevel: 1.65,
       marketZHalf: 56,
 
-      // 画质档位配置（默认高清，目标在较强显卡上稳定 ≥30fps 且人物细节锐利）
-      qualityOrder: ['high', 'ultra', 'balanced'],
+      // 画质档位配置（老版本 iPad / 低内存设备自动启用流畅省电档）
+      qualityOrder: isLowMemDevice ? ['lite', 'balanced', 'high', 'ultra'] : ['high', 'ultra', 'balanced', 'lite'],
       qualityPresets: {
         high: {
           key: 'high',
@@ -1551,34 +1588,50 @@
           shadowMapSize: 2048,
           shadowInterval: 4,
           bloomScale: 0.35
+        },
+        lite: {
+          key: 'lite',
+          label: '画质: 流畅省电',
+          labelEn: 'Quality: Lite',
+          shortEn: 'Lite',
+          shortZh: '流畅',
+          maxDpr: 1.0,
+          msaaSamples: 0,
+          shadowMapSize: 1024,
+          shadowInterval: 6,
+          bloomScale: 0.25
         }
       },
 
-      // 数量配置（提升草木与花海丰茂度，同时保持流畅帧率）
+      // 数量配置（精简河岸/桥梁/进店行人并按设备分级优化草木密度）
       counts: {
-        broadleafTrees: 400,
-        cypressTrees: 105,
-        grassTufts: 3200,
-        flowerSprigs: 4800,
-        flowerPetals: 4000,
+        broadleafTrees: isLowMemDevice ? 280 : 400,
+        cypressTrees: isLowMemDevice ? 75 : 105,
+        grassTufts: isLowMemDevice ? 1000 : 3200,
+        flowerSprigs: isLowMemDevice ? 1400 : 4800,
+        flowerPetals: isLowMemDevice ? 1000 : 4000,
         cargoBoats: 5,
         pleasureBoats: 6,
         steamships: 4,
-        villagers: 245,
+        promenadeVillagers: isLowMemDevice ? 44 : 58,
+        shopperVillagers: isLowMemDevice ? 28 : 36,
+        bridgeVillagers: 26,
+        shopEntryVillagers: 20,
+        villagers: isLowMemDevice ? 118 : 140,
         anglers: 4,
-        birds: 18,
-        clouds: 15,
-        overheadClouds: 16,
-        balloons: 8,
-        pollenMotes: 460
+        birds: isLowMemDevice ? 12 : 18,
+        clouds: isLowMemDevice ? 10 : 15,
+        overheadClouds: isLowMemDevice ? 10 : 16,
+        balloons: isLowMemDevice ? 6 : 8,
+        pollenMotes: isLowMemDevice ? 140 : 460
       },
 
-      // 雾气与柔光档位（含纯清澈无雾无柔光档）
+      // 雾气与柔光档位（默认进入无雾无柔光档，减少渲染负担）
       fogLevels: [
+        { label: '雾气: 无雾无柔光', labelEn: 'Fog: Crisp (No Glow)', density: 0.0, mistScale: 0.0, bloom: false, motes: false },
         { label: '雾气: 轻岚', labelEn: 'Fog: Soft Mist', density: 0.0022, mistScale: 1.0, bloom: true, motes: true },
         { label: '雾气: 谷雾氤氲', labelEn: 'Fog: Valley Haze', density: 0.0036, mistScale: 1.35, bloom: true, motes: true },
-        { label: '雾气: 晴朗通透', labelEn: 'Fog: Clear Air', density: 0.0009, mistScale: 0.4, bloom: true, motes: true },
-        { label: '雾气: 无雾无柔光', labelEn: 'Fog: Crisp (No Glow)', density: 0.0, mistScale: 0.0, bloom: false, motes: false }
+        { label: '雾气: 晴朗通透', labelEn: 'Fog: Clear Air', density: 0.0009, mistScale: 0.4, bloom: true, motes: true }
       ],
 
       // 三套宫崎骏光影氛围
@@ -1898,10 +1951,16 @@
        ======================================================================== */
     const TextureFactory = (() => {
       const cache = new Map();
-      let maxAnisotropy = 8;
+      let maxAnisotropy = isLowMemDevice ? 2 : 8;
+      let texResScale = isLowMemDevice ? 0.5 : 1.0;
+
+      function setResolutionScale(scale) {
+        texResScale = Math.max(0.25, Math.min(1.0, Number(scale) || 1.0));
+      }
 
       function setAnisotropy(val) {
-        maxAnisotropy = Math.max(1, Math.min(16, val || 8));
+        const cap = isLowMemDevice ? 2 : 16;
+        maxAnisotropy = Math.max(1, Math.min(cap, val || (isLowMemDevice ? 2 : 8)));
         for (const [k, tex] of cache.entries()) {
           if (!tex || k === 'soft4' || k === 'cloud') continue;
           if (tex.generateMipmaps !== false) {
@@ -1911,11 +1970,17 @@
         }
       }
 
-      function makeCanvas(w, h) {
+      function makeCanvas(w, h, noScale = false) {
         const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        return { canvas: c, ctx: c.getContext('2d') };
+        const cw = noScale ? w : Math.max(4, Math.round(w * texResScale));
+        const ch = noScale ? h : Math.max(4, Math.round(h * texResScale));
+        c.width = cw;
+        c.height = ch;
+        const ctx = c.getContext('2d');
+        if (ctx && (cw !== w || ch !== h)) {
+          ctx.scale(cw / w, ch / h);
+        }
+        return { canvas: c, ctx };
       }
 
       function toTexture(canvas, repeatX = 1, repeatY = 1, isSRGB = true) {
@@ -1932,7 +1997,7 @@
       // 宫崎骏柔和赛璐璐色阶贴图（用于卡通树木、云朵、船只与人物）
       function getToonGradient(key = 'soft4') {
         if (cache.has(key)) return cache.get(key);
-        const { canvas, ctx } = makeCanvas(4, 1);
+        const { canvas, ctx } = makeCanvas(4, 1, true);
         const stops = key === 'cloud'
           ? ['#9fb8db', '#cadbf0', '#edf4fa', '#ffffff']
           : ['#7a8a99', '#adbcc4', '#dde8e4', '#ffffff'];
@@ -2162,48 +2227,52 @@
         const key = `sign_${name}_${bg}_${textColor}`;
         if (cache.has(key)) return cache.get(key);
 
-        const { canvas, ctx } = makeCanvas(768, 256);
-        ctx.scale(2, 2);
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, 384, 128);
+        const { canvas, ctx } = makeCanvas(512, 128);
+        if (ctx) {
+          ctx.scale(512 / 384, 1);
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 384, 128);
 
-        // 细微手绘底纹
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.fillRect(0, 0, 384, 44);
+          // 细微手绘底纹
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(0, 0, 384, 44);
 
-        // 外框与内描边
-        ctx.strokeStyle = border;
-        ctx.lineWidth = 10;
-        ctx.strokeRect(5, 5, 374, 118);
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(16, 16, 352, 96);
+          // 外框与内描边
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 10;
+          ctx.strokeRect(5, 5, 374, 118);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(16, 16, 352, 96);
 
-        // 四角小铆钉装饰
-        ctx.fillStyle = accent;
-        for (const cx of [24, 360]) {
-          for (const cy of [24, 104]) {
-            ctx.beginPath();
-            ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-            ctx.fill();
+          // 四角小铆钉装饰
+          ctx.fillStyle = accent;
+          for (const cx of [24, 360]) {
+            for (const cy of [24, 104]) {
+              ctx.beginPath();
+              ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
-        }
 
-        const label = `${icon} ${name}`;
-        let fontSize = 32;
-        ctx.fillStyle = textColor;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        while (fontSize > 18) {
-          ctx.font = `bold ${fontSize}px "Georgia", "Trebuchet MS", "Segoe UI", sans-serif`;
-          if (ctx.measureText(label).width <= 326) break;
-          fontSize -= 2;
+          const label = `${icon} ${name}`;
+          let fontSize = 32;
+          ctx.fillStyle = textColor;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          while (fontSize > 18) {
+            ctx.font = `bold ${fontSize}px "Georgia", "Trebuchet MS", "Segoe UI", sans-serif`;
+            if (ctx.measureText(label).width <= 326) break;
+            fontSize -= 2;
+          }
+          ctx.fillText(label, 192, 66);
         }
-        ctx.fillText(label, 192, 66);
 
         const tex = toTexture(canvas, 1, 1);
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
         cache.set(key, tex);
         return tex;
       }
@@ -2581,6 +2650,7 @@
       }
 
       return {
+        setResolutionScale,
         setAnisotropy,
         getToonGradient,
         getGrassTexture,
@@ -2799,51 +2869,59 @@
       group.add(motes);
 
       // 3.5 主光影系统（太阳主光 + 天地半球光 + 暖色漫反射补光 + 程序化 PMREM 环境反射）
-      const pmremGen = new THREE.PMREMGenerator(renderer);
-      pmremGen.compileEquirectangularShader();
+      const pmremGen = isLowMemDevice ? null : new THREE.PMREMGenerator(renderer);
+      if (pmremGen) {
+        try { pmremGen.compileEquirectangularShader(); } catch (_) {}
+      }
       const envCache = new Map();
 
       function getMoodEnvTexture(moodKey, m) {
+        if (isLowMemDevice || !pmremGen) return null;
         if (envCache.has(moodKey)) return envCache.get(moodKey);
-        const envScene = new THREE.Scene();
-        const envSkyGeo = new THREE.SphereGeometry(20, 24, 16);
-        const envSkyMat = new THREE.ShaderMaterial({
-          side: THREE.BackSide,
-          uniforms: {
-            uTop: { value: new THREE.Color(m.skyTop) },
-            uMid: { value: new THREE.Color(m.skyMid) },
-            uHoriz: { value: new THREE.Color(m.skyHorizon) },
-            uGround: { value: new THREE.Color(m.hemiGround) },
-            uSunCol: { value: new THREE.Color(m.sunGlow) },
-            uSunDir: { value: m.sunPosition.clone().normalize() }
-          },
-          vertexShader: `
-            varying vec3 vDir;
-            void main() {
-              vDir = normalize(position);
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform vec3 uTop, uMid, uHoriz, uGround, uSunCol, uSunDir;
-            varying vec3 vDir;
-            void main() {
-              vec3 d = normalize(vDir);
-              vec3 col = d.y >= 0.0
-                ? mix(uHoriz, mix(uMid, uTop, smoothstep(0.18, 0.8, d.y)), smoothstep(0.0, 0.28, d.y))
-                : mix(uHoriz, uGround, smoothstep(0.0, -0.45, d.y));
-              float sd = max(dot(d, normalize(uSunDir)), 0.0);
-              col += uSunCol * (pow(sd, 12.0) * 0.45 + smoothstep(0.985, 0.998, sd) * 1.1);
-              gl_FragColor = vec4(col, 1.0);
-            }
-          `
-        });
-        envScene.add(new THREE.Mesh(envSkyGeo, envSkyMat));
-        const rt = pmremGen.fromScene(envScene, 0.035);
-        envSkyGeo.dispose();
-        envSkyMat.dispose();
-        envCache.set(moodKey, rt.texture);
-        return rt.texture;
+        try {
+          const envScene = new THREE.Scene();
+          const envSkyGeo = new THREE.SphereGeometry(20, 24, 16);
+          const envSkyMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            uniforms: {
+              uTop: { value: new THREE.Color(m.skyTop) },
+              uMid: { value: new THREE.Color(m.skyMid) },
+              uHoriz: { value: new THREE.Color(m.skyHorizon) },
+              uGround: { value: new THREE.Color(m.hemiGround) },
+              uSunCol: { value: new THREE.Color(m.sunGlow) },
+              uSunDir: { value: m.sunPosition.clone().normalize() }
+            },
+            vertexShader: `
+              varying vec3 vDir;
+              void main() {
+                vDir = normalize(position);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 uTop, uMid, uHoriz, uGround, uSunCol, uSunDir;
+              varying vec3 vDir;
+              void main() {
+                vec3 d = normalize(vDir);
+                vec3 col = d.y >= 0.0
+                  ? mix(uHoriz, mix(uMid, uTop, smoothstep(0.18, 0.8, d.y)), smoothstep(0.0, 0.28, d.y))
+                  : mix(uHoriz, uGround, smoothstep(0.0, -0.45, d.y));
+                float sd = max(dot(d, normalize(uSunDir)), 0.0);
+                col += uSunCol * (pow(sd, 12.0) * 0.45 + smoothstep(0.985, 0.998, sd) * 1.1);
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `
+          });
+          envScene.add(new THREE.Mesh(envSkyGeo, envSkyMat));
+          const rt = pmremGen.fromScene(envScene, 0.035);
+          envSkyGeo.dispose();
+          envSkyMat.dispose();
+          envCache.set(moodKey, rt.texture);
+          return rt.texture;
+        } catch (err) {
+          console.warn('[Valley] PMREM generation skipped:', err);
+          return null;
+        }
       }
 
       const baseSunOffset = SCENE_CONFIG.moods.summer.sunPosition.clone();
@@ -2934,15 +3012,16 @@
         sunLight.intensity = m.sunIntensity;
         sunLight.position.copy(sunLight.target.position).add(baseSunOffset);
 
+        const envTex = getMoodEnvTexture(moodKey, m);
         hemiLight.color.setHex(m.hemiSky);
         hemiLight.groundColor.setHex(m.hemiGround);
-        hemiLight.intensity = m.hemiIntensity;
+        hemiLight.intensity = m.hemiIntensity + (envTex ? 0 : 0.24);
 
         bounceLight.color.setHex(m.bounceColor);
-        bounceLight.intensity = m.bounceIntensity;
+        bounceLight.intensity = m.bounceIntensity + (envTex ? 0 : 0.14);
 
-        scene.environment = getMoodEnvTexture(moodKey, m);
-        if ('environmentIntensity' in scene) {
+        scene.environment = envTex;
+        if (envTex && 'environmentIntensity' in scene) {
           scene.environmentIntensity = 0.88;
         }
 
@@ -3558,6 +3637,19 @@
         new THREE.Color(0x4ea65b)  // 清风草绿
       ];
 
+      const beastSpawns = (window.GHIBLI_RPG && window.GHIBLI_RPG.DATA && window.GHIBLI_RPG.DATA.BEAST_SPAWNS) || [];
+      function isThinnedNearBeast(x, z, rGen) {
+        for (let i = 0; i < beastSpawns.length; i++) {
+          const b = beastSpawns[i];
+          const d = Math.hypot(x - b.x, z - b.z);
+          const coreR = (b.patrolRadius || 8) + 3.5;
+          const woodsR = (b.patrolRadius || 8) + 24.0;
+          if (d < coreR) return true;
+          if (d < woodsR && rGen() < 0.55) return true;
+        }
+        return false;
+      }
+
       const dummy = new THREE.Object3D();
       const tmpColor = new THREE.Color();
       let placedTrees = 0;
@@ -3570,6 +3662,7 @@
         if (rInfo.perpDist < rInfo.halfW + 6.5) continue;
         if (WorldMath.getMarketBlend(x, z) > 0.12) continue;
         if (WorldMath.getRoadFactor(x, z) > 0.15) continue;
+        if (isThinnedNearBeast(x, z, rng)) continue;
 
         // 给风车村三座风车山丘与红蓝风车间的时空隧道留白
         if (
@@ -3643,6 +3736,7 @@
         if (rInfo.perpDist < rInfo.halfW + 10) continue;
         if (WorldMath.getMarketBlend(x, z) > 0.08) continue;
         if (WorldMath.getRoadFactor(x, z) > 0.15) continue;
+        if (isThinnedNearBeast(x, z, rng)) continue;
         const y = WorldMath.getTerrainHeight(x, z);
         if (y < 2.0 || y > 26) continue;
 
@@ -3951,7 +4045,7 @@
         gableGeo.rotateY(Math.PI / 2);
         gableGeo.translate(-(w - 0.08) * 0.5, h + 0.34, 0);
         const gable = new THREE.Mesh(gableGeo, wallMat);
-        gable.castShadow = true;
+        gable.castShadow = !isLowMemDevice;
         house.add(gable);
 
         // 屋脊梁
@@ -4019,7 +4113,7 @@
             new THREE.MeshStandardMaterial({ color: 0xb86c52, roughness: 0.9 })
           );
           chimney.position.set(chimX, chimTopY - 0.95, chimZ);
-          chimney.castShadow = true;
+          chimney.castShadow = !isLowMemDevice;
           house.add(chimney);
 
           const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.95), stoneBaseMat);
@@ -4107,7 +4201,7 @@
             const hx = x + Math.cos(faceAngle + 1.4) * 5.2;
             const hz = z + Math.sin(faceAngle + 1.4) * 5.2;
             hay.position.set(hx, WorldMath.getTerrainHeight(hx, hz) + 0.65, hz);
-            hay.castShadow = true;
+            hay.castShadow = !isLowMemDevice;
             group.add(hay);
           }
         }
@@ -4385,12 +4479,36 @@
         roughness: 0.35
       });
 
+      const lowMemAwningPalette = [
+        ['#d96934', '#fff6e0'], ['#356fa6', '#f2f5f7'], ['#d6453b', '#fff7e8'], ['#3f9972', '#fff8e6'],
+        ['#e0ad38', '#fffbeb'], ['#8b6bb8', '#faf5ff'], ['#7a4b2e', '#f7ead6'], ['#d9688b', '#fff7f2']
+      ];
+      const lowMemWallPalette = [
+        ['#faf2e1', '#754c2e'], ['#eef6fa', '#4a6178'], ['#ede8f2', '#544361'],
+        ['#f7ead0', '#6e4e2e'], ['#eaf2e6', '#485c42'], ['#faeef0', '#7d4f58']
+      ];
+      const lowMemRoofPalette = [
+        ['#cc5939', '#a64226'], ['#49739c', '#355778'], ['#4f7b65', '#385c4a'],
+        ['#8c5638', '#6b3f27'], ['#c76178', '#9e475b'], ['#5c4e7a', '#43385c']
+      ];
+      const hashStr = (s) => {
+        let h = 0;
+        const str = String(s || '');
+        for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+        return Math.abs(h);
+      };
+
       const awningMatCache = new Map();
       function getAwningMat(colA, colB) {
-        const key = `${colA}_${colB}`;
+        let a = colA, b = colB;
+        if (isLowMemDevice) {
+          const p = lowMemAwningPalette[hashStr(`${colA}_${colB}`) % lowMemAwningPalette.length];
+          a = p[0]; b = p[1];
+        }
+        const key = `${a}_${b}`;
         if (!awningMatCache.has(key)) {
           awningMatCache.set(key, new THREE.MeshStandardMaterial({
-            map: TextureFactory.getAwningTexture(colA, colB),
+            map: TextureFactory.getAwningTexture(a, b),
             roughness: 0.85,
             side: THREE.DoubleSide
           }));
@@ -4400,10 +4518,15 @@
 
       const wallMatCache = new Map();
       function getWallMat(base, timber) {
-        const key = `${base}_${timber}`;
+        let w = base, t = timber;
+        if (isLowMemDevice) {
+          const p = lowMemWallPalette[hashStr(`${base}_${timber}`) % lowMemWallPalette.length];
+          w = p[0]; t = p[1];
+        }
+        const key = `${w}_${t}`;
         if (!wallMatCache.has(key)) {
           wallMatCache.set(key, new THREE.MeshStandardMaterial({
-            map: TextureFactory.getPlasterWallTexture(base, timber),
+            map: TextureFactory.getPlasterWallTexture(w, t),
             roughness: 0.88
           }));
         }
@@ -4412,15 +4535,26 @@
 
       const roofMatCache = new Map();
       function getRoofMat(colA, colB) {
-        const key = `${colA}_${colB}`;
+        let a = colA, b = colB;
+        if (isLowMemDevice) {
+          const p = lowMemRoofPalette[hashStr(`${colA}_${colB}`) % lowMemRoofPalette.length];
+          a = p[0]; b = p[1];
+        }
+        const key = `${a}_${b}`;
         if (!roofMatCache.has(key)) {
           roofMatCache.set(key, new THREE.MeshStandardMaterial({
-            map: TextureFactory.getRoofTileTexture(colA, colB),
+            map: TextureFactory.getRoofTileTexture(a, b),
             roughness: 0.82
           }));
         }
         return roofMatCache.get(key);
       }
+
+      const shopWindowMat = new THREE.MeshStandardMaterial({
+        map: TextureFactory.getWindowTexture(),
+        emissive: new THREE.Color(0xffbe63),
+        emissiveIntensity: 0.30
+      });
 
       // 动态小道具集合（坐姿喝茶客人、旋转小风车、走动钟表指针、摇曳飞艇模型）
       const animatedSeated = [];
@@ -4672,7 +4806,7 @@
             const h = sz > 0 ? 2.65 : 3.05;
             const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, h, 6), darkWoodMat);
             post.position.set(sx * (w * 0.46), h * 0.5, sz * (d * 0.45));
-            post.castShadow = true;
+            post.castShadow = !isLowMemDevice;
             stall.add(post);
           }
         }
@@ -4681,7 +4815,7 @@
         const canopy = new THREE.Mesh(new THREE.BoxGeometry(w + 0.48, 0.1, d + 0.68), awningMat);
         canopy.position.set(0, 2.86, 0.05);
         canopy.rotation.x = 0.22;
-        canopy.castShadow = true;
+        canopy.castShadow = !isLowMemDevice;
         stall.add(canopy);
 
         const valance = new THREE.Mesh(new THREE.BoxGeometry(w + 0.48, 0.34, 0.06), awningMat);
@@ -5024,11 +5158,7 @@
             if (sideW > 1.25) {
               const sideWin = new THREE.Mesh(
                 new THREE.PlaneGeometry(sideW * 0.68, 1.35),
-                new THREE.MeshStandardMaterial({
-                  map: TextureFactory.getWindowTexture(),
-                  emissive: new THREE.Color(0xffbe63),
-                  emissiveIntensity: 0.32
-                })
+                shopWindowMat
               );
               sideWin.position.set(s * (doorW * 0.5 + sideW * 0.5), 1.35, d * 0.5 + 0.03);
               shop.add(sideWin);
@@ -5095,11 +5225,7 @@
 
           const storefront = new THREE.Mesh(
             new THREE.BoxGeometry(w * 0.52, 2.0, 0.2),
-            new THREE.MeshStandardMaterial({
-              map: TextureFactory.getWindowTexture(),
-              emissive: new THREE.Color(0xffbe63),
-              emissiveIntensity: 0.35
-            })
+            shopWindowMat
           );
           storefront.position.set(-w * 0.16, 1.38, d * 0.5 + 0.04);
           shop.add(storefront);
@@ -5151,7 +5277,7 @@
           for (const wx of [-w * 0.24, w * 0.24]) {
             const upWin = new THREE.Mesh(
               new THREE.PlaneGeometry(0.95, 1.0),
-              new THREE.MeshStandardMaterial({ map: TextureFactory.getWindowTexture(), emissive: new THREE.Color(0xffbe63), emissiveIntensity: 0.28 })
+              shopWindowMat
             );
             upWin.position.set(wx, h - 0.95, d * 0.5 + 0.04);
             shop.add(upWin);
@@ -5164,7 +5290,7 @@
         const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.12, 1.95), awningMat);
         awning.position.set(0, 2.86, d * 0.5 + 0.88);
         awning.rotation.x = 0.26;
-        awning.castShadow = true;
+        awning.castShadow = !isLowMemDevice;
         shop.add(awning);
 
         const sign = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.88, 0.1), signMat);
@@ -6074,13 +6200,36 @@
        10. 组件九：人头攒动的集市行人、桥上游客与山谷飞鸟（CrowdComponent）
        采用 InstancedMesh 渲染 220+ 活跃居民与空中飞鸟，极具烟火气且几乎不占 DrawCall
        ======================================================================== */
-    function createCrowdComponent(scene, bridges, stallAnchors, openDoorAnchors = []) {
+    function createCrowdComponent(scene, bridges, stallAnchors, openDoorAnchors = [], npcClearancePoints = []) {
       const group = new THREE.Group();
       group.name = 'CrowdComponent';
       const rng = WorldMath.createRng(1010);
       const toonGrad = TextureFactory.getToonGradient('soft4');
 
-      const count = SCENE_CONFIG.counts.villagers;
+      const marketBridges = bridges.filter(b => b.spec.style === 'market');
+      function isNearNpc(x, z, minDist) {
+        for (let i = 0; i < npcClearancePoints.length; i++) {
+          const n = npcClearancePoints[i];
+          if (Math.hypot(x - n.x, z - n.z) < minDist) return true;
+        }
+        return false;
+      }
+
+      const clearStallAnchors = stallAnchors.filter((a) => !isNearNpc(a.x, a.z, 9.0));
+      const usableStallAnchors = clearStallAnchors.length > 0 ? clearStallAnchors : stallAnchors;
+      const clearDoorAnchors = openDoorAnchors.filter((d) => !isNearNpc(d.outside.x, d.outside.z, 7.5));
+      const usableDoorAnchors = clearDoorAnchors.length > 0 ? clearDoorAnchors : openDoorAnchors;
+
+      const promenadeCount = SCENE_CONFIG.counts.promenadeVillagers ?? 58;
+      const shopperCount = usableStallAnchors.length > 0 ? (SCENE_CONFIG.counts.shopperVillagers ?? 36) : 0;
+      const bridgeCount = marketBridges.length > 0 ? (SCENE_CONFIG.counts.bridgeVillagers ?? 26) : 0;
+      const shopEntryCount = usableDoorAnchors.length > 0 ? (SCENE_CONFIG.counts.shopEntryVillagers ?? 20) : 0;
+      const modePool = [];
+      for (let i = 0; i < promenadeCount; i++) modePool.push('promenade');
+      for (let i = 0; i < shopperCount; i++) modePool.push('shopper');
+      for (let i = 0; i < bridgeCount; i++) modePool.push('bridge');
+      for (let i = 0; i < shopEntryCount; i++) modePool.push('shopEntry');
+      const count = modePool.length;
 
       // 身体、肩巾领圈、带五官头部、草帽/发饰、彩色遮阳伞（5 个 InstancedMesh 高清绘制全镇 245 人）
       const bodyGeo = new THREE.CylinderGeometry(0.18, 0.28, 0.88, 14);
@@ -6127,8 +6276,6 @@
       const col = new THREE.Color();
       let parasolCounter = 0;
 
-      const marketBridges = bridges.filter(b => b.spec.style === 'market');
-
       for (let i = 0; i < count; i++) {
         col.setHex(outfitPalette[Math.floor(rng() * outfitPalette.length)]);
         bodyInst.setColorAt(i, col);
@@ -6139,10 +6286,10 @@
         col.setHex(hatPalette[Math.floor(rng() * hatPalette.length)]);
         hatInst.setColorAt(i, col);
 
-        const r = rng();
+        const mode = modePool[i];
         const scale = 0.86 + rng() * 0.28;
         const phase = rng() * Math.PI * 2;
-        const willEnterShop = openDoorAnchors.length > 0 && r >= 0.84;
+        const willEnterShop = mode === 'shopEntry';
 
         let parasolIdx = -1;
         if (!willEnterShop && parasolCounter < parasolInst.count && rng() < 0.19) {
@@ -6151,34 +6298,52 @@
           parasolInst.setColorAt(parasolIdx, col);
         }
 
-        if (r < 0.48) {
-          // 1) 河畔集市大道络绎不绝的散步/逛街人潮
-          const side = rng() > 0.5 ? 1 : -1;
+        if (mode === 'promenade') {
+          // 1) 河畔集市大道散步人潮（减半并避让 NPC 周围区域）
+          let side = rng() > 0.5 ? 1 : -1;
+          let zInit = (rng() - 0.5) * 102;
+          let offInit = 1.8 + rng() * 2.5;
+          for (let tries = 0; tries < 6; tries++) {
+            const cxT = WorldMath.getRiverCenterX(zInit);
+            const angT = Math.atan2(WorldMath.getRiverSlope(zInit), 1);
+            const hwT = WorldMath.getRiverHalfWidth(zInit);
+            const pxT = cxT + side * Math.cos(angT) * (hwT + offInit);
+            const pzT = zInit + side * (-Math.sin(angT)) * (hwT + offInit);
+            if (!isNearNpc(pxT, pzT, 7.2)) break;
+            side = rng() > 0.5 ? 1 : -1;
+            zInit = (rng() - 0.5) * 102;
+          }
           agents.push({
             mode: 'promenade',
             side,
-            z: (rng() - 0.5) * 102,
-            offsetFromBank: 2.3 + rng() * 4.2,
+            z: zInit,
+            offsetFromBank: offInit,
             dir: rng() > 0.5 ? 1 : -1,
             speed: 1.65 + rng() * 1.45,
             scale,
             phase,
             parasolIdx
           });
-        } else if (r < 0.68 && stallAnchors.length > 0) {
-          // 2) 在各式小店小铺前挑选商品、交谈的顾客与摊主
-          const anchor = stallAnchors[Math.floor(rng() * stallAnchors.length)];
+        } else if (mode === 'shopper' && usableStallAnchors.length > 0) {
+          // 2) 在各式小店小铺前挑选商品、交谈的顾客与摊主（避开 NPC 附近）
+          const anchor = usableStallAnchors[Math.floor(rng() * usableStallAnchors.length)];
+          let sx = anchor.x + (rng() - 0.5) * 2.0;
+          let sz = anchor.z + (rng() - 0.5) * 2.0;
+          if (isNearNpc(sx, sz, 8.2)) {
+            sx = anchor.x;
+            sz = anchor.z;
+          }
           agents.push({
             mode: 'shopper',
-            x: anchor.x + (rng() - 0.5) * 2.1,
-            z: anchor.z + (rng() - 0.5) * 2.1,
+            x: sx,
+            z: sz,
             faceY: anchor.faceY + (rng() - 0.5) * 0.9,
             scale,
             phase,
             parasolIdx
           });
-        } else if (r < 0.84) {
-          // 3) 跨过石拱桥往来两岸集市的游人
+        } else if (mode === 'bridge' && marketBridges.length > 0) {
+          // 3) 跨过石拱桥往来两岸集市的游人（减少 1/3）
           const bridge = marketBridges[Math.floor(rng() * marketBridges.length)];
           agents.push({
             mode: 'bridge',
@@ -6191,9 +6356,9 @@
             phase,
             parasolIdx
           });
-        } else if (openDoorAnchors.length > 0) {
-          // 4) 走进走出敞开大门商铺的顾客（真实进店逛一圈再出门！）
-          const door = openDoorAnchors[i % openDoorAnchors.length];
+        } else if (usableDoorAnchors.length > 0) {
+          // 4) 走进走出敞开大门商铺的顾客（数量减半）
+          const door = usableDoorAnchors[i % usableDoorAnchors.length];
           agents.push({
             mode: 'shopEntry',
             door,
@@ -6210,7 +6375,7 @@
             mode: 'promenade',
             side,
             z: (rng() - 0.5) * 102,
-            offsetFromBank: 2.3 + rng() * 4.2,
+            offsetFromBank: 1.8 + rng() * 2.5,
             dir: rng() > 0.5 ? 1 : -1,
             speed: 1.65 + rng() * 1.45,
             scale,
@@ -6396,8 +6561,31 @@
             const nx = Math.cos(ang);
             const nz = -Math.sin(ang);
 
-            x = cx + a.side * nx * (halfW + a.offsetFromBank);
-            z = a.z + a.side * nz * (halfW + a.offsetFromBank);
+            let bankOff = a.offsetFromBank;
+            x = cx + a.side * nx * (halfW + bankOff);
+            z = a.z + a.side * nz * (halfW + bankOff);
+            if (npcClearancePoints.length) {
+              for (let n = 0; n < npcClearancePoints.length; n++) {
+                const np = npcClearancePoints[n];
+                const distNpc = Math.hypot(x - np.x, z - np.z);
+                if (distNpc < 7.2) {
+                  bankOff = Math.min(bankOff, 1.35);
+                  x = cx + a.side * nx * (halfW + bankOff);
+                  z = a.z + a.side * nz * (halfW + bankOff);
+                  const dAfter = Math.hypot(x - np.x, z - np.z);
+                  if (dAfter < 5.4) {
+                    a.dir = (a.z >= np.z) ? 1 : -1;
+                    a.z += a.dir * (5.4 - dAfter);
+                    if (a.z > 52) { a.z = 52; a.dir = -1; }
+                    else if (a.z < -52) { a.z = -52; a.dir = 1; }
+                    const cx2 = WorldMath.getRiverCenterX(a.z);
+                    const hw2 = WorldMath.getRiverHalfWidth(a.z);
+                    x = cx2 + a.side * nx * (hw2 + bankOff);
+                    z = a.z + a.side * nz * (hw2 + bankOff);
+                  }
+                }
+              }
+            }
             y = SCENE_CONFIG.marketLevel;
             yaw = ang + (a.dir === 1 ? 0 : Math.PI);
             bob = Math.abs(Math.sin(elapsed * 7.2 + a.phase)) * 0.14;
@@ -8163,7 +8351,7 @@
         const isAllowed = (avatarId && avatarId !== 'none')
           && (Loader && typeof Loader.isValidAvatar === 'function'
             ? Loader.isValidAvatar(avatarId)
-            : (avatarId === 'casual-girl' || avatarId === 'casual-boy' || avatarId === 'pastoral-adventurer'));
+            : (avatarId === 'casual-girl' || avatarId === 'casual-boy' || avatarId === 'pastoral-adventurer' || avatarId === 'adventure-boy'));
         const nextId = isAllowed ? avatarId : 'none';
         const seq = ++loadSeq;
         if (nextId === 'none') {
@@ -8175,7 +8363,7 @@
           avatarFillLight.visible = false;
           avatarRimLight.visible = false;
           isFlying = false;
-          return;
+          return { resolvedId: 'none', fellBackToDefault: false, fellBackToFirstPerson: false };
         }
 
         const safe = resolveSafeGroundPos(playerPos.x, playerPos.z);
@@ -8184,16 +8372,44 @@
         }
 
         const spec = Loader?.AVATAR_CATALOG?.[nextId];
-        const inst = await Loader.loadAvatar(THREE, nextId, { scale: (spec && spec.type === 'glb') ? 1.0 : 1.15, pose: 'idle' });
-        if (seq !== loadSeq) {
-          inst.dispose?.();
-          return;
+        let res;
+        if (Loader && typeof Loader.loadAvatarWithFallback === 'function') {
+          res = await Loader.loadAvatarWithFallback(THREE, nextId, {
+            scale: (spec && spec.type === 'glb') ? 1.0 : 1.15,
+            pose: 'idle'
+          });
+        } else {
+          try {
+            const instFallback = await Loader.loadAvatar(THREE, nextId, { scale: (spec && spec.type === 'glb') ? 1.0 : 1.15, pose: 'idle' });
+            res = { instance: instFallback, resolvedId: nextId, fellBackToDefault: false, fellBackToFirstPerson: false };
+          } catch (_) {
+            res = { instance: null, resolvedId: 'none', fellBackToDefault: false, fellBackToFirstPerson: true };
+          }
         }
+        if (seq !== loadSeq) {
+          res.instance?.dispose?.();
+          return { resolvedId: activeId, fellBackToDefault: false, fellBackToFirstPerson: false, cancelled: true };
+        }
+        if (!res.instance || res.resolvedId === 'none' || res.fellBackToFirstPerson) {
+          activeId = 'none';
+          keys.clear();
+          if (activeAvatar) {
+            scene.remove(activeAvatar.root);
+            activeAvatar.dispose?.();
+            activeAvatar = null;
+          }
+          avatarFillLight.visible = false;
+          avatarRimLight.visible = false;
+          isFlying = false;
+          return { resolvedId: 'none', fellBackToDefault: false, fellBackToFirstPerson: true };
+        }
+
+        const inst = res.instance;
         if (activeAvatar && activeAvatar !== inst) {
           scene.remove(activeAvatar.root);
           activeAvatar.dispose?.();
         }
-        activeId = nextId;
+        activeId = res.resolvedId;
         activeAvatar = inst;
         activeAvatar.root.visible = true;
         activeAvatar.root.position.copy(playerPos);
@@ -8204,6 +8420,11 @@
         avatarRimLight.visible = true;
         scene.add(activeAvatar.root);
         if (snapCamera) syncCameraBehind(true);
+        return {
+          resolvedId: res.resolvedId,
+          fellBackToDefault: Boolean(res.fellBackToDefault),
+          fellBackToFirstPerson: false
+        };
       }
 
       function applyEquipped(equippedMap) {
@@ -8390,6 +8611,7 @@
         setCameraDetached: (v) => { cameraDetached = Boolean(v); },
         isActive: () => Boolean(activeAvatar && activeId !== 'none'),
         isFlying: () => isFlying,
+        getAvatarId: () => activeId,
         getPosition: () => playerPos,
         getYaw: () => playerYaw
       };
@@ -8413,6 +8635,7 @@
     }
 
     async function bootstrap() {
+      const bootStartMs = performance.now();
       const I18N = window.GHIBLI_RPG.I18N;
       let currentLang = I18N.initLang();
       const container = document.getElementById('canvas-container');
@@ -8424,13 +8647,20 @@
       camera.position.copy(SCENE_CONFIG.presets.panorama.pos);
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isLowMemDevice,
         powerPreference: 'high-performance'
       });
-      const maxHardwareAniso = Math.min(renderer.capabilities.getMaxAnisotropy() || 8, 16);
+      let webglContextLost = false;
+      renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+        webglContextLost = true;
+        try { ev.preventDefault(); } catch (_) {}
+      });
+      const maxHardwareAniso = isLowMemDevice
+        ? Math.min(renderer.capabilities.getMaxAnisotropy() || 2, 2)
+        : Math.min(renderer.capabilities.getMaxAnisotropy() || 8, 16);
       TextureFactory.setAnisotropy(maxHardwareAniso);
 
-      const qualityOrder = SCENE_CONFIG.qualityOrder || ['high', 'ultra', 'balanced'];
+      const qualityOrder = SCENE_CONFIG.qualityOrder || ['high', 'ultra', 'balanced', 'lite'];
       let qualityIndex = 0;
       const initTier = SCENE_CONFIG.qualityPresets[qualityOrder[qualityIndex]];
       let activeDpr = Math.min(window.devicePixelRatio || 1, initTier.maxDpr);
@@ -8449,30 +8679,41 @@
       renderer.toneMappingExposure = SCENE_CONFIG.moods.summer.exposure;
       container.appendChild(renderer.domElement);
 
-      // 后处理：4x MSAA 半浮点抗锯齿 + 柔和辉光
-      const composer = new EffectComposer(
-        renderer,
-        new THREE.WebGLRenderTarget(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), {
-          type: THREE.HalfFloatType,
-          samples: activeMsaaSamples
-        })
-      );
-      composer.setPixelRatio(activeDpr);
-      composer.setSize(window.innerWidth, window.innerHeight);
-      const renderPass = new RenderPass(scene, camera);
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(
-          Math.max(1, Math.floor(window.innerWidth * activeBloomScale)),
-          Math.max(1, Math.floor(window.innerHeight * activeBloomScale))
-        ),
-        SCENE_CONFIG.moods.summer.bloomStrength,
-        0.55,
-        0.89
-      );
-      const outputPass = new OutputPass();
-      composer.addPass(renderPass);
-      composer.addPass(bloomPass);
-      composer.addPass(outputPass);
+      // 后处理（惰性创建：仅在开启柔光时才分配半浮点与 MSAA RenderTarget，避免老设备启动过载）
+      let composer = null;
+      let bloomPass = null;
+      function ensureComposer() {
+        if (composer && bloomPass) return true;
+        try {
+          const w = Math.max(1, window.innerWidth);
+          const h = Math.max(1, window.innerHeight);
+          const rtOpts = { type: THREE.HalfFloatType };
+          if (activeMsaaSamples > 0) rtOpts.samples = activeMsaaSamples;
+          composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, rtOpts));
+          composer.setPixelRatio(activeDpr);
+          composer.setSize(w, h);
+          const renderPass = new RenderPass(scene, camera);
+          bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(
+              Math.max(1, Math.floor(w * activeBloomScale)),
+              Math.max(1, Math.floor(h * activeBloomScale))
+            ),
+            SCENE_CONFIG.moods.summer.bloomStrength,
+            0.55,
+            0.89
+          );
+          const outputPass = new OutputPass();
+          composer.addPass(renderPass);
+          composer.addPass(bloomPass);
+          composer.addPass(outputPass);
+          return true;
+        } catch (err) {
+          console.warn('[Valley] EffectComposer init failed, rendering direct:', err);
+          composer = null;
+          bloomPass = null;
+          return false;
+        }
+      }
 
       // 鼠标自由浏览控制器
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -8526,19 +8767,24 @@
       setProgress(93, currentLang === 'en' ? 'Launching steamboats, cargo vessels & riverside townsfolk...' : '起航蒸汽大船、货船与游船，迎来熙攘人潮与河畔垂钓者');
       await yieldFrame();
       components.boats = createBoatsComponent(scene);
+      const RPG_DATA = window.GHIBLI_RPG.DATA;
+      const RPG_STORE = window.GHIBLI_RPG.PlayerStore;
+      const RPG_EQUIP = window.GHIBLI_EQUIP;
+      const npcClearancePoints = [
+        ...((RPG_DATA && Array.isArray(RPG_DATA.NPCS)) ? RPG_DATA.NPCS : []),
+        { x: 34, z: 22 }
+      ];
       components.crowd = createCrowdComponent(
         scene,
         components.river.bridges,
         components.market.stallAnchors,
-        components.market.openDoorAnchors
+        components.market.openDoorAnchors,
+        npcClearancePoints
       );
       components.balloons = createHotAirBalloonsComponent(scene);
       components.portal = createTimePortalComponent(scene, sharedUniforms);
 
       // 风之河谷 RPG 组件：答题 NPC、郊区草药、郊区巡游野兽、第三人称穿装备角色与多人联机同伴
-      const RPG_DATA = window.GHIBLI_RPG.DATA;
-      const RPG_STORE = window.GHIBLI_RPG.PlayerStore;
-      const RPG_EQUIP = window.GHIBLI_EQUIP;
       RPG_STORE.syncFromCloud();
 
       function getValleyGroundY(x, z) {
@@ -8703,7 +8949,7 @@
             publicHandle: st.publicHandle,
             nickname: st.nickname,
             roomCode: st.roomCode,
-            avatarId: st.avatarId || 'casual-girl',
+            avatarId: window.GHIBLI_RPG?.AvatarLoader?.resolvePreferredAvatarId?.(RPG_STORE) || st.avatarId || 'pastoral-adventurer',
             equipped: st.equipped || {},
             isFlying: Boolean(thirdPerson && thirdPerson.isFlying && thirdPerson.isFlying())
           };
@@ -8782,7 +9028,7 @@
       function syncMood(key) {
         const m = SCENE_CONFIG.moods[key];
         components.sky.applyMood(key);
-        bloomPass.strength = m.bloomStrength;
+        if (bloomPass) bloomPass.strength = m.bloomStrength;
         components.market.lanternMat.emissiveIntensity = m.lanternGlow;
         components.river.bridgeLanternMat.emissiveIntensity = m.lanternGlow;
         components.boats.boatLanternMat.emissiveIntensity = m.lanternGlow * 0.9;
@@ -8851,7 +9097,13 @@
         fogIndex = (fogIndex + 1) % SCENE_CONFIG.fogLevels.length;
         const f = SCENE_CONFIG.fogLevels[fogIndex];
         components.sky.applyFogLevel(f);
-        useBloom = f.bloom;
+        if (f.bloom && ensureComposer()) {
+          useBloom = true;
+          const m = SCENE_CONFIG.moods[moodOrder[moodIndex]];
+          if (bloomPass && m) bloomPass.strength = m.bloomStrength;
+        } else {
+          useBloom = false;
+        }
         e.currentTarget.textContent = currentLang === 'en' ? f.labelEn : f.label;
       });
 
@@ -9842,21 +10094,26 @@
 
         if (nextMsaa !== activeMsaaSamples) {
           activeMsaaSamples = nextMsaa;
-          const nextRT = new THREE.WebGLRenderTarget(w, h, {
-            type: THREE.HalfFloatType,
-            samples: activeMsaaSamples
-          });
-          composer.reset(nextRT);
+          if (composer) {
+            const rtOpts = { type: THREE.HalfFloatType };
+            if (activeMsaaSamples > 0) rtOpts.samples = activeMsaaSamples;
+            const nextRT = new THREE.WebGLRenderTarget(w, h, rtOpts);
+            composer.reset(nextRT);
+          }
         }
 
         renderer.setPixelRatio(activeDpr);
         renderer.setSize(w, h);
-        composer.setPixelRatio(activeDpr);
-        composer.setSize(w, h);
-        bloomPass.setSize(
-          Math.max(1, Math.floor(w * activeBloomScale)),
-          Math.max(1, Math.floor(h * activeBloomScale))
-        );
+        if (composer) {
+          composer.setPixelRatio(activeDpr);
+          composer.setSize(w, h);
+        }
+        if (bloomPass) {
+          bloomPass.setSize(
+            Math.max(1, Math.floor(w * activeBloomScale)),
+            Math.max(1, Math.floor(h * activeBloomScale))
+          );
+        }
         if (components.sky && components.sky.setShadowMapSize) {
           components.sky.setShadowMapSize(activeShadowSize);
         }
@@ -9924,15 +10181,32 @@
       window.GHIBLI_RPG.WorldViewOptions?.setPresets(SCENE_CONFIG.presets);
 
       const avatarSel = document.getElementById('avatar-mode-select');
+      const AvatarLoader = window.GHIBLI_RPG && window.GHIBLI_RPG.AvatarLoader;
+      const getPreferredAvatarId = () => (
+        AvatarLoader?.resolvePreferredAvatarId?.(RPG_STORE) ||
+        RPG_STORE.getDefaultAvatarId?.() ||
+        'pastoral-adventurer'
+      );
+      const getAvatarDisplayName = (avId, lang) => {
+        const isEn = lang === 'en';
+        const meta = AvatarLoader?.AVATAR_CATALOG?.[avId];
+        return meta ? (isEn ? (meta.nameEn || meta.name) : (meta.name || meta.nameEn)) : avId;
+      };
       const initSt = RPG_STORE.getState();
+      const initAv = getPreferredAvatarId();
+      let entryOverloadActive = false;
+      let userManuallyPickedAvatar = false;
+      let overloadWatchdog = null;
+
       function syncGlbAvatarOptions(lang) {
         const Loader = window.GHIBLI_RPG && window.GHIBLI_RPG.AvatarLoader;
         if (!avatarSel || !Loader) return;
         const isEn = lang === 'en';
         avatarSel.title = isEn ? 'Switch 3D character / 1st-person view' : '切换 3D 角色 / 第一人称视角';
-        const prevVal = avatarSel.value || (RPG_STORE.getState().avatarId) || 'casual-girl';
+        const storedId = getPreferredAvatarId();
+        const prevVal = entryOverloadActive ? 'none' : (avatarSel.value || storedId);
         const list = typeof Loader.getSelectableAvatars === 'function'
-          ? Loader.getSelectableAvatars(lang)
+          ? Loader.getSelectableAvatars(lang, RPG_STORE)
           : Object.values(Loader.AVATAR_CATALOG || {}).map((spec) => ({
               id: spec.id,
               icon: spec.icon || '👤',
@@ -9943,6 +10217,8 @@
         avatarSel.innerHTML = optsHtml;
         if (Array.from(avatarSel.options).some((o) => o.value === prevVal)) {
           avatarSel.value = prevVal;
+        } else if (Array.from(avatarSel.options).some((o) => o.value === storedId)) {
+          avatarSel.value = storedId;
         }
       }
       function warnGlbIfFileProtocol(avatarId) {
@@ -9954,25 +10230,14 @@
             : '直接打开 file:// 受浏览器限制无法加载 .glb，请双击 start.bat 访问 http://localhost:8790 即可显示苍岚小龙！');
         }
       }
-      syncGlbAvatarOptions(currentLang);
-      window.GHIBLI_RPG?.AvatarLoader?.initManifest?.().then(() => {
-        syncGlbAvatarOptions(currentLang);
-        avatarSel.value = initSt.avatarId || 'casual-girl';
-        controls.minDistance = (avatarSel.value && avatarSel.value !== 'none') ? 0.85 : 0.1;
-      }).catch(() => {});
-      avatarSel.value = initSt.avatarId || 'casual-girl';
-      controls.minDistance = (avatarSel.value && avatarSel.value !== 'none') ? 0.85 : 0.1;
-      avatarSel.addEventListener('change', async (e) => {
-        const nextAv = e.target.value;
-        avatarSel.blur();
+      async function switchValleyToFirstPerson(reasonToast, snapFromThirdPerson = true) {
         const wasActive = thirdPerson.isActive();
-        RPG_STORE.setAvatarId(nextAv);
-        warnGlbIfFileProtocol(nextAv);
-        controls.minDistance = nextAv === 'none' ? 0.1 : 0.85;
-        if (nextAv === 'none') {
-          const p = thirdPerson.getPosition();
-          const yaw = thirdPerson.getYaw();
-          await thirdPerson.setAvatar('none', RPG_STORE.getState().equipped, false);
+        const p = thirdPerson.getPosition();
+        const yaw = thirdPerson.getYaw();
+        await thirdPerson.setAvatar('none', RPG_STORE.getState().equipped, false);
+        avatarSel.value = 'none';
+        controls.minDistance = 0.1;
+        if (snapFromThirdPerson && wasActive) {
           camera.position.set(p.x, getValleyGroundY(p.x, p.z) + 2.0, p.z);
           controls.target.set(
             p.x + Math.sin(yaw) * 0.35,
@@ -9980,6 +10245,37 @@
             p.z + Math.cos(yaw) * 0.35
           );
           controls.update();
+        }
+        if (reasonToast) showRpgToast(reasonToast);
+      }
+
+      syncGlbAvatarOptions(currentLang);
+      window.GHIBLI_RPG?.AvatarLoader?.initManifest?.().then(() => {
+        syncGlbAvatarOptions(currentLang);
+        const targetId = entryOverloadActive ? 'none' : getPreferredAvatarId();
+        if (Array.from(avatarSel.options).some((o) => o.value === targetId)) {
+          avatarSel.value = targetId;
+        }
+        controls.minDistance = (avatarSel.value && avatarSel.value !== 'none') ? 0.85 : 0.1;
+      }).catch(() => {});
+      if (Array.from(avatarSel.options).some((o) => o.value === initAv)) {
+        avatarSel.value = initAv;
+      }
+      controls.minDistance = (avatarSel.value && avatarSel.value !== 'none') ? 0.85 : 0.1;
+      avatarSel.addEventListener('change', async (e) => {
+        const nextAv = e.target.value;
+        userManuallyPickedAvatar = true;
+        entryOverloadActive = false;
+        overloadWatchdog?.cancel?.();
+        avatarSel.blur();
+        const wasActive = thirdPerson.isActive();
+        RPG_STORE.setAvatarId(nextAv);
+        warnGlbIfFileProtocol(nextAv);
+        controls.minDistance = nextAv === 'none' ? 0.1 : 0.85;
+        if (nextAv === 'none') {
+          await switchValleyToFirstPerson(currentLang === 'en'
+            ? '👁 Switched to 1st-Person View'
+            : '👁 已切换为第一人称漫游视角', true);
         } else {
           if (!wasActive) {
             const lookDir = new THREE.Vector3();
@@ -9992,9 +10288,44 @@
               camYaw
             );
           }
-          await thirdPerson.setAvatar(nextAv, RPG_STORE.getState().equipped, !wasActive);
+          const res = await thirdPerson.setAvatar(nextAv, RPG_STORE.getState().equipped, !wasActive);
+          if (!res || res.cancelled) return;
+          if (res.fellBackToFirstPerson) {
+            await switchValleyToFirstPerson(currentLang === 'en'
+              ? '⚡ 3D character load failed — switched to 1st-Person View'
+              : '⚡ 3D 角色加载受限，已自动切换为第一人称视角', wasActive);
+          } else if (res.fellBackToDefault) {
+            avatarSel.value = res.resolvedId;
+            const avName = getAvatarDisplayName(res.resolvedId, currentLang);
+            showRpgToast(currentLang === 'en'
+              ? `👤 Character load failed — switched to default hero: ${avName}`
+              : `👤 所选角色加载失败，已自动切换为默认英雄：${avName}`);
+          }
         }
       });
+
+      if (typeof RPG_STORE.subscribe === 'function') {
+        let lastTrackedGender = initSt.playerGender || 'girl';
+        let lastTrackedAvatar = initAv;
+        RPG_STORE.subscribe((nextSt) => {
+          const nextGender = nextSt.playerGender || 'girl';
+          const nextAvatar = nextSt.avatarId || getPreferredAvatarId();
+          if (nextGender !== lastTrackedGender) {
+            lastTrackedGender = nextGender;
+            syncGlbAvatarOptions(currentLang);
+          }
+          if (nextAvatar !== lastTrackedAvatar) {
+            lastTrackedAvatar = nextAvatar;
+            if (!entryOverloadActive && thirdPerson.getAvatarId() !== nextAvatar) {
+              if (Array.from(avatarSel.options).some((o) => o.value === nextAvatar)) {
+                avatarSel.value = nextAvatar;
+              }
+              controls.minDistance = nextAvatar === 'none' ? 0.1 : 0.85;
+              thirdPerson.setAvatar(nextAvatar, nextSt.equipped, false).catch(() => {});
+            }
+          }
+        });
+      }
 
       const PRESET_LABELS = {
         en: {
@@ -10121,13 +10452,15 @@
       const urlParams = new URLSearchParams(window.location.search);
       const fromParam = urlParams.get('from') || '';
       const shouldResume = Boolean(NAV && NAV.shouldSkipLoadingScreen('ghibli-valley.html'));
+      let resumedWorldRet = null;
       if (fromParam === 'flee' || fromParam === 'defeat') {
         NAV?.clearWorldPosition?.('ghibli-valley.html');
         RPG_STORE.consumeReturnState();
       } else if (shouldResume || fromParam === 'battle') {
         const ret = (NAV && NAV.consumeWorldPosition('ghibli-valley.html')) || RPG_STORE.consumeReturnState();
         if (ret && Number.isFinite(ret.x) && Number.isFinite(ret.z)) {
-          if (initSt.avatarId && initSt.avatarId !== 'none') {
+          resumedWorldRet = ret;
+          if (initAv && initAv !== 'none') {
             thirdPerson.setPosition(ret.x, getValleyGroundY(ret.x, ret.z), ret.z, ret.yaw);
           } else {
             camera.position.set(ret.x, ret.y, ret.z);
@@ -10155,9 +10488,75 @@
       });
       applyLanguage(currentLang);
       window.GHIBLI_RPG?.BgmManager?.init?.('ghibli-valley', { getLang: () => currentLang });
-      if (initSt.avatarId && initSt.avatarId !== 'none') {
-        warnGlbIfFileProtocol(initSt.avatarId);
-        thirdPerson.setAvatar(initSt.avatarId, initSt.equipped, true).catch(() => {});
+
+      // 首帧预热并检测进入负载：若过载则优先使用第一人称视角
+      setProgress(100, currentLang === 'en' ? 'Scene ready — welcome to Valley of the Wind' : '画卷已成，欢迎步入风之河谷');
+      const firstFrameStartMs = performance.now();
+      renderer.render(scene, camera);
+      const firstFrameMs = performance.now() - firstFrameStartMs;
+      await yieldFrame();
+      renderer.shadowMap.needsUpdate = true;
+
+      const entryOverload = AvatarLoader?.shouldPreferFirstPersonOnEntry?.({
+        bootMs: performance.now() - bootStartMs,
+        firstFrameMs,
+        renderer,
+        contextLost: webglContextLost
+      });
+      entryOverloadActive = Boolean(entryOverload && entryOverload.preferFirstPerson && initAv !== 'none');
+
+      if (entryOverloadActive) {
+        avatarSel.value = 'none';
+        controls.minDistance = 0.1;
+        if (resumedWorldRet) {
+          const p = thirdPerson.getPosition();
+          const yaw = Number.isFinite(resumedWorldRet.yaw) ? resumedWorldRet.yaw : thirdPerson.getYaw();
+          camera.position.set(p.x, getValleyGroundY(p.x, p.z) + 2.0, p.z);
+          controls.target.set(p.x + Math.sin(yaw) * 0.35, camera.position.y, p.z + Math.cos(yaw) * 0.35);
+          controls.update();
+        } else {
+          fpExplorer.applyFirstPersonSpawn();
+        }
+        setTimeout(() => {
+          showRpgToast(currentLang === 'en'
+            ? '⚡ High device load detected — starting in 1st-Person View'
+            : '⚡ 检测到当前设备负载较高，已优先启用第一人称视角');
+        }, 450);
+      } else if (initAv && initAv !== 'none') {
+        warnGlbIfFileProtocol(initAv);
+        thirdPerson.setAvatar(initAv, initSt.equipped, true).then((res) => {
+          if (!res || res.cancelled) return;
+          if (res.fellBackToFirstPerson) {
+            switchValleyToFirstPerson(currentLang === 'en'
+              ? '⚡ 3D character load restricted — switched to 1st-Person View'
+              : '⚡ 3D 角色加载受限，已自动切换为第一人称视角', false);
+            if (!(shouldResume || fromParam === 'battle')) {
+              fpExplorer.applyFirstPersonSpawn();
+            }
+          } else if (res.fellBackToDefault) {
+            avatarSel.value = res.resolvedId;
+            const avName = getAvatarDisplayName(res.resolvedId, currentLang);
+            showRpgToast(currentLang === 'en'
+              ? `👤 Switched to default hero (${avName}) due to character load issue`
+              : `👤 原角色加载较慢，已自动切换为默认英雄：${avName}`);
+          }
+        }).catch(() => {
+          switchValleyToFirstPerson(currentLang === 'en'
+            ? '⚡ 3D character load restricted — switched to 1st-Person View'
+            : '⚡ 3D 角色加载受限，已自动切换为第一人称视角', false);
+        });
+
+        if (AvatarLoader && typeof AvatarLoader.createOverloadWatchdog === 'function') {
+          overloadWatchdog = AvatarLoader.createOverloadWatchdog({
+            onOverload: () => {
+              if (userManuallyPickedAvatar || !thirdPerson.isActive()) return;
+              entryOverloadActive = true;
+              switchValleyToFirstPerson(currentLang === 'en'
+                ? '⚡ Scene load is heavy — switched to 1st-Person View for smoother play'
+                : '⚡ 场景负载过高，已自动切换为第一人称视角提升流畅度', true);
+            }
+          });
+        }
       }
 
       if (window.location.protocol === 'file:') {
@@ -10178,15 +10577,10 @@
         };
       }
 
-      // 首帧预热后平滑淡出加载遮罩
-      setProgress(100, currentLang === 'en' ? 'Scene ready — welcome to Valley of the Wind' : '画卷已成，欢迎步入风之河谷');
-      renderer.render(scene, camera);
-      await yieldFrame();
-      renderer.shadowMap.needsUpdate = true;
       const perfGov = installAdaptivePerfGovernor({
         renderer,
-        composer,
-        bloomPass,
+        getComposer: () => composer,
+        getBloomPass: () => bloomPass,
         getBaseTier: () => SCENE_CONFIG.qualityPresets[qualityOrder[qualityIndex]],
         onApplyRenderParams: applyRenderQuality
       });
@@ -10206,10 +10600,17 @@
       const clock = new THREE.Clock();
       let fpsFrames = 0;
       let fpsTimer = 0;
+      let lastWatchdogFrameMs = 0;
       const radarEl = document.getElementById('rpg-radar');
 
       function animate() {
         requestAnimationFrame(animate);
+        const nowFrameMs = performance.now();
+        if (overloadWatchdog) {
+          const rawFrameMs = lastWatchdogFrameMs ? (nowFrameMs - lastWatchdogFrameMs) : 16;
+          lastWatchdogFrameMs = nowFrameMs;
+          overloadWatchdog.tick(nowFrameMs, rawFrameMs);
+        }
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.elapsedTime;
         sharedUniforms.uTime.value = elapsed;

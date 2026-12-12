@@ -26,7 +26,7 @@
       name: '田园冒险少女',
       nameEn: 'Pastoral Adventurer',
       icon: '🌿',
-      src: './avatar/pastoral-adventurer.html?embed=1',
+      src: './avatar/pastoral-adventurer.html?embed=1&v=20261212-fight1',
       globalName: 'PastoralAdventurerAvatar'
     },
     'adventure-boy': {
@@ -61,6 +61,55 @@
       rotationY: 0,
       waistHeightRatio: 0.54,
       animMap: { idle: 'Idle', walk: 'Walk', run: 'Run', cast: 'Attack', attack: 'Attack' }
+    },
+    'glb_belle': {
+      id: 'glb_belle',
+      type: 'glb',
+      name: '铃 · 动画 (GLB)',
+      nameEn: 'Belle · Animated (GLB)',
+      icon: '🎧',
+      url: './assets/models/avatars/belle_hero.glb',
+      targetHeight: 1.62,
+      rotationY: 0,
+      waistHeightRatio: 0.54,
+      animMap: { idle: 'static:Walk', walk: 'Walk', run: 'Run' }
+    },
+    'glb_malon': {
+      id: 'glb_malon',
+      type: 'glb',
+      name: '玛隆 · 动画 (GLB)',
+      nameEn: 'Malon · Animated (GLB)',
+      icon: '🌾',
+      url: './assets/models/avatars/malon_hero.glb',
+      targetHeight: 1.64,
+      rotationY: 0,
+      waistHeightRatio: 0.54,
+      animMap: { idle: 'static:Walk', walk: 'Walk', run: 'Run' }
+    },
+    'glb_saria': {
+      id: 'glb_saria',
+      type: 'glb',
+      name: '萨莉亚 · 动画 (GLB)',
+      nameEn: 'Saria · Animated (GLB)',
+      icon: '🍃',
+      url: './assets/models/avatars/saria_hero.glb',
+      targetHeight: 1.44,
+      rotationY: 0,
+      waistHeightRatio: 0.52,
+      animMap: { idle: 'static:Walk', walk: 'Walk', run: 'Run' }
+    },
+    'glb_young_rena': {
+      id: 'glb_young_rena',
+      type: 'glb',
+      name: '小蕾娜 · 动画 (GLB)',
+      nameEn: 'Young Rena · Animated (GLB)',
+      icon: '🎀',
+      url: './assets/models/avatars/young_rena_hero.glb',
+      targetHeight: 1.48,
+      rotationY: 0,
+      waistHeightRatio: 0.52,
+      shadowLift: 0.14,
+      animMap: { idle: 'static:Walk', walk: 'Walk', run: 'Run' }
     }
   };
 
@@ -139,6 +188,44 @@
     return manifestInitPromise;
   }
 
+  function detectDeviceProfile() {
+    const nav = global.navigator || {};
+    const ua = String(nav.userAgent || '');
+    const platform = String(nav.platform || '');
+    const maxTouch = Number(nav.maxTouchPoints || 0);
+    const isIpad = /iPad/i.test(ua) || (/MacIntel/i.test(platform) && maxTouch > 1);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIpad;
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || isIpad;
+    const deviceMemory = Number(nav.deviceMemory || 0);
+    const hardwareConcurrency = Number(nav.hardwareConcurrency || 0);
+    const isLowMem = Boolean(
+      isIOS ||
+      isIpad ||
+      (deviceMemory > 0 && deviceMemory <= 4) ||
+      (isMobile && hardwareConcurrency > 0 && hardwareConcurrency <= 4)
+    );
+    return { isIpad, isIOS, isMobile, deviceMemory, hardwareConcurrency, isLowMem };
+  }
+
+  function getDefaultAvatarId(storeOverride) {
+    const store = storeOverride || (global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore);
+    const gender = (store && typeof store.getPlayerGender === 'function')
+      ? store.getPlayerGender()
+      : (store && typeof store.getState === 'function' ? store.getState().playerGender : 'girl');
+    return String(gender || '').toLowerCase() === 'boy' ? 'adventure-boy' : 'pastoral-adventurer';
+  }
+
+  function resolvePreferredAvatarId(storeOverride) {
+    const store = storeOverride || (global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore);
+    const st = (store && typeof store.getState === 'function') ? store.getState() : null;
+    const rawId = st && st.avatarId;
+    if (rawId === 'none') return 'none';
+    if (rawId && (AVATAR_CATALOG[rawId] || /^glb_[a-zA-Z0-9_-]+$/.test(String(rawId)))) {
+      return rawId;
+    }
+    return getDefaultAvatarId(store);
+  }
+
   function getAvatarIds() {
     return Object.keys(AVATAR_CATALOG);
   }
@@ -147,9 +234,20 @@
     return id === 'none' || Boolean(AVATAR_CATALOG[id]);
   }
 
-  function getSelectableAvatars(lang = 'zh') {
+  function getSelectableAvatars(lang = 'zh', storeOverride) {
     const isEn = String(lang || '').toLowerCase().startsWith('en');
-    return Object.values(AVATAR_CATALOG).map((spec) => ({
+    const store = storeOverride || (global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore);
+    const gender = (store && typeof store.getPlayerGender === 'function') ? store.getPlayerGender() : 'girl';
+    const order = gender === 'boy'
+      ? ['adventure-boy', 'pastoral-adventurer', 'casual-boy', 'casual-girl']
+      : ['pastoral-adventurer', 'adventure-boy', 'casual-girl', 'casual-boy'];
+    const rank = new Map(order.map((id, i) => [id, i]));
+    const sorted = Object.values(AVATAR_CATALOG).slice().sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id) : 100;
+      const rb = rank.has(b.id) ? rank.get(b.id) : 100;
+      return ra - rb;
+    });
+    return sorted.map((spec) => ({
       id: spec.id,
       icon: spec.icon || '👤',
       label: isEn ? (spec.nameEn || spec.name || spec.id) : (spec.name || spec.nameEn || spec.id),
@@ -158,10 +256,13 @@
     }));
   }
 
-  function loadAvatarFactory(avatarId) {
+  function loadAvatarFactory(avatarId, timeoutMs) {
     const spec = AVATAR_CATALOG[avatarId];
     if (!spec) return Promise.reject(new Error('Unknown avatarId: ' + avatarId));
     if (factoryCache.has(avatarId)) return Promise.resolve(factoryCache.get(avatarId));
+    const effTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? timeoutMs
+      : (detectDeviceProfile().isLowMem ? 9000 : 14000);
 
     return new Promise((resolve, reject) => {
       const iframe = document.createElement('iframe');
@@ -212,7 +313,7 @@
         settled = true;
         cleanup();
         reject(new Error('Timed out loading avatar: ' + spec.src));
-      }, 15000);
+      }, effTimeout);
 
       iframe.onload = () => {
         try {
@@ -242,34 +343,48 @@
     });
   }
 
-  async function loadAvatar(THREE, avatarId, opts = {}) {
-    await initManifest();
-    const spec = AVATAR_CATALOG[avatarId] || AVATAR_CATALOG['casual-girl'];
+  function withTimeout(promise, ms, label) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const t = setTimeout(() => {
+        if (done) return;
+        done = true;
+        reject(new Error('Timed out: ' + label));
+      }, ms);
+      Promise.resolve(promise).then((val) => {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        resolve(val);
+      }, (err) => {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        reject(err);
+      });
+    });
+  }
+
+  async function loadSingleAvatar(THREE, spec, opts = {}, timeoutMs = 12000) {
+    if (!spec) throw new Error('Missing avatar spec');
     if (spec.type === 'glb') {
       const GlbLoader = global.GHIBLI_RPG && global.GHIBLI_RPG.GlbModelLoader;
-      if (GlbLoader && typeof GlbLoader.loadGlbAvatar === 'function') {
-        try {
-          return await GlbLoader.loadGlbAvatar(THREE, spec, Object.assign({
-            scale: 1.0,
-            pose: 'idle',
-            castShadow: true,
-            receiveShadow: true
-          }, opts || {}));
-        } catch (err) {
-          console.warn('[AvatarLoader] GLB avatar failed, falling back to casual-girl:', err);
-          const fbFactory = await loadAvatarFactory('casual-girl');
-          return boostProceduralAvatarLighting(THREE, fbFactory.create(THREE, Object.assign({
-            scale: 1.15,
-            pose: 'idle',
-            expression: 'smile',
-            castShadow: true,
-            receiveShadow: false
-          }, opts || {})));
-        }
+      if (!GlbLoader || typeof GlbLoader.loadGlbAvatar !== 'function') {
+        throw new Error('GlbModelLoader unavailable');
       }
+      return await withTimeout(
+        GlbLoader.loadGlbAvatar(THREE, spec, Object.assign({
+          scale: 1.0,
+          pose: 'idle',
+          castShadow: true,
+          receiveShadow: true
+        }, opts || {})),
+        timeoutMs,
+        spec.id
+      );
     }
 
-    const factory = await loadAvatarFactory(spec.id);
+    const factory = await loadAvatarFactory(spec.id, timeoutMs);
     const instance = factory.create(THREE, Object.assign({
       scale: 1.15,
       pose: 'idle',
@@ -280,14 +395,167 @@
     return boostProceduralAvatarLighting(THREE, instance);
   }
 
+  async function loadAvatarWithFallback(THREE, avatarId, opts = {}) {
+    await initManifest();
+    const profile = detectDeviceProfile();
+    const genderDefault = getDefaultAvatarId(opts.store);
+    const requestedId = (avatarId && AVATAR_CATALOG[avatarId]) ? avatarId : genderDefault;
+    const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0
+      ? opts.timeoutMs
+      : (profile.isLowMem ? 8500 : 13000);
+
+    try {
+      const spec = AVATAR_CATALOG[requestedId];
+      const reqScale = (spec && spec.type === 'glb' && opts.scale === undefined) ? 1.0 : opts.scale;
+      const instance = await loadSingleAvatar(THREE, spec, Object.assign({}, opts, reqScale !== undefined ? { scale: reqScale } : {}), timeoutMs);
+      return {
+        instance,
+        resolvedId: requestedId,
+        requestedId,
+        fellBackToDefault: false,
+        fellBackToFirstPerson: false
+      };
+    } catch (primaryErr) {
+      console.warn('[AvatarLoader] Failed to load avatar "' + requestedId + '":', primaryErr);
+      if (requestedId !== genderDefault && AVATAR_CATALOG[genderDefault]) {
+        try {
+          const defSpec = AVATAR_CATALOG[genderDefault];
+          const defScale = (defSpec.type !== 'glb' && opts.scale === 1.0) ? 1.15 : opts.scale;
+          const defOpts = Object.assign({}, opts, defScale !== undefined ? { scale: defScale } : {});
+          const instance = await loadSingleAvatar(THREE, defSpec, defOpts, timeoutMs);
+          return {
+            instance,
+            resolvedId: genderDefault,
+            requestedId,
+            fellBackToDefault: true,
+            fellBackToFirstPerson: false
+          };
+        } catch (fallbackErr) {
+          console.warn('[AvatarLoader] Default hero "' + genderDefault + '" also failed, falling back to 1st person:', fallbackErr);
+        }
+      }
+      return {
+        instance: null,
+        resolvedId: 'none',
+        requestedId,
+        fellBackToDefault: false,
+        fellBackToFirstPerson: true
+      };
+    }
+  }
+
+  async function loadAvatar(THREE, avatarId, opts = {}) {
+    const res = await loadAvatarWithFallback(THREE, avatarId, opts);
+    if (!res.instance) {
+      throw new Error('Failed to load avatar and default fallback: ' + res.requestedId);
+    }
+    return res.instance;
+  }
+
+  function shouldPreferFirstPersonOnEntry({ bootMs = 0, firstFrameMs = 0, renderer = null, contextLost = false } = {}) {
+    const profile = detectDeviceProfile();
+    if (contextLost) return { preferFirstPerson: true, reason: 'webgl-context-lost' };
+    if (renderer && renderer.capabilities) {
+      const caps = renderer.capabilities;
+      if ((caps.maxTextureSize && caps.maxTextureSize < 4096) || caps.isWebGL2 === false) {
+        return { preferFirstPerson: true, reason: 'legacy-gpu' };
+      }
+    }
+    if (profile.deviceMemory > 0 && profile.deviceMemory <= 2) {
+      return { preferFirstPerson: true, reason: 'low-device-memory' };
+    }
+    const maxFirstFrame = profile.isLowMem ? 450 : 900;
+    if (firstFrameMs > maxFirstFrame) {
+      return { preferFirstPerson: true, reason: 'slow-first-frame' };
+    }
+    const maxBootMs = profile.isLowMem ? 6000 : 11000;
+    if (bootMs > maxBootMs) {
+      return { preferFirstPerson: true, reason: 'slow-scene-boot' };
+    }
+    return { preferFirstPerson: false, reason: '' };
+  }
+
+  function createOverloadWatchdog(opts = {}) {
+    const {
+      onOverload = null,
+      windowMs = 12000,
+      graceMs = 2600,
+      fpsThreshold = 13,
+      maxSlowFrames = 6,
+      slowFrameMs = 320,
+      consecutiveLowChecks = 2
+    } = opts;
+    const startMs = performance.now();
+    let lastCheckMs = startMs;
+    let frames = 0;
+    let slowFrames = 0;
+    let lowFpsStreak = 0;
+    let cancelled = false;
+    let triggered = false;
+
+    function fire(reason) {
+      if (cancelled || triggered) return;
+      triggered = true;
+      if (typeof onOverload === 'function') onOverload(reason);
+    }
+
+    return {
+      tick(nowMs = performance.now(), rawFrameMs = 0) {
+        if (cancelled || triggered) return false;
+        const elapsed = nowMs - startMs;
+        if (elapsed > windowMs) {
+          cancelled = true;
+          return false;
+        }
+        if (elapsed < graceMs) {
+          lastCheckMs = nowMs;
+          frames = 0;
+          return false;
+        }
+        if (rawFrameMs > slowFrameMs) {
+          slowFrames++;
+          if (slowFrames >= maxSlowFrames) {
+            fire('slow-frames');
+            return true;
+          }
+        }
+        frames++;
+        const bucketMs = nowMs - lastCheckMs;
+        if (bucketMs >= 1500) {
+          const fps = (frames * 1000) / bucketMs;
+          frames = 0;
+          lastCheckMs = nowMs;
+          if (fps < fpsThreshold) {
+            lowFpsStreak++;
+            if (lowFpsStreak >= consecutiveLowChecks) {
+              fire('low-fps');
+              return true;
+            }
+          } else {
+            lowFpsStreak = 0;
+          }
+        }
+        return false;
+      },
+      cancel() { cancelled = true; },
+      isTriggered() { return triggered; }
+    };
+  }
+
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
   global.GHIBLI_RPG.AvatarLoader = {
     AVATAR_CATALOG,
     initManifest,
     registerGlbAvatar,
+    detectDeviceProfile,
+    getDefaultAvatarId,
+    resolvePreferredAvatarId,
     getAvatarIds,
     getSelectableAvatars,
     isValidAvatar,
-    loadAvatar
+    loadAvatar,
+    loadAvatarWithFallback,
+    shouldPreferFirstPersonOnEntry,
+    createOverloadWatchdog
   };
 })(window);

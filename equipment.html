@@ -231,9 +231,9 @@
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
-  <script src="game/player-store.js?v=20261212-advboy1"></script>
+  <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
-  <script src="game/avatar-loader.js?v=20261212-advboy1"></script>
+  <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="skills/wind-slash.js"></script>
   <script src="skills/gale-storm.js"></script>
   <script src="skills/fire-orb.js"></script>
@@ -444,7 +444,8 @@
 
     async function ensureStageAvatar(avatarId) {
       await Loader.initManifest?.();
-      const targetId = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[avatarId]) ? avatarId : 'casual-girl';
+      const defaultId = Loader.getDefaultAvatarId?.(Store) || Store.getDefaultAvatarId?.() || 'pastoral-adventurer';
+      const targetId = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[avatarId]) ? avatarId : defaultId;
       const spec = Loader.AVATAR_CATALOG[targetId];
       if (spec && spec.type === 'glb' && !spec.isTempPreview && window.location.protocol === 'file:') {
         showToast(STR[I18N.getLang() === 'en' ? 'en' : 'zh'].fileGlb);
@@ -454,10 +455,21 @@
         return;
       }
       const seq = ++loadingSeq;
-      const inst = await Loader.loadAvatar(THREE, targetId, {
-        scale: (spec && spec.type === 'glb') ? 1.0 : 1.05,
-        pose: previewPose === 'fly' ? 'idle' : previewPose
-      });
+      let inst = null;
+      if (typeof Loader.loadAvatarWithFallback === 'function') {
+        const res = await Loader.loadAvatarWithFallback(THREE, targetId, {
+          scale: (spec && spec.type === 'glb') ? 1.0 : 1.05,
+          pose: previewPose === 'fly' ? 'idle' : previewPose,
+          store: Store
+        });
+        inst = res && res.instance;
+      } else {
+        inst = await Loader.loadAvatar(THREE, targetId, {
+          scale: (spec && spec.type === 'glb') ? 1.0 : 1.05,
+          pose: previewPose === 'fly' ? 'idle' : previewPose
+        });
+      }
+      if (!inst) return;
       if (seq !== loadingSeq) {
         inst.dispose?.();
         return;
@@ -523,7 +535,8 @@
 
       populateAvatarSelect(lang);
       const activeId = localGlbPreviewId || st.avatarId;
-      const curAvatar = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[activeId]) ? activeId : 'casual-girl';
+      const defaultAvatarId = Loader.getDefaultAvatarId?.(Store) || Store.getDefaultAvatarId?.() || 'pastoral-adventurer';
+      const curAvatar = (Loader.AVATAR_CATALOG && Loader.AVATAR_CATALOG[activeId]) ? activeId : defaultAvatarId;
       const avatarSelEl = document.getElementById('stage-avatar-select');
       if (avatarSelEl) avatarSelEl.value = curAvatar;
 

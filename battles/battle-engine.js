@@ -289,10 +289,12 @@
 
   let battleAvatar = null;
   let battleEquipCtrl = null;
-  const initAvatarId = Store.getState().avatarId;
+  const initAvatarId = (AvatarLoader && typeof AvatarLoader.resolvePreferredAvatarId === 'function')
+    ? AvatarLoader.resolvePreferredAvatarId(Store)
+    : (Store.getState().avatarId || Store.getDefaultAvatarId?.() || 'pastoral-adventurer');
   if (initAvatarId && initAvatarId !== 'none' && AvatarLoader) {
     Promise.resolve(AvatarLoader.initManifest?.()).then(() =>
-      AvatarLoader.loadAvatar(THREE, initAvatarId, { scale: 1.55, pose: 'idle' })
+      AvatarLoader.loadAvatar(THREE, initAvatarId, { scale: 1.55, pose: 'idle', store: Store })
     ).then((inst) => {
       battleAvatar = inst;
       cloak.visible = false;
@@ -526,7 +528,13 @@
           ? buildAircraftMesh(def)
           : (def.meshKind === 'imp' ? buildImpMesh(def) : buildBeastMesh(def))));
     meshGroup.position.copy(basePos);
-    meshGroup.rotation.y = Math.PI;
+    // BeastVisuals custom beasts (e.g. peach_mountain_ape, petal_fox, stream_water_spirit, lotus_koi_fiend, sylvan_guardian)
+    // are built facing +Z -> rotate -PI/2 so they face -X (toward player).
+    // buildAircraftMesh has cockpit at -X and thruster at +X -> rotate 0 to face -X.
+    // Default beast/imp/portal_boss builders face +X -> rotate PI to face -X.
+    meshGroup.rotation.y = customBuilt
+      ? -Math.PI / 2
+      : (def.meshKind === 'aircraft' ? 0 : Math.PI);
     meshGroup.userData.enemyIndex = idx;
     meshGroup.traverse((ch) => { ch.userData.enemyIndex = idx; });
     scene.add(meshGroup);
@@ -565,6 +573,7 @@
           meshGroup.remove(ch);
         }
         meshGroup.scale.setScalar(1);
+        meshGroup.rotation.y = Math.PI;
         glbInst.root.traverse((ch) => { ch.userData.enemyIndex = idx; });
         meshGroup.add(glbInst.root);
         enObj.glbCtrl = glbInst;

@@ -528,7 +528,7 @@
         <button class="chip-btn" data-pose="walk" type="button" id="pose-walk">行走 (Walk)</button>
         <button class="chip-btn" data-pose="run" type="button" id="pose-run">奔跑 (Run)</button>
         <button class="chip-btn action-fly" data-pose="fly" type="button" id="pose-fly">飞行 (F)</button>
-        <button class="chip-btn action-fight" data-pose="fight" type="button" id="pose-fight">打斗连招 (J)</button>
+        <button class="chip-btn action-fight" data-pose="fight" type="button" id="pose-fight">打斗攻击 (J)</button>
         <button class="chip-btn" data-pose="wave" type="button" id="pose-wave">打招呼/写生</button>
         <button class="chip-btn" id="btn-jump" type="button" style="grid-column: span 2;">跳跃动作 (Space)</button>
       </div>
@@ -3008,7 +3008,7 @@ scene.add(girl.root);</pre>
 
     function playAction(name) {
       if (name === 'attack' || name === 'cast' || name === 'fight') {
-        internalState.attackBurstTimer = 1.25;
+        internalState.attackBurstTimer = 0.95;
         internalState.fightTimer = 0;
         if (internalState.expression === 'smile') setExpression('focused');
         return true;
@@ -3187,7 +3187,7 @@ scene.add(girl.root);</pre>
         propsComp.sketchbookGroup.visible = bWave > 0.35;
       }
       if (internalState.manualPropOverride.staff === null) {
-        propsComp.staffGroup.visible = bFight > 0.35;
+        propsComp.staffGroup.visible = false;
       }
 
       // 1. 眨眼动画
@@ -3366,49 +3366,41 @@ scene.add(girl.root);</pre>
         });
       }
 
-      // (E) 打斗三段连招 Fight（左拳突刺 -> 法杖/重拳横扫 -> 腾身右踢腿！）
+      // (E) 简洁爽快两段打斗 Fight（稳健战斗架势 + 左右交替直拳与轻弧光）
       let slashOpacity = 0;
       if (bFight > 0.001) {
-        const cycle = (internalState.fightTimer % 2.4) / 2.4; // 0..1 循环三段动作
-        let p1 = 0, p2 = 0, p3 = 0;
-        if (cycle < 0.32) {
-          p1 = Math.sin((cycle / 0.32) * Math.PI);
-        } else if (cycle < 0.65) {
-          p2 = Math.sin(((cycle - 0.32) / 0.33) * Math.PI);
-        } else {
-          p3 = Math.sin(((cycle - 0.65) / 0.35) * Math.PI);
-        }
+        const cycle = (internalState.fightTimer % 1.2) / 1.2;
+        const pRight = cycle < 0.48 ? Math.sin((cycle / 0.48) * Math.PI) : 0;
+        const pLeft = cycle >= 0.48 ? Math.sin(((cycle - 0.48) / 0.52) * Math.PI) : 0;
 
-        // 基础战斗防御架势
-        hipY += (-0.045 + p3 * 0.11) * bFight;
-        hipRotY += (-0.28 + p1 * 0.55 - p2 * 0.75 + p3 * 0.65) * bFight;
-        spineRotX += (0.14 + p1 * 0.10 + p2 * 0.14 - p3 * 0.10) * bFight;
-        chestRotY += (-0.18 + p1 * 0.45 - p2 * 0.65) * bFight;
+        hipY += -0.04 * bFight;
+        hipRotY += (-0.18 + pRight * 0.48 - pLeft * 0.48) * bFight;
+        spineRotX += (0.14 + (pRight + pLeft) * 0.08) * bFight;
+        chestRotY += (pRight * 0.36 - pLeft * 0.36) * bFight;
         headRotX += -0.10 * bFight;
-        headRotY += (0.28 - p1 * 0.40 + p2 * 0.45 - p3 * 0.35) * bFight;
+        headRotY += (0.15 - pRight * 0.32 + pLeft * 0.32) * bFight;
 
-        // 腿部：弓步与第三阶段凌厉高鞭腿/踢击
-        lThighX += (-0.34 - p1 * 0.18 + p3 * 0.25) * bFight;
+        lThighX += -0.32 * bFight;
         lThighZ += 0.14 * bFight;
-        lShinX += (0.42 + p1 * 0.22 + p3 * 0.18) * bFight;
+        lShinX += 0.40 * bFight;
 
-        rThighX += (0.26 + p2 * 0.12 - p3 * 1.48) * bFight;
-        rThighZ += (-0.16 - p3 * 0.32) * bFight;
-        rShinX += (0.22 + p2 * 0.16 + p3 * (cycle > 0.80 ? 0.12 : 0.85)) * bFight;
+        rThighX += 0.28 * bFight;
+        rThighZ += -0.14 * bFight;
+        rShinX += 0.26 * bFight;
 
-        // 手臂：左拳格挡/直拳 + 右手持法杖/重击横扫
-        lArmZ += (0.44 + p1 * 0.18) * bFight;
-        lArmX += (-0.75 - p1 * 0.72 + p2 * 0.25) * bFight;
-        lForeX += (-1.15 + p1 * 0.95) * bFight;
+        rArmZ += (-0.36 - pRight * 0.14) * bFight;
+        rArmX += (-0.68 - pRight * 0.78) * bFight;
+        rForeX += (-1.20 + pRight * 1.05) * bFight;
+        rHandY += (0.35 + pRight * 0.55) * bFight;
 
-        rArmZ += (-0.52 - p2 * 0.85 - p3 * 0.35) * bFight;
-        rArmX += (-0.65 + p1 * 0.30 - p2 * 0.82 - p3 * 0.20) * bFight;
-        rArmY += (-0.32 - p2 * 1.15) * bFight;
-        rForeX += (-1.05 + p2 * 0.82) * bFight;
+        lArmZ += (0.36 + pLeft * 0.14) * bFight;
+        lArmX += (-0.64 - pLeft * 0.78) * bFight;
+        lForeX += (-1.20 + pLeft * 1.05) * bFight;
+        lHandY += (-0.35 - pLeft * 0.55) * bFight;
 
-        slashOpacity = Math.max(p1 * 0.45, p2 * 0.85, p3 * 0.75) * bFight;
-        propsComp.slashArc.rotation.z = -1.2 + cycle * Math.PI * 3.0;
-        propsComp.slashArc.position.y = hipY + 0.22;
+        slashOpacity = Math.max(pRight, pLeft) * 0.65 * bFight;
+        propsComp.slashArc.rotation.z = pRight > 0 ? (-0.9 + cycle * Math.PI * 2.2) : (0.9 - cycle * Math.PI * 2.2);
+        propsComp.slashArc.position.y = hipY + 0.20;
       }
       propsComp.slashVfxGroup.visible = slashOpacity > 0.04;
       propsComp.slashMat.opacity = slashOpacity;
@@ -3478,7 +3470,7 @@ scene.add(girl.root);</pre>
       if (internalState.handMode !== 'auto') {
         leftGesture = internalState.handMode;
         rightGesture = internalState.handMode;
-      } else if (bFight > 0.5 || bRun > 0.5) {
+      } else if (activePose === 'fight' || bFight > 0.12 || bRun > 0.5) {
         leftGesture = 'fist';
         rightGesture = propsComp.staffGroup.visible ? 'grip' : 'fist';
       } else if (bWave > 0.5) {
@@ -3645,7 +3637,7 @@ scene.add(girl.root);</pre>
         poseWalk: '行走 (Walk)',
         poseRun: '奔跑 (Run)',
         poseFly: '飞行 (F)',
-        poseFight: '打斗连招 (J)',
+        poseFight: '打斗攻击 (J)',
         poseWave: '打招呼/写生',
         btnJump: '跳跃动作 (Space)',
         lblSkeleton: '专业骨骼系统',
@@ -3715,7 +3707,7 @@ scene.add(girl.root);</pre>
         poseWalk: 'Walk',
         poseRun: 'Run',
         poseFly: 'Fly (F)',
-        poseFight: 'Fight Combo (J)',
+        poseFight: 'Fight Attack (J)',
         poseWave: 'Wave & Sketch',
         btnJump: 'Jump (Space)',
         lblSkeleton: 'Humanoid Skeleton Rig',

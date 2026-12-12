@@ -5708,7 +5708,7 @@
         } else if (shouldResume || fromParam === 'battle') {
           const ret = NAV && NAV.consumeWorldPosition('taohuagu.html');
           if (ret && Number.isFinite(ret.x) && Number.isFinite(ret.z)) {
-            const curAv = window.GHIBLI_RPG?.PlayerStore?.getState?.().avatarId || 'casual-girl';
+            const curAv = window.GHIBLI_RPG?.PlayerStore?.getState?.().avatarId || window.GHIBLI_RPG?.PlayerStore?.getDefaultAvatarId?.() || 'pastoral-adventurer';
             if (this.thirdPerson && curAv !== 'none') {
               this.thirdPerson.setPosition(ret.x, this._sampleSurfaceY(ret.x, ret.z, ret.y), ret.z, ret.yaw);
             } else {
@@ -6144,7 +6144,7 @@
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
-  <script src="game/player-store.js?v=20261212-advboy1"></script>
+  <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js?v=20261211-syncfix1"></script>
@@ -6152,8 +6152,8 @@
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js?v=20261204-fox"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
-  <script src="game/avatar-loader.js?v=20261212-advboy1"></script>
-  <script src="game/world-avatar-controller.js?v=20261212-advboy1"></script>
+  <script src="game/avatar-loader.js?v=20261212-opt1"></script>
+  <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>
   <script src="game/multiplayer-sync.js?v=20261211-mp2"></script>
   <script src="game/beast-visuals.js"></script>
   <script src="minigames/minigame-host.js"></script>
