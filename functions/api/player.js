@@ -65,6 +65,175 @@ export async function onRequestGet(context) {
   });
 }
 
+function safeParseJson(raw, fallback) {
+  if (typeof raw !== 'string' || !raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function asPlainObject(val) {
+  return val && typeof val === 'object' && !Array.isArray(val) ? val : {};
+}
+
+function validateInventory(nextInvRaw, prevInvRaw, isNew) {
+  if (nextInvRaw !== undefined && nextInvRaw !== null && (typeof nextInvRaw !== 'object' || Array.isArray(nextInvRaw))) {
+    return 'Invalid inventory shape';
+  }
+  const nextInv = asPlainObject(nextInvRaw);
+  const prevInv = asPlainObject(prevInvRaw);
+  let totalCount = 0;
+  let positiveDeltaSum = 0;
+
+  for (const [k, v] of Object.entries(nextInv)) {
+    const qty = Number(v);
+    if (!Number.isFinite(qty) || !Number.isInteger(qty) || qty < 0 || qty > 999) {
+      return `Invalid item quantity for ${k}`;
+    }
+    totalCount += qty;
+    const prevQty = Math.max(0, Math.floor(Number(prevInv[k]) || 0));
+    if (isNew && qty > 20) return `Starter item quantity too large for ${k}`;
+    if (qty > prevQty) positiveDeltaSum += (qty - prevQty);
+  }
+
+  if (isNew && totalCount > 25) return 'Starter inventory count exceeds limit';
+  if (!isNew && positiveDeltaSum > 30) return 'Single sync item gain exceeds limit';
+  return null;
+}
+
+function validateAndSanitizePlayerWrite(body, existing, now) {
+  const levelRaw = body.level === undefined ? 1 : Number(body.level);
+  const xpRaw = body.xp === undefined ? 0 : Number(body.xp);
+  const goldRaw = body.gold === undefined ? 0 : Number(body.gold);
+
+  if (!Number.isFinite(levelRaw) || !Number.isInteger(levelRaw) || levelRaw < 1 || levelRaw > 150) {
+    return { error: 'Invalid player level' };
+  }
+  if (!Number.isFinite(xpRaw) || xpRaw < 0) {
+    return { error: 'Invalid player xp' };
+  }
+  if (!Number.isFinite(goldRaw) || goldRaw < 0 || goldRaw > 500000) {
+    return { error: 'Invalid player gold' };
+  }
+
+  const level = levelRaw;
+  const xp = Math.floor(xpRaw);
+  const gold = Math.floor(goldRaw);
+  const maxHp = 100 + (level - 1) * 15;
+  const maxMp = 60 + (level - 1) * 10;
+
+  const hpRaw = body.hp === undefined ? maxHp : Number(body.hp);
+  const mpRaw = body.mp === undefined ? maxMp : Number(body.mp);
+  const hp = Number.isFinite(hpRaw) ? Math.max(0, Math.min(maxHp + 4500, Math.round(hpRaw))) : maxHp;
+  const mp = Number.isFinite(mpRaw) ? Math.max(0, Math.min(maxMp + 2500, Math.round(mpRaw))) : maxMp;
+
+  const inventory = asPlainObject(body.inventory);
+  const clues = Array.isArray(body.clues) ? body.clues : [];
+  const completedNpcs = asPlainObject(body.completedNpcs);
+  const defeatedBeasts = asPlainObject(body.defeatedBeasts);
+  const battleStats = asPlainObject(body.battleStats);
+  const backyard = asPlainObject(body.backyard);
+  const cottage = asPlainObject(body.cottage);
+
+  const ownedEquip = Array.isArray(battleStats.ownedEquip) ? battleStats.ownedEquip : [];
+  const bossClears = asPlainObject(battleStats.bossClears);
+  const equipRefines = asPlainObject(battleStats.equipRefines);
+  const skillLevels = asPlainObject(battleStats.skillLevels);
+
+  if (!existing) {
+    if (level > 5) return { error: 'Starter level exceeds limit' };
+    if (xp > level * 80 + 500) return { error: 'Starter xp exceeds limit' };
+    if (gold > 500) return { error: 'Starter gold exceeds limit' };
+    const invErr = validateInventory(body.inventory, {}, true);
+    if (invErr) return { error: invErr };
+    if (ownedEquip.length > 10) return { error: 'Starter equipment count exceeds limit' };
+    if (Object.keys(bossClears).length > 0) return { error: 'Starter boss clears not allowed' };
+    return { level, xp, hp, maxHp, mp, maxMp, gold, inventory, clues, completedNpcs, defeatedBeasts, battleStats, backyard, cottage };
+  }
+
+  const prevLevel = Math.max(1, Number(existing.level) || 1);
+  const prevXp = Math.max(0, Number(existing.xp) || 0);
+  const prevGold = Math.max(0, Number(existing.gold) || 0);
+  const prevUpdatedAt = Number(existing.updated_at) || 0;
+  const prevInv = safeParseJson(existing.inventory_json, {});
+  const prevClues = safeParseJson(existing.clues_json, []);
+  const prevCompletedNpcs = safeParseJson(existing.completed_npcs_json, {});
+  const prevStats = safeParseJson(existing.battle_stats_json, {});
+  const prevOwnedEquip = new Set(Array.isArray(prevStats.ownedEquip) ? prevStats.ownedEquip : []);
+  const prevBossClears = asPlainObject(prevStats.bossClears);
+  const prevRefines = asPlainObject(prevStats.equipRefines);
+  const prevSkills = asPlainObject(prevStats.skillLevels);
+
+  if (level < prevLevel || (level - prevLevel) > 5) {
+    return { error: 'Level delta exceeds limit' };
+  }
+  if (xp >= level * 80 + 1000) {
+    return { error: 'XP exceeds current level cap' };
+  }
+  if (level === prevLevel && (xp - prevXp) > 22000) {
+    return { error: 'Single sync XP gain exceeds limit' };
+  }
+  if ((gold - prevGold) > 3500) {
+    return { error: 'Single sync gold gain exceeds limit' };
+  }
+  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > 1800 || (level - prevLevel) > 2)) {
+    return { error: 'Burst state change rejected' };
+  }
+
+  const invErr = validateInventory(body.inventory, prevInv, false);
+  if (invErr) return { error: invErr };
+
+  let addedEquip = 0;
+  for (const eqId of ownedEquip) {
+    if (!prevOwnedEquip.has(eqId)) addedEquip += 1;
+  }
+  if (addedEquip > 6) return { error: 'Equipment gain delta exceeds limit' };
+
+  for (const [bossId, rec] of Object.entries(bossClears)) {
+    const nextCount = Math.max(0, Math.floor(Number(rec && rec.count) || 0));
+    const prevCount = Math.max(0, Math.floor(Number(prevBossClears[bossId] && prevBossClears[bossId].count) || 0));
+    if ((nextCount - prevCount) > 2) return { error: `Boss clear delta exceeds limit for ${bossId}` };
+  }
+
+  let addedNpcs = 0;
+  for (const npcId of Object.keys(completedNpcs)) {
+    if (!Object.prototype.hasOwnProperty.call(prevCompletedNpcs, npcId)) addedNpcs += 1;
+  }
+  if (addedNpcs > 4) return { error: 'Completed NPC delta exceeds limit' };
+
+  const prevClueIds = new Set(Array.isArray(prevClues) ? prevClues.map((c) => c && c.id).filter(Boolean) : []);
+  let addedClues = 0;
+  for (const c of clues) {
+    const cid = c && c.id;
+    if (!cid || !prevClueIds.has(cid)) addedClues += 1;
+  }
+  if (addedClues > 4) return { error: 'Clue delta exceeds limit' };
+
+  for (const [eqId, refObj] of Object.entries(equipRefines)) {
+    const lv = Number(refObj && typeof refObj === 'object' ? refObj.level : refObj);
+    if (!Number.isFinite(lv) || !Number.isInteger(lv) || lv < 0 || lv > 20) {
+      return { error: `Invalid refine level for ${eqId}` };
+    }
+    const prevObj = prevRefines[eqId];
+    const prevLv = Math.max(0, Math.floor(Number(prevObj && typeof prevObj === 'object' ? prevObj.level : prevObj) || 0));
+    if ((lv - prevLv) > 3) return { error: `Refine delta exceeds limit for ${eqId}` };
+  }
+
+  for (const [skId, skVal] of Object.entries(skillLevels)) {
+    const lv = Number(skVal);
+    if (!Number.isFinite(lv) || !Number.isInteger(lv) || lv < 0 || lv > 20) {
+      return { error: `Invalid skill level for ${skId}` };
+    }
+    const prevLv = Math.max(0, Math.floor(Number(prevSkills[skId]) || 0));
+    if ((lv - prevLv) > 3) return { error: `Skill level delta exceeds limit for ${skId}` };
+  }
+
+  return { level, xp, hp, maxHp, mp, maxMp, gold, inventory, clues, completedNpcs, defeatedBeasts, battleStats, backyard, cottage };
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   if (!env || !env.DB) {
@@ -99,8 +268,14 @@ export async function onRequestPost(context) {
   }
 
   const existing = await env.DB.prepare(
-    'SELECT unique_id, public_handle FROM players WHERE player_id = ?'
+    'SELECT * FROM players WHERE player_id = ?'
   ).bind(playerId).first();
+
+  const checked = validateAndSanitizePlayerWrite(body, existing, now);
+  if (checked.error) {
+    return jsonResponse({ ok: false, error: 'INVALID_STATE_DELTA', reason: checked.error }, 422);
+  }
+
   const uniqueId = (existing && existing.unique_id) || String(body.uniqueId || genUniqueId()).toUpperCase().slice(0, 24);
   const publicHandle = (existing && existing.public_handle) || String(body.publicHandle || genPublicHandle()).slice(0, 24);
 
@@ -137,21 +312,21 @@ export async function onRequestPost(context) {
     nickname,
     nicknameLower,
     roomCode,
-    Number(body.level) || 1,
-    Number(body.xp) || 0,
-    Number(body.hp) || 100,
-    Number(body.maxHp) || 100,
-    Number(body.mp) || 60,
-    Number(body.maxMp) || 60,
-    Number(body.gold) || 0,
-    JSON.stringify(body.inventory || {}),
-    JSON.stringify(body.clues || []),
-    JSON.stringify(body.completedNpcs || {}),
-    JSON.stringify(body.defeatedBeasts || {}),
-    JSON.stringify(body.battleStats || {}),
-    JSON.stringify(body.backyard || {}),
-    JSON.stringify(body.cottage || {}),
-    Number(body.updatedAt) || now
+    checked.level,
+    checked.xp,
+    checked.hp,
+    checked.maxHp,
+    checked.mp,
+    checked.maxMp,
+    checked.gold,
+    JSON.stringify(checked.inventory),
+    JSON.stringify(checked.clues),
+    JSON.stringify(checked.completedNpcs),
+    JSON.stringify(checked.defeatedBeasts),
+    JSON.stringify(checked.battleStats),
+    JSON.stringify(checked.backyard),
+    JSON.stringify(checked.cottage),
+    now
   ).run();
 
   await env.DB.prepare(

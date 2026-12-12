@@ -720,10 +720,6 @@
           <div class="bp-profile-actions">
             <button type="button" class="ui-btn is-primary" data-pf-act="save">${t.save}</button>
             <button type="button" class="ui-btn" data-pf-act="sync">${t.sync}</button>
-            <button type="button" class="ui-btn" data-pf-act="export">${t.exp}</button>
-            <button type="button" class="ui-btn" data-pf-act="import">${t.imp}</button>
-            <input type="file" data-pf="file" accept=".json,application/json" style="display:none;" />
-            <button type="button" class="ui-btn is-danger" data-pf-act="reset">${t.reset}</button>
           </div>
           <p class="bp-id ui-faint">${t.roomNote}</p>
         </div>
@@ -746,36 +742,6 @@
       el.querySelector('[data-pf-act="sync"]').addEventListener('click', async () => {
         const res = await Store.syncToCloud();
         ctx.toast(res && res.ok ? tn().tSync : tn().tOffline);
-      });
-      el.querySelector('[data-pf-act="export"]').addEventListener('click', () => {
-        const json = Store.exportSaveJson ? Store.exportSaveJson() : JSON.stringify(Store.getState(), null, 2);
-        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-        const a = doc.createElement('a');
-        a.href = url;
-        a.download = `ghibli-rpg-save-${Store.getState().playerId || 'backup'}.json`;
-        doc.body.appendChild(a);
-        a.click();
-        doc.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        ctx.toast(tn().tExport);
-      });
-      el.querySelector('[data-pf-act="import"]').addEventListener('click', () => q('file').click());
-      q('file').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        e.target.value = '';
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = Store.importSaveJson ? Store.importSaveJson(String(reader.result || '')) : { ok: false };
-          ctx.toast(res.ok ? tn().tImport : (res.reason || tn().tImportFail));
-        };
-        reader.readAsText(file);
-      });
-      el.querySelector('[data-pf-act="reset"]').addEventListener('click', () => {
-        if (global.confirm(tn().confirmReset)) {
-          Store.reset();
-          ctx.toast(tn().tReset);
-        }
       });
     }
     const set = (k, v) => { const inp = el.querySelector(`[data-pf="${k}"]`); if (inp && doc.activeElement !== inp) inp.value = v; };

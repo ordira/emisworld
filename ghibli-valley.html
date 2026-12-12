@@ -10097,21 +10097,23 @@
         thirdPerson.setAvatar(initSt.avatarId, initSt.equipped, true).catch(() => {});
       }
 
-      window.GHIBLI_RPG_RUNTIME = {
-        store: RPG_STORE,
-        data: RPG_DATA,
-        equip: RPG_EQUIP,
-        thirdPerson,
-        i18n: I18N,
-        applyLanguage,
-        openNpc: openNpcModal,
-        openBackpack: openBackpackModal,
-        harvestHerb: harvestHerbSpot,
-        enterBattle: enterBattleWithBeast,
-        npcs: components.npcs,
-        herbs: components.herbs,
-        beasts: components.beasts
-      };
+      if (window.location.protocol === 'file:') {
+        window.GHIBLI_RPG_RUNTIME = {
+          store: RPG_STORE,
+          data: RPG_DATA,
+          equip: RPG_EQUIP,
+          thirdPerson,
+          i18n: I18N,
+          applyLanguage,
+          openNpc: openNpcModal,
+          openBackpack: openBackpackModal,
+          harvestHerb: harvestHerbSpot,
+          enterBattle: enterBattleWithBeast,
+          npcs: components.npcs,
+          herbs: components.herbs,
+          beasts: components.beasts
+        };
+      }
 
       // 首帧预热后平滑淡出加载遮罩
       setProgress(100, currentLang === 'en' ? 'Scene ready — welcome to Valley of the Wind' : '画卷已成，欢迎步入风之河谷');

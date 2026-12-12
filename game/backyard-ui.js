@@ -477,15 +477,6 @@
       </div>
       ${selectorHtml}
       <div class="by-grid">${plotsHtml.join('')}</div>
-      ${isOfflineDebug ? `
-        <div class="by-debug">
-          <strong>🧪 ${isEn ? 'Local Test Time Skip:' : '单机测试时间快进：'}</strong>
-          <button type="button" class="ui-btn is-sm" data-by-skip="${25 * 60000}">+25m</button>
-          <button type="button" class="ui-btn is-sm" data-by-skip="${8 * 3600000}">+8h</button>
-          <button type="button" class="ui-btn is-sm" data-by-skip="${24 * 3600000}">+24h</button>
-          <button type="button" class="ui-btn is-sm is-danger" data-by-skip="${72 * 3600000}">${isEn ? '+72h (Test Spoil)' : '+72h (测试逾期)'}</button>
-        </div>
-      ` : ''}
     `;
 
     // Bind events
@@ -582,12 +573,6 @@
       b.onclick = () => {
         Store.clearSpoiledPlot(zone, Number(b.dataset.byClear));
         flashToast(isEn ? 'Plot cleared!' : '🧹 已清理干净，可以重新种植啦！');
-        render();
-      };
-    });
-    bodyEl.querySelectorAll('[data-by-skip]').forEach((b) => {
-      b.onclick = () => {
-        Store.debugShiftBackyardTime(Number(b.dataset.bySkip) || 0);
         render();
       };
     });

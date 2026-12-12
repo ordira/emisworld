@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'ghibli_valley_rpg_v1';
   const DISPLAY_SID_KEY = 'emi_display_sid_v1';
+  const IS_OFFLINE_LOCAL = (typeof location !== 'undefined' && location.protocol === 'file:');
   const REFLECTION_TARGETS = { herbs: 3, calms: 2, battles: 1 };
   const WORLD_PROGRESSION_ORDER = [
     'ghibli-valley',
@@ -1289,8 +1290,24 @@
 
   let state = loadFromLocal();
   let cloudStatus = 'offline-local';
-  let cloudDisabled = (typeof location !== 'undefined' && location.protocol === 'file:');
+  let cloudDisabled = IS_OFFLINE_LOCAL;
   let syncTimer = null;
+  let hasPendingCloudSync = false;
+
+  function isDirectConsoleCall() {
+    if (IS_OFFLINE_LOCAL || cloudDisabled) return false;
+    const origin = (global.location && global.location.origin) || '';
+    if (!origin || origin === 'null') return false;
+    try {
+      const lines = String(new Error().stack || '').split(/\r?\n/).slice(1);
+      for (const line of lines) {
+        if (!line || line.includes('player-store.js')) continue;
+        if (line.includes(origin)) return false;
+        if (/<anonymous>|debugger eval code|\bVM\d+:/i.test(line)) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
 
   function loadFromLocal() {
     try {
@@ -1342,6 +1359,7 @@
     saveToLocal(state);
     notify();
     if (scheduleCloud && !cloudDisabled) {
+      hasPendingCloudSync = true;
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => { syncToCloud(); }, 500);
     }
@@ -1498,6 +1516,7 @@
   }
 
   function addItem(itemId, qty = 1) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return false;
     if (!itemId || qty <= 0) return false;
     state.inventory[itemId] = (state.inventory[itemId] || 0) + Math.floor(qty);
     const items = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS;
@@ -1540,6 +1559,7 @@
   }
 
   function addClue(clue) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return false;
     if (!clue || !clue.id) return false;
     if (state.clues.some((c) => c.id === clue.id)) return false;
     state.clues.push({
@@ -1557,6 +1577,9 @@
   }
 
   function addGoldXp(gold = 0, xp = 0) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) {
+      return { leveledUp: false, level: state.level, gold: state.gold, xp: state.xp };
+    }
     state.gold = Math.max(0, state.gold + Math.floor(gold));
     state.xp = Math.max(0, state.xp + Math.floor(xp));
     let leveledUp = false;
@@ -1581,6 +1604,7 @@
   }
 
   function setHpMp(hp, mp) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return;
     const bounds = getEffectiveBounds(state);
     if (Number.isFinite(hp)) state.hp = Math.max(0, Math.min(bounds.maxHp, Math.round(hp)));
     if (Number.isFinite(mp)) state.mp = Math.max(0, Math.min(bounds.maxMp, Math.round(mp)));
@@ -1588,6 +1612,7 @@
   }
 
   function markNpcDone(npcId) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return;
     if (!npcId) return;
     state.completedNpcs[npcId] = true;
     state.npcStages = state.npcStages || {};
@@ -1696,6 +1721,7 @@
   }
 
   function completeNpcStage(npcId, opts = {}) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return { ok: false, blocked: true };
     if (!npcId) return { ok: false };
     const totalStages = Math.max(1, Number(opts.totalStages) || 3);
     const stageIndex = Math.max(0, Math.min(totalStages - 1, Math.floor(Number(opts.stageIndex) || 0)));
@@ -2645,6 +2671,7 @@
   }
 
   function markBeastDefeated(instanceId) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return;
     if (!instanceId) return;
     state.defeatedBeasts[instanceId] = Date.now();
     state.battleStats.wins = (state.battleStats.wins || 0) + 1;
@@ -2864,6 +2891,7 @@
   }
 
   function recordBossClear(instanceId = 'boss_portal_warden', { maxClears = 3, portalPermanentClears = 3, unlockDurationMs = 3 * 24 * 60 * 60 * 1000, deferCountUntilEscape = false } = {}) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return { ok: false, blocked: true };
     const now = Date.now();
     state.bossClears = Object.assign({}, state.bossClears || {});
     const prev = state.bossClears[instanceId] || {};
@@ -3028,10 +3056,14 @@
   }
 
   function exportSaveJson() {
+    if (!IS_OFFLINE_LOCAL) return '';
     return JSON.stringify(getState(), null, 2);
   }
 
   function importSaveJson(rawText) {
+    if (!IS_OFFLINE_LOCAL) {
+      return { ok: false, reason: 'Disabled in online mode' };
+    }
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     let parsed;
     try {
@@ -3080,6 +3112,7 @@
   }
 
   function grantEquip(itemId) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return false;
     if (!itemId) return false;
     if (!Array.isArray(state.ownedEquip)) state.ownedEquip = [];
     if (!state.ownedEquip.includes(itemId)) {
@@ -3252,6 +3285,7 @@
   }
 
   function upgradeSkill(skillId) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return { ok: false, blocked: true };
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const cost = getSkillUpgradeCost(skillId);
     if (!cost) return { ok: false, reason: isEn ? 'Unknown skill' : '未知技能' };
@@ -3325,6 +3359,7 @@
   }
 
   function unlockSkill(skillId) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return false;
     const id = String(skillId || '').trim();
     if (!id) return false;
     state.unlockedSkills = Array.isArray(state.unlockedSkills) ? state.unlockedSkills.slice() : [];
@@ -3335,6 +3370,7 @@
   }
 
   function refineEquip(itemId, crystalId) {
+    if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return { ok: false, blocked: true };
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const eqMgr = global.GHIBLI_EQUIP;
     const data = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
@@ -3797,6 +3833,7 @@
   }
 
   function debugShiftBackyardTime(deltaMs) {
+    if (!IS_OFFLINE_LOCAL) return false;
     ensureSocialContainers();
     const shift = Number(deltaMs) || 0;
     for (let i = 0; i < 5; i++) {
@@ -4892,6 +4929,7 @@
   }
 
   function reset() {
+    if (!IS_OFFLINE_LOCAL) return getState();
     state = createDefaultState(state.playerId, state.uniqueId, state.publicHandle);
     commit(true);
     return getState();
@@ -4985,55 +5023,68 @@
     return getState();
   }
 
+  function buildCloudPayload() {
+    return Object.assign({}, state, {
+      battleStats: Object.assign({}, state.battleStats || {}, {
+        playerAge: state.playerAge,
+        playerGender: getPlayerGender(),
+        avatarId: state.avatarId,
+        ownedEquip: state.ownedEquip,
+        equipped: state.equipped,
+        skillLevels: state.skillLevels,
+        unlockedSkills: state.unlockedSkills,
+        equipRefines: state.equipRefines,
+        bossClears: state.bossClears,
+        npcStages: state.npcStages,
+        seenOpenings: state.seenOpenings,
+        visitedWorlds: state.visitedWorlds,
+        empathyCalms: state.empathyCalms,
+        cyberStory: state.cyberStory,
+        marsStory: state.marsStory,
+        celestialStory: state.celestialStory,
+        vanGoghStory: state.vanGoghStory,
+        crystalStory: state.crystalStory,
+        habitState: state.habitState,
+        uniqueId: state.uniqueId,
+        publicHandle: state.publicHandle,
+        backyard: state.backyard,
+        cottage: state.cottage,
+        bazaar: state.bazaar,
+        friends: state.friends
+      }),
+      uniqueId: state.uniqueId,
+      publicHandle: state.publicHandle,
+      backyard: state.backyard,
+      cottage: state.cottage
+    });
+  }
+
   async function syncToCloud() {
     if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
     cloudStatus = 'syncing';
     notify();
     try {
-      const payload = Object.assign({}, state, {
-        battleStats: Object.assign({}, state.battleStats || {}, {
-          playerAge: state.playerAge,
-          playerGender: getPlayerGender(),
-          avatarId: state.avatarId,
-          ownedEquip: state.ownedEquip,
-          equipped: state.equipped,
-          skillLevels: state.skillLevels,
-          unlockedSkills: state.unlockedSkills,
-          equipRefines: state.equipRefines,
-          bossClears: state.bossClears,
-          npcStages: state.npcStages,
-          seenOpenings: state.seenOpenings,
-          visitedWorlds: state.visitedWorlds,
-          empathyCalms: state.empathyCalms,
-          cyberStory: state.cyberStory,
-          marsStory: state.marsStory,
-          celestialStory: state.celestialStory,
-          vanGoghStory: state.vanGoghStory,
-          crystalStory: state.crystalStory,
-          habitState: state.habitState,
-          uniqueId: state.uniqueId,
-          publicHandle: state.publicHandle,
-          backyard: state.backyard,
-          cottage: state.cottage,
-          bazaar: state.bazaar,
-          friends: state.friends
-        }),
-        uniqueId: state.uniqueId,
-        publicHandle: state.publicHandle,
-        backyard: state.backyard,
-        cottage: state.cottage
-      });
+      const payload = buildCloudPayload();
       const res = await fetch('/api/player', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
+        if (res.status === 422) {
+          hasPendingCloudSync = false;
+          cloudStatus = 'rejected';
+          notify();
+          await syncFromCloud(true);
+          return { ok: false, status: 'rejected' };
+        }
         cloudStatus = 'offline-local';
         notify();
         return { ok: false, status: cloudStatus };
       }
+      hasPendingCloudSync = false;
       cloudStatus = 'synced';
       notify();
       return { ok: true, status: cloudStatus };
@@ -5045,12 +5096,14 @@
     }
   }
 
-  async function syncFromCloud() {
+  async function syncFromCloud(_forceRemote = false) {
     if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
     cloudStatus = 'syncing';
     notify();
     try {
-      const res = await fetch('/api/player?id=' + encodeURIComponent(state.playerId));
+      const res = await fetch('/api/player?id=' + encodeURIComponent(state.playerId), {
+        credentials: 'same-origin'
+      });
       if (!res.ok) {
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
         cloudStatus = 'offline-local';
@@ -5059,13 +5112,11 @@
       }
       const data = await res.json();
       const remotePlayer = data && data.player;
-      const remoteUpdatedAt = Number((remotePlayer && remotePlayer.updatedAt) || 0);
-      const remoteLevel = Number((remotePlayer && remotePlayer.level) || 1);
-      const staleLevelRegression = (state.level > remoteLevel) && ((state.updatedAt - remoteUpdatedAt) < 15000);
-      if (remotePlayer && remoteUpdatedAt > state.updatedAt && !staleLevelRegression) {
+      if (remotePlayer) {
         state = normalizeState(remotePlayer);
         saveToLocal(state);
         syncDisplayUrlParams();
+        hasPendingCloudSync = false;
       } else {
         await syncToCloud();
         return { ok: true, status: cloudStatus };
@@ -5107,6 +5158,21 @@
     global.addEventListener('pageshow', (e) => {
       if (e && e.persisted) reloadFromLocal();
     });
+    global.addEventListener('pagehide', () => {
+      if (hasPendingCloudSync && !cloudDisabled && typeof fetch === 'function') {
+        hasPendingCloudSync = false;
+        clearTimeout(syncTimer);
+        try {
+          fetch('/api/player', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            keepalive: true,
+            body: JSON.stringify(buildCloudPayload())
+          });
+        } catch (_) {}
+      }
+    });
   }
 
   syncDisplayUrlParams();
@@ -5131,7 +5197,7 @@
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
-  global.GHIBLI_RPG.PlayerStore = {
+  const publicApi = {
     MIN_PLAYER_AGE,
     MAX_PLAYER_AGE,
     DEFAULT_PLAYER_AGE,
@@ -5236,9 +5302,7 @@
     forgeClanRelicFromCore,
     setReturnState,
     consumeReturnState,
-    exportSaveJson,
-    importSaveJson,
-    reset,
+    ...(IS_OFFLINE_LOCAL ? { exportSaveJson, importSaveJson, reset } : {}),
     applyAuthenticatedAccount,
     clearLocalSessionForLogout,
     syncDisplayUrlParams,
@@ -5259,7 +5323,7 @@
     startFishing,
     harvestPlot,
     clearSpoiledPlot,
-    debugShiftBackyardTime,
+    ...(IS_OFFLINE_LOCAL ? { debugShiftBackyardTime } : {}),
     buyFishingRod,
     equipFishingRod,
     computeEquipMarketValue,
@@ -5299,4 +5363,5 @@
     getFriendBackyard,
     stealFromFriendGarden
   };
+  global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
 })(window);
