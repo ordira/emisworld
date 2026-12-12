@@ -543,7 +543,7 @@
       <button class="hud-btn" data-cam="portal" id="cam-portal">时空隧道</button>
     </div>
     <div class="hud-hints glass-panel" id="hud-hints">
-      左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>Space</kbd> 昼暮切换
+      左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取 · <kbd>Space</kbd> 昼暮切换
     </div>
   </div>
 
@@ -663,8 +663,8 @@
       ]);
       
       const HINT_HTML = {
-        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
-        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Jump · Drag Look'
+        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>F</kbd> 拾取 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
+        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>F</kbd> Fetch · <kbd>Space</kbd> Jump · Drag Look'
       };
       
       function toVec3(v) {
@@ -1486,7 +1486,7 @@
         portalTooltip: '✦ 单击穿越时空隧道 · 前往东方赛博世界 3D',
         warpTitle: '✦ 正在穿越时空隧道 ✦',
         warpSub: '离开北宋汴京城外 · 即将抵达东方赛博世界 3D',
-        hintsHtml: '左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>Space</kbd> 昼暮切换',
+        hintsHtml: '左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取 · <kbd>Space</kbd> 昼暮切换',
         steps: {
           textures: '正在研墨铺绢，勾勒瓦垄、夹叶与书法牌匾...',
           atmosphere: '正在敷染绢本天穹、矿物日光与工笔线描滤镜...',
@@ -1542,7 +1542,7 @@
         portalTooltip: '✦ Click to Enter Time Portal · Oriental Cyber World 3D',
         warpTitle: '✦ ENTERING TIME PORTAL ✦',
         warpSub: 'Leaving Song Bianjing · Arriving at Oriental Cyber World 3D',
-        hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Z</kbd>/<kbd>C</kbd> Turn · <kbd>Q</kbd>/<kbd>E</kbd> Up/Down · <kbd>Shift</kbd> Fast · <kbd>Space</kbd> Day/Dusk',
+        hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Z</kbd>/<kbd>C</kbd> Turn · <kbd>Q</kbd>/<kbd>E</kbd> Up/Down · <kbd>Shift</kbd> Fast · <kbd>F</kbd> Fetch · <kbd>Space</kbd> Day/Dusk',
         steps: {
           textures: 'Grinding ink & painting Gongbi silk, tiles, leaves & banners...',
           atmosphere: 'Laying down silk-scroll sky, mineral daylight & ink contour shader...',

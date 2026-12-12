@@ -457,7 +457,7 @@
       <button class="hud-btn" data-cam="cangbao" id="cam-cangbao">藏宝阁</button>
     </div>
     <div class="hud-hints glass-pill" id="hud-hints">
-      鼠标左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 疾飞
+      鼠标左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 疾飞 · <kbd>F</kbd> 拾取
     </div>
   </div>
 
@@ -576,8 +576,8 @@
       ]);
       
       const HINT_HTML = {
-        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
-        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Jump · Drag Look'
+        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>F</kbd> 拾取 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
+        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>F</kbd> Fetch · <kbd>Space</kbd> Jump · Drag Look'
       };
       
       function toVec3(v) {
@@ -1138,7 +1138,7 @@
         camLingshan: '灵山大佛',
         camAlchemy: '炼丹房',
         camCangbao: '藏宝阁',
-        hintsHtml: '鼠标左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 疾飞',
+        hintsHtml: '鼠标左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 疾飞 · <kbd>F</kbd> 拾取',
         steps: {
           textures: '正在炼制汉白玉、盘龙柱与七宝琉璃纹理...',
           sky: '正在点亮九霄天穹与柔和晨曦环境...',
@@ -1187,7 +1187,7 @@
         camLingshan: 'Ling Shan Buddha',
         camAlchemy: 'Alchemy Hall',
         camCangbao: 'Treasure Pavilion',
-        hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Fly · <kbd>Q</kbd>/<kbd>E</kbd> Elevate · <kbd>Shift</kbd> Boost',
+        hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Fly · <kbd>Q</kbd>/<kbd>E</kbd> Elevate · <kbd>Shift</kbd> Boost · <kbd>F</kbd> Fetch',
         steps: {
           textures: 'Forging white jade, dragon-pillar & seven-treasure glaze textures...',
           sky: 'Illuminating celestial sky dome & golden atmosphere...',

@@ -793,7 +793,7 @@
       <button class="hud-btn" data-cam="portal" id="cam-portal">时光隧道</button>
     </div>
     <div class="hud-hints glass-panel" id="hud-hints">
-      左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · 点击龙可查看图鉴
+      左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取 · 点击龙可查看图鉴
     </div>
   </div>
 
@@ -910,8 +910,8 @@
       ]);
       
       const HINT_HTML = {
-        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
-        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Jump · Drag Look'
+        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>F</kbd> 拾取 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
+        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>F</kbd> Fetch · <kbd>Space</kbd> Jump · Drag Look'
       };
       
       function toVec3(v) {
@@ -2065,7 +2065,7 @@
         portalTooltip: '❀ 单击穿越时光隧道 · 进入梵高星空小镇',
         warpTitle: '❀ 正在穿越时光隧道 ❀',
         warpSub: '即将抵达 · 梵高星空小镇',
-        hintsHtml: '左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · 点击神龙看图鉴',
+        hintsHtml: '左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取 · 点击神龙看图鉴',
         realms: {
           castle: '罗兰国王城堡 · 格里菲斯巫师塔',
           cave: '地下龙洞 · 龙石圣殿',
@@ -2121,7 +2121,7 @@
         portalTooltip: '❀ Click to Enter the Time Portal · Van Gogh Starry Town',
         warpTitle: '❀ Entering the Time Portal ❀',
         warpSub: 'Arriving at · Van Gogh Starry Town',
-        hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Z</kbd>/<kbd>C</kbd> Rotate · <kbd>Q</kbd>/<kbd>E</kbd> Up/Down · <kbd>Shift</kbd> Fast · Click a Dragon',
+        hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Z</kbd>/<kbd>C</kbd> Rotate · <kbd>Q</kbd>/<kbd>E</kbd> Up/Down · <kbd>Shift</kbd> Fast · <kbd>F</kbd> Fetch · Click a Dragon',
         realms: {
           castle: 'King Roland’s Castle & Wizard Tower',
           cave: 'Dragon Caves & Dragon Stone',

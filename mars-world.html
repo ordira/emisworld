@@ -477,7 +477,7 @@
       <button class="hud-btn" data-cam="outpost" id="cam-outpost">人类前哨</button>
     </div>
     <div class="hud-hints glass-pill" id="hud-hints">
-      左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Q</kbd>/<kbd>E</kbd> 降/升 · <kbd>Z</kbd>/<kbd>C</kbd> 左/右转 · <kbd>Shift</kbd> 加速
+      左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Q</kbd>/<kbd>E</kbd> 降/升 · <kbd>Z</kbd>/<kbd>C</kbd> 左/右转 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取
     </div>
   </div>
 
@@ -596,8 +596,8 @@
       ]);
       
       const HINT_HTML = {
-        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
-        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Jump · Drag Look'
+        zh: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> 左右转向 · <kbd>Q</kbd> 上升 / <kbd>E</kbd> 下降 · <kbd>Shift</kbd> 快进 · <kbd>F</kbd> 拾取 · <kbd>Space</kbd> 跳跃 · 鼠标拖动环视',
+        en: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>&lt;</kbd>/<kbd>&gt;</kbd> Turn · <kbd>Q</kbd> Up / <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint · <kbd>F</kbd> Fetch · <kbd>Space</kbd> Jump · Drag Look'
       };
       
       function toVec3(v) {
@@ -1162,7 +1162,7 @@
         camFace: '火星人脸',
         camMonolith: '黑曜石方尖碑',
         camOutpost: '人类前哨',
-        hintsHtml: '左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Q</kbd>/<kbd>E</kbd> 降/升 · <kbd>Z</kbd>/<kbd>C</kbd> 左/右转 · <kbd>Shift</kbd> 加速',
+        hintsHtml: '左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Q</kbd>/<kbd>E</kbd> 降/升 · <kbd>Z</kbd>/<kbd>C</kbd> 左/右转 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取',
         steps: {
           textures: '正在程序化合成火星风蚀沙纹、金字塔符文与黑曜石材质...',
           atmosphere: '正在构建火星尘埃大气散射穹顶与火卫双星...',
@@ -1233,7 +1233,7 @@
         camFace: 'Face on Mars',
         camMonolith: 'Monolith',
         camOutpost: 'Outpost',
-        hintsHtml: 'Drag: Rotate · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Q</kbd>/<kbd>E</kbd> Down/Up · <kbd>Z</kbd>/<kbd>C</kbd> Turn L/R · <kbd>Shift</kbd> Boost',
+        hintsHtml: 'Drag: Rotate · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Q</kbd>/<kbd>E</kbd> Down/Up · <kbd>Z</kbd>/<kbd>C</kbd> Turn L/R · <kbd>Shift</kbd> Boost · <kbd>F</kbd> Fetch',
         steps: {
           textures: 'Synthesizing Martian regolith ripples, pyramid glyphs & obsidian textures...',
           atmosphere: 'Igniting dusty Mie-scattering sky dome, stars & twin moons...',
