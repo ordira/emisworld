@@ -43,25 +43,6 @@
       rotationY: 0,
       waistHeightRatio: 0.54,
       animMap: { idle: 'Idle', walk: 'Walk', run: 'Run', cast: 'Attack', attack: 'Attack' }
-    },
-    'glb_chun_li': {
-      id: 'glb_chun_li',
-      type: 'glb',
-      name: '春丽 · 格斗家 (GLB)',
-      nameEn: 'Chun-Li · Fighter (GLB)',
-      icon: '🥋',
-      url: './GLBmodels/chun-li-trimmed.glb',
-      targetHeight: 1.70,
-      rotationY: 0,
-      waistHeightRatio: 0.54,
-      animMap: {
-        idle: 'static:Attack',
-        walk: 'Walk',
-        run: 'Run',
-        fly: 'Fly',
-        cast: 'Attack',
-        attack: 'Attack'
-      }
     }
   };
 
@@ -84,6 +65,9 @@
       shadowLift: spec.shadowLift,
       liftTint: spec.liftTint,
       colorScale: spec.colorScale,
+      offsetX: spec.offsetX,
+      offsetY: spec.offsetY,
+      offsetZ: spec.offsetZ,
       isTempPreview: Boolean(spec.isTempPreview)
     };
     AVATAR_CATALOG[entry.id] = entry;
@@ -118,7 +102,7 @@
   }
 
   // Retired characters (removed from the picker); old saves fall back to the default character.
-  const RETIRED_AVATARS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn']);
+  const RETIRED_AVATARS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn', 'glb_chun_li']);
 
   async function initManifest() {
     if (manifestInitPromise) return manifestInitPromise;

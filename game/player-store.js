@@ -832,7 +832,7 @@
   }
 
   // Characters removed from the picker; saves that used them fall back to 'casual-girl'.
-  const RETIRED_AVATAR_IDS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn']);
+  const RETIRED_AVATAR_IDS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn', 'glb_chun_li']);
 
   function normalizeState(raw) {
     const base = createDefaultState(raw && raw.playerId ? String(raw.playerId) : undefined);

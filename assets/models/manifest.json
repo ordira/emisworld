@@ -33,24 +33,6 @@
         "cast": "Attack",
         "attack": "Attack"
       }
-    },
-    {
-      "id": "glb_chun_li",
-      "name": "春丽 · 格斗家 (GLB)",
-      "nameEn": "Chun-Li · Fighter (GLB)",
-      "icon": "🥋",
-      "url": "./GLBmodels/chun-li-trimmed.glb",
-      "targetHeight": 1.7,
-      "rotationY": 0,
-      "waistHeightRatio": 0.54,
-      "animMap": {
-        "idle": "static:Attack",
-        "walk": "Walk",
-        "run": "Run",
-        "fly": "Fly",
-        "cast": "Attack",
-        "attack": "Attack"
-      }
     }
   ],
   "beasts": {

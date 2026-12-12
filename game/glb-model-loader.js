@@ -162,6 +162,27 @@
     });
   }
 
+  function findAvatarAnchorBone(root) {
+    let hipsBone = null;
+    let hipBone = null;
+    let spineBone = null;
+    const skipRe = /(?:left|right|_l\b|_r\b|\bl_|\br_|^ph_|skirt|cloth|cape|belt|sword|shield|weapon|finger|eye|hair|hat)/i;
+
+    root.traverse((obj) => {
+      if (!obj.isBone || !obj.name) return;
+      if (skipRe.test(obj.name)) return;
+      if (!hipsBone && /hips|pelvis/i.test(obj.name)) {
+        hipsBone = obj;
+      } else if (!hipBone && /(?:^|[_\-:.])hip(?:$|[_\-:.0-9]|_j\d)/i.test(obj.name)) {
+        hipBone = obj;
+      } else if (!spineBone && /(?:^|mixamorig|[_\-:.])(?:spine|waist)(?:$|[_\-:.0-9]|_j\d)/i.test(obj.name)) {
+        spineBone = obj;
+      }
+    });
+
+    return hipsBone || hipBone || spineBone || null;
+  }
+
   function normalizeModel(THREE, gltfScene, opts = {}) {
     const holder = new THREE.Group();
     const inner = gltfScene;
@@ -178,15 +199,39 @@
     box.getSize(size);
     box.getCenter(center);
 
+    let anchorX = center.x;
+    let anchorZ = center.z;
+    if (opts.isAvatar) {
+      const anchorBone = findAvatarAnchorBone(inner);
+      if (anchorBone) {
+        const anchorPos = new THREE.Vector3();
+        anchorBone.getWorldPosition(anchorPos);
+        if (
+          Number.isFinite(anchorPos.x) &&
+          Number.isFinite(anchorPos.z) &&
+          anchorPos.x >= box.min.x - 0.01 &&
+          anchorPos.x <= box.max.x + 0.01 &&
+          anchorPos.z >= box.min.z - 0.01 &&
+          anchorPos.z <= box.max.z + 0.01
+        ) {
+          anchorX = anchorPos.x;
+          anchorZ = anchorPos.z;
+        }
+      }
+    }
+
     const targetHeight = Number.isFinite(opts.targetHeight) && opts.targetHeight > 0 ? opts.targetHeight : 1.65;
     const rawHeight = Math.max(0.001, size.y);
     const normScale = targetHeight / rawHeight;
+    const offsetX = Number.isFinite(opts.offsetX) ? opts.offsetX : 0;
+    const offsetY = Number.isFinite(opts.offsetY) ? opts.offsetY : 0;
+    const offsetZ = Number.isFinite(opts.offsetZ) ? opts.offsetZ : 0;
 
     inner.scale.multiplyScalar(normScale);
     inner.position.set(
-      -center.x * normScale,
-      -box.min.y * normScale,
-      -center.z * normScale
+      -anchorX * normScale + offsetX,
+      -box.min.y * normScale + offsetY,
+      -anchorZ * normScale + offsetZ
     );
 
     holder.add(inner);
@@ -338,6 +383,9 @@
       if (!boneRefs.leftHand && /lefthand|hand_l|l_hand/.test(n)) boneRefs.leftHand = obj;
       if (!boneRefs.rightHand && /righthand|hand_r|r_hand/.test(n)) boneRefs.rightHand = obj;
     });
+    if (!boneRefs.hips) {
+      boneRefs.hips = findAvatarAnchorBone(rootHolder);
+    }
 
     return {
       bodyPivot,
@@ -376,7 +424,10 @@
       isAvatar: true,
       shadowLift: spec.shadowLift,
       liftTint: spec.liftTint,
-      colorScale: spec.colorScale
+      colorScale: spec.colorScale,
+      offsetX: spec.offsetX,
+      offsetY: spec.offsetY,
+      offsetZ: spec.offsetZ
     });
 
     root.add(holder);
