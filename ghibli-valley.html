@@ -742,7 +742,7 @@
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
   <script src="equipment/equipment-manager.js"></script>
-  <script src="game/player-store.js?v=20261211-syncfix1"></script>
+  <script src="game/player-store.js?v=20261211-herbcd1"></script>
   <script src="game/age-quiz-bank.js"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
@@ -7512,7 +7512,7 @@
       return { group, entries, hitTargets, setHovered, setLang, refreshStatuses, update };
     }
 
-    function createHerbComponent(scene, WorldMath, herbSpots, itemsCatalog) {
+    function createHerbComponent(scene, WorldMath, herbSpots, itemsCatalog, playerStore) {
       const group = new THREE.Group();
       group.name = 'GhibliRpgHerbComponent';
       const nodes = [];
@@ -7573,16 +7573,26 @@
         hGroup.add(hitTarget);
         hitTargets.push(hitTarget);
 
+        const spotKey = 'ghibli-valley:' + spot.id;
+        const cooldownMs = Math.max(1000, Number(spot.cooldownMs) || 45000);
+        const initRespawnAt = (playerStore && typeof playerStore.getHerbRespawnAt === 'function')
+          ? playerStore.getHerbRespawnAt(spotKey)
+          : 0;
+        const initAvail = !(initRespawnAt > Date.now());
+        hGroup.visible = initAvail;
+
         group.add(hGroup);
         nodes.push({
           spot,
+          spotKey,
+          cooldownMs,
           itemDef,
           mesh: hGroup,
           orb,
           ring,
           hitTarget,
-          available: true,
-          respawnAt: 0,
+          available: initAvail,
+          respawnAt: initRespawnAt,
           hovered: false,
           phase: i * 0.85
         });
@@ -7597,8 +7607,17 @@
       function harvest(spotId) {
         const node = nodes.find((n) => n.spot.id === spotId);
         if (!node || !node.available) return null;
+        if (playerStore && typeof playerStore.isHerbOnCooldown === 'function' && playerStore.isHerbOnCooldown(node.spotKey)) {
+          node.available = false;
+          node.respawnAt = playerStore.getHerbRespawnAt ? playerStore.getHerbRespawnAt(node.spotKey) : (Date.now() + node.cooldownMs);
+          node.mesh.visible = false;
+          return null;
+        }
+        const nextRespawnAt = (playerStore && typeof playerStore.markHerbGathered === 'function')
+          ? playerStore.markHerbGathered(node.spotKey, node.cooldownMs)
+          : (Date.now() + node.cooldownMs);
         node.available = false;
-        node.respawnAt = Date.now() + 45000;
+        node.respawnAt = nextRespawnAt;
         node.mesh.visible = false;
         return node;
       }
@@ -7606,9 +7625,14 @@
       function update(dt, elapsed) {
         const now = Date.now();
         for (const n of nodes) {
-          if (!n.available && now >= n.respawnAt) {
-            n.available = true;
-            n.mesh.visible = true;
+          const respawnAt = (playerStore && typeof playerStore.getHerbRespawnAt === 'function')
+            ? playerStore.getHerbRespawnAt(n.spotKey)
+            : n.respawnAt;
+          n.respawnAt = respawnAt;
+          const avail = !(respawnAt > now);
+          if (n.available !== avail) {
+            n.available = avail;
+            n.mesh.visible = avail;
           }
           if (!n.available) continue;
           n.orb.position.y = 0.92 + Math.sin(elapsed * 3.0 + n.phase) * 0.16;
@@ -8626,7 +8650,7 @@
 
       components.npcs = createNpcComponent(scene, WorldMath, RPG_DATA.NPCS, RPG_STORE);
       components.merchant = createMarketMerchantNpc(scene, WorldMath);
-      components.herbs = createHerbComponent(scene, WorldMath, RPG_DATA.HERB_SPOTS, RPG_DATA.ITEMS);
+      components.herbs = createHerbComponent(scene, WorldMath, RPG_DATA.HERB_SPOTS, RPG_DATA.ITEMS, RPG_STORE);
       components.beasts = createSuburbanBeastsComponent(scene, WorldMath, RPG_DATA.BEAST_SPAWNS, RPG_DATA.BEASTS, RPG_STORE);
 
       let thirdPerson = null;

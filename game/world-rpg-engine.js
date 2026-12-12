@@ -511,6 +511,18 @@
     // 3) 3D Collectible Herbs
     const herbInstances = [];
     const herbLastGathered = {};
+    function getHerbSpotKey(spot) {
+      return `${mapId}:${spot.id}`;
+    }
+    function getHerbCooldownMs(spot) {
+      return Math.max(1000, Number(spot && spot.cooldownMs) || 45000);
+    }
+    function isHerbCooling(spot, now = Date.now()) {
+      if (Store && typeof Store.isHerbOnCooldown === 'function') {
+        return Store.isHerbOnCooldown(getHerbSpotKey(spot));
+      }
+      return (now - (herbLastGathered[spot.id] || 0)) < getHerbCooldownMs(spot);
+    }
     for (const spot of (cfg.herbs || [])) {
       const itemDef = (DATA.ITEMS && DATA.ITEMS[spot.itemId]) || { id: spot.itemId, name: spot.itemId, nameEn: spot.itemId, icon: '🌿' };
       const g = new THREE.Group();
@@ -539,6 +551,7 @@
       hit.userData.wrpgType = 'herb';
       hit.userData.herbId = spot.id;
       g.add(glow, stem, bloom, hit);
+      g.visible = !isHerbCooling(spot);
       rootGroup.add(g);
       rayTargets.push(hit);
       herbInstances.push({ spot, itemDef, group: g, bloom });
@@ -1441,8 +1454,11 @@
 
     function gatherHerb(herbInst) {
       const now = Date.now();
-      if (now - (herbLastGathered[herbInst.spot.id] || 0) < 45000) return false;
+      if (isHerbCooling(herbInst.spot, now)) return false;
       herbLastGathered[herbInst.spot.id] = now;
+      if (Store && typeof Store.markHerbGathered === 'function') {
+        Store.markHerbGathered(getHerbSpotKey(herbInst.spot), getHerbCooldownMs(herbInst.spot));
+      }
       herbInst.group.visible = false;
       Store.addItem(herbInst.spot.itemId, 1);
       const isEn = currentLang === 'en';
@@ -1787,7 +1803,7 @@
 
       // 1) Herb respawn & gentle hover
       for (const h of herbInstances) {
-        const onCd = (now - (herbLastGathered[h.spot.id] || 0)) < 45000;
+        const onCd = isHerbCooling(h.spot, now);
         h.group.visible = !onCd;
         if (!onCd) {
           h.bloom.rotation.y += dt * 1.6;

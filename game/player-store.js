@@ -145,6 +145,7 @@
   }
 
   const MISTAKE_COOLDOWN_MS = 6 * 60 * 1000;
+  const DEFAULT_HERB_RESPAWN_MS = 45000;
   const MIN_PLAYER_AGE = 10;
   const MAX_PLAYER_AGE = 15;
   const DEFAULT_PLAYER_AGE = 11;
@@ -741,6 +742,24 @@
     return true;
   }
 
+  function sanitizeHerbRespawns(rawMap, now = Date.now()) {
+    const clean = {};
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return clean;
+    const cutoff = Number(now) || Date.now();
+    let count = 0;
+    for (const [rawKey, rawVal] of Object.entries(rawMap)) {
+      if (count >= 256) break;
+      const key = String(rawKey || '').trim();
+      if (!key) continue;
+      const ts = Math.floor(Number(rawVal) || 0);
+      if (Number.isFinite(ts) && ts > cutoff) {
+        clean[key] = ts;
+        count += 1;
+      }
+    }
+    return clean;
+  }
+
   function createDefaultState(existingId, existingUniqueId, existingHandle) {
     return {
       version: 1,
@@ -774,6 +793,7 @@
       crystalStory: createDefaultCrystalStory(),
       habitState: createDefaultHabitState(),
       defeatedBeasts: {},
+      herbRespawns: {},
       battleStats: {
         wins: 0,
         totalHerbs: 0,
@@ -847,6 +867,13 @@
     base.battleStats.worldKills = cleanWorldKills;
 
     const cloudMirror = base.battleStats || {};
+    const rawHerbRespawns = (raw.herbRespawns && typeof raw.herbRespawns === 'object')
+      ? raw.herbRespawns
+      : (cloudMirror.herbRespawns && typeof cloudMirror.herbRespawns === 'object' ? cloudMirror.herbRespawns : {});
+    base.herbRespawns = sanitizeHerbRespawns(rawHerbRespawns, Date.now());
+    if (base.battleStats && Object.prototype.hasOwnProperty.call(base.battleStats, 'herbRespawns')) {
+      delete base.battleStats.herbRespawns;
+    }
     const parsedAge = normalizePlayerAge(raw.playerAge !== undefined ? raw.playerAge : cloudMirror.playerAge);
     base.playerAge = parsedAge !== null ? parsedAge : DEFAULT_PLAYER_AGE;
     const parsedGender = normalizePlayerGender(raw.playerGender !== undefined ? raw.playerGender : cloudMirror.playerGender);
@@ -2913,6 +2940,32 @@
     const t = state.defeatedBeasts && state.defeatedBeasts[instanceId];
     if (!t) return false;
     return (Date.now() - t) < cooldownMs;
+  }
+
+  function markHerbGathered(spotKey, respawnMs = DEFAULT_HERB_RESPAWN_MS) {
+    if (!spotKey) return 0;
+    const now = Date.now();
+    const cdMs = Math.max(1000, Math.floor(Number(respawnMs) || DEFAULT_HERB_RESPAWN_MS));
+    const respawnAt = now + cdMs;
+    state.herbRespawns = sanitizeHerbRespawns(state.herbRespawns, now);
+    state.herbRespawns[String(spotKey)] = respawnAt;
+    commit(true);
+    return respawnAt;
+  }
+
+  function getHerbRespawnAt(spotKey) {
+    if (!spotKey || !state.herbRespawns) return 0;
+    const ts = Number(state.herbRespawns[String(spotKey)]) || 0;
+    return ts > Date.now() ? ts : 0;
+  }
+
+  function isHerbOnCooldown(spotKey) {
+    return getHerbRespawnAt(spotKey) > Date.now();
+  }
+
+  function getHerbRemainingMs(spotKey) {
+    const ts = getHerbRespawnAt(spotKey);
+    return ts > 0 ? Math.max(0, ts - Date.now()) : 0;
   }
 
   function recordEmpathyCalm(beastId, instanceId, rewardOpts = {}) {
@@ -5233,7 +5286,9 @@
   }
 
   function buildCloudPayload() {
+    const activeHerbRespawns = sanitizeHerbRespawns(state.herbRespawns, Date.now());
     return Object.assign({}, state, {
+      herbRespawns: activeHerbRespawns,
       battleStats: Object.assign({}, state.battleStats || {}, {
         playerAge: state.playerAge,
         playerGender: getPlayerGender(),
@@ -5248,6 +5303,7 @@
         seenOpenings: state.seenOpenings,
         visitedWorlds: state.visitedWorlds,
         empathyCalms: state.empathyCalms,
+        herbRespawns: activeHerbRespawns,
         cyberStory: state.cyberStory,
         marsStory: state.marsStory,
         celestialStory: state.celestialStory,
@@ -5390,7 +5446,15 @@
         if (remotePlayer.roomCode) {
           setActiveRoomKey(remotePlayer.roomCode);
         }
-        state = normalizeState(remotePlayer);
+        const prevState = state;
+        const nextState = normalizeState(remotePlayer);
+        if (prevState && prevState.playerId === nextState.playerId && prevState.roomCode === nextState.roomCode && prevState.herbRespawns) {
+          const activeLocalHerbs = sanitizeHerbRespawns(prevState.herbRespawns, Date.now());
+          for (const [hk, hTs] of Object.entries(activeLocalHerbs)) {
+            nextState.herbRespawns[hk] = Math.max(Number(nextState.herbRespawns[hk]) || 0, hTs);
+          }
+        }
+        state = nextState;
         saveToLocal(state);
         syncDisplayUrlParams();
         hasPendingCloudSync = false;
@@ -5648,6 +5712,10 @@
     getWorldKillCount,
     recordWildKillsAndRollCore,
     isBeastOnCooldown,
+    markHerbGathered,
+    getHerbRespawnAt,
+    isHerbOnCooldown,
+    getHerbRemainingMs,
     recordEmpathyCalm,
     getEmpathySummary,
     getBossClearRecord,
