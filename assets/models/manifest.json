@@ -33,6 +33,67 @@
         "cast": "Attack",
         "attack": "Attack"
       }
+    },
+    {
+      "id": "glb_belle",
+      "name": "铃 · 动画 (GLB)",
+      "nameEn": "Belle · Animated (GLB)",
+      "icon": "🎧",
+      "url": "./assets/models/avatars/belle_hero.glb",
+      "targetHeight": 1.62,
+      "rotationY": 0,
+      "waistHeightRatio": 0.54,
+      "animMap": {
+        "idle": "static:Walk",
+        "walk": "Walk",
+        "run": "Run"
+      }
+    },
+    {
+      "id": "glb_malon",
+      "name": "玛隆 · 动画 (GLB)",
+      "nameEn": "Malon · Animated (GLB)",
+      "icon": "🌾",
+      "url": "./assets/models/avatars/malon_hero.glb",
+      "targetHeight": 1.64,
+      "rotationY": 0,
+      "waistHeightRatio": 0.54,
+      "animMap": {
+        "idle": "static:Walk",
+        "walk": "Walk",
+        "run": "Run"
+      }
+    },
+    {
+      "id": "glb_saria",
+      "name": "萨莉亚 · 动画 (GLB)",
+      "nameEn": "Saria · Animated (GLB)",
+      "icon": "🍃",
+      "url": "./assets/models/avatars/saria_hero.glb",
+      "targetHeight": 1.44,
+      "rotationY": 0,
+      "waistHeightRatio": 0.50,
+      "animMap": {
+        "idle": "static:Walk",
+        "walk": "Walk",
+        "run": "Run"
+      }
+    },
+    {
+      "id": "glb_young_rena",
+      "name": "小蕾娜 · 动画 (GLB)",
+      "nameEn": "Young Rena · Animated (GLB)",
+      "icon": "🎀",
+      "url": "./assets/models/avatars/young_rena_hero.glb",
+      "targetHeight": 1.48,
+      "rotationY": 0,
+      "waistHeightRatio": 0.48,
+      "shadowLift": 0.14,
+      "animMap": {
+        "idle": "static:Walk",
+        "walk": "Walk",
+        "run": "Run"
+      }
     }
   ],
   "beasts": {

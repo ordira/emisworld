@@ -10497,13 +10497,17 @@
       await yieldFrame();
       renderer.shadowMap.needsUpdate = true;
 
+      const isMobileOrLowMem = Boolean(deviceProfile.isMobile || isLowMemDevice);
       const entryOverload = AvatarLoader?.shouldPreferFirstPersonOnEntry?.({
         bootMs: performance.now() - bootStartMs,
         firstFrameMs,
         renderer,
         contextLost: webglContextLost
       });
-      entryOverloadActive = Boolean(entryOverload && entryOverload.preferFirstPerson && initAv !== 'none');
+      entryOverloadActive = Boolean(
+        initAv !== 'none' &&
+        (webglContextLost || (isMobileOrLowMem && entryOverload && entryOverload.preferFirstPerson))
+      );
 
       if (entryOverloadActive) {
         avatarSel.value = 'none';
@@ -10520,7 +10524,7 @@
         setTimeout(() => {
           showRpgToast(currentLang === 'en'
             ? '⚡ High device load detected — starting in 1st-Person View'
-            : '⚡ 检测到当前设备负载较高，已优先启用第一人称视角');
+            : '⚡ 检测到当前移动设备负载较高，已优先启用第一人称视角');
         }, 450);
       } else if (initAv && initAv !== 'none') {
         warnGlbIfFileProtocol(initAv);
@@ -10546,14 +10550,20 @@
             : '⚡ 3D 角色加载受限，已自动切换为第一人称视角', false);
         });
 
-        if (AvatarLoader && typeof AvatarLoader.createOverloadWatchdog === 'function') {
+        if (isMobileOrLowMem && AvatarLoader && typeof AvatarLoader.createOverloadWatchdog === 'function') {
           overloadWatchdog = AvatarLoader.createOverloadWatchdog({
+            windowMs: 14000,
+            graceMs: 3500,
+            fpsThreshold: 9,
+            maxSlowFrames: 8,
+            slowFrameMs: 420,
+            consecutiveLowChecks: 3,
             onOverload: () => {
               if (userManuallyPickedAvatar || !thirdPerson.isActive()) return;
               entryOverloadActive = true;
               switchValleyToFirstPerson(currentLang === 'en'
                 ? '⚡ Scene load is heavy — switched to 1st-Person View for smoother play'
-                : '⚡ 场景负载过高，已自动切换为第一人称视角提升流畅度', true);
+                : '⚡ 移动设备负载过高，已自动切换为第一人称视角提升流畅度', true);
             }
           });
         }

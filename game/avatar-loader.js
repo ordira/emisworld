@@ -95,7 +95,7 @@
       url: './assets/models/avatars/saria_hero.glb',
       targetHeight: 1.44,
       rotationY: 0,
-      waistHeightRatio: 0.52,
+      waistHeightRatio: 0.50,
       animMap: { idle: 'static:Walk', walk: 'Walk', run: 'Run' }
     },
     'glb_young_rena': {
@@ -107,7 +107,7 @@
       url: './assets/models/avatars/young_rena_hero.glb',
       targetHeight: 1.48,
       rotationY: 0,
-      waistHeightRatio: 0.52,
+      waistHeightRatio: 0.48,
       shadowLift: 0.14,
       animMap: { idle: 'static:Walk', walk: 'Walk', run: 'Run' }
     }
@@ -461,16 +461,17 @@
         return { preferFirstPerson: true, reason: 'legacy-gpu' };
       }
     }
-    if (profile.deviceMemory > 0 && profile.deviceMemory <= 2) {
-      return { preferFirstPerson: true, reason: 'low-device-memory' };
-    }
-    const maxFirstFrame = profile.isLowMem ? 450 : 900;
-    if (firstFrameMs > maxFirstFrame) {
-      return { preferFirstPerson: true, reason: 'slow-first-frame' };
-    }
-    const maxBootMs = profile.isLowMem ? 6000 : 11000;
-    if (bootMs > maxBootMs) {
-      return { preferFirstPerson: true, reason: 'slow-scene-boot' };
+    // Always prioritize 3rd-person hero on desktop; only fall back pre-emptively on struggling mobile/low-memory devices
+    if (profile.isMobile || profile.isLowMem) {
+      if (profile.deviceMemory > 0 && profile.deviceMemory <= 2) {
+        return { preferFirstPerson: true, reason: 'low-device-memory' };
+      }
+      if (firstFrameMs > 1800) {
+        return { preferFirstPerson: true, reason: 'slow-first-frame' };
+      }
+      if (bootMs > 18000) {
+        return { preferFirstPerson: true, reason: 'slow-scene-boot' };
+      }
     }
     return { preferFirstPerson: false, reason: '' };
   }

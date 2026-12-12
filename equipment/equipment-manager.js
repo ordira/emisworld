@@ -89,6 +89,62 @@
       legUseHipPivot: true,
       legOffsetY: -0.12
     },
+    'glb_young_rena': {
+      rightHandPos: [0, -0.14, 0.015],
+      leftHandPos: [0, -0.14, 0.015],
+      waistWeaponPos: [0.18, 0.0, 0.015],
+      waistWeaponScale: 0.84,
+      torsoPos: [0, 0.87, 0.005],
+      torsoScale: [0.76, 0.80, 0.76],
+      backPos: [0, 0.86, -0.11],
+      backScale: 0.82,
+      headPos: [0, 0.16, 0.01],
+      headScale: 0.92,
+      legUseHipPivot: true,
+      legOffsetY: -0.10
+    },
+    'glb_saria': {
+      rightHandPos: [0, -0.14, 0.015],
+      leftHandPos: [0, -0.14, 0.015],
+      waistWeaponPos: [0.17, 0.0, 0.015],
+      waistWeaponScale: 0.84,
+      torsoPos: [0, 0.86, 0.005],
+      torsoScale: [0.76, 0.78, 0.76],
+      backPos: [0, 0.85, -0.11],
+      backScale: 0.82,
+      headPos: [0, 0.155, 0.01],
+      headScale: 0.92,
+      legUseHipPivot: true,
+      legOffsetY: -0.10
+    },
+    'glb_belle': {
+      rightHandPos: [0, -0.15, 0.015],
+      leftHandPos: [0, -0.15, 0.015],
+      waistWeaponPos: [0.20, 0.0, 0.02],
+      waistWeaponScale: 0.92,
+      torsoPos: [0, 1.07, 0.005],
+      torsoScale: [0.92, 0.95, 0.92],
+      backPos: [0, 1.07, -0.135],
+      backScale: 0.94,
+      headPos: [0, 0.14, 0.02],
+      headScale: 0.96,
+      legUseHipPivot: true,
+      legOffsetY: -0.115
+    },
+    'glb_malon': {
+      rightHandPos: [0, -0.15, 0.015],
+      leftHandPos: [0, -0.15, 0.015],
+      waistWeaponPos: [0.20, 0.0, 0.02],
+      waistWeaponScale: 0.92,
+      torsoPos: [0, 1.05, 0.005],
+      torsoScale: [0.90, 0.94, 0.90],
+      backPos: [0, 1.05, -0.135],
+      backScale: 0.94,
+      headPos: [0, 0.14, 0.02],
+      headScale: 0.96,
+      legUseHipPivot: true,
+      legOffsetY: -0.115
+    },
     'glb-default': {
       rightHandPos: [0, -0.16, 0.015],
       leftHandPos: [0, -0.16, 0.015],
@@ -563,6 +619,7 @@
       const built = cat.flyer.buildMesh(THREE, flyItem);
       const mesh = tagMount(built.group);
       mesh.position.set(...prof.backPos);
+      if (prof.backScale) mesh.scale.setScalar(prof.backScale);
       rig.bodyPivot.add(mesh);
       if (typeof built.update === 'function') updaters.push(built.update);
     }
@@ -574,6 +631,7 @@
       if (built.target === 'back' && rig.bodyPivot) {
         const m = tagMount(built.primary);
         m.position.set(...prof.backPos);
+        if (prof.backScale) m.scale.setScalar(prof.backScale);
         rig.bodyPivot.add(m);
       } else if (built.target === 'leftHand' && rig.leftArm && rig.leftArm.elbowPivot) {
         const m = tagMount(built.primary);
