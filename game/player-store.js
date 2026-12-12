@@ -5802,7 +5802,7 @@
       const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
       const sc = doc.createElement('script');
       sc.id = 'emi-anti-addiction-js';
-      sc.src = root + 'game/anti-addiction.js?v=20261211-antiaddiction1';
+      sc.src = root + 'game/anti-addiction.js?v=20261212-localtest1';
       (doc.head || doc.documentElement).appendChild(sc);
     }
   } catch (_) {}

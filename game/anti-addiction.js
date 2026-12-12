@@ -261,6 +261,50 @@
     return pn === '/' || /^\/index(\.html)?\/?$/i.test(pn);
   }
 
+  function isLocalOrigin() {
+    const loc = global.location;
+    if (!loc) return false;
+    if (loc.protocol === 'file:') return true;
+    const host = String(loc.hostname || '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  }
+
+  function isStartBatLocalServer() {
+    const loc = global.location;
+    if (!loc) return false;
+    const host = String(loc.hostname || '').toLowerCase();
+    return (host === 'localhost' || host === '127.0.0.1' || host === '::1') && String(loc.port || '') === '8790';
+  }
+
+  function hasResetQueryParam() {
+    try {
+      const search = String((global.location && global.location.search) || '');
+      if (!search) return false;
+      const val = new URLSearchParams(search).get('reset_aa');
+      return val === '1' || val === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function resetLocalCooldown() {
+    try {
+      if (global.localStorage) {
+        global.localStorage.removeItem(LOCAL_AA_KEY);
+        global.localStorage.removeItem(BROADCAST_KEY);
+        global.localStorage.removeItem(WARNED_LOCAL_KEY);
+      }
+    } catch (_) {}
+    try {
+      if (global.sessionStorage) {
+        global.sessionStorage.removeItem(WARNED_SESSION_KEY);
+      }
+    } catch (_) {}
+    removeOfflineLockOverlay();
+    closeFiveMinutePopup();
+    updateWarnPill({ authenticated: false });
+  }
+
   function getLimitMsForAge(age) {
     const { Store } = getRefs();
     if (Store && typeof Store.getAntiAddictionLimitMs === 'function') {
@@ -371,6 +415,31 @@
     const { Store } = getRefs();
     const age = Store && Store.getPlayerAge ? Store.getPlayerAge() : 11;
     const limitMs = getLimitMsForAge(age);
+    if (isStartBatLocalServer()) {
+      const clean = {
+        onlineMs: 0,
+        lastActiveAt: now,
+        cooldownUntil: 0,
+        cycleId: now
+      };
+      try {
+        if (global.localStorage) global.localStorage.setItem(LOCAL_AA_KEY, JSON.stringify(clean));
+      } catch (_) {}
+      return {
+        mode: 'offline-local',
+        authenticated: true,
+        age,
+        limitMs,
+        onlineMs: 0,
+        remainingMs: limitMs,
+        cooldownUntil: 0,
+        remainingCooldownMs: 0,
+        blocked: false,
+        cycleId: now,
+        warnBeforeMs: WARN_BEFORE_MS,
+        cooldownMs: 0
+      };
+    }
     let rec = null;
     try {
       const raw = global.localStorage && global.localStorage.getItem(LOCAL_AA_KEY);
@@ -906,6 +975,11 @@
     const { Store, AuthGate } = getRefs();
 
     if (offlineDetected) {
+      if (isStartBatLocalServer()) {
+        resetLocalCooldown();
+        logoutInFlight = false;
+        return;
+      }
       const now = Date.now();
       const cooldownUntil = (status && status.cooldownUntil) || (now + COOLDOWN_MS);
       try {
@@ -1071,6 +1145,16 @@
 
   function start() {
     if (isAdminPage()) return;
+    if (isLocalOrigin() && (isStartBatLocalServer() || hasResetQueryParam())) {
+      resetLocalCooldown();
+      if (hasResetQueryParam() && global.history && typeof global.history.replaceState === 'function' && global.location) {
+        try {
+          const cleanUrl = new URL(global.location.href);
+          cleanUrl.searchParams.delete('reset_aa');
+          global.history.replaceState(null, '', cleanUrl.toString());
+        } catch (_) {}
+      }
+    }
     if (!tickTimer) {
       tickTimer = global.setInterval(() => {
         tick();
@@ -1138,7 +1222,9 @@
           const { Store, AuthGate } = getRefs();
           const until = Number(msg.payload && msg.payload.cooldownUntil) || (Date.now() + COOLDOWN_MS);
           if (msg.payload && msg.payload.mode === 'offline-local') {
-            renderOfflineLockOverlay(until);
+            if (!isStartBatLocalServer()) {
+              renderOfflineLockOverlay(until);
+            }
           } else if (!offlineDetected) {
             if (Store && typeof Store.clearLocalSessionForLogout === 'function') {
               Store.clearLocalSessionForLogout();
@@ -1169,6 +1255,7 @@
     showFiveMinuteNpcPopup,
     closeFiveMinutePopup,
     previewNpcWarning,
+    resetLocalCooldown,
     sendHeartbeat: sendOnlineHeartbeat,
     onAgeChanged: () => {
       tick();
