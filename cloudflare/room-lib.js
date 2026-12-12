@@ -2,6 +2,41 @@ import { genPlayerId, genPublicHandle, genUniqueId } from './auth-lib.js';
 
 export const DEFAULT_ROOM_CODE = 'wind-valley';
 
+export const STARTER_INVENTORY = Object.freeze({ herb_heal: 1 });
+export const STARTER_OWNED_EQUIP = Object.freeze([
+  'wp_wood_sword',
+  'wp_wind_saber',
+  'top_linen_vest',
+  'pants_traveler',
+  'boot_leather',
+  'fly_glider',
+  'acc_wind_cloak',
+  'acc_jade_ring'
+]);
+export const STARTER_EQUIPPED = Object.freeze({
+  weapon: 'wp_wind_saber',
+  top: 'top_linen_vest',
+  pants: null,
+  boots: 'boot_leather',
+  flyer: null,
+  accessory: 'acc_wind_cloak'
+});
+
+export function buildStarterBattleStats({ playerAge, playerGender } = {}) {
+  const stats = {
+    ownedEquip: [...STARTER_OWNED_EQUIP],
+    equipped: { ...STARTER_EQUIPPED }
+  };
+  if (playerAge !== undefined && playerAge !== null && playerAge !== '') {
+    const n = Math.round(Number(playerAge));
+    if (Number.isFinite(n) && n >= 10 && n <= 15) stats.playerAge = n;
+  }
+  if (playerGender === 'boy' || playerGender === 'girl') {
+    stats.playerGender = playerGender;
+  }
+  return stats;
+}
+
 const ROOM_CODE_RE = /^[a-z0-9][a-z0-9_-]{1,23}$/;
 
 let roomsSchemaPromise = null;
@@ -202,14 +237,16 @@ export async function listAccountRoomSummaries(db, accountId) {
   });
 }
 
-async function insertStarterPlayerRow(db, { playerId, uniqueId, publicHandle, nickname, roomCode, now }) {
+async function insertStarterPlayerRow(db, { playerId, uniqueId, publicHandle, nickname, roomCode, now, playerAge, playerGender }) {
+  const invJson = JSON.stringify(STARTER_INVENTORY);
+  const statsJson = JSON.stringify(buildStarterBattleStats({ playerAge, playerGender }));
   await db.prepare(`
     INSERT INTO players (
       player_id, unique_id, public_handle, nickname, nickname_lower, room_code,
       level, xp, hp, max_hp, mp, max_mp, gold,
       inventory_json, clues_json, completed_npcs_json, defeated_beasts_json,
       battle_stats_json, backyard_json, cottage_json, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, 100, 100, 60, 60, 20, '{}', '[]', '{}', '{}', '{}', '{}', '{}', ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, 100, 100, 60, 60, 20, ?, '[]', '{}', '{}', ?, '{}', '{}', ?)
   `).bind(
     playerId,
     uniqueId,
@@ -217,11 +254,13 @@ async function insertStarterPlayerRow(db, { playerId, uniqueId, publicHandle, ni
     nickname,
     nickname.toLowerCase(),
     roomCode,
+    invJson,
+    statsJson,
     now
   ).run();
 }
 
-export async function resolveOrCreateRoomPlayer(db, { accountId, nickname }, rawRoomCode) {
+export async function resolveOrCreateRoomPlayer(db, { accountId, nickname, playerAge, playerGender }, rawRoomCode) {
   await ensureRoomsSchema(db);
   const requested = sanitizeRoomCode(rawRoomCode);
   if (rawRoomCode !== undefined && rawRoomCode !== null && String(rawRoomCode).trim() !== '' && !requested) {
@@ -256,7 +295,9 @@ export async function resolveOrCreateRoomPlayer(db, { accountId, nickname }, raw
         publicHandle,
         nickname: cleanNick,
         roomCode,
-        now
+        now,
+        playerAge,
+        playerGender
       });
       isNewCharacter = true;
       pRow = {
@@ -303,7 +344,9 @@ export async function resolveOrCreateRoomPlayer(db, { accountId, nickname }, raw
         publicHandle,
         nickname: cleanNick,
         roomCode,
-        now
+        now,
+        playerAge,
+        playerGender
       });
       return {
         ok: true,
@@ -377,7 +420,9 @@ export async function resolveOrCreateRoomPlayer(db, { accountId, nickname }, raw
     publicHandle,
     nickname: cleanNick,
     roomCode,
-    now
+    now,
+    playerAge,
+    playerGender
   });
 
   return {

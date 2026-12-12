@@ -100,7 +100,7 @@ export async function onRequestGet(context) {
 
   const resolved = await resolveOrCreateRoomPlayer(
     env.DB,
-    { accountId: row.player_id, nickname: row.nickname },
+    { accountId: row.player_id, nickname: row.nickname, playerAge: aa.age },
     activeRoom ? activeRoom.roomCode : DEFAULT_ROOM_CODE
   );
   const rooms = await listAccountRoomSummaries(env.DB, row.player_id);

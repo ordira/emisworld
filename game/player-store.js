@@ -162,13 +162,13 @@
     return 60 * 60 * 1000;
   }
 
-  function applyAntiAddictionSnapshot(snap) {
+  function applyAntiAddictionSnapshot(snap, opts = {}) {
     if (!snap || typeof snap !== 'object') {
       antiAddictionSnapshot = null;
     } else {
       antiAddictionSnapshot = Object.assign({ mode: 'online', syncedAtLocalMs: Date.now() }, snap);
       const snapAge = normalizePlayerAge(snap.age);
-      if (snapAge !== null && state.playerAge !== snapAge) {
+      if (opts.allowAgeOverwrite !== false && !hasPendingCloudSync && snapAge !== null && state.playerAge !== snapAge) {
         state.playerAge = snapAge;
         saveToLocal(state);
       }
@@ -1433,6 +1433,7 @@
   let cloudDisabled = IS_OFFLINE_LOCAL;
   let syncTimer = null;
   let hasPendingCloudSync = false;
+  let localStateRevision = 0;
 
   function isDirectConsoleCall() {
     if (IS_OFFLINE_LOCAL || cloudDisabled) return false;
@@ -1497,6 +1498,7 @@
   }
 
   function commit(scheduleCloud = true) {
+    localStateRevision += 1;
     saveToLocal(state);
     notify();
     if (scheduleCloud && !cloudDisabled) {
@@ -1521,8 +1523,15 @@
     if (clean === null) {
       return { ok: false, playerAge: getPlayerAge() };
     }
+    const prevAge = getPlayerAge();
     state.playerAge = clean;
     commit(true);
+    if (clean !== prevAge) {
+      const AA = global.GHIBLI_RPG && global.GHIBLI_RPG.AntiAddiction;
+      if (AA && typeof AA.onAgeChanged === 'function') {
+        AA.onAgeChanged(state.playerAge);
+      }
+    }
     return { ok: true, playerAge: state.playerAge };
   }
 
@@ -1611,9 +1620,14 @@
     return sims.some((s) => String(s.nickname || '').trim().toLowerCase() === clean);
   }
 
-  function setProfile({ nickname, roomCode, playerAge, playerGender }) {
+  function setProfile({ nickname, roomCode, playerAge, playerGender }, opts = {}) {
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const prevNick = state.nickname;
     const prevAge = getPlayerAge();
+    const prevGender = getPlayerGender();
+    let nickChanged = false;
+    let ageChanged = false;
+    let genderChanged = false;
     if (typeof nickname === 'string' && nickname.trim()) {
       const nextNick = nickname.trim().slice(0, 16);
       if (nextNick.length < 2) {
@@ -1622,6 +1636,7 @@
       if (nextNick.toLowerCase() !== String(state.nickname || '').toLowerCase() && isNicknameTakenLocally(nextNick)) {
         return { ok: false, reason: isEn ? 'This nickname is already taken! Try another.' : '这个昵称已经被小伙伴占用啦，换一个吧！' };
       }
+      if (nextNick !== prevNick) nickChanged = true;
       state.nickname = nextNick;
     }
     if (IS_OFFLINE_LOCAL && typeof roomCode === 'string' && roomCode.trim()) {
@@ -1631,7 +1646,6 @@
         setActiveRoomKey(cleaned);
       }
     }
-    let ageChanged = false;
     if (playerAge !== undefined) {
       const cleanAge = normalizePlayerAge(playerAge);
       if (cleanAge !== null) {
@@ -1641,14 +1655,28 @@
     }
     if (playerGender !== undefined) {
       const cleanGender = normalizePlayerGender(playerGender);
-      if (cleanGender !== null) state.playerGender = cleanGender;
+      if (cleanGender !== null) {
+        if (cleanGender !== prevGender) genderChanged = true;
+        state.playerGender = cleanGender;
+      }
     }
-    commit(true);
+    const profileChanged = nickChanged || ageChanged || genderChanged;
+    if (!cloudDisabled && opts && opts.deferSync) {
+      commit(false);
+      hasPendingCloudSync = true;
+      clearTimeout(syncTimer);
+      syncTimer = null;
+    } else if (!cloudDisabled && profileChanged) {
+      commit(false);
+      hasPendingCloudSync = true;
+      clearTimeout(syncTimer);
+      syncTimer = null;
+      syncToCloud();
+    } else {
+      commit(true);
+    }
     syncDisplayUrlParams();
     if (ageChanged) {
-      if (!cloudDisabled) {
-        syncToCloud();
-      }
       const AA = global.GHIBLI_RPG && global.GHIBLI_RPG.AntiAddiction;
       if (AA && typeof AA.onAgeChanged === 'function') {
         AA.onAgeChanged(state.playerAge);
@@ -5151,6 +5179,9 @@
 
     const switched = state.playerId !== account.playerId || state.roomCode !== targetRoom;
     if (switched) {
+      hasPendingCloudSync = false;
+      clearTimeout(syncTimer);
+      syncTimer = null;
       let restored = null;
       try {
         const txt = localStorage.getItem(activeStorageKey);
@@ -5173,12 +5204,12 @@
     if (account.uniqueId) state.uniqueId = String(account.uniqueId);
     if (account.publicHandle) state.publicHandle = String(account.publicHandle);
     const accAge = normalizePlayerAge(account.playerAge);
-    if (accAge !== null) state.playerAge = accAge;
+    if (accAge !== null && !hasPendingCloudSync) state.playerAge = accAge;
     saveToLocal(state);
     notify();
     syncDisplayUrlParams({ authenticated: true, clearAuth: true, nickname: state.nickname });
     if (!cloudDisabled) {
-      syncFromCloud(true);
+      syncFromCloud(false);
     }
     return getState();
   }
@@ -5239,6 +5270,9 @@
 
   async function syncToCloud() {
     if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    const sentRev = localStateRevision;
     cloudStatus = 'syncing';
     notify();
     try {
@@ -5266,22 +5300,43 @@
           }
         }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
+        if (res.status === 409) {
+          const errData = await res.json().catch(() => null);
+          hasPendingCloudSync = false;
+          cloudStatus = 'rejected';
+          notify();
+          return { ok: false, status: 'nickname_taken', message: (errData && errData.message) || '' };
+        }
         if (res.status === 422) {
+          const errData = await res.json().catch(() => null);
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[PlayerStore] Cloud save rejected (422):', (errData && errData.reason) || errData);
+          }
           hasPendingCloudSync = false;
           cloudStatus = 'rejected';
           notify();
           await syncFromCloud(true);
-          return { ok: false, status: 'rejected' };
+          return { ok: false, status: 'rejected', reason: (errData && errData.reason) || '' };
         }
         cloudStatus = 'offline-local';
         notify();
         return { ok: false, status: cloudStatus };
       }
       const saveData = await res.json().catch(() => null);
-      if (saveData && saveData.antiAddiction) {
-        applyAntiAddictionSnapshot(saveData.antiAddiction);
+      const upToDate = (localStateRevision === sentRev);
+      if (upToDate) {
+        hasPendingCloudSync = false;
+        if (saveData && saveData.antiAddiction) {
+          applyAntiAddictionSnapshot(saveData.antiAddiction);
+        }
+      } else {
+        hasPendingCloudSync = true;
+        if (saveData && saveData.antiAddiction) {
+          applyAntiAddictionSnapshot(saveData.antiAddiction, { allowAgeOverwrite: false });
+        }
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => { syncToCloud(); }, 500);
       }
-      hasPendingCloudSync = false;
       cloudStatus = 'synced';
       notify();
       return { ok: true, status: cloudStatus };
@@ -5293,8 +5348,10 @@
     }
   }
 
-  async function syncFromCloud(_forceRemote = false) {
+  async function syncFromCloud(forceOverwrite = false) {
     if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
+    const startRev = localStateRevision;
+    const prevCloudStatus = cloudStatus;
     cloudStatus = 'syncing';
     notify();
     try {
@@ -5325,6 +5382,11 @@
       const data = await res.json();
       const remotePlayer = data && data.player;
       if (remotePlayer) {
+        if (!forceOverwrite && (hasPendingCloudSync || localStateRevision !== startRev)) {
+          cloudStatus = prevCloudStatus === 'syncing' ? 'synced' : prevCloudStatus;
+          notify();
+          return { ok: true, status: cloudStatus, skippedStaleRemote: true };
+        }
         if (remotePlayer.roomCode) {
           setActiveRoomKey(remotePlayer.roomCode);
         }

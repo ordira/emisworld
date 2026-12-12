@@ -150,17 +150,13 @@ export async function onRequestPost(context) {
 
     const resolved = await resolveOrCreateRoomPlayer(
       env.DB,
-      { accountId, nickname },
+      { accountId, nickname, playerAge },
       activeRoom.roomCode
     );
     if (!resolved.ok) {
       throw new Error(resolved.message || 'ROOM_UNAVAILABLE');
     }
     createdPlayerId = resolved.player.playerId;
-
-    await env.DB.prepare(
-      'UPDATE players SET battle_stats_json = ? WHERE player_id = ?'
-    ).bind(JSON.stringify({ playerAge }), createdPlayerId).run().catch(() => {});
 
     const aa = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
       mode: 'login',

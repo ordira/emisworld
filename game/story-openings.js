@@ -990,7 +990,10 @@
       let stepMode = needsAge ? 'age' : 'story';
       let selectedAge = savedAge || 11;
       let selectedGender = (store && typeof store.getPlayerGender === 'function' ? store.getPlayerGender() : 'girl') || 'girl';
+      let userPickedAge = false;
+      let userPickedGender = false;
       let slideIdx = 0;
+      let unsubscribeStore = null;
 
       const backdrop = document.createElement('div');
       backdrop.id = 'amys-atlas-opening-modal';
@@ -999,10 +1002,30 @@
       document.body.appendChild(backdrop);
 
       function finish() {
+        if (typeof unsubscribeStore === 'function') {
+          unsubscribeStore();
+          unsubscribeStore = null;
+        }
         markSeen('atlas_intro');
         document.removeEventListener('keydown', onKey);
         backdrop.remove();
         onComplete();
+      }
+
+      if (store && typeof store.subscribe === 'function') {
+        unsubscribeStore = store.subscribe((nextSt) => {
+          if (stepMode !== 'age' || !nextSt) return;
+          let changed = false;
+          if (!userPickedAge && nextSt.playerAge && nextSt.playerAge !== selectedAge) {
+            selectedAge = nextSt.playerAge;
+            changed = true;
+          }
+          if (!userPickedGender && nextSt.playerGender && nextSt.playerGender !== selectedGender) {
+            selectedGender = nextSt.playerGender;
+            changed = true;
+          }
+          if (changed && backdrop.isConnected) render();
+        });
       }
 
       function onKey(e) {
@@ -1083,23 +1106,29 @@
           if (cgBtn) cgBtn.onclick = replayAtlasCg;
           card.querySelectorAll('[data-age-pick]').forEach((btn) => {
             btn.onclick = () => {
+              userPickedAge = true;
               selectedAge = Number(btn.dataset.agePick);
               render();
             };
           });
           card.querySelectorAll('[data-gender-pick]').forEach((btn) => {
             btn.onclick = () => {
+              userPickedGender = true;
               selectedGender = btn.dataset.genderPick === 'boy' ? 'boy' : 'girl';
               render();
             };
           });
           card.querySelector('#amys-age-confirm').onclick = () => {
             if (!selectedAge || selectedAge < 10 || selectedAge > 15) return;
-            if (store && typeof store.setPlayerAge === 'function') {
-              store.setPlayerAge(selectedAge);
-            }
-            if (store && typeof store.setPlayerGender === 'function') {
-              store.setPlayerGender(selectedGender);
+            if (store && typeof store.setProfile === 'function') {
+              store.setProfile({ playerAge: selectedAge, playerGender: selectedGender });
+            } else {
+              if (store && typeof store.setPlayerAge === 'function') {
+                store.setPlayerAge(selectedAge);
+              }
+              if (store && typeof store.setPlayerGender === 'function') {
+                store.setPlayerGender(selectedGender);
+              }
             }
             if (!force && hasSeen('atlas_intro')) {
               finish();

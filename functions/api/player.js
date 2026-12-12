@@ -1,5 +1,6 @@
 import {
   DEFAULT_ROOM_CODE,
+  STARTER_OWNED_EQUIP,
   ensureRoomsSchema,
   sanitizeRoomCode
 } from '../../cloudflare/room-lib.js';
@@ -56,6 +57,20 @@ export async function onRequestGet(context) {
   const row = await env.DB.prepare('SELECT * FROM players WHERE player_id = ?').bind(playerId).first();
   if (!row) return jsonResponse({ player: null });
 
+  const battleStats = safeParseJson(row.battle_stats_json, {});
+  const sessionAccountId = context.data && context.data.session && context.data.session.accountId;
+  if (battleStats.playerAge === undefined && sessionAccountId) {
+    try {
+      const accRow = await env.DB.prepare(
+        'SELECT player_age FROM player_accounts WHERE player_id = ? LIMIT 1'
+      ).bind(sessionAccountId).first();
+      const accAge = normalizeAge(accRow && accRow.player_age);
+      if (accAge !== null) {
+        battleStats.playerAge = accAge;
+      }
+    } catch (_) {}
+  }
+
   return jsonResponse({
     player: {
       playerId: row.player_id,
@@ -74,7 +89,7 @@ export async function onRequestGet(context) {
       clues: JSON.parse(row.clues_json || '[]'),
       completedNpcs: JSON.parse(row.completed_npcs_json || '{}'),
       defeatedBeasts: JSON.parse(row.defeated_beasts_json || '{}'),
-      battleStats: JSON.parse(row.battle_stats_json || '{}'),
+      battleStats,
       backyard: JSON.parse(row.backyard_json || '{}'),
       cottage: JSON.parse(row.cottage_json || '{}'),
       updatedAt: row.updated_at
@@ -179,7 +194,9 @@ function validateAndSanitizePlayerWrite(body, existing, now) {
   const prevClues = safeParseJson(existing.clues_json, []);
   const prevCompletedNpcs = safeParseJson(existing.completed_npcs_json, {});
   const prevStats = safeParseJson(existing.battle_stats_json, {});
-  const prevOwnedEquip = new Set(Array.isArray(prevStats.ownedEquip) ? prevStats.ownedEquip : []);
+  const prevOwnedEquip = new Set(
+    Array.isArray(prevStats.ownedEquip) ? prevStats.ownedEquip : STARTER_OWNED_EQUIP
+  );
   const prevBossClears = asPlainObject(prevStats.bossClears);
   const prevRefines = asPlainObject(prevStats.equipRefines);
   const prevSkills = asPlainObject(prevStats.skillLevels);

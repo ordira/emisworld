@@ -73,7 +73,7 @@ export async function onRequestPost(context) {
 
   const resolved = await resolveOrCreateRoomPlayer(
     env.DB,
-    { accountId: acc.player_id, nickname: acc.nickname },
+    { accountId: acc.player_id, nickname: acc.nickname, playerAge: aa.age },
     roomCode
   );
   if (!resolved.ok) {

@@ -819,19 +819,45 @@
         global.addEventListener('emi:anti-addiction-update', onAaEvt);
       }
 
-      el.querySelector('[data-pf-act="save"]').addEventListener('click', () => {
+      ['nick', 'room', 'age', 'gender'].forEach((k) => {
+        const inp = q(k);
+        if (!inp) return;
+        const markDirty = () => { inp.dataset.pfDirty = '1'; };
+        inp.addEventListener('input', markDirty);
+        inp.addEventListener('change', markDirty);
+      });
+
+      const saveBtn = el.querySelector('[data-pf-act="save"]');
+      saveBtn.addEventListener('click', async () => {
         const res = Store.setProfile({
           nickname: q('nick').value,
           ...(isOffline ? { roomCode: q('room').value } : {}),
           playerAge: Number(q('age').value) || 11,
           playerGender: q('gender').value || 'girl'
-        });
+        }, { deferSync: !isOffline });
         paintAntiAddiction();
         if (res && res.ok === false) {
           ctx.toast(res.reason || 'Nickname unavailable');
-        } else {
-          ctx.toast(tn().tSaved);
+          return;
         }
+        ['nick', 'room', 'age', 'gender'].forEach((k) => {
+          const inp = q(k);
+          if (inp) delete inp.dataset.pfDirty;
+        });
+        if (!isOffline && typeof Store.syncToCloud === 'function') {
+          saveBtn.disabled = true;
+          try {
+            const syncRes = await Store.syncToCloud();
+            paintAntiAddiction();
+            if (syncRes && syncRes.ok === false && syncRes.status !== 'offline-local') {
+              ctx.toast(syncRes.message || (isEn ? 'Cloud save failed, please retry.' : '云端保存失败，请重试。'));
+              return;
+            }
+          } finally {
+            saveBtn.disabled = false;
+          }
+        }
+        ctx.toast(tn().tSaved);
       });
       el.querySelector('[data-pf-act="sync"]').addEventListener('click', async () => {
         const res = await Store.syncToCloud();
@@ -900,7 +926,10 @@
         }
       }
     }
-    const set = (k, v) => { const inp = el.querySelector(`[data-pf="${k}"]`); if (inp && doc.activeElement !== inp) inp.value = v; };
+    const set = (k, v) => {
+      const inp = el.querySelector(`[data-pf="${k}"]`);
+      if (inp && doc.activeElement !== inp && inp.dataset.pfDirty !== '1') inp.value = v;
+    };
     set('nick', st.nickname || '');
     set('room', st.roomCode || '');
     set('age', String(st.playerAge || 11));
