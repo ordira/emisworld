@@ -309,7 +309,7 @@
       const isAllowed = (avatarId && avatarId !== 'none')
         && (Loader && typeof Loader.isValidAvatar === 'function'
           ? Loader.isValidAvatar(avatarId)
-          : (avatarId === 'casual-girl' || avatarId === 'chinese-chef'));
+          : (avatarId === 'casual-girl' || avatarId === 'casual-boy' || avatarId === 'pastoral-adventurer' || avatarId === 'chinese-chef'));
       const nextId = isAllowed ? avatarId : 'none';
       const seq = ++loadSeq;
       if (nextId === 'none') {

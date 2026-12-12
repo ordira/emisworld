@@ -11,6 +11,24 @@
       src: './avatar/casual-girl.html?embed=1',
       globalName: 'CasualGirlAvatar'
     },
+    'casual-boy': {
+      id: 'casual-boy',
+      type: 'html',
+      name: '休闲男孩',
+      nameEn: 'Casual Boy',
+      icon: '👦',
+      src: './avatar/casual-boy.html?embed=1',
+      globalName: 'CasualBoyAvatar'
+    },
+    'pastoral-adventurer': {
+      id: 'pastoral-adventurer',
+      type: 'html',
+      name: '田园冒险少女',
+      nameEn: 'Pastoral Adventurer',
+      icon: '🌿',
+      src: './avatar/pastoral-adventurer.html?embed=1',
+      globalName: 'PastoralAdventurerAvatar'
+    },
     'chinese-chef': {
       id: 'chinese-chef',
       type: 'html',
