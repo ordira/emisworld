@@ -61,7 +61,8 @@ export async function onRequestPost(context) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'Invalid JSON' }, 400); }
 
-  const thiefPlayerId = String(body.playerId || '').trim().slice(0, 64);
+  const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
+  const thiefPlayerId = sessionPlayerId || String(body.playerId || '').trim().slice(0, 64);
   const ownerHandle = String(body.ownerHandle || '').trim().slice(0, 24);
   const zone = body.zone === 'herb' ? 'herb' : (body.zone === 'crystal' ? 'crystal' : '');
   const slotIdx = Math.floor(Number(body.slotIdx));
@@ -70,13 +71,16 @@ export async function onRequestPost(context) {
   }
 
   const thief = await env.DB.prepare(
-    'SELECT player_id, public_handle, nickname FROM players WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, public_handle, nickname, room_code FROM players WHERE player_id = ? LIMIT 1'
   ).bind(thiefPlayerId).first();
   const owner = await env.DB.prepare(
-    'SELECT player_id, public_handle, nickname, backyard_json FROM players WHERE public_handle = ? LIMIT 1'
+    'SELECT player_id, public_handle, nickname, room_code, backyard_json FROM players WHERE public_handle = ? LIMIT 1'
   ).bind(ownerHandle).first();
   if (!thief || !owner || thief.player_id === owner.player_id) {
     return jsonResponse({ ok: false, error: 'NOT_FOUND' }, 404);
+  }
+  if ((thief.room_code || 'wind-valley') !== (owner.room_code || 'wind-valley')) {
+    return jsonResponse({ ok: false, error: 'CROSS_ROOM_FORBIDDEN' }, 403);
   }
 
   const isFriend = await env.DB.prepare(

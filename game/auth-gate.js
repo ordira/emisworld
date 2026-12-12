@@ -229,12 +229,150 @@
     return { res, data };
   }
 
-  function mountAccountPill(account, onOpenChangePassword) {
+  function buildRoomBadgeOrSelect(rooms, preferredRoomCode) {
+    const list = Array.isArray(rooms) && rooms.length
+      ? rooms
+      : [{ roomCode: 'wind-valley', name: 'Wind Valley · Main Server', isDefault: true }];
+    const initialCode = (preferredRoomCode && list.some((r) => r.roomCode === preferredRoomCode))
+      ? preferredRoomCode
+      : list[0].roomCode;
+
+    if (list.length <= 1) {
+      const r = list[0];
+      const badge = el('div', {
+        className: 'emi-auth-field',
+        style: 'padding:8px 11px;border-radius:10px;background:rgba(30,41,59,0.72);border:1px solid rgba(148,163,184,0.22);font-size:12px;color:#cbd5e1;'
+      }, [
+        el('span', { text: `🏰 ${txt('当前开放区服', 'Server')}: ${r.name} (${r.roomCode})` })
+      ]);
+      return { node: badge, getRoomCode: () => r.roomCode };
+    }
+
+    const sel = el('select');
+    list.forEach((r) => {
+      const opt = el('option', {
+        value: r.roomCode,
+        text: `🏰 ${r.name} (${r.roomCode})${r.isDefault ? txt(' · 主服', ' · Main') : txt(' · 新服', ' · New')}`
+      });
+      if (r.roomCode === initialCode) opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    const wrap = el('div', { className: 'emi-auth-field' }, [
+      el('label', { text: txt('选择进入房间（区服）', 'Select Server / Room') }),
+      sel,
+      el('div', {
+        className: 'emi-auth-sub',
+        style: 'margin:4px 0 0;font-size:11.5px;',
+        text: txt('进入新开启的房间将从 Lv.1 从零开始冒险，原房间存档各自独立保留。', 'Entering a newly opened room starts a fresh Lv.1 save; previous room saves remain intact.')
+      })
+    ]);
+    return { node: wrap, getRoomCode: () => sel.value };
+  }
+
+  function showRoomSwitchModal(account, rooms) {
+    const prev = document.getElementById('emi-auth-overlay');
+    if (prev) prev.remove();
+
+    const list = Array.isArray(rooms) ? rooms : [];
+    const curRoom = account.roomCode || 'wind-valley';
+    const msgBox = el('div', { className: 'emi-auth-msg' });
+    const listWrap = el('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:8px;' });
+
+    list.forEach((rm) => {
+      const isCurrent = rm.roomCode === curRoom;
+      const badgeTxt = rm.hasCharacter
+        ? `Lv.${rm.level || 1}`
+        : txt('🆕 新服 · 从零开始 (Lv.1)', '🆕 New Server · Start Lv.1');
+      const btn = el('button', {
+        type: 'button',
+        className: 'emi-auth-btn-sec',
+        style: `width:100%;text-align:left;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;${isCurrent ? 'border-color:rgba(251,191,36,0.75);background:rgba(251,191,36,0.12);' : ''}`,
+        onclick: async () => {
+          if (isCurrent) {
+            overlay.remove();
+            return;
+          }
+          msgBox.className = 'emi-auth-msg';
+          btn.disabled = true;
+          try {
+            const { res, data } = await apiJson('/api/auth/select-room', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ roomCode: rm.roomCode })
+            });
+            if (!res.ok || !data.ok) {
+              msgBox.className = 'emi-auth-msg err';
+              msgBox.textContent = data.message || txt('切换失败', 'Failed to switch room');
+              btn.disabled = false;
+              return;
+            }
+            const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+            if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
+              PS.applyAuthenticatedAccount(data.account);
+            }
+            overlay.remove();
+            location.reload();
+          } catch (err) {
+            msgBox.className = 'emi-auth-msg err';
+            msgBox.textContent = err.message || 'Network error';
+            btn.disabled = false;
+          }
+        }
+      }, [
+        el('div', null, [
+          el('div', { text: `🏰 ${rm.name}`, style: 'font-weight:700;color:#fef3c7;' }),
+          el('div', { text: `${rm.roomCode}${rm.description ? ' · ' + rm.description : ''}`, style: 'font-size:11.5px;color:#94a3b8;' })
+        ]),
+        el('span', {
+          text: isCurrent ? txt(`✓ 当前 (${badgeTxt})`, `✓ Current (${badgeTxt})`) : badgeTxt,
+          style: 'font-size:12px;font-weight:700;color:#7dd3fc;white-space:nowrap;'
+        })
+      ]);
+      listWrap.appendChild(btn);
+    });
+
+    const card = el('div', { id: 'emi-auth-card' }, [
+      el('h2', { text: txt('🏰 切换游戏房间 / 区服', '🏰 Switch Server / Room') }),
+      el('div', {
+        className: 'emi-auth-sub',
+        text: txt('同一账号在不同房间拥有独立存档。进入未探索的新房间将从 Lv.1 重新出发。', 'Your account keeps a separate character save per room. New rooms start at Lv.1.')
+      }),
+      listWrap,
+      msgBox,
+      el('div', { style: 'margin-top:12px;text-align:right;' }, [
+        el('button', {
+          type: 'button',
+          className: 'emi-auth-btn-sec',
+          text: txt('关闭', 'Close'),
+          onclick: () => overlay.remove()
+        })
+      ])
+    ]);
+
+    const overlay = el('div', { id: 'emi-auth-overlay' }, [card]);
+    document.body.appendChild(overlay);
+  }
+
+  function mountAccountPill(account, rooms, onOpenChangePassword) {
     const existing = document.getElementById('emi-account-pill');
     if (existing) existing.remove();
 
-    const pill = el('div', { id: 'emi-account-pill' }, [
-      el('span', { text: `👤 ${account.nickname}` }),
+    const roomList = Array.isArray(rooms) ? rooms : [];
+    const curRoom = account.roomCode || 'wind-valley';
+    const children = [
+      el('span', { text: `👤 ${account.nickname} · 🏰 ${curRoom}` })
+    ];
+
+    if (roomList.length > 1) {
+      children.push(el('button', {
+        type: 'button',
+        text: txt('换服', 'Server'),
+        onclick: () => showRoomSwitchModal(account, roomList)
+      }));
+    }
+
+    children.push(
       el('button', {
         type: 'button',
         text: txt('改密码', 'Password'),
@@ -252,7 +390,9 @@
           location.href = '/';
         }
       })
-    ]);
+    );
+
+    const pill = el('div', { id: 'emi-account-pill' }, children);
 
     const topRight = document.querySelector('.hud-top-right');
     if (topRight) {
@@ -375,7 +515,7 @@
     document.body.appendChild(overlay);
   }
 
-  function showAuthModal(questions, noticeCode) {
+  function showAuthModal(questions, noticeCode, rooms) {
     const prev = document.getElementById('emi-auth-overlay');
     if (prev) prev.remove();
 
@@ -392,6 +532,9 @@
     } else if (noticeCode === 'change_password') {
       globalMsg.className = 'emi-auth-msg warn';
       globalMsg.textContent = txt('请先登录并修改你的临时密码。', 'Please sign in and replace your temporary password.');
+    } else if (noticeCode === 'room_closed') {
+      globalMsg.className = 'emi-auth-msg warn';
+      globalMsg.textContent = txt('原房间已被管理员关闭，请选择开放的房间重新进入。', 'Your previous room was closed by an administrator. Please choose an open server.');
     }
 
     const tabLogin = el('button', { type: 'button', className: 'emi-auth-tab active', text: txt('登录', 'Login') });
@@ -410,7 +553,7 @@
     tabReg.addEventListener('click', () => setTab('register'));
     tabRecover.addEventListener('click', () => setTab('recover'));
 
-    function finishLogin(account) {
+    function finishLogin(account, nextRooms) {
       if (history.replaceState && location.search.includes('auth=')) {
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('auth');
@@ -421,7 +564,7 @@
         PS.applyAuthenticatedAccount(account);
       }
       overlay.remove();
-      mountAccountPill(account, () => showChangePasswordModal(false));
+      mountAccountPill(account, nextRooms || rooms || [], () => showChangePasswordModal(false));
       if (account.mustChangePassword) {
         showChangePasswordModal(true);
       }
@@ -430,12 +573,14 @@
     function renderLogin() {
       const nickIn = el('input', { type: 'text', autocomplete: 'username', placeholder: txt('输入你的玩家昵称', 'Your nickname'), required: 'true' });
       const passIn = el('input', { type: 'password', autocomplete: 'current-password', placeholder: txt('输入密码', 'Password'), required: 'true' });
+      const roomPick = buildRoomBadgeOrSelect(rooms, 'wind-valley');
       const msg = el('div', { className: 'emi-auth-msg' });
       const btn = el('button', { type: 'submit', className: 'emi-auth-btn', text: txt('登录进入世界 ✦', 'Sign In & Play ✦') });
 
       const form = el('form', null, [
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('密码', 'Password') }), passIn]),
+        roomPick.node,
         btn,
         msg
       ]);
@@ -448,14 +593,18 @@
           const { res, data } = await apiJson('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ nickname: nickIn.value.trim(), password: passIn.value })
+            body: JSON.stringify({
+              nickname: nickIn.value.trim(),
+              password: passIn.value,
+              roomCode: roomPick.getRoomCode()
+            })
           });
           if (!res.ok || !data.ok) {
             msg.className = 'emi-auth-msg err';
             msg.textContent = data.message || txt('登录失败', 'Login failed');
             return;
           }
-          finishLogin(data.account);
+          finishLogin(data.account, data.rooms);
         } catch (err) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = err.message || 'Network error';
@@ -484,6 +633,7 @@
       const a1In = el('input', { type: 'text', maxlength: '80', placeholder: txt('密保问题 1 的答案', 'Answer 1'), required: 'true' });
       const q2Sel = buildQuestionSelect(1);
       const a2In = el('input', { type: 'text', maxlength: '80', placeholder: txt('密保问题 2 的答案', 'Answer 2'), required: 'true' });
+      const roomPick = buildRoomBadgeOrSelect(rooms, 'wind-valley');
       const msg = el('div', { className: 'emi-auth-msg' });
       const btn = el('button', { type: 'submit', className: 'emi-auth-btn', text: txt('使用邀请码注册并进入 ✦', 'Register & Enter ✦') });
 
@@ -495,6 +645,7 @@
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('答案 1', 'Answer 1') }), a1In]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('密保问题 2（不能与问题 1 相同）', 'Security Question 2 (must differ)') }), q2Sel]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('答案 2', 'Answer 2') }), a2In]),
+        roomPick.node,
         btn,
         msg
       ]);
@@ -519,7 +670,8 @@
               secQ1: q1Sel.value,
               secA1: a1In.value,
               secQ2: q2Sel.value,
-              secA2: a2In.value
+              secA2: a2In.value,
+              roomCode: roomPick.getRoomCode()
             })
           });
           if (!res.ok || !data.ok) {
@@ -527,7 +679,7 @@
             msg.textContent = data.message || txt('注册失败', 'Registration failed');
             return;
           }
-          finishLogin(data.account);
+          finishLogin(data.account, data.rooms);
         } catch (err) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = err.message || 'Network error';
@@ -676,7 +828,7 @@
         if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
           PS.applyAuthenticatedAccount(data.account);
         }
-        mountAccountPill(data.account, () => showChangePasswordModal(false));
+        mountAccountPill(data.account, data.rooms || [], () => showChangePasswordModal(false));
         if (data.account.mustChangePassword) {
           showChangePasswordModal(true);
         }
@@ -684,7 +836,7 @@
       }
 
       const notice = data.suspended ? 'suspended' : authNotice;
-      showAuthModal(data.questions || [], notice);
+      showAuthModal(data.questions || [], notice, data.rooms || []);
     } catch (_) {
       // Network unreachable -> allow offline local fallback
     }

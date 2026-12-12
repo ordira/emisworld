@@ -1,0 +1,103 @@
+import {
+  PLAYER_COOKIE,
+  PLAYER_SESSION_TTL_SEC,
+  buildCookieHeader,
+  getPlayerSession,
+  isSecureRequest,
+  jsonResponse,
+  signToken
+} from '../../../cloudflare/auth-lib.js';
+import {
+  ensureRoomsSchema,
+  listAccountRoomSummaries,
+  resolveOrCreateRoomPlayer,
+  sanitizeRoomCode
+} from '../../../cloudflare/room-lib.js';
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!env || !env.DB) {
+    return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
+  }
+  if (!env.SESSION_SECRET) {
+    return jsonResponse({ error: 'SERVER_NOT_CONFIGURED', message: 'SESSION_SECRET is not configured on Cloudflare.' }, 503);
+  }
+
+  const session = await getPlayerSession(request, env);
+  if (!session) {
+    return jsonResponse({ ok: false, error: 'AUTH_REQUIRED', message: '请先登录 / Please sign in first.' }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+  }
+
+  const accountId = String(session.accountId || session.playerId || '').trim();
+  const roomCode = sanitizeRoomCode(body.roomCode);
+  if (!roomCode) {
+    return jsonResponse({ ok: false, error: 'ROOM_UNAVAILABLE', message: '无效的房间号 / Invalid room code.' }, 400);
+  }
+
+  await ensureRoomsSchema(env.DB);
+  const acc = await env.DB.prepare(
+    'SELECT player_id, nickname, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
+  ).bind(accountId).first();
+
+  if (!acc || acc.status !== 'active') {
+    return jsonResponse({ ok: false, error: 'ACCOUNT_UNAVAILABLE', message: '账号不可用 / Account unavailable.' }, 403);
+  }
+
+  const resolved = await resolveOrCreateRoomPlayer(
+    env.DB,
+    { accountId: acc.player_id, nickname: acc.nickname },
+    roomCode
+  );
+  if (!resolved.ok) {
+    return jsonResponse({ ok: false, error: resolved.error, message: resolved.message }, 400);
+  }
+
+  const now = Date.now();
+  const token = await signToken(
+    {
+      role: 'player',
+      accountId: acc.player_id,
+      playerId: resolved.player.playerId,
+      roomCode: resolved.room.roomCode,
+      nickname: acc.nickname,
+      exp: now + PLAYER_SESSION_TTL_SEC * 1000
+    },
+    env.SESSION_SECRET
+  );
+
+  const rooms = await listAccountRoomSummaries(env.DB, acc.player_id);
+
+  return jsonResponse(
+    {
+      ok: true,
+      isNewCharacter: Boolean(resolved.isNewCharacter),
+      account: {
+        accountId: acc.player_id,
+        playerId: resolved.player.playerId,
+        nickname: acc.nickname,
+        roomCode: resolved.room.roomCode,
+        roomName: resolved.room.name,
+        publicHandle: resolved.player.publicHandle,
+        uniqueId: resolved.player.uniqueId,
+        status: acc.status,
+        mustChangePassword: Boolean(acc.must_change_password)
+      },
+      rooms
+    },
+    200,
+    {
+      'Set-Cookie': buildCookieHeader(PLAYER_COOKIE, token, {
+        maxAge: PLAYER_SESSION_TTL_SEC,
+        secure: isSecureRequest(request),
+        sameSite: 'Lax'
+      })
+    }
+  );
+}

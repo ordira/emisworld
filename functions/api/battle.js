@@ -76,13 +76,14 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'Invalid JSON' }, 400);
   }
 
+  const session = context.data && context.data.session;
   const action = String(body.action || 'poll');
-  const roomCode = sanitizeRoomCode(body.roomCode);
+  const roomCode = (session && session.roomCode) || sanitizeRoomCode(body.roomCode);
   const beastId = String(body.beastId || 'portal_warden').slice(0, 48);
   const instanceId = String(body.instanceId || 'boss_portal_warden').slice(0, 64);
   const reqBattleId = String(body.battleId || '').trim().slice(0, 64);
   const player = body.player || {};
-  const playerId = String(player.playerId || body.playerId || '').trim().slice(0, 64);
+  const playerId = (session && session.playerId) || String(player.playerId || body.playerId || '').trim().slice(0, 64);
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
 
   const now = Date.now();

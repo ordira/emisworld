@@ -1,3 +1,10 @@
+import {
+  DEFAULT_ROOM_CODE,
+  ensureRoomsSchema,
+  getActiveRoom,
+  sanitizeRoomCode
+} from '../../cloudflare/room-lib.js';
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -121,11 +128,17 @@ export async function onRequestPost(context) {
   const playerId = String(sessionPlayerId || body.playerId || '').trim().slice(0, 64);
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
 
+  await ensureRoomsSchema(env.DB);
   await ensurePresenceSchema(env.DB);
 
   const publicHandle = String(body.publicHandle || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)
     || ('peer_' + playerId.slice(-8));
-  const roomCode = String(body.roomCode || 'wind-valley').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'wind-valley';
+  const sessionRoomCode = context.data && context.data.session && context.data.session.roomCode;
+  const roomCode = sessionRoomCode || sanitizeRoomCode(body.roomCode) || DEFAULT_ROOM_CODE;
+  const activeRoom = await getActiveRoom(env.DB, roomCode);
+  if (!activeRoom) {
+    return jsonResponse({ ok: false, error: 'ROOM_CLOSED', message: '该房间已关闭 / This server room is closed.' }, 403);
+  }
   const worldId = String(body.worldId || 'ghibli-valley').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 48) || 'ghibli-valley';
   const nickname = String(body.nickname || sessionNickname || '风谷旅人').trim().slice(0, 24) || '风谷旅人';
   const avatarId = String(body.avatarId || 'casual-girl').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'casual-girl';

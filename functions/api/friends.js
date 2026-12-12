@@ -19,7 +19,8 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   if (!env || !env.DB) return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   const url = new URL(request.url);
-  const playerId = (url.searchParams.get('id') || '').trim();
+  const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
+  const playerId = sessionPlayerId || (url.searchParams.get('id') || '').trim();
   if (!playerId) return jsonResponse({ error: 'Missing player id' }, 400);
 
   // NEVER select unique_id! Only public_handle, nickname, level, cottage_json.
@@ -54,15 +55,21 @@ export async function onRequestPost(context) {
   try { body = await request.json(); } catch { return jsonResponse({ error: 'Invalid JSON' }, 400); }
 
   const action = String(body.action || '');
-  const playerId = String(body.playerId || '').trim().slice(0, 64);
+  const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
+  const playerId = sessionPlayerId || String(body.playerId || '').trim().slice(0, 64);
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
 
   if (action === 'lookup' || action === 'add') {
     const code = String(body.uniqueId || '').trim().toUpperCase().slice(0, 24);
     if (!code) return jsonResponse({ ok: false, error: 'Missing uniqueId' }, 400);
+    let roomCode = context.data && context.data.session && context.data.session.roomCode;
+    if (!roomCode) {
+      const selfRow = await env.DB.prepare('SELECT room_code FROM players WHERE player_id = ? LIMIT 1').bind(playerId).first();
+      roomCode = (selfRow && selfRow.room_code) || 'wind-valley';
+    }
     const target = await env.DB.prepare(
-      'SELECT player_id, public_handle, nickname, level, cottage_json FROM players WHERE unique_id = ? LIMIT 1'
-    ).bind(code).first();
+      'SELECT player_id, public_handle, nickname, level, cottage_json FROM players WHERE unique_id = ? AND room_code = ? LIMIT 1'
+    ).bind(code, roomCode).first();
     if (!target) return jsonResponse({ ok: false, error: 'NOT_FOUND' }, 404);
     if (target.player_id === playerId) return jsonResponse({ ok: false, error: 'CANNOT_ADD_SELF' }, 400);
 

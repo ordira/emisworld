@@ -27,9 +27,10 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'INVALID_PASSWORD', message: '新密码需为 6-64 个字符 / New password must be 6-64 characters.' }, 400);
   }
 
+  const accountId = String(session.accountId || session.playerId || '').trim();
   const row = await env.DB.prepare(
     'SELECT player_id, password_hash, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
-  ).bind(session.playerId).first();
+  ).bind(accountId).first();
 
   if (!row || row.status !== 'active') {
     return jsonResponse({ ok: false, error: 'ACCOUNT_UNAVAILABLE', message: '账号不可用 / Account unavailable.' }, 403);
@@ -45,7 +46,7 @@ export async function onRequestPost(context) {
   const nextHash = await hashSecret(newPassword);
   await env.DB.prepare(
     'UPDATE player_accounts SET password_hash = ?, must_change_password = 0 WHERE player_id = ?'
-  ).bind(nextHash, session.playerId).run();
+  ).bind(nextHash, accountId).run();
 
   return jsonResponse({ ok: true });
 }

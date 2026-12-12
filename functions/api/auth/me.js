@@ -6,6 +6,15 @@ import {
   isSecureRequest,
   jsonResponse
 } from '../../../cloudflare/auth-lib.js';
+import {
+  DEFAULT_ROOM_CODE,
+  ensureRoomsSchema,
+  getActiveRoom,
+  listAccountRoomSummaries,
+  listActiveRooms,
+  resolveOrCreateRoomPlayer,
+  sanitizeRoomCode
+} from '../../../cloudflare/room-lib.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -13,51 +22,73 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
 
+  await ensureRoomsSchema(env.DB);
   const configured = Boolean(env.SESSION_SECRET);
   const session = await getPlayerSession(request, env);
   if (!session) {
+    const rooms = await listActiveRooms(env.DB);
     return jsonResponse({
       authenticated: false,
       configured,
+      rooms,
       questions: SECURITY_QUESTIONS
     });
   }
 
-  const row = await env.DB.prepare(`
-    SELECT a.player_id, a.nickname, a.status, a.must_change_password, p.public_handle, p.unique_id
-    FROM player_accounts a
-    LEFT JOIN players p ON p.player_id = a.player_id
-    WHERE a.player_id = ?
-    LIMIT 1
-  `).bind(session.playerId).first();
+  const accountId = String(session.accountId || session.playerId || '').trim();
+  const row = await env.DB.prepare(
+    'SELECT player_id, nickname, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
+  ).bind(accountId).first();
 
   if (!row) {
+    const rooms = await listActiveRooms(env.DB);
     return jsonResponse(
-      { authenticated: false, configured, questions: SECURITY_QUESTIONS },
+      { authenticated: false, configured, rooms, questions: SECURITY_QUESTIONS },
       200,
       { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
     );
   }
 
   if (row.status !== 'active') {
+    const rooms = await listActiveRooms(env.DB);
     return jsonResponse(
-      { authenticated: false, suspended: true, configured, questions: SECURITY_QUESTIONS },
+      { authenticated: false, suspended: true, configured, rooms, questions: SECURITY_QUESTIONS },
       200,
       { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
     );
   }
 
+  const requestedRoom = sanitizeRoomCode(session.roomCode) || DEFAULT_ROOM_CODE;
+  let activeRoom = await getActiveRoom(env.DB, requestedRoom);
+  let roomClosed = false;
+  if (!activeRoom) {
+    roomClosed = true;
+    activeRoom = await getActiveRoom(env.DB, DEFAULT_ROOM_CODE);
+  }
+
+  const resolved = await resolveOrCreateRoomPlayer(
+    env.DB,
+    { accountId: row.player_id, nickname: row.nickname },
+    activeRoom ? activeRoom.roomCode : DEFAULT_ROOM_CODE
+  );
+  const rooms = await listAccountRoomSummaries(env.DB, row.player_id);
+
   return jsonResponse({
     authenticated: true,
     configured,
+    roomClosed,
     account: {
-      playerId: row.player_id,
+      accountId: row.player_id,
+      playerId: resolved.ok ? resolved.player.playerId : row.player_id,
       nickname: row.nickname,
-      publicHandle: row.public_handle || '',
-      uniqueId: row.unique_id || '',
+      roomCode: resolved.ok ? resolved.room.roomCode : DEFAULT_ROOM_CODE,
+      roomName: resolved.ok ? resolved.room.name : 'Wind Valley · Main Server',
+      publicHandle: resolved.ok ? resolved.player.publicHandle : '',
+      uniqueId: resolved.ok ? resolved.player.uniqueId : '',
       status: row.status,
       mustChangePassword: Boolean(row.must_change_password)
     },
+    rooms,
     questions: SECURITY_QUESTIONS
   });
 }

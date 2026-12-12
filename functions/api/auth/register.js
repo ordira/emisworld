@@ -3,8 +3,6 @@ import {
   PLAYER_SESSION_TTL_SEC,
   buildCookieHeader,
   genPlayerId,
-  genPublicHandle,
-  genUniqueId,
   hashSecret,
   isSecureRequest,
   isValidQuestionId,
@@ -12,6 +10,14 @@ import {
   normalizeAnswer,
   signToken
 } from '../../../cloudflare/auth-lib.js';
+import {
+  DEFAULT_ROOM_CODE,
+  ensureRoomsSchema,
+  getActiveRoom,
+  listAccountRoomSummaries,
+  resolveOrCreateRoomPlayer,
+  sanitizeRoomCode
+} from '../../../cloudflare/room-lib.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -57,12 +63,21 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'INVALID_ANSWERS', message: '请填写两个密保问题的答案 / Please answer both security questions.' }, 400);
   }
 
+  await ensureRoomsSchema(env.DB);
+
+  const hasRoomParam = body.roomCode !== undefined && body.roomCode !== null && String(body.roomCode).trim() !== '';
+  const requestedRoom = hasRoomParam ? sanitizeRoomCode(body.roomCode) : DEFAULT_ROOM_CODE;
+  const activeRoom = requestedRoom ? await getActiveRoom(env.DB, requestedRoom) : null;
+  if (!activeRoom) {
+    return jsonResponse({ ok: false, error: 'ROOM_UNAVAILABLE', message: '该房间未开放或已关闭 / This server room is not open.' }, 400);
+  }
+
   const dupAcc = await env.DB.prepare(
     'SELECT player_id FROM player_accounts WHERE nickname_lower = ? LIMIT 1'
   ).bind(nicknameLower).first();
   const dupPlayer = await env.DB.prepare(
-    'SELECT player_id FROM players WHERE nickname_lower = ? LIMIT 1'
-  ).bind(nicknameLower).first();
+    'SELECT player_id FROM players WHERE room_code = ? AND nickname_lower = ? LIMIT 1'
+  ).bind(activeRoom.roomCode, nicknameLower).first();
   if (dupAcc || dupPlayer) {
     return jsonResponse({ ok: false, error: 'NICKNAME_TAKEN', message: '这个昵称已被使用，请换一个 / This nickname is already taken.' }, 409);
   }
@@ -90,9 +105,8 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'INVALID_INVITE', message: msg }, 400);
   }
 
-  const playerId = genPlayerId();
-  const uniqueId = genUniqueId();
-  const publicHandle = genPublicHandle();
+  const accountId = genPlayerId();
+  let createdPlayerId = '';
 
   try {
     const [passwordHash, secA1Hash, secA2Hash] = await Promise.all([
@@ -102,19 +116,13 @@ export async function onRequestPost(context) {
     ]);
 
     await env.DB.prepare(`
-      INSERT INTO players (
-        player_id, unique_id, public_handle, nickname, nickname_lower, room_code, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'wind-valley', ?)
-    `).bind(playerId, uniqueId, publicHandle, nickname, nicknameLower, now).run();
-
-    await env.DB.prepare(`
       INSERT INTO player_accounts (
         player_id, nickname, nickname_lower, password_hash, status, must_change_password,
         sec_q1, sec_a1_hash, sec_q2, sec_a2_hash,
         failed_recovery_count, recovery_locked_until, invite_code_used, created_at, last_login_at
       ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, ?)
     `).bind(
-      playerId,
+      accountId,
       nickname,
       nicknameLower,
       passwordHash,
@@ -126,9 +134,63 @@ export async function onRequestPost(context) {
       now,
       now
     ).run();
+
+    const resolved = await resolveOrCreateRoomPlayer(
+      env.DB,
+      { accountId, nickname },
+      activeRoom.roomCode
+    );
+    if (!resolved.ok) {
+      throw new Error(resolved.message || 'ROOM_UNAVAILABLE');
+    }
+    createdPlayerId = resolved.player.playerId;
+
+    const token = await signToken(
+      {
+        role: 'player',
+        accountId,
+        playerId: resolved.player.playerId,
+        roomCode: activeRoom.roomCode,
+        nickname,
+        exp: now + PLAYER_SESSION_TTL_SEC * 1000
+      },
+      env.SESSION_SECRET
+    );
+
+    const rooms = await listAccountRoomSummaries(env.DB, accountId);
+
+    return jsonResponse(
+      {
+        ok: true,
+        account: {
+          accountId,
+          playerId: resolved.player.playerId,
+          nickname,
+          roomCode: activeRoom.roomCode,
+          roomName: activeRoom.name,
+          publicHandle: resolved.player.publicHandle,
+          uniqueId: resolved.player.uniqueId,
+          status: 'active',
+          mustChangePassword: false
+        },
+        rooms
+      },
+      200,
+      {
+        'Set-Cookie': buildCookieHeader(PLAYER_COOKIE, token, {
+          maxAge: PLAYER_SESSION_TTL_SEC,
+          secure: isSecureRequest(request),
+          sameSite: 'Lax'
+        })
+      }
+    );
   } catch (err) {
-    await env.DB.prepare('DELETE FROM player_accounts WHERE player_id = ?').bind(playerId).run().catch(() => {});
-    await env.DB.prepare('DELETE FROM players WHERE player_id = ?').bind(playerId).run().catch(() => {});
+    await env.DB.prepare('DELETE FROM player_accounts WHERE player_id = ?').bind(accountId).run().catch(() => {});
+    await env.DB.prepare('DELETE FROM account_room_profiles WHERE account_id = ?').bind(accountId).run().catch(() => {});
+    if (createdPlayerId) {
+      await env.DB.prepare('DELETE FROM players WHERE player_id = ?').bind(createdPlayerId).run().catch(() => {});
+    }
+    await env.DB.prepare('DELETE FROM players WHERE player_id = ?').bind(accountId).run().catch(() => {});
     await env.DB.prepare('UPDATE invite_codes SET used_count = MAX(0, used_count - 1) WHERE code = ?').bind(inviteCode).run().catch(() => {});
     const msg = String(err && err.message || '');
     if (msg.toLowerCase().includes('unique')) {
@@ -136,31 +198,4 @@ export async function onRequestPost(context) {
     }
     return jsonResponse({ ok: false, error: 'REGISTER_FAILED', message: '注册失败，请重试 / Registration failed.' }, 500);
   }
-
-  const token = await signToken(
-    { role: 'player', playerId, nickname, exp: now + PLAYER_SESSION_TTL_SEC * 1000 },
-    env.SESSION_SECRET
-  );
-
-  return jsonResponse(
-    {
-      ok: true,
-      account: {
-        playerId,
-        nickname,
-        publicHandle,
-        uniqueId,
-        status: 'active',
-        mustChangePassword: false
-      }
-    },
-    200,
-    {
-      'Set-Cookie': buildCookieHeader(PLAYER_COOKIE, token, {
-        maxAge: PLAYER_SESSION_TTL_SEC,
-        secure: isSecureRequest(request),
-        sameSite: 'Lax'
-      })
-    }
-  );
 }

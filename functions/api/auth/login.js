@@ -7,6 +7,14 @@ import {
   signToken,
   verifySecret
 } from '../../../cloudflare/auth-lib.js';
+import {
+  DEFAULT_ROOM_CODE,
+  ensureRoomsSchema,
+  getActiveRoom,
+  listAccountRoomSummaries,
+  resolveOrCreateRoomPlayer,
+  sanitizeRoomCode
+} from '../../../cloudflare/room-lib.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -30,11 +38,19 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'MISSING_CREDENTIALS', message: '请输入昵称和密码 / Please enter nickname and password.' }, 400);
   }
 
+  await ensureRoomsSchema(env.DB);
+
+  const hasRoomParam = body.roomCode !== undefined && body.roomCode !== null && String(body.roomCode).trim() !== '';
+  const requestedRoom = hasRoomParam ? sanitizeRoomCode(body.roomCode) : DEFAULT_ROOM_CODE;
+  const activeRoom = requestedRoom ? await getActiveRoom(env.DB, requestedRoom) : null;
+  if (!activeRoom) {
+    return jsonResponse({ ok: false, error: 'ROOM_UNAVAILABLE', message: '该房间未开放或已关闭 / This server room is not open.' }, 400);
+  }
+
   const row = await env.DB.prepare(`
-    SELECT a.player_id, a.nickname, a.password_hash, a.status, a.must_change_password, p.public_handle, p.unique_id
-    FROM player_accounts a
-    LEFT JOIN players p ON p.player_id = a.player_id
-    WHERE a.nickname_lower = ?
+    SELECT player_id, nickname, password_hash, status, must_change_password
+    FROM player_accounts
+    WHERE nickname_lower = ?
     LIMIT 1
   `).bind(nickname.toLowerCase()).first();
 
@@ -46,25 +62,48 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'ACCOUNT_SUSPENDED', message: '该账号已被管理员暂停使用 / This account has been suspended by an administrator.' }, 403);
   }
 
+  const resolved = await resolveOrCreateRoomPlayer(
+    env.DB,
+    { accountId: row.player_id, nickname: row.nickname },
+    activeRoom.roomCode
+  );
+  if (!resolved.ok) {
+    return jsonResponse({ ok: false, error: resolved.error, message: resolved.message }, 400);
+  }
+
   const now = Date.now();
   await env.DB.prepare('UPDATE player_accounts SET last_login_at = ? WHERE player_id = ?').bind(now, row.player_id).run();
 
   const token = await signToken(
-    { role: 'player', playerId: row.player_id, nickname: row.nickname, exp: now + PLAYER_SESSION_TTL_SEC * 1000 },
+    {
+      role: 'player',
+      accountId: row.player_id,
+      playerId: resolved.player.playerId,
+      roomCode: resolved.room.roomCode,
+      nickname: row.nickname,
+      exp: now + PLAYER_SESSION_TTL_SEC * 1000
+    },
     env.SESSION_SECRET
   );
+
+  const rooms = await listAccountRoomSummaries(env.DB, row.player_id);
 
   return jsonResponse(
     {
       ok: true,
+      isNewCharacter: Boolean(resolved.isNewCharacter),
       account: {
-        playerId: row.player_id,
+        accountId: row.player_id,
+        playerId: resolved.player.playerId,
         nickname: row.nickname,
-        publicHandle: row.public_handle || '',
-        uniqueId: row.unique_id || '',
+        roomCode: resolved.room.roomCode,
+        roomName: resolved.room.name,
+        publicHandle: resolved.player.publicHandle,
+        uniqueId: resolved.player.uniqueId,
         status: row.status,
         mustChangePassword: Boolean(row.must_change_password)
-      }
+      },
+      rooms
     },
     200,
     {

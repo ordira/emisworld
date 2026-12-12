@@ -56,10 +56,10 @@
       dh: (d, h) => `${d}d ${h}h`, h: (h) => `${h}h`,
       npcDone: (t) => `✅ ${t}/${t}`, npcWait: (s, t) => `⏳ ${s}/${t}`, npcReady: (t) => `0/${t}`, npcNow: (s, t) => `🎯 ${s}/${t}`,
       stage: (i) => `Stage ${i}`,
-      nick: '🙂 Nickname', room: '🏠 Room code', age: '🎂 Age', gender: '🧑 Gender',
+      nick: '🙂 Nickname', room: '🏰 Server / Room', age: '🎂 Age', gender: '🧑 Gender',
       genderGirl: '👧 Girl (Candy Clay World)', genderBoy: '👦 Boy (Chocolate World)',
       save: '💾 Save', sync: '☁️ Sync', exp: '📤 Export', imp: '📥 Import', reset: '🗑️ Reset',
-      roomNote: 'Friends with the same room code can meet online.',
+      roomNote: 'Rooms are opened by Admin. Entering a new room starts a fresh Lv.1 server save; previous room saves stay intact.',
       tUsed: (n, h, m) => `✓ ${n}  +${h} HP / +${m} MP`, tMoved: (n) => `✓ ${n} put away`,
       tAllSorted: (p) => `🎒 All sorted! ⚡+${p}% speed (+15💰 +10 XP)`, tSorted: (p, f) => `🎒 Sorted! ⚡+${p}%${f ? ' (+15💰 +10 XP)' : ''}`,
       tSaved: '✓ Profile saved', tSync: '☁️ Synced', tOffline: '💾 Saved on this device (offline)',
@@ -90,10 +90,10 @@
       dh: (d, h) => `${d}天${h}小时`, h: (h) => `${h}小时`,
       npcDone: (t) => `✅ ${t}/${t}`, npcWait: (s, t) => `⏳ ${s}/${t}`, npcReady: (t) => `0/${t}`, npcNow: (s, t) => `🎯 ${s}/${t}`,
       stage: (i) => `第 ${i} 阶`,
-      nick: '🙂 昵称', room: '🏠 房间号', age: '🎂 年龄', gender: '🧑 性别',
+      nick: '🙂 昵称', room: '🏰 所在房间（区服）', age: '🎂 年龄', gender: '🧑 性别',
       genderGirl: '👧 女孩（彩泥糖果世界）', genderBoy: '👦 男孩（醇香巧克力世界）',
       save: '💾 保存', sync: '☁️ 同步', exp: '📤 导出', imp: '📥 导入', reset: '🗑️ 重置',
-      roomNote: '同一房间号的朋友可以在线相遇。',
+      roomNote: '房间（区服）由管理员开启。进入新房间将作为新服从 Lv.1 重新开始，原房间存档保留。',
       tUsed: (n, h, m) => `✓ ${n}  +${h} 气血 / +${m} 灵力`, tMoved: (n) => `✓「${n}」已放好`,
       tAllSorted: (p) => `🎒 全部整理好了！移速 ⚡+${p}%（+15💰 +10 经验）`, tSorted: (p, f) => `🎒 整理好了！⚡+${p}%${f ? '（+15💰 +10 经验）' : ''}`,
       tSaved: '✓ 档案已保存', tSync: '☁️ 已同步', tOffline: '💾 已保存在本机（离线）',
@@ -700,16 +700,20 @@
     });
   }
 
+  let cachedAuthRooms = null;
+
   function renderProfile(el, ctx) {
     const { Store } = refs();
     const { st, T: t, lang } = ctx;
+    const isEn = lang === 'en';
+    const isOffline = (typeof location !== 'undefined' && location.protocol === 'file:');
     if (el.dataset.bpLang !== lang || !el.querySelector('[data-bp-profile]')) {
       el.dataset.bpLang = lang;
       el.innerHTML = `
         <div data-bp-profile>
           <div class="bp-form">
             <div class="ui-field"><label>${t.nick}</label><input class="ui-input" data-pf="nick" type="text" maxlength="24" /></div>
-            <div class="ui-field"><label>${t.room}</label><input class="ui-input" data-pf="room" type="text" maxlength="24" /></div>
+            <div class="ui-field"><label>${t.room}</label><input class="ui-input" data-pf="room" type="text" maxlength="24" ${isOffline ? '' : 'readonly disabled style="opacity:0.82;cursor:not-allowed;"'} /></div>
             <div class="ui-field"><label>${t.age}</label>
               <select class="ui-input" data-pf="age">${[10, 11, 12, 13, 14, 15].map((a) => `<option value="${a}">${a}</option>`).join('')}</select>
             </div>
@@ -720,7 +724,9 @@
           <div class="bp-profile-actions">
             <button type="button" class="ui-btn is-primary" data-pf-act="save">${t.save}</button>
             <button type="button" class="ui-btn" data-pf-act="sync">${t.sync}</button>
+            <button type="button" class="ui-btn" data-pf-act="switch-room" style="display:none;">🏰 ${isEn ? 'Switch Server' : '切换房间'}</button>
           </div>
+          <div data-pf-rooms style="display:none;margin-top:10px;"></div>
           <p class="bp-id ui-faint">${t.roomNote}</p>
         </div>
       `;
@@ -729,7 +735,7 @@
       el.querySelector('[data-pf-act="save"]').addEventListener('click', () => {
         const res = Store.setProfile({
           nickname: q('nick').value,
-          roomCode: q('room').value,
+          ...(isOffline ? { roomCode: q('room').value } : {}),
           playerAge: Number(q('age').value) || 11,
           playerGender: q('gender').value || 'girl'
         });
@@ -743,6 +749,68 @@
         const res = await Store.syncToCloud();
         ctx.toast(res && res.ok ? tn().tSync : tn().tOffline);
       });
+
+      const switchBtn = el.querySelector('[data-pf-act="switch-room"]');
+      const roomsBox = el.querySelector('[data-pf-rooms]');
+      const paintRoomPicker = (rooms) => {
+        if (!roomsBox || !Array.isArray(rooms) || rooms.length <= 1) return;
+        const curCode = Store.getState().roomCode || 'wind-valley';
+        roomsBox.innerHTML = rooms.map((rm) => {
+          const active = rm.roomCode === curCode;
+          const lvlLabel = rm.hasCharacter ? `Lv.${rm.level || 1}` : (isEn ? 'New Lv.1' : '新服 Lv.1');
+          return `<button type="button" class="ui-btn is-sm ${active ? 'is-primary' : ''}" data-pick-room="${esc(rm.roomCode)}" style="margin:3px 6px 3px 0;">🏰 ${esc(rm.name)} (${esc(rm.roomCode)}) · ${lvlLabel}</button>`;
+        }).join('');
+        roomsBox.querySelectorAll('[data-pick-room]').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const target = b.getAttribute('data-pick-room');
+            if (!target || target === (Store.getState().roomCode || 'wind-valley')) return;
+            b.disabled = true;
+            try {
+              const r = await fetch('/api/auth/select-room', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ roomCode: target })
+              });
+              const d = await r.json().catch(() => ({}));
+              if (!r.ok || !d.ok) {
+                ctx.toast(d.message || (isEn ? 'Switch failed' : '切换失败'));
+                b.disabled = false;
+                return;
+              }
+              Store.applyAuthenticatedAccount?.(d.account);
+              global.location.reload();
+            } catch (_) {
+              ctx.toast(isEn ? 'Network error' : '网络错误');
+              b.disabled = false;
+            }
+          });
+        });
+      };
+
+      switchBtn.addEventListener('click', () => {
+        if (!cachedAuthRooms || cachedAuthRooms.length <= 1) return;
+        const open = roomsBox.style.display !== 'none';
+        roomsBox.style.display = open ? 'none' : 'block';
+        if (!open) paintRoomPicker(cachedAuthRooms);
+      });
+
+      if (!isOffline && typeof fetch === 'function') {
+        const applyRoomsList = (rooms) => {
+          cachedAuthRooms = rooms;
+          if (Array.isArray(rooms) && rooms.length > 1) {
+            switchBtn.style.display = '';
+          }
+        };
+        if (cachedAuthRooms) {
+          applyRoomsList(cachedAuthRooms);
+        } else {
+          fetch('/api/auth/me', { credentials: 'same-origin' })
+            .then((r) => (r && r.ok ? r.json().catch(() => null) : null))
+            .then((d) => { if (d && d.authenticated && Array.isArray(d.rooms)) applyRoomsList(d.rooms); })
+            .catch(() => {});
+        }
+      }
     }
     const set = (k, v) => { const inp = el.querySelector(`[data-pf="${k}"]`); if (inp && doc.activeElement !== inp) inp.value = v; };
     set('nick', st.nickname || '');

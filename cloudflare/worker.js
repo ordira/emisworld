@@ -8,6 +8,7 @@ import * as authLogin from '../functions/api/auth/login.js';
 import * as authLogout from '../functions/api/auth/logout.js';
 import * as authChangePassword from '../functions/api/auth/change-password.js';
 import * as authRecover from '../functions/api/auth/recover.js';
+import * as authSelectRoom from '../functions/api/auth/select-room.js';
 
 import * as adminMe from '../functions/api/admin/me.js';
 import * as adminLogin from '../functions/api/admin/login.js';
@@ -15,6 +16,7 @@ import * as adminLogout from '../functions/api/admin/logout.js';
 import * as adminStats from '../functions/api/admin/stats.js';
 import * as adminAccounts from '../functions/api/admin/accounts.js';
 import * as adminInvites from '../functions/api/admin/invites.js';
+import * as adminRooms from '../functions/api/admin/rooms.js';
 
 import * as apiPlayer from '../functions/api/player.js';
 import * as apiPresence from '../functions/api/presence.js';
@@ -30,7 +32,8 @@ const ADMIN_ROUTES = new Map([
   ['/api/admin/logout', adminLogout],
   ['/api/admin/stats', adminStats],
   ['/api/admin/accounts', adminAccounts],
-  ['/api/admin/invites', adminInvites]
+  ['/api/admin/invites', adminInvites],
+  ['/api/admin/rooms', adminRooms]
 ]);
 
 const API_ROUTES = new Map([
@@ -40,6 +43,7 @@ const API_ROUTES = new Map([
   ['/api/auth/logout', authLogout],
   ['/api/auth/change-password', authChangePassword],
   ['/api/auth/recover', authRecover],
+  ['/api/auth/select-room', authSelectRoom],
   ['/api/player', apiPlayer],
   ['/api/presence', apiPresence],
   ['/api/battle', apiBattle],

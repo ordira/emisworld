@@ -359,6 +359,7 @@
       <div class="tabs">
         <button id="tab-accounts" type="button" class="tab-btn active">👤 Player Accounts</button>
         <button id="tab-invites" type="button" class="tab-btn">🎟️ Invitation Codes</button>
+        <button id="tab-rooms" type="button" class="tab-btn">🏰 Rooms / Servers</button>
       </div>
 
       <!-- Accounts Panel -->
@@ -430,6 +431,48 @@
               </tr>
             </thead>
             <tbody id="invites-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Rooms / Servers Panel -->
+      <div id="panel-rooms" class="hidden">
+        <p class="sub" style="margin-bottom:12px;">
+          Only rooms opened here are joinable. Entering a new room creates a separate Lv.1 character save (new server), while previous room saves stay intact.
+        </p>
+        <form id="room-create-form" class="invite-form">
+          <div>
+            <label for="room-code">Room Code (lowercase slug)</label>
+            <input id="room-code" type="text" maxlength="24" placeholder="e.g. star-valley" style="width:100%; text-transform:lowercase;" required />
+          </div>
+          <div>
+            <label for="room-name">Server Name</label>
+            <input id="room-name" type="text" maxlength="40" placeholder="e.g. Star Valley · Season 2" style="width:100%;" required />
+          </div>
+          <div>
+            <label for="room-desc">Description (optional)</label>
+            <input id="room-desc" type="text" maxlength="120" placeholder="Fresh adventure server" style="width:100%;" />
+          </div>
+          <div>
+            <button type="submit" class="btn-primary" style="width:100%; justify-content:center;">+ Open New Room</button>
+          </div>
+        </form>
+
+        <div id="room-feedback" class="notice hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Room Code</th>
+                <th>Server Name</th>
+                <th>Characters</th>
+                <th>Online Now</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rooms-body"></tbody>
           </table>
         </div>
       </div>
@@ -770,8 +813,64 @@
         });
       }
 
+      async function loadRooms() {
+        const { res, data } = await apiFetch('/api/admin/rooms');
+        if (!res.ok || !data.ok) return;
+
+        const tbody = $('rooms-body');
+        clearEl(tbody);
+        if (!data.rooms.length) {
+          tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: 'No rooms configured', className: 'sub' })]));
+          return;
+        }
+
+        data.rooms.forEach((rm) => {
+          const codeCell = el('td', null, [
+            el('span', { text: rm.roomCode, className: 'mono', style: 'font-weight:700;' }),
+            rm.isDefault ? el('span', { className: 'pill pill-ok', text: 'Default', style: 'margin-left:6px;' }) : null
+          ]);
+          const nameCell = el('td', null, [
+            el('div', { text: rm.name, style: 'font-weight:700;' }),
+            rm.description ? el('div', { text: rm.description, className: 'sub' }) : null
+          ]);
+          const statusPill = el('span', {
+            className: 'pill ' + (rm.active ? 'pill-ok' : 'pill-muted'),
+            text: rm.active ? 'Open' : 'Closed'
+          });
+
+          const ops = el('div', { className: 'actions' });
+          if (!rm.isDefault) {
+            ops.appendChild(el('button', {
+              type: 'button',
+              className: 'btn-sm ' + (rm.active ? 'btn-warn' : 'btn-ok'),
+              text: rm.active ? 'Close' : 'Reopen',
+              onclick: async () => {
+                if (rm.active && !confirm(`Close room "${rm.roomCode}"? Online players in this room will be redirected back to lobby.`)) return;
+                await apiFetch('/api/admin/rooms', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'toggle', roomCode: rm.roomCode, active: !rm.active })
+                });
+                await loadRooms();
+              }
+            }));
+          } else {
+            ops.appendChild(el('span', { text: 'Always Open', className: 'sub' }));
+          }
+
+          tbody.appendChild(el('tr', null, [
+            codeCell,
+            nameCell,
+            el('td', { text: String(rm.playerCount || 0) }),
+            el('td', { text: String(rm.onlineCount || 0) }),
+            el('td', null, [statusPill]),
+            el('td', null, [ops])
+          ]));
+        });
+      }
+
       async function loadAll() {
-        await Promise.all([loadStats(), loadAccounts(), loadInvites()]);
+        await Promise.all([loadStats(), loadAccounts(), loadInvites(), loadRooms()]);
       }
 
       $('login-form').addEventListener('submit', async (e) => {
@@ -813,18 +912,47 @@
         if (e.key === 'Enter') loadAccounts();
       });
 
-      $('tab-accounts').addEventListener('click', () => {
-        $('tab-accounts').classList.add('active');
-        $('tab-invites').classList.remove('active');
-        $('panel-accounts').classList.remove('hidden');
-        $('panel-invites').classList.add('hidden');
+      function switchTab(name) {
+        $('tab-accounts').classList.toggle('active', name === 'accounts');
+        $('tab-invites').classList.toggle('active', name === 'invites');
+        $('tab-rooms').classList.toggle('active', name === 'rooms');
+        $('panel-accounts').classList.toggle('hidden', name !== 'accounts');
+        $('panel-invites').classList.toggle('hidden', name !== 'invites');
+        $('panel-rooms').classList.toggle('hidden', name !== 'rooms');
+      }
+
+      $('tab-accounts').addEventListener('click', () => switchTab('accounts'));
+      $('tab-invites').addEventListener('click', () => switchTab('invites'));
+      $('tab-rooms').addEventListener('click', () => {
+        switchTab('rooms');
+        loadRooms();
       });
 
-      $('tab-invites').addEventListener('click', () => {
-        $('tab-invites').classList.add('active');
-        $('tab-accounts').classList.remove('active');
-        $('panel-invites').classList.remove('hidden');
-        $('panel-accounts').classList.add('hidden');
+      $('room-create-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fb = $('room-feedback');
+        fb.classList.add('hidden');
+        const { res, data } = await apiFetch('/api/admin/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            roomCode: $('room-code').value.trim().toLowerCase(),
+            name: $('room-name').value.trim(),
+            description: $('room-desc').value.trim()
+          })
+        });
+        fb.className = 'notice ' + (res.ok && data.ok ? 'notice-ok' : 'notice-err');
+        fb.textContent = res.ok && data.ok
+          ? `Room "${data.room.roomCode}" opened! Players can now join it as a new server.`
+          : (data.message || 'Failed to open room');
+        fb.classList.remove('hidden');
+        if (res.ok && data.ok) {
+          $('room-code').value = '';
+          $('room-name').value = '';
+          $('room-desc').value = '';
+          await loadRooms();
+        }
       });
 
       $('invite-create-form').addEventListener('submit', async (e) => {

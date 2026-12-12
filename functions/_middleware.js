@@ -5,6 +5,13 @@ import {
   isSecureRequest,
   jsonResponse
 } from '../cloudflare/auth-lib.js';
+import {
+  DEFAULT_ROOM_CODE,
+  ensureRoomsSchema,
+  getActiveRoom,
+  resolveOrCreateRoomPlayer,
+  sanitizeRoomCode
+} from '../cloudflare/room-lib.js';
 
 const STATIC_EXT_RE = /\.(?:js|mjs|css|png|jpe?g|gif|svg|webp|ico|glb|gltf|bin|mp3|wav|ogg|mp4|json|woff2?|ttf|map|txt|md|pptx)$/i;
 
@@ -38,11 +45,12 @@ export async function onRequest(context) {
   }
 
   const session = await getPlayerSession(request, env);
+  const accountId = session ? String(session.accountId || session.playerId || '').trim() : '';
   let account = null;
-  if (session && env && env.DB) {
+  if (session && accountId && env && env.DB) {
     account = await env.DB.prepare(
       'SELECT player_id, nickname, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
-    ).bind(session.playerId).first();
+    ).bind(accountId).first();
   }
 
   const clearCookie = clearCookieHeader(PLAYER_COOKIE, {
@@ -94,9 +102,38 @@ export async function onRequest(context) {
     return Response.redirect(target.toString(), 302);
   }
 
+  await ensureRoomsSchema(env.DB);
+  const roomCode = sanitizeRoomCode(session.roomCode) || DEFAULT_ROOM_CODE;
+  const activeRoom = await getActiveRoom(env.DB, roomCode);
+  if (!activeRoom) {
+    if (isApi) {
+      return jsonResponse(
+        { error: 'ROOM_CLOSED', message: '该房间已关闭，请切换至开放的房间 / This room is closed. Please switch to an open server.' },
+        403
+      );
+    }
+    const target = new URL('/?auth=room_closed', url.origin);
+    return Response.redirect(target.toString(), 302);
+  }
+
+  const resolved = await resolveOrCreateRoomPlayer(
+    env.DB,
+    { accountId: account.player_id, nickname: account.nickname },
+    roomCode
+  );
+  if (!resolved.ok) {
+    if (isApi) {
+      return jsonResponse({ error: resolved.error || 'ROOM_UNAVAILABLE', message: resolved.message }, 403);
+    }
+    const target = new URL('/?auth=room_closed', url.origin);
+    return Response.redirect(target.toString(), 302);
+  }
+
   context.data = context.data || {};
   context.data.session = {
-    playerId: account.player_id,
+    accountId: account.player_id,
+    playerId: resolved.player.playerId,
+    roomCode: resolved.room.roomCode,
     nickname: account.nickname
   };
 

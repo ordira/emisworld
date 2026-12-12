@@ -2,7 +2,34 @@
   'use strict';
 
   const STORAGE_KEY = 'ghibli_valley_rpg_v1';
+  const ACTIVE_ROOM_KEY = 'emi_active_room_v1';
   const DISPLAY_SID_KEY = 'emi_display_sid_v1';
+
+  function storageKeyForRoom(roomCode) {
+    const clean = String(roomCode || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    return (!clean || clean === 'wind-valley') ? STORAGE_KEY : `${STORAGE_KEY}::${clean}`;
+  }
+
+  function getInitialActiveRoom() {
+    try {
+      const r = global.sessionStorage ? global.sessionStorage.getItem(ACTIVE_ROOM_KEY) : '';
+      if (r && /^[a-z0-9][a-z0-9_-]{1,23}$/i.test(r)) return r.toLowerCase();
+    } catch (_) {}
+    return 'wind-valley';
+  }
+
+  let activeRoomCode = getInitialActiveRoom();
+  let activeStorageKey = storageKeyForRoom(activeRoomCode);
+
+  function setActiveRoomKey(roomCode) {
+    const clean = String(roomCode || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'wind-valley';
+    activeRoomCode = clean;
+    activeStorageKey = storageKeyForRoom(clean);
+    try {
+      if (global.sessionStorage) global.sessionStorage.setItem(ACTIVE_ROOM_KEY, clean);
+    } catch (_) {}
+    return activeStorageKey;
+  }
   const IS_OFFLINE_LOCAL = (typeof location !== 'undefined' && location.protocol === 'file:');
   const REFLECTION_TARGETS = { herbs: 3, calms: 2, battles: 1 };
   const WORLD_PROGRESSION_ORDER = [
@@ -1311,7 +1338,7 @@
 
   function loadFromLocal() {
     try {
-      const txt = localStorage.getItem(STORAGE_KEY);
+      const txt = localStorage.getItem(activeStorageKey);
       if (txt) {
         const parsed = JSON.parse(txt);
         const normalized = normalizeState(parsed);
@@ -1322,13 +1349,14 @@
       }
     } catch (_) {}
     const fresh = createDefaultState();
+    fresh.roomCode = activeRoomCode || 'wind-valley';
     saveToLocal(fresh);
     return fresh;
   }
 
   function reloadFromLocal() {
     try {
-      const txt = localStorage.getItem(STORAGE_KEY);
+      const txt = localStorage.getItem(activeStorageKey);
       if (!txt) return getState();
       const next = normalizeState(JSON.parse(txt));
       if (JSON.stringify(next) !== JSON.stringify(state)) {
@@ -1344,7 +1372,7 @@
   function saveToLocal(nextState) {
     try {
       nextState.updatedAt = Date.now();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      localStorage.setItem(activeStorageKey, JSON.stringify(nextState));
     } catch (_) {}
   }
 
@@ -1482,9 +1510,12 @@
       }
       state.nickname = nextNick;
     }
-    if (typeof roomCode === 'string' && roomCode.trim()) {
-      const cleaned = roomCode.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
-      if (cleaned) state.roomCode = cleaned;
+    if (IS_OFFLINE_LOCAL && typeof roomCode === 'string' && roomCode.trim()) {
+      const cleaned = roomCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+      if (cleaned) {
+        state.roomCode = cleaned;
+        setActiveRoomKey(cleaned);
+      }
     }
     if (playerAge !== undefined) {
       const cleanAge = normalizePlayerAge(playerAge);
@@ -4988,15 +5019,29 @@
 
   function applyAuthenticatedAccount(account) {
     if (!account || !account.playerId) return getState();
-    const switched = state.playerId !== account.playerId;
+    const targetRoom = String(account.roomCode || 'wind-valley').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'wind-valley';
+    setActiveRoomKey(targetRoom);
+
+    const switched = state.playerId !== account.playerId || state.roomCode !== targetRoom;
     if (switched) {
-      state = createDefaultState(
+      let restored = null;
+      try {
+        const txt = localStorage.getItem(activeStorageKey);
+        if (txt) {
+          const parsed = JSON.parse(txt);
+          if (parsed && parsed.playerId === account.playerId && (parsed.roomCode || 'wind-valley') === targetRoom) {
+            restored = normalizeState(parsed);
+          }
+        }
+      } catch (_) {}
+      state = restored || createDefaultState(
         account.playerId,
         account.uniqueId || generateUniqueId(),
         account.publicHandle || generatePublicHandle()
       );
     }
     state.playerId = String(account.playerId);
+    state.roomCode = targetRoom;
     if (account.nickname) state.nickname = String(account.nickname).slice(0, 16);
     if (account.uniqueId) state.uniqueId = String(account.uniqueId);
     if (account.publicHandle) state.publicHandle = String(account.publicHandle);
@@ -5004,7 +5049,7 @@
     notify();
     syncDisplayUrlParams({ authenticated: true, clearAuth: true, nickname: state.nickname });
     if (!cloudDisabled) {
-      syncFromCloud();
+      syncFromCloud(true);
     }
     return getState();
   }
@@ -5012,11 +5057,15 @@
   function clearLocalSessionForLogout() {
     clearTimeout(syncTimer);
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(activeStorageKey);
     } catch (_) {}
     try {
-      if (global.sessionStorage) global.sessionStorage.removeItem(DISPLAY_SID_KEY);
+      if (global.sessionStorage) {
+        global.sessionStorage.removeItem(DISPLAY_SID_KEY);
+        global.sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+      }
     } catch (_) {}
+    setActiveRoomKey('wind-valley');
     state = createDefaultState();
     cloudStatus = 'offline-local';
     notify();
@@ -5113,6 +5162,9 @@
       const data = await res.json();
       const remotePlayer = data && data.player;
       if (remotePlayer) {
+        if (remotePlayer.roomCode) {
+          setActiveRoomKey(remotePlayer.roomCode);
+        }
         state = normalizeState(remotePlayer);
         saveToLocal(state);
         syncDisplayUrlParams();
@@ -5153,7 +5205,7 @@
 
   if (typeof global.addEventListener === 'function') {
     global.addEventListener('storage', (e) => {
-      if (!e || e.key === STORAGE_KEY) reloadFromLocal();
+      if (!e || e.key === activeStorageKey) reloadFromLocal();
     });
     global.addEventListener('pageshow', (e) => {
       if (e && e.persisted) reloadFromLocal();
@@ -5186,7 +5238,12 @@
         .then((res) => (res && res.ok ? res.json().catch(() => null) : null))
         .then((data) => {
           if (!data || !data.authenticated || !data.account) return;
-          if (state.playerId !== String(data.account.playerId) || (data.account.nickname && state.nickname !== String(data.account.nickname).slice(0, 16))) {
+          const accRoom = String(data.account.roomCode || 'wind-valley').toLowerCase();
+          if (
+            state.playerId !== String(data.account.playerId) ||
+            state.roomCode !== accRoom ||
+            (data.account.nickname && state.nickname !== String(data.account.nickname).slice(0, 16))
+          ) {
             applyAuthenticatedAccount(data.account);
           } else {
             syncDisplayUrlParams({ authenticated: true, nickname: data.account.nickname });
@@ -5304,6 +5361,7 @@
     consumeReturnState,
     ...(IS_OFFLINE_LOCAL ? { exportSaveJson, importSaveJson, reset } : {}),
     applyAuthenticatedAccount,
+    setActiveRoomKey,
     clearLocalSessionForLogout,
     syncDisplayUrlParams,
     syncToCloud,

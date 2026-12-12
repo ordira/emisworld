@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS players (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_unique_id ON players (unique_id) WHERE unique_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_public_handle ON players (public_handle) WHERE public_handle IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_players_nickname_lower ON players (nickname_lower) WHERE nickname_lower IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_room_nickname_lower ON players (room_code, nickname_lower) WHERE nickname_lower IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS room_presence (
   player_id TEXT PRIMARY KEY,
@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS friendships (
 -- 糖果巧克力互通集市挂牌表（支持装备与渔具）
 CREATE TABLE IF NOT EXISTS bazaar_listings (
   listing_id TEXT PRIMARY KEY,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
   seller_player_id TEXT NOT NULL,
   seller_handle TEXT NOT NULL,
   seller_nickname TEXT NOT NULL,
@@ -90,6 +91,7 @@ CREATE TABLE IF NOT EXISTS bazaar_listings (
 );
 
 CREATE INDEX IF NOT EXISTS idx_bazaar_status_created ON bazaar_listings (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bazaar_room_status_created ON bazaar_listings (room_code, status, created_at DESC);
 
 -- 小屋点赞记录（每人每日对同一好友限赞 1 次）
 CREATE TABLE IF NOT EXISTS cottage_likes (
@@ -166,3 +168,27 @@ CREATE TABLE IF NOT EXISTS invite_codes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_invite_codes_active ON invite_codes (active, created_at DESC);
+
+-- 管理员开启的游戏房间/区服表（默认仅 wind-valley，开启新房间相当于新服）
+CREATE TABLE IF NOT EXISTS rooms (
+  room_code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO rooms (room_code, name, description, active, is_default, created_at)
+VALUES ('wind-valley', 'Wind Valley · Main Server', 'Default main adventure server', 1, 1, 0);
+
+-- 账号在不同房间/区服的独立角色映射（一个账号在不同房间拥有独立存档，从零开始）
+CREATE TABLE IF NOT EXISTS account_room_profiles (
+  account_id TEXT NOT NULL,
+  room_code TEXT NOT NULL,
+  player_id TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, room_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_account_room_profiles_acc ON account_room_profiles (account_id);
