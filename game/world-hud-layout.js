@@ -45,7 +45,7 @@
   // World hide toggles; the unified "Hide UI" button forwards clicks to them.
   const HIDE_SOURCES = ['#btn-hud-toggle', '#btn-hide-hud'];
   // Bottom-right stack above the panel, top to bottom.
-  const BR_STACK = ['#ghibli-world-boss-btn', '#uhud-bgm-row', '#uhud-hero-row', '#btn-avatar-greet', '#btn-avatar-focus'];
+  const BR_STACK = ['#ghibli-world-boss-btn', '#uhud-bgm-row', '#uhud-hero-row', '#btn-avatar-greet', '#btn-avatar-focus', '#mobile-views-toggle'];
   const RADAR_SOURCES = ['#rpg-radar', '.wrpg-radar'];
   const HINT_SOURCES = ['.hud-hints', '#hud-hints', '#wc-fps-hint'];
   const PERF_SOURCES = ['#fps-badge', '.fps-badge', '#hud-perf'];

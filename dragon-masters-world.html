@@ -347,101 +347,6 @@
       display: inline-flex;
     }
 
-    /* ================= 右侧可折叠龙类图鉴抽屉 ================= */
-    .codex-drawer {
-      position: fixed;
-      top: 158px;
-      right: 18px;
-      z-index: 21;
-      width: 248px;
-      max-height: calc(100vh - 268px);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: transform 0.3s ease, opacity 0.3s ease;
-    }
-    .codex-drawer.collapsed {
-      transform: translateX(280px);
-      opacity: 0;
-      pointer-events: none;
-    }
-    .codex-header {
-      padding: 10px 14px;
-      border-bottom: 1px solid rgba(255, 224, 152, 0.22);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #ffe299;
-      letter-spacing: 0.6px;
-    }
-    .codex-list {
-      overflow-y: auto;
-      padding: 7px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .codex-list::-webkit-scrollbar {
-      width: 5px;
-    }
-    .codex-list::-webkit-scrollbar-thumb {
-      background: rgba(255, 218, 140, 0.32);
-      border-radius: 99px;
-    }
-    .codex-item {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 6px 9px;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      background: rgba(255, 255, 255, 0.04);
-      cursor: pointer;
-      text-align: left;
-      color: #eef3ff;
-      font-family: inherit;
-      transition: all 0.18s ease;
-    }
-    .codex-item:hover {
-      background: rgba(255, 214, 128, 0.16);
-      border-color: rgba(255, 218, 140, 0.4);
-    }
-    .codex-item.active {
-      background: linear-gradient(135deg, rgba(255, 206, 98, 0.28), rgba(92, 232, 182, 0.20));
-      border-color: rgba(255, 224, 146, 0.72);
-    }
-    .codex-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.75);
-      box-shadow: 0 0 8px currentColor;
-    }
-    .codex-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-    .codex-name {
-      font-size: 12px;
-      font-weight: 600;
-      color: #fff6dc;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .codex-sub {
-      font-size: 10.5px;
-      color: rgba(214, 226, 252, 0.72);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     /* ================= 左下角龙类详情卡片 ================= */
     .dragon-lore-card {
       position: fixed;
@@ -666,7 +571,6 @@
 
     @media (max-width: 900px) {
       .hud-title-box p { display: none; }
-      .codex-drawer { width: 210px; top: 152px; }
       .hud-hints { display: none; }
       .hud-top-left { padding: 8px 11px; }
     }
@@ -742,7 +646,6 @@
     </div>
 
     <div class="hud-row glass-panel">
-      <button class="hud-btn active" id="btn-codex">龙类图鉴</button>
       <button class="hud-btn active" id="btn-labels">地标</button>
       <button class="hud-btn active" id="btn-bloom">魔光</button>
       <button class="hud-btn" id="btn-quality">画质: 高清</button>
@@ -753,15 +656,6 @@
   </div>
 
   <button class="hud-btn glass-panel hud-layer" id="hud-restore-btn">显示界面 (H)</button>
-
-  <!-- ================= 右侧前十册龙类图鉴抽屉 ================= -->
-  <aside class="codex-drawer glass-panel hud-layer" id="codex-drawer">
-    <div class="codex-header">
-      <span id="codex-heading">前十册神龙图鉴 (1–10)</span>
-      <span id="codex-count">10</span>
-    </div>
-    <div class="codex-list" id="codex-list"></div>
-  </aside>
 
   <!-- ================= 左下角龙类详情卡 ================= -->
   <section class="dragon-lore-card glass-panel hud-layer" id="dragon-lore-card">
@@ -2040,7 +1934,6 @@
         btnDusk: '🌇 龙焰暮色',
         btnNight: '🌙 星夜极光',
         btnLang: 'En',
-        btnCodex: '龙类图鉴',
         btnLabels: '地标',
         btnBloom: '魔光',
         btnQualityHigh: '画质: 高清',
@@ -2049,7 +1942,6 @@
         btnTour: '巡游',
         btnHideHud: '纯净',
         restoreHud: '显示界面 (H)',
-        codexHeading: '前十册神龙图鉴 (1–10)',
         camPanorama: '全景俯瞰',
         camCastle: '罗兰城堡',
         camCave: '地下龙洞',
@@ -2096,7 +1988,6 @@
         btnDusk: '🌇 Dusk',
         btnNight: '🌙 Night',
         btnLang: '中',
-        btnCodex: 'Codex',
         btnLabels: 'Labels',
         btnBloom: 'Glow',
         btnQualityHigh: 'Quality: High',
@@ -2105,7 +1996,6 @@
         btnTour: 'Tour',
         btnHideHud: 'Clean',
         restoreHud: 'Show UI (H)',
-        codexHeading: 'Dragon Codex (Books 1–10)',
         camPanorama: 'Panorama',
         camCastle: 'Castle',
         camCave: 'Dragon Cave',
@@ -5603,7 +5493,6 @@
         this.useBloom = true;
         this.qualityOrder = QUALITY_ORDER;
         this.qualityIndex = 0;
-        this.codexOpen = true;
         this.selectedDragon = null;
 
         this.clock = new THREE.Clock();
@@ -5618,7 +5507,6 @@
         this._projVec = new THREE.Vector3();
 
         this._initRenderer();
-        this._buildCodexDOM();
         this._bindUI();
         this._applyLanguage();
         this._buildWorldAsync();
@@ -5996,25 +5884,6 @@
         }
       }
 
-      _buildCodexDOM() {
-        const list = document.getElementById('codex-list');
-        list.innerHTML = '';
-        for (const d of DRAGON_META) {
-          const btn = document.createElement('button');
-          btn.className = 'codex-item';
-          btn.setAttribute('data-dragon', d.key);
-          btn.innerHTML = `
-            <span class="codex-dot" style="background:${d.color};color:${d.color}"></span>
-            <span class="codex-text">
-              <span class="codex-name" id="codex-name-${d.key}"></span>
-              <span class="codex-sub" id="codex-sub-${d.key}"></span>
-            </span>
-          `;
-          btn.addEventListener('click', () => this.focusDragon(d.key));
-          list.appendChild(btn);
-        }
-      }
-
       _buildFloatingLabelsDOM() {
         const layer = document.getElementById('landmark-layer');
         layer.innerHTML = '';
@@ -6057,9 +5926,6 @@
         if (!meta) return;
         this.selectedDragon = key;
 
-        document.querySelectorAll('.codex-item').forEach((el) => {
-          el.classList.toggle('active', el.getAttribute('data-dragon') === key);
-        });
         document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
 
         this.cameraCtrl.jumpTo(meta.camPos, meta.camTarget, true);
@@ -6146,12 +6012,6 @@
           this._applyLanguage();
         });
 
-        $('btn-codex').addEventListener('click', (e) => {
-          this.codexOpen = !this.codexOpen;
-          e.currentTarget.classList.toggle('active', this.codexOpen);
-          $('codex-drawer').classList.toggle('collapsed', !this.codexOpen);
-        });
-
         $('btn-labels').addEventListener('click', (e) => {
           this.showLabels = !this.showLabels;
           e.currentTarget.classList.toggle('active', this.showLabels);
@@ -6192,7 +6052,6 @@
         $('lore-close').addEventListener('click', () => {
           this.selectedDragon = null;
           this._renderLoreCard();
-          document.querySelectorAll('.codex-item').forEach((el) => el.classList.remove('active'));
         });
 
         document.querySelectorAll('[data-cam]').forEach((btn) => {
@@ -6332,7 +6191,6 @@
           'btn-dusk': t.btnDusk,
           'btn-night': t.btnNight,
           'btn-lang': t.btnLang,
-          'btn-codex': t.btnCodex,
           'btn-labels': t.btnLabels,
           'btn-bloom': t.btnBloom,
           'btn-quality': (() => {
@@ -6342,7 +6200,6 @@
           'btn-tour': t.btnTour,
           'btn-hide-hud': t.btnHideHud,
           'hud-restore-btn': t.restoreHud,
-          'codex-heading': t.codexHeading,
           'cam-panorama': t.camPanorama,
           'cam-castle': t.camCastle,
           'cam-cave': t.camCave,
@@ -6367,14 +6224,6 @@
         if (this.portal) this.portal.setLabel(t.portalLabel);
         const hints = document.getElementById('hud-hints');
         if (hints) hints.innerHTML = t.hintsHtml;
-
-        for (const d of DRAGON_META) {
-          const dt = d[this.lang];
-          const nEl = document.getElementById(`codex-name-${d.key}`);
-          const sEl = document.getElementById(`codex-sub-${d.key}`);
-          if (nEl) nEl.textContent = `#${d.book} ${dt.name}`;
-          if (sEl) sEl.textContent = dt.master;
-        }
 
         for (const lb of this.labelEls) {
           if (lb.type === 'realm') {
@@ -6409,10 +6258,9 @@
           const sx = (this._projVec.x * 0.5 + 0.5) * w;
           const sy = (-this._projVec.y * 0.5 + 0.5) * h;
 
-          const behindCodex = this.codexOpen && sx > w - 275 && sy > 148 && sy < h - 90;
           const behindHudTop = sy < 148;
           const behindHudBot = sy > h - 108;
-          const inBounds = this._projVec.z < 1 && sx > 30 && sx < w - 30 && !behindCodex && !behindHudTop && !behindHudBot;
+          const inBounds = this._projVec.z < 1 && sx > 30 && sx < w - 30 && !behindHudTop && !behindHudBot;
 
           if (!inBounds) {
             lb.el.style.display = 'none';
@@ -6519,5 +6367,6 @@
   <script src="game/world-rpg-engine.js?v=20261211-herbcd1"></script>
   <script src="game/world-hud-layout.js"></script>
   <script src="game/world-view-options.js"></script>
+  <script src="game/mobile-controls.js"></script>
 </body>
 </html>
