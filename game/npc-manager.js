@@ -2615,6 +2615,159 @@
         .npcm-dialog-box { padding: 22px 14px 14px; max-height: 62vh; }
         .npcm-nameplate { left: 12px; min-width: 124px; font-size: 13px; padding: 4px 14px; }
       }
+      .npcm-boss-unlock-bg {
+        position: fixed;
+        inset: 0;
+        z-index: 280;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+        background: radial-gradient(circle at 50% 42%, rgba(20, 14, 46, 0.78), rgba(6, 10, 24, 0.88));
+        backdrop-filter: blur(7px);
+        -webkit-backdrop-filter: blur(7px);
+      }
+      .npcm-boss-unlock-bg.active { display: flex; }
+      .npcm-boss-unlock-card {
+        box-sizing: border-box;
+        width: min(600px, 100%);
+        max-width: 100%;
+        max-height: 90vh;
+        overflow-y: auto;
+        border-radius: 22px;
+        padding: 22px 24px;
+        background: linear-gradient(155deg, rgba(16, 22, 46, 0.97), rgba(10, 13, 30, 0.98));
+        color: #f8fafc;
+        border: 1.5px solid color-mix(in srgb, var(--bu-accent, #fde047) 68%, rgba(255, 255, 255, 0.3));
+        box-shadow: 0 26px 74px rgba(0, 0, 0, 0.74), 0 0 42px color-mix(in srgb, var(--bu-theme, #3b82f6) 36%, transparent), inset 0 0 28px rgba(255, 255, 255, 0.05);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        animation: npcmPopIn 0.24s ease-out;
+      }
+      .npcm-boss-unlock-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .npcm-boss-unlock-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        background: color-mix(in srgb, var(--bu-theme, #3b82f6) 28%, rgba(255, 255, 255, 0.08));
+        border: 1px solid color-mix(in srgb, var(--bu-accent, #fde047) 52%, transparent);
+        color: var(--bu-accent, #fde68a);
+      }
+      .npcm-boss-unlock-layout {
+        display: flex;
+        gap: 18px;
+        align-items: stretch;
+      }
+      .npcm-boss-unlock-avatar {
+        flex: 0 0 178px;
+        width: 178px;
+        height: 214px;
+        border-radius: 16px;
+        overflow: hidden;
+        position: relative;
+        background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--bu-theme, #3b82f6) 42%, transparent), rgba(8, 12, 28, 0.95));
+        border: 2px solid color-mix(in srgb, var(--bu-accent, #fde047) 75%, transparent);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 24px color-mix(in srgb, var(--bu-accent, #fde047) 26%, transparent);
+      }
+      .npcm-boss-unlock-avatar img.npcm-portrait-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 22%;
+        display: block;
+      }
+      .npcm-boss-unlock-avatar .npcm-portrait-fallback {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .npcm-boss-unlock-lv {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        z-index: 2;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 800;
+        background: rgba(8, 12, 26, 0.88);
+        border: 1px solid color-mix(in srgb, var(--bu-accent, #fde047) 70%, transparent);
+        color: var(--bu-accent, #fde68a);
+      }
+      .npcm-boss-unlock-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .npcm-boss-unlock-title {
+        font-size: 19px;
+        font-weight: 800;
+        color: #ffffff;
+        line-height: 1.3;
+      }
+      .npcm-boss-unlock-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .npcm-boss-unlock-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #e2e8f0;
+      }
+      .npcm-boss-unlock-pill.done {
+        background: rgba(16, 185, 129, 0.2);
+        border-color: rgba(110, 231, 183, 0.45);
+        color: #a7f3d0;
+      }
+      .npcm-boss-unlock-msg {
+        padding: 13px 15px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, color-mix(in srgb, var(--bu-theme, #3b82f6) 26%, rgba(15, 23, 42, 0.9)), rgba(15, 23, 42, 0.92));
+        border: 1.5px solid color-mix(in srgb, var(--bu-accent, #fde047) 58%, transparent);
+        color: #fffdf5;
+        font-size: 15.5px;
+        font-weight: 800;
+        line-height: 1.62;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.26);
+      }
+      .npcm-boss-unlock-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 4px;
+      }
+      @media (max-width: 600px) {
+        .npcm-boss-unlock-bg { padding: 12px; }
+        .npcm-boss-unlock-card { padding: 16px; }
+        .npcm-boss-unlock-layout { flex-direction: column; align-items: center; }
+        .npcm-boss-unlock-avatar { flex: 0 0 auto; width: 164px; height: 192px; }
+        .npcm-boss-unlock-body { width: 100%; }
+        .npcm-boss-unlock-actions { justify-content: center; }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -2660,7 +2813,137 @@
     return list;
   }
 
+  const BOSS_UNLOCK_META = {
+    'ghibli-valley': {
+      instanceId: 'boss_portal_warden',
+      beastId: 'portal_warden',
+      bossShortZh: '苍岚魔龙',
+      bossShortEn: 'Zephyr Wyrm',
+      worldZh: '风之河谷',
+      worldEn: 'Valley of the Wind',
+      locationZh: '红蓝风车之间',
+      locationEn: 'Between the Red & Blue Windmills',
+      portrait: 'bosses/boss_portal_warden.png',
+      themeColor: '#3b5998',
+      accentColor: '#c4b5fd',
+      emoji: '🐉'
+    },
+    taohuagu: {
+      instanceId: 'boss_sylvan_guardian',
+      beastId: 'sylvan_guardian',
+      bossShortZh: '翠影妖精王',
+      bossShortEn: 'Sylvan Elder Guardian',
+      worldZh: '十里桃花谷',
+      worldEn: 'Peach Blossom Valley',
+      locationZh: '西崖飞瀑红亭旁',
+      locationEn: 'Beside the West Cliff Waterfall Pavilion',
+      portrait: 'bosses/boss_sylvan_guardian.png',
+      themeColor: '#2d8a68',
+      accentColor: '#fda4af',
+      emoji: '🌸'
+    },
+    'dragon-masters-world': {
+      instanceId: 'boss_dragon_master',
+      beastId: 'dragon_master_boss',
+      bossShortZh: '苍穹古龙',
+      bossShortEn: 'Grand Dragon Overlord',
+      worldZh: '驯龙大师世界',
+      worldEn: 'Dragon Masters World',
+      locationZh: '城堡东侧橡树林',
+      locationEn: 'East Castle Oak Grove',
+      portrait: 'bosses/boss_dragon_master.png',
+      themeColor: '#4338ca',
+      accentColor: '#fcd34d',
+      emoji: '🐲'
+    },
+    'van-gogh-world': {
+      instanceId: 'boss_vangogh_spirit',
+      beastId: 'vangogh_sunflower_spirit',
+      bossShortZh: '星月画灵',
+      bossShortEn: 'Starlight Muse',
+      worldZh: '梵高星空小镇',
+      worldEn: 'Van Gogh Starry Town',
+      locationZh: '主商业街东端尽头',
+      locationEn: 'East End of Main Market Street',
+      portrait: 'bosses/boss_vangogh_spirit.png',
+      themeColor: '#1e40af',
+      accentColor: '#facc15',
+      emoji: '🎨'
+    },
+    'qingming-shanghe-tu': {
+      instanceId: 'boss_qingming_qilin',
+      beastId: 'qingming_qilin_guardian',
+      bossShortZh: '汴水青麟',
+      bossShortEn: 'Azure Kirin',
+      worldZh: '清明上河图',
+      worldEn: 'Qingming Ink Scroll',
+      locationZh: '汴京城外长街尽头',
+      locationEn: 'Outer Gate Road End',
+      portrait: 'bosses/boss_qingming_qilin.png',
+      themeColor: '#0f766e',
+      accentColor: '#fde68a',
+      emoji: '🦌'
+    },
+    'egypt-giza-world': {
+      instanceId: 'boss_egypt_guardian',
+      beastId: 'egypt_spirit_guardian',
+      bossShortZh: '黄金星碑守护者',
+      bossShortEn: 'Astral Gate Guardian',
+      worldZh: '埃及吉萨世界',
+      worldEn: 'Giza Pyramids, Egypt',
+      locationZh: '哈夫拉右侧、胡夫大金字塔后方',
+      locationEn: 'Right of Khafre & Behind Great Khufu',
+      portrait: 'bosses/boss_egypt_guardian.png',
+      themeColor: '#b45309',
+      accentColor: '#fde047',
+      emoji: '🔺'
+    },
+    'mars-world': {
+      instanceId: 'boss_pyro_overlord',
+      beastId: 'pyro_overlord',
+      bossShortZh: '地心炽焰魔君',
+      bossShortEn: 'Abyssal Magma Overlord',
+      worldZh: '火星红岩基地',
+      worldEn: 'Mars Red Rock Base',
+      locationZh: '火星大金字塔东南侧红岩谷地',
+      locationEn: 'Southeast of the Mars Great Pyramid',
+      portrait: 'bosses/boss_pyro_overlord.png',
+      themeColor: '#b91c1c',
+      accentColor: '#fb923c',
+      emoji: '🔥'
+    },
+    'rainbow-crystal-world': {
+      instanceId: 'boss_crystal_guardian',
+      beastId: 'crystal_chakra_guardian',
+      bossShortZh: '七彩晶灵',
+      bossShortEn: 'Rainbow Crystal Spirit',
+      worldZh: '七彩水晶世界',
+      worldEn: 'Rainbow Crystal World',
+      locationZh: '水晶圣殿右侧空地',
+      locationEn: 'Right Courtyard of the Crystal Cathedral',
+      portrait: 'bosses/boss_crystal_guardian.png',
+      themeColor: '#7c3aed',
+      accentColor: '#67e8f9',
+      emoji: '💎'
+    },
+    'celestial-palace': {
+      instanceId: 'boss_celestial_guardian',
+      beastId: 'celestial_guardian',
+      bossShortZh: '穹霄神使',
+      bossShortEn: 'Celestial Gate Guardian',
+      worldZh: '九霄天宫',
+      worldEn: 'Celestial Palace',
+      locationZh: '炼丹房仙丹炉西侧',
+      locationEn: 'West of the Alchemy Pavilion Furnace',
+      portrait: 'bosses/boss_celestial_guardian.png',
+      themeColor: '#0369a1',
+      accentColor: '#fef08a',
+      emoji: '☁️'
+    }
+  };
+
   let activeSession = null;
+  let activeBossUnlockState = null;
   let typeTimer = null;
   let cooldownTimer = null;
   let activeMiniGameHandle = null;
@@ -2699,17 +2982,195 @@
     return { bg, stage: document.getElementById('npcm-stage') };
   }
 
-  function isOpen() {
+  function ensureBossUnlockRoot() {
+    injectStyles();
+    let bg = document.getElementById('npcm-boss-unlock-bg');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.id = 'npcm-boss-unlock-bg';
+      bg.className = 'npcm-boss-unlock-bg';
+      bg.innerHTML = `<div class="npcm-boss-unlock-card" id="npcm-boss-unlock-card"></div>`;
+      document.body.appendChild(bg);
+      bg.addEventListener('click', (e) => {
+        if (e.target === bg) closeBossUnlockModal();
+      });
+    }
+    return { bg, card: document.getElementById('npcm-boss-unlock-card') };
+  }
+
+  function isDialogOpen() {
     const bg = document.getElementById('npcm-modal-bg');
     return Boolean(bg && bg.classList.contains('active'));
   }
 
-  function close() {
+  function isBossUnlockOpen() {
+    const bg = document.getElementById('npcm-boss-unlock-bg');
+    return Boolean(bg && bg.classList.contains('active'));
+  }
+
+  function isOpen() {
+    return isDialogOpen() || isBossUnlockOpen();
+  }
+
+  function closeBossUnlockModal() {
+    const bg = document.getElementById('npcm-boss-unlock-bg');
+    if (bg) bg.classList.remove('active');
+    activeBossUnlockState = null;
+  }
+
+  function isWorldBossPrereqsReady(targetMapId) {
+    const key = String(targetMapId || '').trim();
+    if (!key || key === 'oriental-cyberpunk-world' || !BOSS_UNLOCK_META[key]) return false;
+    const RPG = global.GHIBLI_RPG || {};
+    const Store = RPG.PlayerStore;
+    if (!Store || typeof Store.getWorldPrereqStatus !== 'function') return false;
+    return Boolean(Store.getWorldPrereqStatus(key).prereqsReady);
+  }
+
+  function formatBossUnlockNotice(meta, isEn) {
+    if (!meta) return '';
+    return isEn
+      ? `The Time Portal at ${meta.locationEn} has appeared! Challenge ${meta.bossShortEn} to open the portal.`
+      : `${meta.locationZh}时空隧道已显示，迎战${meta.bossShortZh}开启隧道。`;
+  }
+
+  function renderBossUnlockModal() {
+    if (!activeBossUnlockState) return false;
+    const { mapId, lang, launchBattle } = activeBossUnlockState;
+    const meta = BOSS_UNLOCK_META[mapId];
+    if (!meta) return false;
+
+    const RPG = global.GHIBLI_RPG || {};
+    const I18N = RPG.I18N;
+    const DATA = RPG.DATA || {};
+    const resolvedLang = lang || (I18N && I18N.getLang && I18N.getLang()) || 'zh';
+    const isEn = String(resolvedLang).toLowerCase().startsWith('en');
+    const bDef = (DATA.BEASTS && DATA.BEASTS[meta.beastId]) || null;
+    const bossFullName = isEn
+      ? ((bDef && bDef.nameEn) || meta.bossShortEn)
+      : ((bDef && bDef.name) || meta.bossShortZh);
+    const bossLevel = (bDef && bDef.level) || null;
+    const worldTitle = isEn ? meta.worldEn : meta.worldZh;
+    const locationText = isEn ? meta.locationEn : meta.locationZh;
+    const bossShort = isEn ? meta.bossShortEn : meta.bossShortZh;
+    const noticeText = formatBossUnlockNotice(meta, isEn);
+    const readyBadge = mapId === 'rainbow-crystal-world'
+      ? (isEn ? '✅ Clues, Mentors & 7 Chakras Ready' : '✅ 情报、导师试炼与七脉轮条件已全部集齐')
+      : (isEn ? '✅ Clues & Mentor Trials Complete' : '✅ 情报与试炼条件已全部集齐');
+
+    const { bg, card } = ensureBossUnlockRoot();
+    card.style.setProperty('--bu-theme', meta.themeColor || '#3b82f6');
+    card.style.setProperty('--bu-accent', meta.accentColor || '#fde047');
+
+    const candidates = resolveAssetUrl(meta.portrait);
+    const firstSrc = candidates[0] || '';
+    const fallbackChain = candidates.slice(1).join('|');
+    const safeAlt = String(bossFullName || bossShort || '').replace(/"/g, '&quot;');
+    const fallbackSpec = {
+      id: meta.instanceId,
+      name: bossShort,
+      nameEn: meta.bossShortEn,
+      themeColor: meta.themeColor,
+      accentColor: meta.accentColor,
+      hairColor: meta.themeColor,
+      outfitColor: meta.themeColor,
+      emoji: meta.emoji
+    };
+
+    const effectiveLaunch = typeof launchBattle === 'function'
+      ? launchBattle
+      : (RPG.WorldRpgActive && typeof RPG.WorldRpgActive.launchBattle === 'function'
+        ? RPG.WorldRpgActive.launchBattle
+        : null);
+    const portalPresetBtn = typeof document !== 'undefined'
+      ? document.querySelector('#cam-portal, [data-cam="portal"], [data-preset="portal"]')
+      : null;
+    const canLocate = Boolean(
+      (global.CrystalWorldApp && typeof global.CrystalWorldApp.focusTimePortal === 'function')
+      || portalPresetBtn
+    );
+
+    card.innerHTML = `
+      <div class="npcm-boss-unlock-head">
+        <span class="npcm-boss-unlock-kicker">${meta.emoji || '👑'} ${isEn ? `Time Portal Revealed · ${worldTitle}` : `时空隧道显现 · ${worldTitle}`}</span>
+        <button type="button" class="npcm-close-btn" id="npcm-bu-close" aria-label="Close">✕</button>
+      </div>
+      <div class="npcm-boss-unlock-layout">
+        <div class="npcm-boss-unlock-avatar">
+          ${firstSrc ? `<img class="npcm-portrait-img" src="${firstSrc}" data-fallbacks="${fallbackChain}" alt="${safeAlt}" />` : ''}
+          <div class="npcm-portrait-fallback" style="${firstSrc ? 'display:none;' : ''}">${makeFallbackPortraitSvg(fallbackSpec)}</div>
+          ${bossLevel ? `<span class="npcm-boss-unlock-lv">Lv.${bossLevel}</span>` : ''}
+        </div>
+        <div class="npcm-boss-unlock-body">
+          <div>
+            <div class="npcm-boss-unlock-title">${bossFullName}</div>
+            <div class="npcm-boss-unlock-pills" style="margin-top:8px;">
+              <span class="npcm-boss-unlock-pill done">${readyBadge}</span>
+              <span class="npcm-boss-unlock-pill">📍 ${locationText}</span>
+            </div>
+            <div class="npcm-boss-unlock-msg" id="npcm-bu-message" style="margin-top:12px;">${noticeText}</div>
+          </div>
+          <div class="npcm-boss-unlock-actions">
+            ${canLocate ? `<button type="button" class="npcm-action-btn" id="npcm-bu-locate">🔭 ${isEn ? 'View Portal' : '查看隧道位置'}</button>` : ''}
+            <button type="button" class="npcm-action-btn" id="npcm-bu-dismiss">${isEn ? 'Got It' : '知道了'}</button>
+            ${effectiveLaunch ? `<button type="button" class="npcm-action-btn primary" id="npcm-bu-fight">⚔️ ${isEn ? `Challenge ${bossShort}` : `立即迎战 ${bossShort}`}</button>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+
+    bindPortraitFallbacks(card);
+    bg.classList.add('active');
+
+    card.querySelector('#npcm-bu-close')?.addEventListener('click', closeBossUnlockModal);
+    card.querySelector('#npcm-bu-dismiss')?.addEventListener('click', closeBossUnlockModal);
+    card.querySelector('#npcm-bu-locate')?.addEventListener('click', () => {
+      closeBossUnlockModal();
+      if (RPG.CrystalChakra && typeof RPG.CrystalChakra.isOpen === 'function' && RPG.CrystalChakra.isOpen()) {
+        RPG.CrystalChakra.close({ keepCamera: true });
+      }
+      if (global.CrystalWorldApp && typeof global.CrystalWorldApp.focusTimePortal === 'function') {
+        global.CrystalWorldApp.focusTimePortal();
+      } else {
+        document.querySelector('#cam-portal, [data-cam="portal"], [data-preset="portal"]')?.click();
+      }
+    });
+    card.querySelector('#npcm-bu-fight')?.addEventListener('click', () => {
+      closeBossUnlockModal();
+      if (RPG.CrystalChakra && typeof RPG.CrystalChakra.isOpen === 'function' && RPG.CrystalChakra.isOpen()) {
+        RPG.CrystalChakra.close({ keepCamera: true });
+      }
+      effectiveLaunch(meta.beastId, meta.instanceId, true);
+    });
+    return true;
+  }
+
+  function showBossUnlockModal(mapId, opts = {}) {
+    const key = String(mapId || '').trim();
+    if (!key || key === 'oriental-cyberpunk-world' || !BOSS_UNLOCK_META[key]) return false;
+    activeBossUnlockState = {
+      mapId: key,
+      lang: opts.lang || null,
+      launchBattle: typeof opts.launchBattle === 'function' ? opts.launchBattle : null
+    };
+    return renderBossUnlockModal();
+  }
+
+  function close(closeOpts) {
+    const pendingUnlock = (!closeOpts || !closeOpts.suppressBossUnlock) && activeSession
+      ? activeSession.pendingBossUnlock
+      : null;
     clearTimers();
     destroyMiniGame();
     const bg = document.getElementById('npcm-modal-bg');
     if (bg) bg.classList.remove('active');
     activeSession = null;
+    if (pendingUnlock) {
+      showBossUnlockModal(pendingUnlock.mapId, {
+        lang: pendingUnlock.lang,
+        launchBattle: pendingUnlock.launchBattle
+      });
+    }
   }
 
   function getNpcStagesList(npc) {
@@ -2838,7 +3299,7 @@
       getLang: ctx.getLang || (() => (I18N && I18N.getLang ? I18N.getLang() : 'zh')),
       refreshHud: ctx.refreshHud || (() => {}),
       showToast: ctx.showToast || (() => {}),
-      launchBattle: ctx.launchBattle || (() => {}),
+      launchBattle: typeof ctx.launchBattle === 'function' ? ctx.launchBattle : null,
       onNavigateCompartment: ctx.onNavigateCompartment || null,
       onMoodSelect: ctx.onMoodSelect || null,
       onOpenBackpack: ctx.onOpenBackpack || null,
@@ -3433,6 +3894,7 @@
         if (!activeSession.practiceMode && Store.completeNpcStage) {
           const prevReady = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds).allCollected : false;
           const prevNpcsReady = countNpcDone().allDone;
+          const prevBossPrereqsReady = isWorldBossPrereqsReady(mapId);
           stageRes = Store.completeNpcStage(npc.id, {
             totalStages,
             stageIndex: stageIdx,
@@ -3451,6 +3913,15 @@
           }
           const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 1, total: 3, allCollected: false };
           const nowNpcProg = countNpcDone();
+          const nowPrereqs = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus(mapId) : null;
+          const nowBossPrereqsReady = isWorldBossPrereqsReady(mapId);
+          if (!prevBossPrereqsReady && nowBossPrereqsReady && !(nowPrereqs && nowPrereqs.bossCleared)) {
+            activeSession.pendingBossUnlock = {
+              mapId,
+              lang,
+              launchBattle: activeSession.launchBattle
+            };
+          }
           if (cfg.boss && cfg.boss.requiresAllNpcs) {
             if (!prevNpcsReady && nowNpcProg.allDone) {
               showToast(isEn
@@ -3529,13 +4000,14 @@
           } else {
             nextBtn.textContent = isEn ? 'Awesome! Claim Reward' : '太棒了！收下奖励';
             nextBtn.onclick = () => {
+              const launchBattleFn = activeSession ? activeSession.launchBattle : null;
               close();
               if (CS && typeof CS.onNpcCompleted === 'function') {
                 CS.onNpcCompleted(npc, stageRes, {
                   lang,
                   closeModal: close,
                   showToast,
-                  launchBattle: activeSession.launchBattle,
+                  launchBattle: launchBattleFn || (() => {}),
                   refreshHud
                 });
               }
@@ -3699,14 +4171,17 @@
     });
   }
 
-  // Keyboard support while 2D dialogue is open (Space / Enter advances beats, Escape closes)
+  // Keyboard support while 2D dialogue or boss unlock modal is open (Space / Enter advances beats, Escape closes)
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', (e) => {
-      if (!isOpen() || !activeSession) return;
+      if (!isOpen()) return;
       if (e.code === 'Escape') {
         e.stopImmediatePropagation();
-        close();
-      } else if ((e.code === 'Space' || e.code === 'Enter') && activeSession.mode === 'beats' && typeof activeSession._advanceBeat === 'function') {
+        if (isBossUnlockOpen()) closeBossUnlockModal();
+        else if (activeSession) close();
+        return;
+      }
+      if (activeSession && (e.code === 'Space' || e.code === 'Enter') && activeSession.mode === 'beats' && typeof activeSession._advanceBeat === 'function') {
         e.preventDefault();
         e.stopImmediatePropagation();
         activeSession._advanceBeat();
@@ -3727,17 +4202,31 @@
   }
 
   function setLang(lang) {
-    if (!isOpen() || !activeSession) return;
+    if (isBossUnlockOpen() && activeBossUnlockState) {
+      activeBossUnlockState.lang = lang;
+      renderBossUnlockModal();
+    }
+    if (!isDialogOpen() || !activeSession) return;
     activeSession.getLang = () => lang;
     renderCurrentView();
   }
 
+  const bossUnlockApi = {
+    BOSS_UNLOCK_META,
+    formatBossUnlockNotice,
+    show: showBossUnlockModal,
+    close: closeBossUnlockModal,
+    isOpen: isBossUnlockOpen
+  };
+
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  global.GHIBLI_RPG.BossUnlockModal = bossUnlockApi;
   global.GHIBLI_RPG.NpcManager = {
     ASSET_BASE: 'assets/',
     ENABLED_WORLDS,
     HEROES,
     WORLDS,
+    BOSS_UNLOCK_META,
     isWorldEnabled,
     enableWorld,
     enableAllWorlds,
@@ -3746,6 +4235,9 @@
     getAllPngList,
     resolveAssetUrl,
     openWorldNpcDialogue,
+    showBossUnlockModal,
+    closeBossUnlockModal,
+    isBossUnlockOpen,
     isOpen,
     close,
     setLang

@@ -1257,10 +1257,12 @@
         const explainTxt = explainOverride || fmtH(isEn ? (qObj.explainEn || qObj.explain || '') : (qObj.explain || ''));
         let bonusLine = '';
         let stageRes = null;
+        let triggerBossUnlockAfterClose = false;
 
         if (!practiceMode && Store.completeNpcStage) {
           const prevReady = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds).allCollected : false;
           const prevNpcsReady = getNpcTrialProgress().allDone;
+          const prevPrereqsReady = Boolean(Store.getWorldPrereqStatus && Store.getWorldPrereqStatus(mapId).prereqsReady);
           stageRes = Store.completeNpcStage(npc.id, {
             totalStages,
             stageIndex: stageIdx,
@@ -1279,6 +1281,10 @@
           }
           const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 1, total: 3, allCollected: false };
           const nowNpcProg = getNpcTrialProgress();
+          const nowWorldPrereqs = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus(mapId) : null;
+          if (mapId !== 'oriental-cyberpunk-world' && !prevPrereqsReady && nowWorldPrereqs && nowWorldPrereqs.prereqsReady && !nowWorldPrereqs.bossCleared) {
+            triggerBossUnlockAfterClose = true;
+          }
           if (cfg.boss && cfg.boss.requiresAllNpcs) {
             if (!prevNpcsReady && nowNpcProg.allDone) {
               showToast(isEn
@@ -1337,6 +1343,12 @@
           nextBtn.textContent = isEn ? 'Awesome! Close' : '太棒了！收下奖励';
           nextBtn.onclick = () => {
             closeModal();
+            if (triggerBossUnlockAfterClose) {
+              global.GHIBLI_RPG?.NpcManager?.showBossUnlockModal?.(mapId, {
+                lang: currentLang,
+                launchBattle
+              });
+            }
             const CS = global.GHIBLI_RPG && global.GHIBLI_RPG.CyberStory;
             if (CS && typeof CS.onNpcCompleted === 'function') {
               CS.onNpcCompleted(npc, stageRes, {
@@ -1739,7 +1751,11 @@
       } else if (e.code === 'Escape' && modalBg.classList.contains('active')) {
         closeModal();
       } else if (e.code === 'Escape' && npcOpen) {
-        NPCM.close();
+        if (typeof NPCM.isBossUnlockOpen === 'function' && NPCM.isBossUnlockOpen()) {
+          NPCM.closeBossUnlockModal?.();
+        } else {
+          NPCM.close();
+        }
       }
     });
 

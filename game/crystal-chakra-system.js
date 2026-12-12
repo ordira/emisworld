@@ -576,7 +576,7 @@
       cs = Store.updateCrystalStory({ pillarMet: true });
     }
 
-    const prereq = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus('rainbow-crystal-world') : {
+    let prereq = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus('rainbow-crystal-world') : {
       doneNpcsCount: 0, totalNpcsCount: 4, npcsReady: false, cluesReady: false
     };
 
@@ -605,15 +605,23 @@
     const finishBreathing = () => {
       stopBreathTimer();
       isRunning = false;
+      let triggerBossUnlockModal = false;
       if (!reviewMode && Store.getCrystalStory().canLightToday) {
+        const prevStatus = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus('rainbow-crystal-world') : null;
+        const wasBossReady = Boolean(prevStatus && prevStatus.prereqsReady);
         const res = Store.lightNextCrystalChakra();
         cs = Store.getCrystalStory();
+        prereq = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus('rainbow-crystal-world') : prereq;
         justLitResult = res;
         selectedIdx = res.chakraIndex;
         mode = 'celebrate';
         if (cs.allChakrasLit && prereq.npcsReady && prereq.cluesReady) {
           Store.updateCrystalStory({ bossGuided: true });
           cs = Store.getCrystalStory();
+        }
+        const nowBossReady = Boolean(prereq && prereq.prereqsReady && !prereq.bossCleared);
+        if (!wasBossReady && nowBossReady) {
+          triggerBossUnlockModal = true;
         }
         try {
           cameraDetachedByPillar = true;
@@ -625,6 +633,12 @@
         justLitResult = { ok: true, review: true, chakraIndex: selectedIdx, litChakras: cs.litChakras };
       }
       render();
+      if (triggerBossUnlockModal) {
+        global.GHIBLI_RPG?.NpcManager?.showBossUnlockModal?.('rainbow-crystal-world', {
+          lang,
+          launchBattle: global.GHIBLI_RPG?.WorldRpgActive?.launchBattle
+        });
+      }
     };
 
     const render = () => {

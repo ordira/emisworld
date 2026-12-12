@@ -9272,6 +9272,7 @@
               : (isEn ? 'Complete Stage & Enter Reflection →' : '完成本阶 · 进入沉淀与实践 →');
             nextBtn.onclick = () => {
               const prevReady = RPG_STORE.getClueProgress ? RPG_STORE.getClueProgress().allCollected : false;
+              const prevPrereqsReady = Boolean(RPG_STORE.getWorldPrereqStatus && RPG_STORE.getWorldPrereqStatus('ghibli-valley').prereqsReady);
               const stageRes = RPG_STORE.completeNpcStage
                 ? RPG_STORE.completeNpcStage(npc.id, {
                     stageIndex: curStageIdx,
@@ -9299,6 +9300,10 @@
                   showRpgToast(enNow
                     ? `🎉 Mastered ${npcName}! Earned ${itemNames}, ${stageRes ? stageRes.goldEarned : npc.rewards.gold} Gold & Clue (${clueProg.collected}/${clueProg.total})${courageTxt}`
                     : `🎉 通过「${npcName}」三阶试炼！获得 ${itemNames}、${stageRes ? stageRes.goldEarned : npc.rewards.gold} 金币与情报 (${clueProg.collected}/${clueProg.total})${courageTxt}`);
+                }
+                const nowStatus = RPG_STORE.getWorldPrereqStatus ? RPG_STORE.getWorldPrereqStatus('ghibli-valley') : null;
+                if (!prevPrereqsReady && nowStatus && nowStatus.prereqsReady && !nowStatus.bossCleared) {
+                  activeNpcSession.pendingBossUnlock = true;
                 }
               } else {
                 const sr = qObj.reward || { gold: 15, xp: 10 };
@@ -9442,6 +9447,15 @@
         });
       }
 
+      function launchGhibliBossBattle(beastId, instanceId) {
+        const bDef = RPG_DATA.BEASTS && RPG_DATA.BEASTS[beastId];
+        if (!bDef) return;
+        const inst = (components.beasts && Array.isArray(components.beasts.instances)
+          ? components.beasts.instances.find((x) => x.spawn.instanceId === instanceId)
+          : null) || { def: bDef, spawn: { instanceId: instanceId || 'boss_portal_warden' } };
+        enterBattleWithBeast(inst);
+      }
+
       function openNpcModal(npcId) {
         const npc = RPG_DATA.NPCS.find((n) => n.id === npcId);
         if (!npc) return;
@@ -9461,6 +9475,7 @@
             getLang: () => currentLang,
             refreshHud: refreshRpgHud,
             showToast: showRpgToast,
+            launchBattle: launchGhibliBossBattle,
             onNavigateCompartment: navigateModalToCompartment,
             onMoodSelect: (mk) => {
               const idx = moodOrder.indexOf(mk);
@@ -9476,12 +9491,19 @@
       }
 
       document.getElementById('npc-close-btn').addEventListener('click', () => {
+        const pendingBossUnlock = Boolean(activeNpcSession && activeNpcSession.pendingBossUnlock);
         destroyNpcMiniGame();
         npcModal.classList.remove('active');
         activeNpcSession = null;
         clearInterval(npcCooldownTimer);
         npcCooldownTimer = null;
         window.speechSynthesis?.cancel();
+        if (pendingBossUnlock) {
+          window.GHIBLI_RPG?.NpcManager?.showBossUnlockModal?.('ghibli-valley', {
+            lang: currentLang,
+            launchBattle: launchGhibliBossBattle
+          });
+        }
       });
 
       function harvestHerbSpot(spotId) {
