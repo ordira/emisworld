@@ -371,9 +371,12 @@
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
             <option value="temp">Temp Password</option>
+            <option value="cooldown">❄️ Frozen (6h Cooldown)</option>
           </select>
           <button id="btn-acc-search" type="button" class="btn-primary">Search</button>
         </div>
+
+        <div id="acc-feedback" class="notice hidden" style="margin-top:0; margin-bottom:12px;"></div>
 
         <div class="table-wrap">
           <table>
@@ -510,6 +513,24 @@
         }
       }
 
+      function fmtDurationShort(ms) {
+        const totalMin = Math.max(1, Math.ceil(Number(ms || 0) / 60000));
+        if (totalMin >= 60) {
+          const h = Math.floor(totalMin / 60);
+          const m = totalMin % 60;
+          return m > 0 ? `${h}h ${m}m` : `${h}h`;
+        }
+        return `${totalMin}m`;
+      }
+
+      function showAccFeedback(text, ok = true) {
+        const fb = $('acc-feedback');
+        if (!fb) return;
+        fb.className = 'notice ' + (ok ? 'notice-ok' : 'notice-err');
+        fb.textContent = text;
+        fb.classList.remove('hidden');
+      }
+
       function clearEl(el) {
         while (el.firstChild) el.removeChild(el.firstChild);
       }
@@ -556,7 +577,7 @@
         if (!res.ok || !data.ok) return;
 
         $('st-acc-total').textContent = String(data.accounts.total);
-        $('st-acc-meta').textContent = `Active ${data.accounts.active} · Suspended ${data.accounts.suspended} · 24h logins ${data.accounts.loggedInLast24h} · Temp pw ${data.accounts.mustChangePassword}`;
+        $('st-acc-meta').textContent = `Active ${data.accounts.active} · Suspended ${data.accounts.suspended} · 24h logins ${data.accounts.loggedInLast24h} · Temp pw ${data.accounts.mustChangePassword} · Frozen 6h ${data.accounts.antiAddictionFrozen || 0}`;
 
         $('st-live-online').textContent = String(data.live.onlineNow);
         $('st-live-meta').textContent = `Active battles ${data.live.activeBattles} · Active bazaar ${data.live.activeBazaarListings}`;
@@ -654,9 +675,27 @@
             ]));
           }
           if (acc.antiAddictionLocked) {
-            const remMin = Math.max(1, Math.ceil((acc.antiAddictionCooldownUntil - Date.now()) / 60000));
+            const remMs = acc.antiAddictionRemainingCooldownMs || Math.max(0, acc.antiAddictionCooldownUntil - Date.now());
             statusPills.push(el('div', { style: 'margin-top:4px;' }, [
-              el('span', { className: 'pill pill-warn', text: `Rest Cooldown (${remMin}m left)` })
+              el('span', {
+                className: 'pill pill-warn',
+                title: 'Unlocks at ' + fmtTime(acc.antiAddictionCooldownUntil),
+                text: `❄️ Frozen (6h) · ${fmtDurationShort(remMs)} left`
+              }),
+              el('div', {
+                className: 'sub',
+                style: 'margin-top:2px;',
+                text: `Until ${fmtTime(acc.antiAddictionCooldownUntil)}`
+              })
+            ]));
+          } else if (acc.antiAddictionOnlineMs > 0) {
+            const usedMin = Math.round(acc.antiAddictionOnlineMs / 60000);
+            const limitMin = Math.round((acc.antiAddictionLimitMs || 2100000) / 60000);
+            statusPills.push(el('div', { style: 'margin-top:4px;' }, [
+              el('span', {
+                className: 'pill pill-muted',
+                text: `⏱ Used ${usedMin}m / ${limitMin}m`
+              })
             ]));
           }
 
@@ -700,11 +739,18 @@
             }));
           }
 
-          if (acc.antiAddictionLocked || acc.antiAddictionOnlineMs > 0) {
+          if (acc.antiAddictionLocked) {
             actionWrap.appendChild(el('button', {
               type: 'button',
               className: 'btn-sm btn-ok',
-              text: 'Unlock Rest Cooldown',
+              text: '❄️ Clear 6h Freeze',
+              onclick: () => handleUnlockAntiAddiction(acc)
+            }));
+          } else if (acc.antiAddictionOnlineMs > 0) {
+            actionWrap.appendChild(el('button', {
+              type: 'button',
+              className: 'btn-sm btn-ok',
+              text: '↻ Reset Play Timer',
               onclick: () => handleUnlockAntiAddiction(acc)
             }));
           }
@@ -766,17 +812,28 @@
       }
 
       async function handleUnlockAntiAddiction(acc) {
-        if (!confirm(`Clear anti-addiction rest cooldown and reset session timer for "${acc.nickname}"?`)) return;
+        const wasFrozen = Boolean(acc.antiAddictionLocked);
+        const promptText = wasFrozen
+          ? `Clear the 6-hour anti-addiction freeze for "${acc.nickname}"? They will be able to sign in immediately, and normal anti-addiction rules will apply to their next session.`
+          : `Reset the current anti-addiction play timer for "${acc.nickname}" back to 0 minutes?`;
+        if (!confirm(promptText)) return;
         const { res, data } = await apiFetch('/api/admin/accounts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'clear_anti_addiction', playerId: acc.playerId })
         });
         if (!res.ok || !data.ok) {
-          alert(data.message || 'Action failed');
+          showAccFeedback(data.message || 'Action failed', false);
           return;
         }
-        await loadAccounts();
+        const name = data.nickname || acc.nickname;
+        showAccFeedback(
+          wasFrozen
+            ? `✓ Cleared 6-hour anti-addiction freeze for "${name}". They can sign in again right away.`
+            : `✓ Reset anti-addiction play timer for "${name}".`,
+          true
+        );
+        await Promise.all([loadAccounts(), loadStats()]);
       }
 
       async function loadInvites() {

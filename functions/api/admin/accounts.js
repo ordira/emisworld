@@ -31,6 +31,7 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
   const statusFilter = String(url.searchParams.get('status') || '').trim().toLowerCase();
+  const now = Date.now();
 
   const where = [];
   const params = [];
@@ -44,6 +45,9 @@ export async function onRequestGet(context) {
     params.push(statusFilter);
   } else if (statusFilter === 'temp') {
     where.push('a.must_change_password = 1');
+  } else if (statusFilter === 'cooldown' || statusFilter === 'frozen') {
+    where.push('a.anti_addiction_cooldown_until > ?');
+    params.push(now);
   }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -82,7 +86,6 @@ export async function onRequestGet(context) {
   `;
 
   const res = await env.DB.prepare(sql).bind(...params).all();
-  const now = Date.now();
   const accounts = (res.results || []).map((r) => {
     const q1 = getQuestionById(r.sec_q1);
     const q2 = getQuestionById(r.sec_q2);
@@ -100,8 +103,10 @@ export async function onRequestGet(context) {
       mustChangePassword: Boolean(r.must_change_password),
       playerAge,
       antiAddictionOnlineMs: Math.max(0, Number(r.anti_addiction_online_ms || 0)),
+      antiAddictionLastActiveAt: Math.max(0, Number(r.anti_addiction_last_active_at || 0)),
       antiAddictionLimitMs,
       antiAddictionCooldownUntil,
+      antiAddictionRemainingCooldownMs: antiAddictionLocked ? Math.max(0, antiAddictionCooldownUntil - now) : 0,
       antiAddictionLocked,
       secQ1Label: q1 ? q1.en : r.sec_q1,
       secQ2Label: q2 ? q2.en : r.sec_q2,
@@ -184,7 +189,7 @@ export async function onRequestPost(context) {
 
   if (action === 'clear_anti_addiction') {
     await clearAccountCooldown(env.DB, playerId);
-    return jsonResponse({ ok: true, playerId });
+    return jsonResponse({ ok: true, playerId, nickname: existing.nickname, clearedCooldown: true });
   }
 
   return jsonResponse({ ok: false, error: 'UNKNOWN_ACTION', message: 'Unknown action' }, 400);

@@ -1,10 +1,12 @@
 import { jsonResponse } from '../../../cloudflare/auth-lib.js';
+import { ensureAntiAddictionSchema } from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestGet(context) {
   const { env } = context;
   if (!env || !env.DB) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
+  await ensureAntiAddictionSchema(env.DB);
 
   const now = Date.now();
   const dayAgo = now - 24 * 60 * 60 * 1000;
@@ -26,9 +28,10 @@ export async function onRequestGet(context) {
         SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
         SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) AS suspended,
         SUM(CASE WHEN must_change_password = 1 THEN 1 ELSE 0 END) AS must_change_password,
-        SUM(CASE WHEN last_login_at >= ? THEN 1 ELSE 0 END) AS logged_in_24h
+        SUM(CASE WHEN last_login_at >= ? THEN 1 ELSE 0 END) AS logged_in_24h,
+        SUM(CASE WHEN anti_addiction_cooldown_until > ? THEN 1 ELSE 0 END) AS anti_addiction_frozen
       FROM player_accounts
-    `).bind(dayAgo).first(),
+    `).bind(dayAgo, now).first(),
     env.DB.prepare(`
       SELECT
         COUNT(*) AS total,
@@ -80,7 +83,8 @@ export async function onRequestGet(context) {
       active: Number(accAgg?.active || 0),
       suspended: Number(accAgg?.suspended || 0),
       mustChangePassword: Number(accAgg?.must_change_password || 0),
-      loggedInLast24h: Number(accAgg?.logged_in_24h || 0)
+      loggedInLast24h: Number(accAgg?.logged_in_24h || 0),
+      antiAddictionFrozen: Number(accAgg?.anti_addiction_frozen || 0)
     },
     players: {
       total: Number(playerAgg?.total || 0),
