@@ -3,6 +3,16 @@ import {
   ensureRoomsSchema,
   sanitizeRoomCode
 } from '../../cloudflare/room-lib.js';
+import {
+  PLAYER_COOKIE,
+  clearCookieHeader,
+  isSecureRequest
+} from '../../cloudflare/auth-lib.js';
+import {
+  buildCooldownMessage,
+  evaluateAndAdvanceAntiAddiction,
+  normalizeAge
+} from '../../cloudflare/anti-addiction-lib.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -10,10 +20,10 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type'
 };
 
-function jsonResponse(data, status = 200) {
+function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS }
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS, ...extraHeaders }
   });
 }
 
@@ -347,5 +357,44 @@ export async function onRequestPost(context) {
     'UPDATE players SET nickname = ?, nickname_lower = ? WHERE player_id = ? OR player_id IN (SELECT player_id FROM account_room_profiles WHERE account_id = ?)'
   ).bind(nickname, nicknameLower, accountId, accountId).run().catch(() => {});
 
-  return jsonResponse({ ok: true, uniqueId, publicHandle, roomCode, updatedAt: now });
+  let antiAddiction = null;
+  if (session && session.accountId) {
+    const nextAge = normalizeAge(
+      checked.battleStats.playerAge !== undefined ? checked.battleStats.playerAge : body.playerAge
+    );
+    antiAddiction = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
+      mode: nextAge !== null ? 'age_update' : 'heartbeat',
+      newAge: nextAge !== null ? nextAge : undefined,
+      forcePersist: nextAge !== null,
+      now
+    });
+    if (antiAddiction && antiAddiction.blocked) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'ANTI_ADDICTION_COOLDOWN',
+          cooldownUntil: antiAddiction.cooldownUntil,
+          remainingCooldownMs: antiAddiction.remainingCooldownMs,
+          antiAddiction,
+          message: buildCooldownMessage(antiAddiction.remainingCooldownMs)
+        },
+        403,
+        {
+          'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, {
+            secure: isSecureRequest(request),
+            sameSite: 'Lax'
+          })
+        }
+      );
+    }
+  }
+
+  return jsonResponse({
+    ok: true,
+    uniqueId,
+    publicHandle,
+    roomCode,
+    updatedAt: now,
+    ...(antiAddiction ? { antiAddiction } : {})
+  });
 }

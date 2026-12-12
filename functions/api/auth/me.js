@@ -17,6 +17,9 @@ import {
   resolveOrCreateRoomPlayer,
   sanitizeRoomCode
 } from '../../../cloudflare/room-lib.js';
+import {
+  evaluateAndAdvanceAntiAddiction
+} from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -69,6 +72,24 @@ export async function onRequestGet(context) {
     );
   }
 
+  const aa = await evaluateAndAdvanceAntiAddiction(env.DB, row.player_id, { mode: 'heartbeat' });
+  if (aa.blocked) {
+    const rooms = await listActiveRooms(env.DB);
+    return jsonResponse(
+      {
+        authenticated: false,
+        antiAddictionCooldown: true,
+        cooldownUntil: aa.cooldownUntil,
+        remainingCooldownMs: aa.remainingCooldownMs,
+        configured,
+        rooms,
+        questions: SECURITY_QUESTIONS
+      },
+      200,
+      { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+    );
+  }
+
   const requestedRoom = sanitizeRoomCode(session.roomCode) || DEFAULT_ROOM_CODE;
   let activeRoom = await getActiveRoom(env.DB, requestedRoom);
   let roomClosed = false;
@@ -91,10 +112,12 @@ export async function onRequestGet(context) {
     configured,
     roomClosed,
     sessionExpiresAt,
+    antiAddiction: aa,
     account: {
       accountId: row.player_id,
       playerId: resolved.ok ? resolved.player.playerId : row.player_id,
       nickname: row.nickname,
+      playerAge: aa.age,
       roomCode: resolved.ok ? resolved.room.roomCode : DEFAULT_ROOM_CODE,
       roomName: resolved.ok ? resolved.room.name : 'Wind Valley · Main Server',
       publicHandle: resolved.ok ? resolved.player.publicHandle : '',

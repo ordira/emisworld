@@ -13,6 +13,11 @@ import {
   resolveOrCreateRoomPlayer,
   sanitizeRoomCode
 } from '../cloudflare/room-lib.js';
+import {
+  buildCooldownMessage,
+  ensureAntiAddictionSchema,
+  evaluateAndAdvanceAntiAddiction
+} from '../cloudflare/anti-addiction-lib.js';
 
 const STATIC_EXT_RE = /\.(?:js|mjs|css|png|jpe?g|gif|svg|webp|ico|glb|gltf|bin|mp3|wav|ogg|mp4|json|woff2?|ttf|map|txt|md|pptx)$/i;
 
@@ -51,8 +56,9 @@ export async function onRequest(context) {
   const accountId = session ? String(session.accountId || session.playerId || '').trim() : '';
   let account = null;
   if (session && accountId && env && env.DB) {
+    await ensureAntiAddictionSchema(env.DB);
     account = await env.DB.prepare(
-      'SELECT player_id, nickname, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
+      'SELECT player_id, nickname, status, must_change_password, anti_addiction_cooldown_until FROM player_accounts WHERE player_id = ? LIMIT 1'
     ).bind(accountId).first();
   }
 
@@ -109,6 +115,48 @@ export async function onRequest(context) {
     }
     const target = new URL('/?auth=change_password', url.origin);
     return Response.redirect(target.toString(), 302);
+  }
+
+  const now = Date.now();
+  const isPlayerSave = path === '/api/player' && request.method === 'POST';
+  let blockedCooldownUntil = 0;
+  let blockedRemainingMs = 0;
+
+  if (isPlayerSave) {
+    const existingCooldown = Math.max(0, Number(account.anti_addiction_cooldown_until || 0));
+    if (existingCooldown > now) {
+      blockedCooldownUntil = existingCooldown;
+      blockedRemainingMs = existingCooldown - now;
+    }
+  } else {
+    const aa = await evaluateAndAdvanceAntiAddiction(env.DB, account.player_id, {
+      mode: 'middleware',
+      now
+    });
+    if (aa && aa.blocked) {
+      blockedCooldownUntil = aa.cooldownUntil;
+      blockedRemainingMs = aa.remainingCooldownMs;
+    }
+  }
+
+  if (blockedCooldownUntil > 0) {
+    if (isApi) {
+      return jsonResponse(
+        {
+          error: 'ANTI_ADDICTION_COOLDOWN',
+          cooldownUntil: blockedCooldownUntil,
+          remainingCooldownMs: blockedRemainingMs,
+          message: buildCooldownMessage(blockedRemainingMs)
+        },
+        403,
+        { 'Set-Cookie': clearCookie }
+      );
+    }
+    const target = new URL(`/?auth=anti_addiction&cooldownUntil=${blockedCooldownUntil}`, url.origin);
+    return new Response(null, {
+      status: 302,
+      headers: { Location: target.toString(), 'Set-Cookie': clearCookie }
+    });
   }
 
   await ensureRoomsSchema(env.DB);

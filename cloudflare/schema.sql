@@ -149,6 +149,11 @@ CREATE TABLE IF NOT EXISTS player_accounts (
   failed_recovery_count INTEGER NOT NULL DEFAULT 0,
   recovery_locked_until INTEGER NOT NULL DEFAULT 0,
   invite_code_used TEXT,
+  player_age INTEGER,
+  anti_addiction_online_ms INTEGER NOT NULL DEFAULT 0,
+  anti_addiction_last_active_at INTEGER NOT NULL DEFAULT 0,
+  anti_addiction_cooldown_until INTEGER NOT NULL DEFAULT 0,
+  anti_addiction_cycle_id INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   last_login_at INTEGER NOT NULL
 );

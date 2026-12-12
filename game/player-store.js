@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'ghibli_valley_rpg_v1';
   const ACTIVE_ROOM_KEY = 'emi_active_room_v1';
   const DISPLAY_SID_KEY = 'emi_display_sid_v1';
+  const SELF_SCRIPT_SRC = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
 
   function storageKeyForRoom(roomCode) {
     const clean = String(roomCode || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -148,7 +149,119 @@
   const MAX_PLAYER_AGE = 15;
   const DEFAULT_PLAYER_AGE = 11;
   const DEFAULT_PLAYER_GENDER = 'girl';
+  const ANTI_ADDICTION_WARN_MS = 5 * 60 * 1000;
+  const ANTI_ADDICTION_COOLDOWN_MS = 6 * 60 * 60 * 1000;
   const subscribers = new Set();
+  let antiAddictionSnapshot = null;
+
+  function getAntiAddictionLimitMs(age) {
+    const clean = normalizePlayerAge(age);
+    const eff = clean !== null ? clean : DEFAULT_PLAYER_AGE;
+    if (eff <= 12) return 35 * 60 * 1000;
+    if (eff === 13) return 45 * 60 * 1000;
+    return 60 * 60 * 1000;
+  }
+
+  function applyAntiAddictionSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') {
+      antiAddictionSnapshot = null;
+    } else {
+      antiAddictionSnapshot = Object.assign({ mode: 'online', syncedAtLocalMs: Date.now() }, snap);
+      const snapAge = normalizePlayerAge(snap.age);
+      if (snapAge !== null && state.playerAge !== snapAge) {
+        state.playerAge = snapAge;
+        saveToLocal(state);
+      }
+    }
+    notify();
+    if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+      try {
+        global.dispatchEvent(new global.CustomEvent('emi:anti-addiction-update', { detail: antiAddictionSnapshot }));
+      } catch (_) {}
+    }
+    return antiAddictionSnapshot;
+  }
+
+  function getAntiAddictionSnapshot() {
+    return antiAddictionSnapshot;
+  }
+
+  function getAntiAddictionStatus() {
+    const AA = global.GHIBLI_RPG && global.GHIBLI_RPG.AntiAddiction;
+    if (AA && typeof AA.getStatus === 'function') {
+      return AA.getStatus();
+    }
+    const age = getPlayerAge();
+    const limitMs = getAntiAddictionLimitMs(age);
+    const now = Date.now();
+    if (antiAddictionSnapshot && antiAddictionSnapshot.mode === 'online') {
+      if (antiAddictionSnapshot.blocked && Number(antiAddictionSnapshot.cooldownUntil) > now) {
+        return {
+          mode: 'online',
+          authenticated: true,
+          age,
+          limitMs,
+          onlineMs: 0,
+          remainingMs: 0,
+          cooldownUntil: Number(antiAddictionSnapshot.cooldownUntil),
+          remainingCooldownMs: Math.max(0, Number(antiAddictionSnapshot.cooldownUntil) - now),
+          blocked: true,
+          cycleId: Number(antiAddictionSnapshot.cycleId) || 0,
+          warnBeforeMs: ANTI_ADDICTION_WARN_MS,
+          cooldownMs: ANTI_ADDICTION_COOLDOWN_MS
+        };
+      }
+      const elapsed = Math.max(0, now - Number(antiAddictionSnapshot.syncedAtLocalMs || now));
+      const onlineMs = Math.min(limitMs, Math.max(0, Number(antiAddictionSnapshot.onlineMs || 0) + elapsed));
+      return {
+        mode: 'online',
+        authenticated: true,
+        age,
+        limitMs,
+        onlineMs,
+        remainingMs: Math.max(0, limitMs - onlineMs),
+        cooldownUntil: 0,
+        remainingCooldownMs: 0,
+        blocked: false,
+        cycleId: Number(antiAddictionSnapshot.cycleId) || 0,
+        warnBeforeMs: ANTI_ADDICTION_WARN_MS,
+        cooldownMs: ANTI_ADDICTION_COOLDOWN_MS
+      };
+    }
+    return {
+      mode: IS_OFFLINE_LOCAL ? 'offline-local' : 'pending',
+      authenticated: IS_OFFLINE_LOCAL,
+      age,
+      limitMs,
+      onlineMs: 0,
+      remainingMs: limitMs,
+      cooldownUntil: 0,
+      remainingCooldownMs: 0,
+      blocked: false,
+      cycleId: 0,
+      warnBeforeMs: ANTI_ADDICTION_WARN_MS,
+      cooldownMs: ANTI_ADDICTION_COOLDOWN_MS
+    };
+  }
+
+  function handleAntiAddictionRedirect(cooldownUntil) {
+    if (cloudDisabled || !global.location) return;
+    const pathname = String(global.location.pathname || '');
+    const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
+    if (isAdmin) return;
+    const until = Math.max(0, Number(cooldownUntil) || (Date.now() + ANTI_ADDICTION_COOLDOWN_MS));
+    clearLocalSessionForLogout();
+    applyAntiAddictionSnapshot(null);
+    const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
+    if (isIndex) {
+      const AG = global.GHIBLI_RPG && global.GHIBLI_RPG.AuthGate;
+      if (AG && typeof AG.showCooldownNotice === 'function') {
+        AG.showCooldownNotice(until);
+      }
+      return;
+    }
+    global.location.href = `/?auth=anti_addiction&cooldownUntil=${encodeURIComponent(String(until))}`;
+  }
 
   function normalizePlayerAge(val) {
     if (val === null || val === undefined || val === '') return null;
@@ -1500,6 +1613,7 @@
 
   function setProfile({ nickname, roomCode, playerAge, playerGender }) {
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const prevAge = getPlayerAge();
     if (typeof nickname === 'string' && nickname.trim()) {
       const nextNick = nickname.trim().slice(0, 16);
       if (nextNick.length < 2) {
@@ -1517,9 +1631,13 @@
         setActiveRoomKey(cleaned);
       }
     }
+    let ageChanged = false;
     if (playerAge !== undefined) {
       const cleanAge = normalizePlayerAge(playerAge);
-      if (cleanAge !== null) state.playerAge = cleanAge;
+      if (cleanAge !== null) {
+        if (cleanAge !== prevAge) ageChanged = true;
+        state.playerAge = cleanAge;
+      }
     }
     if (playerGender !== undefined) {
       const cleanGender = normalizePlayerGender(playerGender);
@@ -1527,6 +1645,15 @@
     }
     commit(true);
     syncDisplayUrlParams();
+    if (ageChanged) {
+      if (!cloudDisabled) {
+        syncToCloud();
+      }
+      const AA = global.GHIBLI_RPG && global.GHIBLI_RPG.AntiAddiction;
+      if (AA && typeof AA.onAgeChanged === 'function') {
+        AA.onAgeChanged(state.playerAge);
+      }
+    }
     return { ok: true, state: getState() };
   }
 
@@ -5045,6 +5172,8 @@
     if (account.nickname) state.nickname = String(account.nickname).slice(0, 16);
     if (account.uniqueId) state.uniqueId = String(account.uniqueId);
     if (account.publicHandle) state.publicHandle = String(account.publicHandle);
+    const accAge = normalizePlayerAge(account.playerAge);
+    if (accAge !== null) state.playerAge = accAge;
     saveToLocal(state);
     notify();
     syncDisplayUrlParams({ authenticated: true, clearAuth: true, nickname: state.nickname });
@@ -5129,6 +5258,13 @@
             return { ok: false, status: 'expired' };
           }
         }
+        if (res.status === 403) {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'ANTI_ADDICTION_COOLDOWN') {
+            handleAntiAddictionRedirect(errData.cooldownUntil);
+            return { ok: false, status: 'anti_addiction' };
+          }
+        }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
         if (res.status === 422) {
           hasPendingCloudSync = false;
@@ -5140,6 +5276,10 @@
         cloudStatus = 'offline-local';
         notify();
         return { ok: false, status: cloudStatus };
+      }
+      const saveData = await res.json().catch(() => null);
+      if (saveData && saveData.antiAddiction) {
+        applyAntiAddictionSnapshot(saveData.antiAddiction);
       }
       hasPendingCloudSync = false;
       cloudStatus = 'synced';
@@ -5168,6 +5308,13 @@
             clearLocalSessionForLogout();
             global.location.href = '/?auth=expired';
             return { ok: false, status: 'expired' };
+          }
+        }
+        if (res.status === 403) {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'ANTI_ADDICTION_COOLDOWN') {
+            handleAntiAddictionRedirect(errData.cooldownUntil);
+            return { ok: false, status: 'anti_addiction' };
           }
         }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
@@ -5310,12 +5457,19 @@
         })
         .then((data) => {
           if (!data) return;
+          if (data.antiAddictionCooldown) {
+            handleAntiAddictionRedirect(data.cooldownUntil);
+            return;
+          }
           if (!data.authenticated || !data.account) {
             if (data.expired) handleSessionExpiredRedirect();
             return;
           }
           if (data.sessionExpiresAt) {
             scheduleSessionExpiryCheck(data.sessionExpiresAt);
+          }
+          if (data.antiAddiction) {
+            applyAntiAddictionSnapshot(data.antiAddiction);
           }
           const accRoom = String(data.account.roomCode || 'wind-valley').toLowerCase();
           if (
@@ -5337,6 +5491,13 @@
     MIN_PLAYER_AGE,
     MAX_PLAYER_AGE,
     DEFAULT_PLAYER_AGE,
+    ANTI_ADDICTION_WARN_MS,
+    ANTI_ADDICTION_COOLDOWN_MS,
+    getAntiAddictionLimitMs,
+    getAntiAddictionStatus,
+    getAntiAddictionSnapshot,
+    applyAntiAddictionSnapshot,
+    handleAntiAddictionRedirect,
     getState,
     reloadFromLocal,
     getPlayerAge,
@@ -5501,4 +5662,18 @@
     stealFromFriendGarden
   };
   global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
+
+  // Auto-load client anti-addiction timer & NPC warning runtime on all non-admin pages.
+  try {
+    const doc = global.document;
+    const pn = String((global.location && global.location.pathname) || '');
+    const isAdmin = /^\/admin(\.html)?\/?$/i.test(pn);
+    if (doc && !isAdmin && !global.GHIBLI_RPG.AntiAddiction && !doc.getElementById('emi-anti-addiction-js')) {
+      const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
+      const sc = doc.createElement('script');
+      sc.id = 'emi-anti-addiction-js';
+      sc.src = root + 'game/anti-addiction.js?v=20261211-antiaddiction1';
+      (doc.head || doc.documentElement).appendChild(sc);
+    }
+  } catch (_) {}
 })(window);

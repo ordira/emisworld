@@ -4,6 +4,13 @@ import {
   hashSecret,
   jsonResponse
 } from '../../../cloudflare/auth-lib.js';
+import {
+  DEFAULT_AGE,
+  clearAccountCooldown,
+  ensureAntiAddictionSchema,
+  getLimitMsForAge,
+  normalizeAge
+} from '../../../cloudflare/anti-addiction-lib.js';
 
 function safeJsonCount(jsonText, fallbackType = 'obj') {
   try {
@@ -19,6 +26,7 @@ export async function onRequestGet(context) {
   if (!env || !env.DB) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
+  await ensureAntiAddictionSchema(env.DB);
 
   const url = new URL(request.url);
   const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
@@ -50,6 +58,10 @@ export async function onRequestGet(context) {
       a.failed_recovery_count,
       a.recovery_locked_until,
       a.invite_code_used,
+      a.player_age,
+      a.anti_addiction_online_ms,
+      a.anti_addiction_last_active_at,
+      a.anti_addiction_cooldown_until,
       a.created_at,
       a.last_login_at,
       p.public_handle,
@@ -74,6 +86,10 @@ export async function onRequestGet(context) {
   const accounts = (res.results || []).map((r) => {
     const q1 = getQuestionById(r.sec_q1);
     const q2 = getQuestionById(r.sec_q2);
+    const playerAge = normalizeAge(r.player_age) ?? DEFAULT_AGE;
+    const antiAddictionLimitMs = getLimitMsForAge(playerAge);
+    const antiAddictionCooldownUntil = Math.max(0, Number(r.anti_addiction_cooldown_until || 0));
+    const antiAddictionLocked = antiAddictionCooldownUntil > now;
     return {
       playerId: r.player_id,
       nickname: r.nickname,
@@ -82,6 +98,11 @@ export async function onRequestGet(context) {
       roomCode: r.room_code || 'wind-valley',
       status: r.status,
       mustChangePassword: Boolean(r.must_change_password),
+      playerAge,
+      antiAddictionOnlineMs: Math.max(0, Number(r.anti_addiction_online_ms || 0)),
+      antiAddictionLimitMs,
+      antiAddictionCooldownUntil,
+      antiAddictionLocked,
       secQ1Label: q1 ? q1.en : r.sec_q1,
       secQ2Label: q2 ? q2.en : r.sec_q2,
       failedRecoveryCount: Number(r.failed_recovery_count || 0),
@@ -108,6 +129,7 @@ export async function onRequestPost(context) {
   if (!env || !env.DB) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
+  await ensureAntiAddictionSchema(env.DB);
 
   let body;
   try {
@@ -157,6 +179,11 @@ export async function onRequestPost(context) {
     await env.DB.prepare(
       'UPDATE player_accounts SET failed_recovery_count = 0, recovery_locked_until = 0 WHERE player_id = ?'
     ).bind(playerId).run();
+    return jsonResponse({ ok: true, playerId });
+  }
+
+  if (action === 'clear_anti_addiction') {
+    await clearAccountCooldown(env.DB, playerId);
     return jsonResponse({ ok: true, playerId });
   }
 

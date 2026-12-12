@@ -60,6 +60,18 @@
       genderGirl: '👧 Girl (Candy Clay World)', genderBoy: '👦 Boy (Chocolate World)',
       save: '💾 Save', sync: '☁️ Sync', exp: '📤 Export', imp: '📥 Import', reset: '🗑️ Reset',
       roomNote: 'Rooms are opened by Admin. Entering a new room starts a fresh Lv.1 server save; previous room saves stay intact.',
+      aaTitle: '🛡️ Healthy Play & Anti-Addiction Rules',
+      aaCurrent: (age, min) => `Current age ${age} · Single-session limit ${min} min`,
+      aaOnline: (t) => `Online ${t}`,
+      aaRemain: (t) => `Remaining ${t}`,
+      aaCooldown: (t) => `Rest cooldown active · ${t} left`,
+      aaRules: [
+        '• Ages 11–12 (and 10): auto sign-out after 35 minutes of cumulative online time in one session.',
+        '• Age 13: auto sign-out after 45 minutes of cumulative online time in one session.',
+        '• Ages 14–15: auto sign-out after 60 minutes of cumulative online time in one session.',
+        '• 5-minute reminder: at 5 minutes remaining, the current map’s NPC pops up a proactive reminder.',
+        '• 6-hour freeze: after single-session auto sign-out, a 6-hour cooldown begins before you can play again (signing out early keeps accumulated time until offline for 6 hours).'
+      ],
       tUsed: (n, h, m) => `✓ ${n}  +${h} HP / +${m} MP`, tMoved: (n) => `✓ ${n} put away`,
       tAllSorted: (p) => `🎒 All sorted! ⚡+${p}% speed (+15💰 +10 XP)`, tSorted: (p, f) => `🎒 Sorted! ⚡+${p}%${f ? ' (+15💰 +10 XP)' : ''}`,
       tSaved: '✓ Profile saved', tSync: '☁️ Synced', tOffline: '💾 Saved on this device (offline)',
@@ -94,6 +106,18 @@
       genderGirl: '👧 女孩（彩泥糖果世界）', genderBoy: '👦 男孩（醇香巧克力世界）',
       save: '💾 保存', sync: '☁️ 同步', exp: '📤 导出', imp: '📥 导入', reset: '🗑️ 重置',
       roomNote: '房间（区服）由管理员开启。进入新房间将作为新服从 Lv.1 重新开始，原房间存档保留。',
+      aaTitle: '🛡️ 健康游戏防沉迷说明',
+      aaCurrent: (age, min) => `当前设置 ${age} 岁 · 单次在线上限 ${min} 分钟`,
+      aaOnline: (t) => `本次已在线 ${t}`,
+      aaRemain: (t) => `剩余时长 ${t}`,
+      aaCooldown: (t) => `正在 6 小时休息冷冻期 · 还剩 ${t}`,
+      aaRules: [
+        '• 11–12 岁（含 10 岁）：单次在线累积满 35 分钟自动登出。',
+        '• 13 岁：单次在线累积满 45 分钟自动登出。',
+        '• 14–15 岁：单次在线累积满 60 分钟自动登出。',
+        '• 倒计时 5 分钟提醒：剩余 5 分钟时，当前地图 NPC 将主动弹窗提醒。',
+        '• 6 小时冷冻期：单次自动登出后需冷却 6 小时方可再次登录游玩（提前退出也会保留已累积时长，连续离线满 6 小时后清零）。'
+      ],
       tUsed: (n, h, m) => `✓ ${n}  +${h} 气血 / +${m} 灵力`, tMoved: (n) => `✓「${n}」已放好`,
       tAllSorted: (p) => `🎒 全部整理好了！移速 ⚡+${p}%（+15💰 +10 经验）`, tSorted: (p, f) => `🎒 整理好了！⚡+${p}%${f ? '（+15💰 +10 经验）' : ''}`,
       tSaved: '✓ 档案已保存', tSync: '☁️ 已同步', tOffline: '💾 已保存在本机（离线）',
@@ -727,11 +751,74 @@
             <button type="button" class="ui-btn" data-pf-act="switch-room" style="display:none;">🏰 ${isEn ? 'Switch Server' : '切换房间'}</button>
           </div>
           <div data-pf-rooms style="display:none;margin-top:10px;"></div>
+          <div class="ui-card" data-pf-anti-addiction style="margin-top:14px;padding:14px 16px;"></div>
           <p class="bp-id ui-faint">${t.roomNote}</p>
         </div>
       `;
       const q = (k) => el.querySelector(`[data-pf="${k}"]`);
       const tn = () => T(curLang());
+      const aaBox = el.querySelector('[data-pf-anti-addiction]');
+      const fmtMinSec = (ms) => {
+        const sec = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+      const fmtHrMinSec = (ms) => {
+        const sec = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+      const paintAntiAddiction = () => {
+        if (!aaBox || !aaBox.isConnected) return;
+        const curT = tn();
+        const ageVal = Store.getPlayerAge ? Store.getPlayerAge() : (Store.getState().playerAge || 11);
+        const aaSt = Store.getAntiAddictionStatus ? Store.getAntiAddictionStatus() : null;
+        const limitMs = (aaSt && aaSt.limitMs) || (Store.getAntiAddictionLimitMs ? Store.getAntiAddictionLimitMs(ageVal) : 35 * 60 * 1000);
+        const limitMin = Math.round(limitMs / 60000);
+        const onlineMs = aaSt ? Math.max(0, Number(aaSt.onlineMs || 0)) : 0;
+        const remainingMs = aaSt ? Math.max(0, Number(aaSt.remainingMs || 0)) : limitMs;
+        const pct = Math.max(0, Math.min(100, Math.round((onlineMs / Math.max(1, limitMs)) * 100)));
+        const isWarn = Boolean(aaSt && aaSt.authenticated && !aaSt.blocked && remainingMs <= 5 * 60 * 1000);
+        const isBlocked = Boolean(aaSt && aaSt.blocked);
+        aaBox.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:14.5px;">${curT.aaTitle}</strong>
+            <span class="ui-chip ${isBlocked ? 'is-bad' : (isWarn ? 'is-gold' : 'is-good')}">${esc(curT.aaCurrent(ageVal, limitMin))}</span>
+          </div>
+          <div class="ui-bar ${isBlocked || isWarn ? 'is-hp' : 'is-xp'}" style="margin-bottom:8px;"><i style="--pct:${isBlocked ? 100 : pct}%"></i></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            ${isBlocked
+              ? `<span class="ui-chip is-bad">${esc(curT.aaCooldown(fmtHrMinSec(aaSt.remainingCooldownMs || 0)))}</span>`
+              : `<span class="ui-chip">${esc(curT.aaOnline(fmtMinSec(onlineMs)))}</span>
+                 <span class="ui-chip ${isWarn ? 'is-gold' : 'is-good'}">${esc(curT.aaRemain(fmtMinSec(remainingMs)))}</span>`}
+          </div>
+          <div style="font-size:12.5px;line-height:1.68;color:var(--ui-text-soft);">
+            ${curT.aaRules.map((line) => `<div>${esc(line)}</div>`).join('')}
+          </div>
+        `;
+      };
+      paintAntiAddiction();
+      if (aaBox) {
+        const aaTimer = global.setInterval(() => {
+          if (!aaBox.isConnected) {
+            global.clearInterval(aaTimer);
+            return;
+          }
+          paintAntiAddiction();
+        }, 1000);
+        const onAaEvt = () => {
+          if (!aaBox.isConnected) {
+            global.removeEventListener('emi:anti-addiction-update', onAaEvt);
+            return;
+          }
+          paintAntiAddiction();
+        };
+        global.addEventListener('emi:anti-addiction-update', onAaEvt);
+      }
+
       el.querySelector('[data-pf-act="save"]').addEventListener('click', () => {
         const res = Store.setProfile({
           nickname: q('nick').value,
@@ -739,6 +826,7 @@
           playerAge: Number(q('age').value) || 11,
           playerGender: q('gender').value || 'girl'
         });
+        paintAntiAddiction();
         if (res && res.ok === false) {
           ctx.toast(res.reason || 'Nickname unavailable');
         } else {

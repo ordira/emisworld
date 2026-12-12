@@ -635,7 +635,13 @@
             el('span', {
               className: 'pill ' + (acc.status === 'active' ? 'pill-ok' : 'pill-danger'),
               text: acc.status === 'active' ? 'Active' : 'Suspended'
-            })
+            }),
+            el('div', { style: 'margin-top:4px;' }, [
+              el('span', {
+                className: 'pill pill-muted',
+                text: `Age ${acc.playerAge || 11} · ${Math.round((acc.antiAddictionLimitMs || 2100000) / 60000)}m limit`
+              })
+            ])
           ];
           if (acc.mustChangePassword) {
             statusPills.push(el('div', { style: 'margin-top:4px;' }, [
@@ -645,6 +651,12 @@
           if (acc.recoveryLocked) {
             statusPills.push(el('div', { style: 'margin-top:4px;' }, [
               el('span', { className: 'pill pill-danger', text: 'Recovery Locked' })
+            ]));
+          }
+          if (acc.antiAddictionLocked) {
+            const remMin = Math.max(1, Math.ceil((acc.antiAddictionCooldownUntil - Date.now()) / 60000));
+            statusPills.push(el('div', { style: 'margin-top:4px;' }, [
+              el('span', { className: 'pill pill-warn', text: `Rest Cooldown (${remMin}m left)` })
             ]));
           }
 
@@ -685,6 +697,15 @@
               className: 'btn-sm',
               text: 'Unlock Recovery',
               onclick: () => handleUnlockRecovery(acc)
+            }));
+          }
+
+          if (acc.antiAddictionLocked || acc.antiAddictionOnlineMs > 0) {
+            actionWrap.appendChild(el('button', {
+              type: 'button',
+              className: 'btn-sm btn-ok',
+              text: 'Unlock Rest Cooldown',
+              onclick: () => handleUnlockAntiAddiction(acc)
             }));
           }
 
@@ -736,6 +757,20 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'unlock_recovery', playerId: acc.playerId })
+        });
+        if (!res.ok || !data.ok) {
+          alert(data.message || 'Action failed');
+          return;
+        }
+        await loadAccounts();
+      }
+
+      async function handleUnlockAntiAddiction(acc) {
+        if (!confirm(`Clear anti-addiction rest cooldown and reset session timer for "${acc.nickname}"?`)) return;
+        const { res, data } = await apiFetch('/api/admin/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clear_anti_addiction', playerId: acc.playerId })
         });
         if (!res.ok || !data.ok) {
           alert(data.message || 'Action failed');

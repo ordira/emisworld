@@ -15,6 +15,10 @@ import {
   resolveOrCreateRoomPlayer,
   sanitizeRoomCode
 } from '../../../cloudflare/room-lib.js';
+import {
+  buildCooldownMessage,
+  evaluateAndAdvanceAntiAddiction
+} from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -62,6 +66,25 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'ACCOUNT_SUSPENDED', message: '该账号已被管理员暂停使用 / This account has been suspended by an administrator.' }, 403);
   }
 
+  const now = Date.now();
+  const aa = await evaluateAndAdvanceAntiAddiction(env.DB, row.player_id, {
+    mode: 'login',
+    now
+  });
+  if (aa.blocked) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'ANTI_ADDICTION_COOLDOWN',
+        cooldownUntil: aa.cooldownUntil,
+        remainingCooldownMs: aa.remainingCooldownMs,
+        antiAddiction: aa,
+        message: buildCooldownMessage(aa.remainingCooldownMs)
+      },
+      403
+    );
+  }
+
   const resolved = await resolveOrCreateRoomPlayer(
     env.DB,
     { accountId: row.player_id, nickname: row.nickname },
@@ -71,7 +94,6 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: resolved.error, message: resolved.message }, 400);
   }
 
-  const now = Date.now();
   const expiresAt = now + PLAYER_SESSION_TTL_SEC * 1000;
   await env.DB.prepare('UPDATE player_accounts SET last_login_at = ? WHERE player_id = ?').bind(now, row.player_id).run();
 
@@ -95,10 +117,12 @@ export async function onRequestPost(context) {
       ok: true,
       isNewCharacter: Boolean(resolved.isNewCharacter),
       sessionExpiresAt: expiresAt,
+      antiAddiction: aa,
       account: {
         accountId: row.player_id,
         playerId: resolved.player.playerId,
         nickname: row.nickname,
+        playerAge: aa.age,
         roomCode: resolved.room.roomCode,
         roomName: resolved.room.name,
         publicHandle: resolved.player.publicHandle,

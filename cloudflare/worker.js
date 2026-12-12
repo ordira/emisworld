@@ -9,6 +9,7 @@ import * as authLogout from '../functions/api/auth/logout.js';
 import * as authChangePassword from '../functions/api/auth/change-password.js';
 import * as authRecover from '../functions/api/auth/recover.js';
 import * as authSelectRoom from '../functions/api/auth/select-room.js';
+import * as authAntiAddiction from '../functions/api/auth/anti-addiction.js';
 
 import * as adminMe from '../functions/api/admin/me.js';
 import * as adminLogin from '../functions/api/admin/login.js';
@@ -44,6 +45,7 @@ const API_ROUTES = new Map([
   ['/api/auth/change-password', authChangePassword],
   ['/api/auth/recover', authRecover],
   ['/api/auth/select-room', authSelectRoom],
+  ['/api/auth/anti-addiction', authAntiAddiction],
   ['/api/player', apiPlayer],
   ['/api/presence', apiPresence],
   ['/api/battle', apiBattle],

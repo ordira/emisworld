@@ -185,8 +185,52 @@
   let currentQuestions = [];
   let currentSessionExpiresAt = 0;
   let autoLogoutTimer = null;
+  let cooldownDisplayTimer = null;
   let openModalType = null;
   let openModalArgs = null;
+
+  function clearCooldownDisplayTimer() {
+    if (cooldownDisplayTimer) {
+      clearInterval(cooldownDisplayTimer);
+      cooldownDisplayTimer = null;
+    }
+  }
+
+  function formatCooldownHMS(ms) {
+    const sec = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function startCooldownCountdownInMsg(msgNode, cooldownUntil) {
+    clearCooldownDisplayTimer();
+    const until = Number(cooldownUntil) || 0;
+    const render = () => {
+      if (!msgNode || !msgNode.isConnected) {
+        clearCooldownDisplayTimer();
+        return;
+      }
+      const rem = Math.max(0, until - Date.now());
+      if (rem <= 0) {
+        clearCooldownDisplayTimer();
+        msgNode.className = 'emi-auth-msg ok';
+        msgNode.textContent = txt(
+          '6 小时防沉迷冷冻时间已结束，现在可以重新登录游玩啦！',
+          'Your 6-hour rest cooldown has ended. You may sign in again now!'
+        );
+        return;
+      }
+      msgNode.className = 'emi-auth-msg warn';
+      msgNode.textContent = txt(
+        `已触发健康游戏防沉迷（单次在线达上限，自动登出并冷冻 6 小时）。剩余冷却时间：${formatCooldownHMS(rem)}`,
+        `Anti-addiction rest cooldown active (6h freeze after session limit). Time remaining: ${formatCooldownHMS(rem)}`
+      );
+    };
+    render();
+    cooldownDisplayTimer = setInterval(render, 1000);
+  }
 
   function getLang() {
     if (langOverride === 'en' || langOverride === 'zh') return langOverride;
@@ -336,6 +380,9 @@
             const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
             if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
               PS.applyAuthenticatedAccount(data.account);
+            }
+            if (data.antiAddiction && PS && typeof PS.applyAntiAddictionSnapshot === 'function') {
+              PS.applyAntiAddictionSnapshot(data.antiAddiction);
             }
             closeModal();
             location.reload();
@@ -600,15 +647,16 @@
     check();
   }
 
-  function showAuthModal(questions, noticeCode, rooms, initialTabOpt) {
+  function showAuthModal(questions, noticeCode, rooms, initialTabOpt, extraArgs) {
     const prev = document.getElementById('emi-auth-overlay');
     if (prev) prev.remove();
+    clearCooldownDisplayTimer();
 
     currentQuestions = Array.isArray(questions) ? questions : currentQuestions;
     currentRooms = Array.isArray(rooms) ? rooms : currentRooms;
     let activeTab = initialTabOpt || 'login';
     openModalType = 'auth';
-    openModalArgs = { questions: currentQuestions, noticeCode, rooms: currentRooms, activeTab };
+    openModalArgs = { questions: currentQuestions, noticeCode, rooms: currentRooms, activeTab, extraArgs: extraArgs || null };
 
     const bodyWrap = el('div');
     const globalMsg = el('div', { className: 'emi-auth-msg' });
@@ -628,6 +676,17 @@
     } else if (noticeCode === 'expired') {
       globalMsg.className = 'emi-auth-msg warn';
       globalMsg.textContent = txt('登录已超过 24 小时并自动退出，请重新登录。', 'Your 24-hour session has expired and signed you out. Please sign in again.');
+    } else if (noticeCode === 'anti_addiction') {
+      const qsUntil = Number((extraArgs && extraArgs.cooldownUntil) || new URLSearchParams(location.search).get('cooldownUntil') || 0);
+      if (qsUntil > Date.now()) {
+        startCooldownCountdownInMsg(globalMsg, qsUntil);
+      } else {
+        globalMsg.className = 'emi-auth-msg warn';
+        globalMsg.textContent = txt(
+          '本次单次在线累积时长已达上限，系统已自动登出并进入 6 小时休息冷冻期。',
+          'Your single-session online limit was reached. You have been signed out for a 6-hour rest cooldown.'
+        );
+      }
     }
 
     const tabLogin = el('button', { type: 'button', className: 'emi-auth-tab' + (activeTab === 'login' ? ' active' : ''), text: txt('登录', 'Login') });
@@ -647,17 +706,22 @@
     tabReg.addEventListener('click', () => setTab('register'));
     tabRecover.addEventListener('click', () => setTab('recover'));
 
-    function finishLogin(account, nextRooms, sessionExpiresAt) {
-      if (history.replaceState && location.search.includes('auth=')) {
+    function finishLogin(account, nextRooms, sessionExpiresAt, antiAddiction) {
+      if (history.replaceState && (location.search.includes('auth=') || location.search.includes('cooldownUntil='))) {
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('auth');
+        cleanUrl.searchParams.delete('cooldownUntil');
         history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
       }
+      clearCooldownDisplayTimer();
       openModalType = null;
       openModalArgs = null;
       const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
       if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
         PS.applyAuthenticatedAccount(account);
+      }
+      if (antiAddiction && PS && typeof PS.applyAntiAddictionSnapshot === 'function') {
+        PS.applyAntiAddictionSnapshot(antiAddiction);
       }
       overlay.remove();
       mountAccountPill(account, nextRooms || rooms || [], () => showChangePasswordModal(false));
@@ -697,11 +761,15 @@
             })
           });
           if (!res.ok || !data.ok) {
-            msg.className = 'emi-auth-msg err';
-            msg.textContent = data.message || txt('登录失败', 'Login failed');
+            if (res.status === 403 && data.error === 'ANTI_ADDICTION_COOLDOWN' && data.cooldownUntil) {
+              startCooldownCountdownInMsg(msg, data.cooldownUntil);
+            } else {
+              msg.className = 'emi-auth-msg err';
+              msg.textContent = data.message || txt('登录失败', 'Login failed');
+            }
             return;
           }
-          finishLogin(data.account, data.rooms, data.sessionExpiresAt);
+          finishLogin(data.account, data.rooms, data.sessionExpiresAt, data.antiAddiction);
         } catch (err) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = err.message || 'Network error';
@@ -726,6 +794,16 @@
       const inviteIn = el('input', { type: 'text', placeholder: 'INV-XXXX-XXXX', style: 'text-transform:uppercase;', required: 'true' });
       const nickIn = el('input', { type: 'text', maxlength: '16', placeholder: txt('2-16 个字符（全服唯一）', '2-16 chars (unique)'), required: 'true' });
       const passIn = el('input', { type: 'password', autocomplete: 'new-password', placeholder: txt('至少 6 位密码', 'At least 6 characters'), required: 'true' });
+      const ageSel = el('select');
+      [10, 11, 12, 13, 14, 15].forEach((a) => {
+        const mins = a <= 12 ? 35 : (a === 13 ? 45 : 60);
+        const opt = el('option', {
+          value: String(a),
+          text: isEn() ? `${a} yrs (${mins} min / session)` : `${a} 岁（单次 ${mins} 分钟防沉迷）`
+        });
+        if (a === 11) opt.selected = true;
+        ageSel.appendChild(opt);
+      });
       const q1Sel = buildQuestionSelect(0);
       const a1In = el('input', { type: 'text', maxlength: '80', placeholder: txt('密保问题 1 的答案', 'Answer 1'), required: 'true' });
       const q2Sel = buildQuestionSelect(1);
@@ -738,6 +816,7 @@
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('邀请码', 'Invitation Code') }), inviteIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('登录密码', 'Password') }), passIn]),
+        el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('冒险者年龄（用于防沉迷保护）', 'Player Age (Anti-Addiction Tier)') }), ageSel]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('密保问题 1（用于找回密码）', 'Security Question 1') }), q1Sel]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('答案 1', 'Answer 1') }), a1In]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('密保问题 2（不能与问题 1 相同）', 'Security Question 2 (must differ)') }), q2Sel]),
@@ -764,6 +843,7 @@
               inviteCode: inviteIn.value.trim().toUpperCase(),
               nickname: nickIn.value.trim(),
               password: passIn.value,
+              playerAge: Number(ageSel.value) || 11,
               secQ1: q1Sel.value,
               secA1: a1In.value,
               secQ2: q2Sel.value,
@@ -776,7 +856,7 @@
             msg.textContent = data.message || txt('注册失败', 'Registration failed');
             return;
           }
-          finishLogin(data.account, data.rooms, data.sessionExpiresAt);
+          finishLogin(data.account, data.rooms, data.sessionExpiresAt, data.antiAddiction);
         } catch (err) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = err.message || 'Network error';
@@ -918,7 +998,7 @@
     }
     if (document.getElementById('emi-auth-overlay') && openModalType) {
       if (openModalType === 'auth' && openModalArgs) {
-        showAuthModal(openModalArgs.questions, openModalArgs.noticeCode, openModalArgs.rooms, openModalArgs.activeTab);
+        showAuthModal(openModalArgs.questions, openModalArgs.noticeCode, openModalArgs.rooms, openModalArgs.activeTab, openModalArgs.extraArgs);
       } else if (openModalType === 'roomSwitch' && openModalArgs) {
         showRoomSwitchModal(openModalArgs.account, openModalArgs.rooms);
       } else if (openModalType === 'changePassword' && openModalArgs) {
@@ -927,9 +1007,23 @@
     }
   }
 
+  function showCooldownNotice(cooldownUntil) {
+    injectStyles();
+    const pill = document.getElementById('emi-account-pill');
+    if (pill) pill.remove();
+    currentAccount = null;
+    currentSessionExpiresAt = 0;
+    if (autoLogoutTimer) {
+      clearTimeout(autoLogoutTimer);
+      autoLogoutTimer = null;
+    }
+    showAuthModal(currentQuestions, 'anti_addiction', currentRooms, 'login', { cooldownUntil });
+  }
+
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
   global.GHIBLI_RPG.AuthGate = {
-    refreshLanguage
+    refreshLanguage,
+    showCooldownNotice
   };
   if (global.GHIBLI_RPG.I18N && typeof global.GHIBLI_RPG.I18N.subscribe === 'function') {
     global.GHIBLI_RPG.I18N.subscribe((nextLang) => refreshLanguage(nextLang));
@@ -967,6 +1061,9 @@
         if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
           PS.applyAuthenticatedAccount(data.account);
         }
+        if (data.antiAddiction && PS && typeof PS.applyAntiAddictionSnapshot === 'function') {
+          PS.applyAntiAddictionSnapshot(data.antiAddiction);
+        }
         mountAccountPill(data.account, currentRooms, () => showChangePasswordModal(false));
         scheduleAutoLogout(data.sessionExpiresAt);
         if (data.account.mustChangePassword) {
@@ -975,15 +1072,17 @@
         return;
       }
 
-      if (data.expired) {
+      if (data.expired || data.antiAddictionCooldown) {
         const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
         if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
           PS.clearLocalSessionForLogout();
         }
       }
 
-      const notice = data.suspended ? 'suspended' : (data.expired ? 'expired' : authNotice);
-      showAuthModal(currentQuestions, notice, currentRooms);
+      const notice = data.suspended
+        ? 'suspended'
+        : (data.antiAddictionCooldown ? 'anti_addiction' : (data.expired ? 'expired' : authNotice));
+      showAuthModal(currentQuestions, notice, currentRooms, 'login', data.antiAddictionCooldown ? { cooldownUntil: data.cooldownUntil } : null);
     } catch (_) {
       // Network unreachable -> allow offline local fallback
     }

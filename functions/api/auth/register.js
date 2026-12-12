@@ -18,6 +18,12 @@ import {
   resolveOrCreateRoomPlayer,
   sanitizeRoomCode
 } from '../../../cloudflare/room-lib.js';
+import {
+  DEFAULT_AGE,
+  ensureAntiAddictionSchema,
+  evaluateAndAdvanceAntiAddiction,
+  normalizeAge
+} from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -64,6 +70,8 @@ export async function onRequestPost(context) {
   }
 
   await ensureRoomsSchema(env.DB);
+  await ensureAntiAddictionSchema(env.DB);
+  const playerAge = normalizeAge(body.playerAge) ?? DEFAULT_AGE;
 
   const hasRoomParam = body.roomCode !== undefined && body.roomCode !== null && String(body.roomCode).trim() !== '';
   const requestedRoom = hasRoomParam ? sanitizeRoomCode(body.roomCode) : DEFAULT_ROOM_CODE;
@@ -119,8 +127,10 @@ export async function onRequestPost(context) {
       INSERT INTO player_accounts (
         player_id, nickname, nickname_lower, password_hash, status, must_change_password,
         sec_q1, sec_a1_hash, sec_q2, sec_a2_hash,
-        failed_recovery_count, recovery_locked_until, invite_code_used, created_at, last_login_at
-      ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, ?)
+        failed_recovery_count, recovery_locked_until, invite_code_used,
+        player_age, anti_addiction_online_ms, anti_addiction_last_active_at, anti_addiction_cooldown_until, anti_addiction_cycle_id,
+        created_at, last_login_at
+      ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, 0, ?, 0, ?, ?, ?)
     `).bind(
       accountId,
       nickname,
@@ -131,6 +141,9 @@ export async function onRequestPost(context) {
       secQ2,
       secA2Hash,
       inviteCode,
+      playerAge,
+      now,
+      now,
       now,
       now
     ).run();
@@ -144,6 +157,16 @@ export async function onRequestPost(context) {
       throw new Error(resolved.message || 'ROOM_UNAVAILABLE');
     }
     createdPlayerId = resolved.player.playerId;
+
+    await env.DB.prepare(
+      'UPDATE players SET battle_stats_json = ? WHERE player_id = ?'
+    ).bind(JSON.stringify({ playerAge }), createdPlayerId).run().catch(() => {});
+
+    const aa = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
+      mode: 'login',
+      newAge: playerAge,
+      now
+    });
 
     const expiresAt = now + PLAYER_SESSION_TTL_SEC * 1000;
     const token = await signToken(
@@ -165,10 +188,12 @@ export async function onRequestPost(context) {
       {
         ok: true,
         sessionExpiresAt: expiresAt,
+        antiAddiction: aa,
         account: {
           accountId,
           playerId: resolved.player.playerId,
           nickname,
+          playerAge,
           roomCode: activeRoom.roomCode,
           roomName: activeRoom.name,
           publicHandle: resolved.player.publicHandle,

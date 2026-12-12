@@ -14,6 +14,10 @@ import {
   resolveOrCreateRoomPlayer,
   sanitizeRoomCode
 } from '../../../cloudflare/room-lib.js';
+import {
+  buildCooldownMessage,
+  evaluateAndAdvanceAntiAddiction
+} from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -49,6 +53,22 @@ export async function onRequestPost(context) {
 
   if (!acc || acc.status !== 'active') {
     return jsonResponse({ ok: false, error: 'ACCOUNT_UNAVAILABLE', message: '账号不可用 / Account unavailable.' }, 403);
+  }
+
+  const aa = await evaluateAndAdvanceAntiAddiction(env.DB, acc.player_id, { mode: 'heartbeat' });
+  if (aa.blocked) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'ANTI_ADDICTION_COOLDOWN',
+        cooldownUntil: aa.cooldownUntil,
+        remainingCooldownMs: aa.remainingCooldownMs,
+        antiAddiction: aa,
+        message: buildCooldownMessage(aa.remainingCooldownMs)
+      },
+      403,
+      { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+    );
   }
 
   const resolved = await resolveOrCreateRoomPlayer(
@@ -96,10 +116,12 @@ export async function onRequestPost(context) {
       ok: true,
       isNewCharacter: Boolean(resolved.isNewCharacter),
       sessionExpiresAt: expiresAt,
+      antiAddiction: aa,
       account: {
         accountId: acc.player_id,
         playerId: resolved.player.playerId,
         nickname: acc.nickname,
+        playerAge: aa.age,
         roomCode: resolved.room.roomCode,
         roomName: resolved.room.name,
         publicHandle: resolved.player.publicHandle,
