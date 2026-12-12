@@ -31,7 +31,7 @@
     const { Store } = getRefs();
     if (!Store || !Store.getState) return 'Emi';
     const st = Store.getState();
-    return (st && (st.playerGender === 'boy' || st.avatarId === 'chinese-chef')) ? 'Fred' : 'Emi';
+    return (st && (st.playerGender === 'boy' || st.avatarId === 'casual-boy')) ? 'Fred' : 'Emi';
   }
 
   function hasBeatenVanGoghBoss() {

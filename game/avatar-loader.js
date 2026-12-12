@@ -17,7 +17,7 @@
       name: '休闲男孩',
       nameEn: 'Casual Boy',
       icon: '👦',
-      src: './avatar/casual-boy.html?embed=1',
+      src: './avatar/casual-boy.html?embed=1&v=20261212-casualboy1',
       globalName: 'CasualBoyAvatar'
     },
     'pastoral-adventurer': {
@@ -28,15 +28,6 @@
       icon: '🌿',
       src: './avatar/pastoral-adventurer.html?embed=1',
       globalName: 'PastoralAdventurerAvatar'
-    },
-    'chinese-chef': {
-      id: 'chinese-chef',
-      type: 'html',
-      name: '中式厨师',
-      nameEn: 'Chinese Chef',
-      icon: '👨‍🍳',
-      src: './avatar/chinese-chef.html?embed=1',
-      globalName: 'ChineseChefAvatar'
     },
     'glb_link': {
       id: 'glb_link',
@@ -120,7 +111,7 @@
   }
 
   // Retired characters (removed from the picker); old saves fall back to the default character.
-  const RETIRED_AVATARS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn', 'glb_chun_li']);
+  const RETIRED_AVATARS = new Set(['glb_adventure_boy', 'glb_chibi_girl', 'glb_dino_boy', 'glb_unicorn', 'glb_chun_li', 'chinese-chef']);
 
   async function initManifest() {
     if (manifestInitPromise) return manifestInitPromise;

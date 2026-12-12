@@ -24,6 +24,19 @@
       legUseHipPivot: true,
       legOffsetY: -0.115
     },
+    'casual-boy': {
+      rightHandPos: [0, -0.145, 0.015],
+      leftHandPos: [0, -0.145, 0.015],
+      waistWeaponPos: [0.21, 0.50, 0.025],
+      waistWeaponScale: 0.95,
+      torsoPos: [0, 0.67, 0.002],
+      torsoScale: [0.96, 0.98, 0.97],
+      backPos: [0, 0.72, -0.132],
+      headPos: [0, 0.125, 0.018],
+      headScale: 0.98,
+      legUseHipPivot: true,
+      legOffsetY: -0.115
+    },
     'pastoral-adventurer': {
       rightHandPos: [0, -0.145, 0.015],
       leftHandPos: [0, -0.145, 0.015],
@@ -36,19 +49,6 @@
       headScale: 0.98,
       legUseHipPivot: true,
       legOffsetY: -0.115
-    },
-    'chinese-chef': {
-      rightHandPos: [0, -0.205, 0.018],
-      leftHandPos: [0, -0.205, 0.018],
-      waistWeaponPos: [0.255, 0.715, 0.025],
-      waistWeaponScale: 1.0,
-      torsoPos: [0, 0.79, 0.002],
-      torsoScale: [1.14, 1.12, 1.12],
-      backPos: [0, 0.86, -0.155],
-      headPos: [0, 0.135, 0.02],
-      headScale: 1.08,
-      legUseHipPivot: false,
-      legOffsetY: -0.16
     },
     'glb_link': {
       rightHandPos: [0, -0.16, 0.015],

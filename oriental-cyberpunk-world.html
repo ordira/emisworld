@@ -608,7 +608,7 @@
       <span class="hud-label" id="lbl-avatar">出生角色</span>
       <select class="hud-select" id="avatar-select" aria-label="Spawn Avatar">
         <option value="none" id="opt-avatar-none">无 (第一人称)</option>
-        <option value="chinese-chef" id="opt-avatar-chef">👨‍🍳 中式厨师</option>
+        <option value="casual-boy" id="opt-avatar-boy">👦 休闲男孩</option>
         <option value="casual-girl" id="opt-avatar-girl">👧 休闲女孩</option>
       </select>
       <button class="hud-btn" id="btn-avatar-greet" style="display:none;">👋 迎客</button>
@@ -1666,7 +1666,7 @@
         camPortal: '时空隧道',
         lblAvatar: '出生角色',
         optAvatarNone: '无 (第一人称)',
-        optAvatarChef: '👨‍🍳 中式厨师',
+        optAvatarBoy: '👦 休闲男孩',
         optAvatarGirl: '👧 休闲女孩',
         btnAvatarGreet: '👋 迎客',
         btnAvatarFocus: '回到角色',
@@ -1742,7 +1742,7 @@
         camPortal: 'Time Portal',
         lblAvatar: 'Avatar',
         optAvatarNone: 'None (1st Person)',
-        optAvatarChef: '👨‍🍳 Chinese Chef',
+        optAvatarBoy: '👦 Casual Boy',
         optAvatarGirl: '👧 Casual Girl',
         btnAvatarGreet: '👋 Greet',
         btnAvatarFocus: 'Focus Avatar',
@@ -8688,10 +8688,10 @@
      * [12.8] AVATAR_CATALOG & ThirdPersonAvatarController (隐藏 iframe 实例化 ./avatar/* + 第三人称追踪)
      * ========================================================================== */
     const AVATAR_CATALOG = {
-      'chinese-chef': {
-        id: 'chinese-chef',
-        src: './avatar/chinese-chef.html?embed=1',
-        globalName: 'ChineseChefAvatar',
+      'casual-boy': {
+        id: 'casual-boy',
+        src: './avatar/casual-boy.html?embed=1&v=20261212-casualboy1',
+        globalName: 'CasualBoyAvatar',
         scale: 1.15,
         castShadow: true
       },
@@ -10473,7 +10473,7 @@
           'cam-portal': t.camPortal,
           'lbl-avatar': t.lblAvatar,
           'opt-avatar-none': t.optAvatarNone,
-          'opt-avatar-chef': t.optAvatarChef,
+          'opt-avatar-boy': t.optAvatarBoy,
           'opt-avatar-girl': t.optAvatarGirl,
           'btn-avatar-greet': t.btnAvatarGreet,
           'btn-avatar-focus': t.btnAvatarFocus,
@@ -10587,8 +10587,8 @@
   <script src="equipment/boots.js"></script>
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
-  <script src="equipment/equipment-manager.js?v=20261212-pastoral1"></script>
-  <script src="game/player-store.js?v=20261212-pastoral1"></script>
+  <script src="equipment/equipment-manager.js?v=20261212-casualboy1"></script>
+  <script src="game/player-store.js?v=20261212-casualboy1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
@@ -10602,8 +10602,8 @@
   <script src="game/world-rpg-engine.js?v=20261211-herbcd1"></script>
   <script src="game/cyber-story-system.js"></script>
   <script src="game/glb-model-loader.js?v=20261212-avatarfix1"></script>
-  <script src="game/avatar-loader.js?v=20261212-pastoral1"></script>
-  <script src="game/world-avatar-controller.js?v=20261212-pastoral1"></script>
+  <script src="game/avatar-loader.js?v=20261212-casualboy1"></script>
+  <script src="game/world-avatar-controller.js?v=20261212-casualboy1"></script>
   <script src="game/multiplayer-sync.js?v=20261211-mp2"></script>
   <script src="game/world-hud-layout.js"></script>
   <script src="game/world-view-options.js"></script>

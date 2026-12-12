@@ -700,7 +700,7 @@
     <div id="rpg-stats-pill" title="Traveler Status">Lv.1 · ❤️ 100 · 💰 20</div>
     <select class="hud-top-btn" id="avatar-mode-select" title="3rd-Person Avatar / 1st-Person" style="background:rgba(20,42,62,0.78);color:#fffaf0;">
       <option value="casual-girl" id="opt-av-girl">👧 Girl</option>
-      <option value="chinese-chef" id="opt-av-chef">👨‍🍳 Chef</option>
+      <option value="casual-boy" id="opt-av-boy">👦 Boy</option>
       <option value="none" id="opt-av-none">👁 1st Person</option>
     </select>
     <a class="hud-top-btn" id="btn-equip" href="equipment.html?return=ghibli-valley.html" style="text-decoration:none;background:linear-gradient(135deg, rgba(102,196,244,0.85), rgba(56,136,196,0.9));color:#102232;font-weight:700;">🛡️ Equip</a>
@@ -741,8 +741,8 @@
   <script src="equipment/boots.js"></script>
   <script src="equipment/flyers.js"></script>
   <script src="equipment/accessories.js"></script>
-  <script src="equipment/equipment-manager.js?v=20261212-pastoral1"></script>
-  <script src="game/player-store.js?v=20261212-pastoral1"></script>
+  <script src="equipment/equipment-manager.js?v=20261212-casualboy1"></script>
+  <script src="game/player-store.js?v=20261212-casualboy1"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
@@ -754,7 +754,7 @@
   <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/glb-model-loader.js?v=20261212-avatarfix1"></script>
-  <script src="game/avatar-loader.js?v=20261212-pastoral1"></script>
+  <script src="game/avatar-loader.js?v=20261212-casualboy1"></script>
 
   <!-- 左上角标题与操作提示 -->
   <div class="hud-header hud-layer">
@@ -8163,7 +8163,7 @@
         const isAllowed = (avatarId && avatarId !== 'none')
           && (Loader && typeof Loader.isValidAvatar === 'function'
             ? Loader.isValidAvatar(avatarId)
-            : (avatarId === 'casual-girl' || avatarId === 'chinese-chef'));
+            : (avatarId === 'casual-girl' || avatarId === 'casual-boy' || avatarId === 'pastoral-adventurer'));
         const nextId = isAllowed ? avatarId : 'none';
         const seq = ++loadSeq;
         if (nextId === 'none') {
@@ -8810,8 +8810,8 @@
             targetPos = new THREE.Vector3(guide.x + Math.sin(yYaw) * 2.7, gy + 1.9, guide.z + Math.cos(yYaw) * 2.7);
             targetLook = new THREE.Vector3(guide.x, gy + 1.55, guide.z);
             showRpgToast(currentLang === 'en'
-              ? 'Viewing Guide Asha — select Girl or Chef in top-right for 3rd-person close-up!'
-              : '正在特写向导阿夏 — 可在右上角切换「休闲女孩 / 中式厨师」查看主角特写！');
+              ? 'Viewing Guide Asha — select Girl or Boy in top-right for 3rd-person close-up!'
+              : '正在特写向导阿夏 — 可在右上角切换「休闲女孩 / 休闲男孩」查看主角特写！');
           }
         } else {
           const preset = SCENE_CONFIG.presets[presetName];
