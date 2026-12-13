@@ -934,6 +934,15 @@
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         msg.className = 'emi-auth-msg';
+        const nickVal = nickIn.value.trim();
+        if (!/^[A-Za-z0-9]{2,16}$/.test(nickVal)) {
+          msg.className = 'emi-auth-msg err';
+          msg.textContent = txt(
+            '昵称只能包含英文字母和数字（2-16位），不允许特殊符号或其他文字。',
+            'Nickname must be 2-16 letters and numbers only (no symbols or other characters).'
+          );
+          return;
+        }
         if (q1Sel.value === q2Sel.value) {
           msg.className = 'emi-auth-msg err';
           msg.textContent = txt('请选择两个不同的密保问题。', 'Please pick two different security questions.');

@@ -304,10 +304,30 @@ export async function onRequestPost(context) {
   if (!playerId) return jsonResponse({ error: 'Missing playerId' }, 400);
   const accountId = (session && session.accountId) || playerId;
 
-  const nickname = String(body.nickname || '风谷旅人').trim().slice(0, 16) || '风谷旅人';
-  const nicknameLower = nickname.toLowerCase();
   const roomCode = (session && session.roomCode) || sanitizeRoomCode(body.roomCode) || DEFAULT_ROOM_CODE;
   const now = Date.now();
+
+  const existing = await env.DB.prepare(
+    'SELECT * FROM players WHERE player_id = ?'
+  ).bind(playerId).first();
+
+  const rawNickname = body.nickname !== undefined && body.nickname !== null
+    ? String(body.nickname).replace(/[\x00-\x1f]/g, '').trim()
+    : '';
+  let nickname = '';
+  if (existing && (!rawNickname || rawNickname === String(existing.nickname || ''))) {
+    nickname = String(existing.nickname || 'WindTraveler');
+  } else {
+    if (!/^[A-Za-z0-9]{2,16}$/.test(rawNickname)) {
+      return jsonResponse({
+        ok: false,
+        error: 'INVALID_NICKNAME',
+        message: '昵称只能包含英文字母和数字（2-16位），不允许特殊符号或其他文字 / Nickname must be 2-16 letters and numbers only (no symbols or other characters).'
+      }, 400);
+    }
+    nickname = rawNickname;
+  }
+  const nicknameLower = nickname.toLowerCase();
 
   // Enforce nickname uniqueness within room & globally across accounts
   const dup = await env.DB.prepare(
@@ -319,10 +339,6 @@ export async function onRequestPost(context) {
   if (dup || dupAcc) {
     return jsonResponse({ ok: false, error: 'NICKNAME_TAKEN', message: '这个昵称已被其他玩家使用，请换一个！' }, 409);
   }
-
-  const existing = await env.DB.prepare(
-    'SELECT * FROM players WHERE player_id = ?'
-  ).bind(playerId).first();
 
   const checked = validateAndSanitizePlayerWrite(body, existing, now);
   if (checked.error) {

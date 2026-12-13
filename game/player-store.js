@@ -33,6 +33,7 @@
     return activeStorageKey;
   }
   const IS_OFFLINE_LOCAL = (typeof location !== 'undefined' && location.protocol === 'file:');
+  const NICKNAME_RE = /^[A-Za-z0-9]{2,16}$/;
   const REFLECTION_TARGETS = { herbs: 3, calms: 2, battles: 1 };
   const WORLD_PROGRESSION_ORDER = [
     'ghibli-valley',
@@ -772,7 +773,7 @@
       playerId: existingId || generatePlayerId(),
       uniqueId: existingUniqueId || generateUniqueId(),
       publicHandle: existingHandle || generatePublicHandle(),
-      nickname: '风谷旅人',
+      nickname: 'WindTraveler',
       playerAge: DEFAULT_PLAYER_AGE,
       playerGender: DEFAULT_PLAYER_GENDER,
       roomCode: 'wind-valley',
@@ -1437,15 +1438,20 @@
       ? raw.friends
       : (Array.isArray(cloudMirror.friends) ? cloudMirror.friends : []);
     const seenHandles = new Set();
+    const simFriends = (global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA && Array.isArray(global.GHIBLI_RPG.BACKYARD_DATA.SIM_FRIENDS))
+      ? global.GHIBLI_RPG.BACKYARD_DATA.SIM_FRIENDS
+      : [];
+    const simNickByHandle = new Map(simFriends.map((s) => [String(s.publicHandle || ''), String(s.nickname || '')]));
     base.friends = [];
     for (const f of rawFriends) {
       if (!f || typeof f !== 'object' || !f.publicHandle) continue;
       const ph = String(f.publicHandle);
       if (seenHandles.has(ph)) continue;
       seenHandles.add(ph);
+      const refreshedSimNick = simNickByHandle.get(ph);
       base.friends.push({
         publicHandle: ph,
-        nickname: String(f.nickname || '好友').slice(0, 24),
+        nickname: (refreshedSimNick || String(f.nickname || 'Friend')).slice(0, 24),
         level: Math.max(1, Math.floor(Number(f.level) || 1)),
         addedAt: Number(f.addedAt) || Date.now()
       });
@@ -1724,16 +1730,25 @@
     let nickChanged = false;
     let ageChanged = false;
     let genderChanged = false;
-    if (typeof nickname === 'string' && nickname.trim()) {
-      const nextNick = nickname.trim().slice(0, 16);
-      if (nextNick.length < 2) {
-        return { ok: false, reason: isEn ? 'Nickname must be at least 2 characters' : '昵称至少需要 2 个字符' };
+    if (typeof nickname === 'string') {
+      const rawNick = nickname.trim();
+      const isNickOnlyUpdate = roomCode === undefined && playerAge === undefined && playerGender === undefined;
+      const isChangingNick = rawNick !== String(prevNick || '').trim();
+      if (isNickOnlyUpdate || isChangingNick) {
+        if (!NICKNAME_RE.test(rawNick)) {
+          return {
+            ok: false,
+            reason: isEn
+              ? 'Nickname must be 2-16 letters and numbers only (no symbols or other characters).'
+              : '昵称只能包含英文字母和数字（2-16位），不允许特殊符号或其他文字'
+          };
+        }
+        if (rawNick.toLowerCase() !== String(state.nickname || '').toLowerCase() && isNicknameTakenLocally(rawNick)) {
+          return { ok: false, reason: isEn ? 'This nickname is already taken! Try another.' : '这个昵称已经被小伙伴占用啦，换一个吧！' };
+        }
+        if (rawNick !== prevNick) nickChanged = true;
+        state.nickname = rawNick;
       }
-      if (nextNick.toLowerCase() !== String(state.nickname || '').toLowerCase() && isNicknameTakenLocally(nextNick)) {
-        return { ok: false, reason: isEn ? 'This nickname is already taken! Try another.' : '这个昵称已经被小伙伴占用啦，换一个吧！' };
-      }
-      if (nextNick !== prevNick) nickChanged = true;
-      state.nickname = nextNick;
     }
     if (IS_OFFLINE_LOCAL && typeof roomCode === 'string' && roomCode.trim()) {
       const cleaned = roomCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
@@ -5440,6 +5455,15 @@
             return { ok: false, status: 'anti_addiction' };
           }
         }
+        if (res.status === 400) {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'INVALID_NICKNAME') {
+            hasPendingCloudSync = false;
+            cloudStatus = 'rejected';
+            notify();
+            return { ok: false, status: 'invalid_nickname', message: errData.message || '' };
+          }
+        }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;
         if (res.status === 409) {
           const errData = await res.json().catch(() => null);
@@ -5513,6 +5537,15 @@
           if (errData && errData.error === 'ANTI_ADDICTION_COOLDOWN') {
             handleAntiAddictionRedirect(errData.cooldownUntil);
             return { ok: false, status: 'anti_addiction' };
+          }
+        }
+        if (res.status === 400) {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'INVALID_NICKNAME') {
+            hasPendingCloudSync = false;
+            cloudStatus = 'rejected';
+            notify();
+            return { ok: false, status: 'invalid_nickname', message: errData.message || '' };
           }
         }
         if (res.status === 404 || res.status === 405) cloudDisabled = true;

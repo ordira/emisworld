@@ -541,7 +541,7 @@
     {
       publicHandle: 'sim_candy_01',
       testUniqueId: 'EMI-TEST-1001',
-      nickname: '云朵棉花糖',
+      nickname: 'CloudMallow',
       level: 28,
       likes: 19,
       greetingNote: '刚去参观了你的小窝，草莓和软灯搭配得超温柔，欢迎常来糖果屋坐坐！',
@@ -558,9 +558,9 @@
           window: 'decor_cookie_jar'
         },
         guestbook: [
-          { id: 'gb_c1', authorHandle: 'sim_candy_01', authorNickname: '云朵棉花糖', authorLevel: 28, text: '今天新换了棉花糖沙发，欢迎好朋友来试坐呀！', textEn: 'Got a fluffy marshmallow sofa today — friends come try it out!', agoHours: 1.5 },
-          { id: 'gb_c2', authorHandle: 'sim_choco_02', authorNickname: '焦糖小齿轮', authorLevel: 42, text: '窗台上的曲奇罐看得我都馋了哈哈~', textEn: 'That cookie jar on your windowsill looks delicious!', agoHours: 5 },
-          { id: 'gb_c3', authorHandle: 'sim_peach_04', authorNickname: '桃林听风客', authorLevel: 68, text: '二楼的浴室搭配得很清爽呢，顺便偷瞄了一眼露台~', textEn: 'Love how breezy the upper floor bathroom looks!', agoHours: 14 }
+          { id: 'gb_c1', authorHandle: 'sim_candy_01', authorNickname: 'CloudMallow', authorLevel: 28, text: '今天新换了棉花糖沙发，欢迎好朋友来试坐呀！', textEn: 'Got a fluffy marshmallow sofa today — friends come try it out!', agoHours: 1.5 },
+          { id: 'gb_c2', authorHandle: 'sim_choco_02', authorNickname: 'CaramelGear', authorLevel: 42, text: '窗台上的曲奇罐看得我都馋了哈哈~', textEn: 'That cookie jar on your windowsill looks delicious!', agoHours: 5 },
+          { id: 'gb_c3', authorHandle: 'sim_peach_04', authorNickname: 'PeachBreeze', authorLevel: 68, text: '二楼的浴室搭配得很清爽呢，顺便偷瞄了一眼露台~', textEn: 'Love how breezy the upper floor bathroom looks!', agoHours: 14 }
         ]
       },
       bazaarOffers: [
@@ -594,7 +594,7 @@
     {
       publicHandle: 'sim_choco_02',
       testUniqueId: 'EMI-TEST-2002',
-      nickname: '焦糖小齿轮',
+      nickname: 'CaramelGear',
       level: 42,
       likes: 27,
       greetingNote: '哈哈终于互加好友啦！我送的齿轮挂件和可可咖啡香不香？随时来我的华夫木屋留言哦！',
@@ -611,9 +611,9 @@
           window: 'decor_cocoa_mug'
         },
         guestbook: [
-          { id: 'gb_ch1', authorHandle: 'sim_choco_02', authorNickname: '焦糖小齿轮', authorLevel: 42, text: '二楼的浴缸水温刚刚好，齿轮塔转个不停太解压啦！', textEn: 'The cocoa gear sculpture never stops spinning — so relaxing!', agoHours: 2 },
-          { id: 'gb_ch2', authorHandle: 'sim_candy_01', authorNickname: '云朵棉花糖', authorLevel: 28, text: '热可可棉花糖杯组太治愈啦，给你点个大大的赞！', textEn: 'The hot cocoa mugs are super cozy! Left you a big like!', agoHours: 6 },
-          { id: 'gb_ch3', authorHandle: 'sim_star_03', authorNickname: '星夜小画师', authorLevel: 55, text: '松露长椅配向日葵花瓶很有复古画室的味道！', textEn: 'Dark cocoa bench with sunflowers feels like a vintage atelier!', agoHours: 11 }
+          { id: 'gb_ch1', authorHandle: 'sim_choco_02', authorNickname: 'CaramelGear', authorLevel: 42, text: '二楼的浴缸水温刚刚好，齿轮塔转个不停太解压啦！', textEn: 'The cocoa gear sculpture never stops spinning — so relaxing!', agoHours: 2 },
+          { id: 'gb_ch2', authorHandle: 'sim_candy_01', authorNickname: 'CloudMallow', authorLevel: 28, text: '热可可棉花糖杯组太治愈啦，给你点个大大的赞！', textEn: 'The hot cocoa mugs are super cozy! Left you a big like!', agoHours: 6 },
+          { id: 'gb_ch3', authorHandle: 'sim_star_03', authorNickname: 'StarryPainter', authorLevel: 55, text: '松露长椅配向日葵花瓶很有复古画室的味道！', textEn: 'Dark cocoa bench with sunflowers feels like a vintage atelier!', agoHours: 11 }
         ]
       },
       bazaarOffers: [
@@ -645,7 +645,7 @@
     {
       publicHandle: 'sim_star_03',
       testUniqueId: 'EMI-TEST-3003',
-      nickname: '星夜小画师',
+      nickname: 'StarryPainter',
       level: 55,
       likes: 34,
       greetingNote: '星月为证！你的小屋配色很有艺术感，有空来我的星空蓝调画室喝茶看画呀！',
@@ -662,9 +662,9 @@
           window: 'decor_mini_pyramid'
         },
         guestbook: [
-          { id: 'gb_s1', authorHandle: 'sim_star_03', authorNickname: '星夜小画师', authorLevel: 55, text: '新画了几幅星月速写放在画架旁，欢迎好朋友们来评画留言~', textEn: 'Pinned new starry sketches by the easel — friends are welcome to leave notes!', agoHours: 3 },
-          { id: 'gb_s2', authorHandle: 'sim_choco_02', authorNickname: '焦糖小齿轮', authorLevel: 42, text: '坐在华夫吊篮里看向日葵画作真享受！', textEn: 'Swinging in the waffle chair while admiring the sunflowers is bliss!', agoHours: 8 },
-          { id: 'gb_s3', authorHandle: 'sim_sky_05', authorNickname: '九霄摘星童', authorLevel: 85, text: '夜灯模式一开，整个画室像银河一样发光！', textEn: 'In warm night mode the whole atelier glows like a galaxy!', agoHours: 18 }
+          { id: 'gb_s1', authorHandle: 'sim_star_03', authorNickname: 'StarryPainter', authorLevel: 55, text: '新画了几幅星月速写放在画架旁，欢迎好朋友们来评画留言~', textEn: 'Pinned new starry sketches by the easel — friends are welcome to leave notes!', agoHours: 3 },
+          { id: 'gb_s2', authorHandle: 'sim_choco_02', authorNickname: 'CaramelGear', authorLevel: 42, text: '坐在华夫吊篮里看向日葵画作真享受！', textEn: 'Swinging in the waffle chair while admiring the sunflowers is bliss!', agoHours: 8 },
+          { id: 'gb_s3', authorHandle: 'sim_sky_05', authorNickname: 'SkyStargazer', authorLevel: 85, text: '夜灯模式一开，整个画室像银河一样发光！', textEn: 'In warm night mode the whole atelier glows like a galaxy!', agoHours: 18 }
         ]
       },
       bazaarOffers: [
@@ -691,7 +691,7 @@
     {
       publicHandle: 'sim_peach_04',
       testUniqueId: 'EMI-TEST-4004',
-      nickname: '桃林听风客',
+      nickname: 'PeachBreeze',
       level: 68,
       likes: 41,
       greetingNote: '桃花笺寄语：在你的小屋里感到格外安心，记得常去桃林茶居尝新茶、留言给我哟。',
@@ -708,8 +708,8 @@
           window: 'decor_wind_chime'
         },
         guestbook: [
-          { id: 'gb_p1', authorHandle: 'sim_peach_04', authorNickname: '桃林听风客', authorLevel: 68, text: '刚泡好一壶白毫桃花茶，风铃叮当响着等好友来做客。', textEn: 'Fresh peach tea is brewed while the wind chime rings gently for friends.', agoHours: 2.5 },
-          { id: 'gb_p2', authorHandle: 'sim_candy_01', authorNickname: '云朵棉花糖', authorLevel: 28, text: '云朵大床软绵绵的，一楼的茶席也好雅致！', textEn: 'The cloud bed upstairs is so dreamy, and the tea table feels so peaceful!', agoHours: 9 }
+          { id: 'gb_p1', authorHandle: 'sim_peach_04', authorNickname: 'PeachBreeze', authorLevel: 68, text: '刚泡好一壶白毫桃花茶，风铃叮当响着等好友来做客。', textEn: 'Fresh peach tea is brewed while the wind chime rings gently for friends.', agoHours: 2.5 },
+          { id: 'gb_p2', authorHandle: 'sim_candy_01', authorNickname: 'CloudMallow', authorLevel: 28, text: '云朵大床软绵绵的，一楼的茶席也好雅致！', textEn: 'The cloud bed upstairs is so dreamy, and the tea table feels so peaceful!', agoHours: 9 }
         ]
       },
       bazaarOffers: [
@@ -741,7 +741,7 @@
     {
       publicHandle: 'sim_sky_05',
       testUniqueId: 'EMI-TEST-5005',
-      nickname: '九霄摘星童',
+      nickname: 'SkyStargazer',
       level: 85,
       likes: 56,
       greetingNote: '九霄清风捎来祝福：小屋越建越气派了，得空来我云玉仙阁坐看流云！',
@@ -758,8 +758,8 @@
           window: 'decor_wind_chime'
         },
         guestbook: [
-          { id: 'gb_k1', authorHandle: 'sim_sky_05', authorNickname: '九霄摘星童', authorLevel: 85, text: '浑天仪正在演算明日星象，欢迎诸位好友留下宝贵印记！', textEn: 'The star globe turns smoothly tonight — leave your mark on the board!', agoHours: 4 },
-          { id: 'gb_k2', authorHandle: 'sim_star_03', authorNickname: '星夜小画师', authorLevel: 55, text: '月轮仙灯和水晶盆景树配在一起简直绝美！', textEn: 'Moon halo lamp plus crystal bonsai looks straight out of a myth!', agoHours: 16 }
+          { id: 'gb_k1', authorHandle: 'sim_sky_05', authorNickname: 'SkyStargazer', authorLevel: 85, text: '浑天仪正在演算明日星象，欢迎诸位好友留下宝贵印记！', textEn: 'The star globe turns smoothly tonight — leave your mark on the board!', agoHours: 4 },
+          { id: 'gb_k2', authorHandle: 'sim_star_03', authorNickname: 'StarryPainter', authorLevel: 55, text: '月轮仙灯和水晶盆景树配在一起简直绝美！', textEn: 'Moon halo lamp plus crystal bonsai looks straight out of a myth!', agoHours: 16 }
         ]
       },
       bazaarOffers: [

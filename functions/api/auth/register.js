@@ -43,8 +43,12 @@ export async function onRequestPost(context) {
   }
 
   const nickname = String(body.nickname || '').replace(/[\x00-\x1f]/g, '').trim();
-  if (nickname.length < 2 || nickname.length > 16) {
-    return jsonResponse({ ok: false, error: 'INVALID_NICKNAME', message: '昵称需为 2-16 个字符 / Nickname must be 2-16 characters.' }, 400);
+  if (!/^[A-Za-z0-9]{2,16}$/.test(nickname)) {
+    return jsonResponse({
+      ok: false,
+      error: 'INVALID_NICKNAME',
+      message: '昵称只能包含英文字母和数字（2-16位），不允许特殊符号或其他文字 / Nickname must be 2-16 letters and numbers only (no symbols or other characters).'
+    }, 400);
   }
   const nicknameLower = nickname.toLowerCase();
 
