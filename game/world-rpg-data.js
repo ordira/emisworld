@@ -3298,7 +3298,7 @@
       herbs: [
         { id: 'qm_h1', itemId: 'herb_bianhe_tea', x: -12, z: 18 },
         { id: 'qm_h2', itemId: 'herb_star_sunflower', x: -2, z: 16 },
-        { id: 'qm_h3', itemId: 'herb_bianhe_tea', x: 6, z: 16 },
+        { id: 'qm_h3', itemId: 'herb_bianhe_tea', x: 8.5, z: 17.5 },
         { id: 'qm_h4', itemId: 'herb_mint', x: -18, z: 22 }
       ],
       beasts: [

@@ -3221,12 +3221,12 @@
 
         // North & South Bridge Plazas connecting bridge ramps to avenues
         const northPlaza = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.1, 18.0), streetMat);
-        northPlaza.position.set(0, WORLD.BANK_Y + 0.03, -24.0);
+        northPlaza.position.set(0, WORLD.BANK_Y - 0.02, -24.0);
         northPlaza.receiveShadow = true;
         this.group.add(northPlaza);
 
         const southPlaza = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.1, 11.5), streetMat);
-        southPlaza.position.set(0, WORLD.BANK_Y + 0.03, 20.5);
+        southPlaza.position.set(0, WORLD.BANK_Y - 0.02, 20.5);
         southPlaza.receiveShadow = true;
         this.group.add(southPlaza);
       }
@@ -3345,19 +3345,42 @@
         const stoneMat      = new THREE.MeshLambertMaterial({ map: this.textures.getStoneWall(2, 1) });
         const finialMat     = new THREE.MeshLambertMaterial({ color: 0xe6c786 });
 
-        // Carved stone abutments with stepped side wing-walls
+        // Carved stepped stone abutments tucked under sloped deck + exterior cheek-walls
+        const abutYBase = -0.6;
+        const abutWidth = 11.0;
+        const abutTiers = [
+          [13.4, 14.5],
+          [14.5, 15.5],
+          [15.5, 16.5],
+          [16.5, 17.5],
+          [17.5, 18.5]
+        ];
         for (const side of [-1, 1]) {
-          const abut = new THREE.Mesh(new THREE.BoxGeometry(12.2, 3.6, 4.8), stoneMat);
-          abut.position.set(0, 1.4, side * (WORLD.BRIDGE_HALF_Z - 1.6));
-          abut.castShadow = true;
-          abut.receiveShadow = true;
-          this.group.add(abut);
+          for (const [zIn, zOut] of abutTiers) {
+            const yTop = WORLD.bridgeDeckY(zOut) - 0.22;
+            const h = yTop - abutYBase;
+            const yc = (yTop + abutYBase) * 0.5;
+            const zc = (zIn + zOut) * 0.5;
+            const depth = (zOut - zIn) + 0.06;
+            const tier = new THREE.Mesh(new THREE.BoxGeometry(abutWidth, h, depth), stoneMat);
+            tier.position.set(0, yc, side * zc);
+            tier.castShadow = true;
+            tier.receiveShadow = true;
+            this.group.add(tier);
+          }
 
           for (const sx of [-1, 1]) {
-            const wing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.5, 3.2), stoneMat);
-            wing.position.set(sx * 5.8, 1.8, side * (WORLD.BRIDGE_HALF_Z - 0.6));
-            wing.castShadow = true;
-            this.group.add(wing);
+            const riverCheek = new THREE.Mesh(new THREE.BoxGeometry(1.12, 2.9, 2.6), stoneMat);
+            riverCheek.position.set(sx * 5.98, 1.45, side * 15.6);
+            riverCheek.castShadow = true;
+            riverCheek.receiveShadow = true;
+
+            const plazaCheek = new THREE.Mesh(new THREE.BoxGeometry(1.12, 2.25, 2.2), stoneMat);
+            plazaCheek.position.set(sx * 5.98, 1.275, side * 17.8);
+            plazaCheek.castShadow = true;
+            plazaCheek.receiveShadow = true;
+
+            this.group.add(riverCheek, plazaCheek);
           }
         }
 
@@ -3379,7 +3402,7 @@
           const segLen = Math.hypot(stepZ, y1 - y0) + 0.08;
 
           const plank = new THREE.Mesh(new THREE.BoxGeometry(bridgeW, 0.36, segLen), deckMat);
-          plank.position.set(0, ym - 0.17, zm);
+          plank.position.set(0, ym - 0.15, zm);
           plank.rotation.x = -slopeAngle;
           plank.castShadow = true;
           plank.receiveShadow = true;
@@ -6095,13 +6118,13 @@
               b.rightLeg.rotation.x = -swing;
             }
             if (v.mode === 'bridge') {
-              const bLim = WORLD.BRIDGE_HALF_Z - 1.2;
+              const bLim = WORLD.BRIDGE_HALF_Z - 2.0;
               if (v.pos > bLim) { v.pos = bLim; v.dir = -1; }
               if (v.pos < -bLim) { v.pos = -bLim; v.dir = 1; }
               const y = WORLD.bridgeDeckY(v.pos) + Math.abs(Math.sin(stride)) * 0.04;
               v.group.position.set(v.laneX, y, v.pos);
               v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
-              v.group.rotation.x = -WORLD.bridgeSlope(v.pos) * (v.dir === 1 ? 1 : -1) * 0.5;
+              v.group.rotation.x = -Math.atan(WORLD.bridgeSlope(v.pos)) * (v.dir === 1 ? 1 : -1) * 0.85;
             } else {
               if (v.pos > 58) { v.pos = 58; v.dir = -1; }
               if (v.pos < -58) { v.pos = -58; v.dir = 1; }
@@ -6120,7 +6143,7 @@
               if (v.pos < -bLim) { v.pos = -bLim; v.dir = 1; }
               v.group.position.set(v.lane, WORLD.bridgeDeckY(v.pos), v.pos);
               v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
-              v.group.rotation.x = -WORLD.bridgeSlope(v.pos) * (v.dir === 1 ? 1 : -1) * 0.5;
+              v.group.rotation.x = -Math.atan(WORLD.bridgeSlope(v.pos)) * (v.dir === 1 ? 1 : -1) * 0.85;
             } else {
               if (v.pos > 55) { v.pos = 55; v.dir = -1; }
               if (v.pos < -55) { v.pos = -55; v.dir = 1; }
