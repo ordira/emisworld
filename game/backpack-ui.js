@@ -76,7 +76,11 @@
       tAllSorted: (p) => `🎒 All sorted! ⚡+${p}% speed (+15💰 +10 XP)`, tSorted: (p, f) => `🎒 Sorted! ⚡+${p}%${f ? ' (+15💰 +10 XP)' : ''}`,
       tSaved: '✓ Profile saved', tSync: '☁️ Synced', tOffline: '💾 Saved on this device (offline)',
       tExport: '📤 Save file downloaded', tImport: '📥 Save restored', tImportFail: 'Import failed',
-      confirmReset: 'Reset your backpack and level progress?', tReset: 'Progress reset'
+      confirmReset: 'Reset your backpack and level progress?', tReset: 'Progress reset',
+      miniProgram: 'Mini Program',
+      miniProgramTip: 'Open standalone Mini Programs hall (Lv.65+)',
+      miniProgramLockedTip: 'Unlocks at Lv.65',
+      miniProgramLocked: (lv) => `🔒 Reach Lv.65 to open Mini Programs (current Lv.${lv})!`
     },
     zh: {
       title: '🎒 背包', market: '🏮 集市', gear: '🛡️ 装备', atlas: '🌍 地图',
@@ -122,7 +126,11 @@
       tAllSorted: (p) => `🎒 全部整理好了！移速 ⚡+${p}%（+15💰 +10 经验）`, tSorted: (p, f) => `🎒 整理好了！⚡+${p}%${f ? '（+15💰 +10 经验）' : ''}`,
       tSaved: '✓ 档案已保存', tSync: '☁️ 已同步', tOffline: '💾 已保存在本机（离线）',
       tExport: '📤 存档已下载', tImport: '📥 存档已恢复', tImportFail: '导入失败',
-      confirmReset: '确定要重置背包和等级进度吗？', tReset: '进度已重置'
+      confirmReset: '确定要重置背包和等级进度吗？', tReset: '进度已重置',
+      miniProgram: '小程序',
+      miniProgramTip: '打开独立小程序游乐室（65级以上可进入）',
+      miniProgramLockedTip: '65级以上解锁',
+      miniProgramLocked: (lv) => `🔒 需要达到 Lv.65 才可开启「小程序」（当前 Lv.${lv}）！`
     }
   };
   const TAB_IDS = ['items', 'herbs', 'clues', 'quests', 'habits', 'friends', 'profile'];
@@ -294,11 +302,45 @@
 
   function tabsHtml(ctx, activeTab, tabIds) {
     const counts = tabCounts(ctx.st);
-    return (tabIds || TAB_IDS).map((id) => `
+    const tabsMarkup = (tabIds || TAB_IDS).map((id) => `
       <button type="button" role="tab" class="ui-tab ${id === activeTab ? 'is-active' : ''}" aria-selected="${id === activeTab}" data-bp-tab="${id}">
         ${ctx.T.tabs[id]}${counts[id] ? ` <span class="ui-count">${counts[id]}</span>` : ''}
       </button>
     `).join('');
+    const lv = Math.max(1, Math.floor(Number(ctx.st && ctx.st.level) || 1));
+    const mpLocked = lv < 65;
+    const mpBtn = `
+      <button type="button" class="ui-tab bp-mp-tab ${mpLocked ? 'is-locked' : ''}" data-bp-miniprogram="1" aria-disabled="${mpLocked ? 'true' : 'false'}" title="${esc(mpLocked ? ctx.T.miniProgramLockedTip : ctx.T.miniProgramTip)}">
+        ${mpLocked ? '🔒' : '🎮'} ${ctx.T.miniProgram}${mpLocked ? ' <span class="ui-count">Lv.65</span>' : ''}
+      </button>
+    `;
+    return tabsMarkup + mpBtn;
+  }
+
+  function bindMiniProgramButton(tabsEl, ctx, opts = {}) {
+    if (!tabsEl) return;
+    const btn = tabsEl.querySelector('[data-bp-miniprogram]');
+    if (!btn) return;
+    btn.onclick = () => {
+      const { Store, NAV, I18N } = refs();
+      const latestSt = (Store && typeof Store.getState === 'function') ? Store.getState() : (ctx && ctx.st);
+      const lv = Math.max(1, Math.floor(Number(latestSt && latestSt.level) || 1));
+      const lang = curLang();
+      if (lv < 65) {
+        if (ctx && typeof ctx.toast === 'function') ctx.toast(T(lang).miniProgramLocked(lv));
+        return;
+      }
+      if (typeof opts.beforeLeave === 'function') {
+        try { opts.beforeLeave(); } catch (_) {}
+      }
+      const returnFile = opts.returnFile
+        || (NAV && typeof NAV.getCurrentWorldFile === 'function' ? NAV.getCurrentWorldFile() : '')
+        || (NAV && typeof NAV.resolveReturnWorld === 'function' ? NAV.resolveReturnWorld('ghibli-valley.html') : 'ghibli-valley.html');
+      const href = (NAV && typeof NAV.withReturn === 'function')
+        ? NAV.withReturn('miniprograms.html', returnFile, lang)
+        : (I18N && typeof I18N.withLang === 'function' ? I18N.withLang('miniprograms.html', lang) : 'miniprograms.html');
+      if (global.location) global.location.href = href;
+    };
   }
 
   /* ================================ VIEWS ================================ */
@@ -1774,6 +1816,7 @@
     tabsEl.querySelectorAll('[data-bp-tab]').forEach((b) => {
       b.onclick = () => { lite.tab = b.dataset.bpTab; renderLite(); };
     });
+    bindMiniProgramButton(tabsEl, ctx, { returnFile: w.file, beforeLeave: lite.opts.beforeLeave });
     renderView('stats', m.querySelector('[data-bl="hero"]'), ctx);
     renderView(lite.tab, m.querySelector('[data-bl="view"]'), ctx);
   }
@@ -1993,6 +2036,7 @@
     createHostState,
     makeCtx,
     tabsHtml,
+    bindMiniProgramButton,
     renderView,
     flashZone,
     ensureDeps,

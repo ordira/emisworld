@@ -64,8 +64,531 @@
         { nameZh: '乐句二 · 七轮共鸣', nameEn: 'Phrase 2 · Sevenfold Chime', notes: ['D4', 'A4', 'G#4', 'E4', 'B4', 'C5'] },
         { nameZh: '乐句三 · 晶穹交响', nameEn: 'Phrase 3 · Crystal Finale', notes: ['C4', 'E4', 'A#4', 'A4', 'F#4', 'G4', 'C5'] }
       ]
+    },
+    5: {
+      titleZh: '大师级 · 复杂半音阶长乐句记谱',
+      titleEn: 'Master Tier 5 · Extended Chromatic Phrases',
+      keys: ['C4', 'C#4', 'D4', 'D#4', 'E4', 'F4', 'F#4', 'G4', 'G#4', 'A4', 'A#4', 'B4', 'C5'],
+      chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 秘境织音', nameEn: 'Phrase 1 · Arcane Weave', notes: ['C4', 'G#4', 'F#4', 'A4', 'D#4', 'E4', 'B4'] },
+        { nameZh: '乐句二 · 星穹变奏', nameEn: 'Phrase 2 · Astral Variation', notes: ['D4', 'A#4', 'G4', 'C#4', 'F4', 'B4', 'C5'] },
+        { nameZh: '乐句三 · 宗师回响', nameEn: 'Phrase 3 · Grand Echo', notes: ['E4', 'B4', 'G#4', 'D#4', 'F#4', 'A#4', 'G4', 'C5'] }
+      ]
     }
   };
+
+  const PENTATONIC_KEYS = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5'];
+  const DIATONIC_KEYS = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
+  const CHROMATIC_KEYS = ['C4', 'C#4', 'D4', 'D#4', 'E4', 'F4', 'F#4', 'G4', 'G#4', 'A4', 'A#4', 'B4', 'C5'];
+
+  const LEVELS_30 = [
+    // ===== EASY 1-10 =====
+    {
+      level: 1, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.1 · 五声初鸣', titleEn: 'Ear Training · Easy Lv.1 · Pentatonic Intro',
+      keys: PENTATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 上行三音', nameEn: 'Phrase 1 · Rising Trio', notes: ['C4', 'D4', 'E4'] },
+        { nameZh: '乐句二 · 大三和弦', nameEn: 'Phrase 2 · Major Triad', notes: ['C4', 'E4', 'G4'] }
+      ]
+    },
+    {
+      level: 2, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.2 · 泉水叮咚', titleEn: 'Ear Training · Easy Lv.2 · Spring Ripple',
+      keys: PENTATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 折返清音', nameEn: 'Phrase 1 · Gentle Arch', notes: ['E4', 'G4', 'E4'] },
+        { nameZh: '乐句二 · 归巢三音', nameEn: 'Phrase 2 · Homeward Three', notes: ['G4', 'E4', 'C4'] }
+      ]
+    },
+    {
+      level: 3, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.3 · 高山流云', titleEn: 'Ear Training · Easy Lv.3 · Drifting Cloud',
+      keys: PENTATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 羽音高翔', nameEn: 'Phrase 1 · High Sol-La-Do', notes: ['G4', 'A4', 'C5'] },
+        { nameZh: '乐句二 · 五度跳进', nameEn: 'Phrase 2 · Fifth Leap', notes: ['C4', 'G4', 'A4'] }
+      ]
+    },
+    {
+      level: 4, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.4 · 四音竹韵', titleEn: 'Ear Training · Easy Lv.4 · Bamboo Four',
+      keys: PENTATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 级进四音', nameEn: 'Phrase 1 · Stepwise Four', notes: ['C4', 'D4', 'E4', 'G4'] },
+        { nameZh: '乐句二 · 桃溪回响', nameEn: 'Phrase 2 · Creek Echo', notes: ['A4', 'G4', 'E4', 'D4'] }
+      ]
+    },
+    {
+      level: 5, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.5 · 松风抚琴', titleEn: 'Ear Training · Easy Lv.5 · Pine Breeze',
+      keys: PENTATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 云巅四音', nameEn: 'Phrase 1 · Cloud Crest', notes: ['E4', 'G4', 'A4', 'C5'] },
+        { nameZh: '乐句二 · 八度遥望', nameEn: 'Phrase 2 · Octave Gaze', notes: ['C4', 'E4', 'C5', 'G4'] }
+      ]
+    },
+    {
+      level: 6, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.6 · 五声织锦', titleEn: 'Ear Training · Easy Lv.6 · Pentatonic Weave',
+      keys: PENTATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 跃迁小曲', nameEn: 'Phrase 1 · Skipping Tune', notes: ['D4', 'G4', 'E4', 'A4'] },
+        { nameZh: '乐句二 · 暮鼓归音', nameEn: 'Phrase 2 · Dusk Return', notes: ['C5', 'A4', 'E4', 'C4'] }
+      ]
+    },
+    {
+      level: 7, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.7 · 初识 Fa 音', titleEn: 'Ear Training · Easy Lv.7 · Meet Fa',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 四度微光', nameEn: 'Phrase 1 · Fourth Glow', notes: ['C4', 'E4', 'F4', 'G4'] },
+        { nameZh: '乐句二 · 柔美下行', nameEn: 'Phrase 2 · Soft Descent', notes: ['G4', 'F4', 'E4', 'D4'] }
+      ]
+    },
+    {
+      level: 8, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.8 · 初识 Si 音', titleEn: 'Ear Training · Easy Lv.8 · Meet Si',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 导音上扬', nameEn: 'Phrase 1 · Leading Tone', notes: ['G4', 'A4', 'B4', 'C5'] },
+        { nameZh: '乐句二 · 星梯倒影', nameEn: 'Phrase 2 · Star Ladder', notes: ['C5', 'B4', 'G4', 'E4'] }
+      ]
+    },
+    {
+      level: 9, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.9 · 七声白键', titleEn: 'Ear Training · Easy Lv.9 · Diatonic Four',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 明朗小调风', nameEn: 'Phrase 1 · Bright Cadence', notes: ['D4', 'F4', 'A4', 'G4'] },
+        { nameZh: '乐句二 · 钟声四拍', nameEn: 'Phrase 2 · Bell Chime', notes: ['E4', 'F4', 'B4', 'C5'] }
+      ]
+    },
+    {
+      level: 10, diff: 'easy',
+      titleZh: '听音 · 低级 Lv.10 · 低级结业', titleEn: 'Ear Training · Easy Lv.10 · Easy Finale',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 大跳初试', nameEn: 'Phrase 1 · Wide Step', notes: ['C4', 'F4', 'B4', 'C5'] },
+        { nameZh: '乐句二 · 澄明和弦', nameEn: 'Phrase 2 · Clear Chord', notes: ['F4', 'A4', 'G4', 'C4'] }
+      ]
+    },
+
+    // ===== MEDIUM 11-20 =====
+    {
+      level: 11, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.11 · 五音长句', titleEn: 'Ear Training · Medium Lv.11 · Five-Note Flow',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 晨光五步', nameEn: 'Phrase 1 · Morning Five', notes: ['C4', 'D4', 'F4', 'G4', 'E4'] },
+        { nameZh: '乐句二 · 风铃转调', nameEn: 'Phrase 2 · Wind Chime', notes: ['A4', 'F4', 'E4', 'G4', 'C4'] }
+      ]
+    },
+    {
+      level: 12, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.12 · 六度跨越', titleEn: 'Ear Training · Medium Lv.12 · Sixth Intervals',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 飞雁六度', nameEn: 'Phrase 1 · Soaring Sixth', notes: ['C4', 'A4', 'G4', 'F4', 'E4'] },
+        { nameZh: '乐句二 · 拱桥旋律', nameEn: 'Phrase 2 · Arch Melody', notes: ['D4', 'B4', 'A4', 'F4', 'G4'] }
+      ]
+    },
+    {
+      level: 13, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.13 · 属七色彩', titleEn: 'Ear Training · Medium Lv.13 · Dominant Color',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 四音分解', nameEn: 'Phrase 1 · Arpeggio Run', notes: ['G4', 'B4', 'D4', 'F4', 'E4'] },
+        { nameZh: '乐句二 · 阶梯跃动', nameEn: 'Phrase 2 · Stepped Leap', notes: ['E4', 'C5', 'A4', 'F4', 'D4'] }
+      ]
+    },
+    {
+      level: 14, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.14 · 白键大师线', titleEn: 'Ear Training · Medium Lv.14 · White-Key Mastery',
+      keys: DIATONIC_KEYS, chromatic: false,
+      melodies: [
+        { nameZh: '乐句一 · 交错七声', nameEn: 'Phrase 1 · Woven Diatonic', notes: ['B4', 'G4', 'F4', 'A4', 'C5'] },
+        { nameZh: '乐句二 · 对称回旋', nameEn: 'Phrase 2 · Mirror Turn', notes: ['C4', 'G4', 'B4', 'D4', 'C5'] }
+      ]
+    },
+    {
+      level: 15, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.15 · 初遇 #Fa 黑键', titleEn: 'Ear Training · Medium Lv.15 · Enter F#4',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 利底亚微光', nameEn: 'Phrase 1 · Lydian Spark', notes: ['C4', 'E4', 'F#4', 'G4'] },
+        { nameZh: '乐句二 · 属音半音倾', nameEn: 'Phrase 2 · Chromatic Tilt', notes: ['D4', 'F#4', 'A4', 'G4'] }
+      ]
+    },
+    {
+      level: 16, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.16 · 蓝调 #Re 韵', titleEn: 'Ear Training · Medium Lv.16 · Enter D#4',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 梦幻小三度', nameEn: 'Phrase 1 · Minor Third Shade', notes: ['C4', 'D#4', 'G4', 'F4'] },
+        { nameZh: '乐句二 · 弦月转折', nameEn: 'Phrase 2 · Crescent Bend', notes: ['G4', 'F#4', 'D#4', 'C4'] }
+      ]
+    },
+    {
+      level: 17, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.17 · 降七 #La 色', titleEn: 'Ear Training · Medium Lv.17 · Enter A#4',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 混合利底亚', nameEn: 'Phrase 1 · Mixolydian Hue', notes: ['C4', 'E4', 'G4', 'A#4', 'A4'] },
+        { nameZh: '乐句二 · 星澜回荡', nameEn: 'Phrase 2 · Starlit Swing', notes: ['F4', 'A#4', 'G4', 'D#4', 'C4'] }
+      ]
+    },
+    {
+      level: 18, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.18 · 增五 #Sol 声', titleEn: 'Ear Training · Medium Lv.18 · Enter G#4',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 异域大三和弦', nameEn: 'Phrase 1 · Radiant E Major', notes: ['E4', 'G#4', 'B4', 'A4', 'E4'] },
+        { nameZh: '乐句二 · 棱镜折射', nameEn: 'Phrase 2 · Prism Refraction', notes: ['C4', 'E4', 'G#4', 'A4', 'C5'] }
+      ]
+    },
+    {
+      level: 19, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.19 · 极光 #Do 音', titleEn: 'Ear Training · Medium Lv.19 · Enter C#4',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 半音上潜', nameEn: 'Phrase 1 · Half-Step Rise', notes: ['C#4', 'E4', 'G#4', 'A4', 'C#4'] },
+        { nameZh: '乐句二 · 暮色五音', nameEn: 'Phrase 2 · Twilight Five', notes: ['D4', 'C#4', 'F#4', 'A4', 'G4'] }
+      ]
+    },
+    {
+      level: 20, diff: 'medium',
+      titleZh: '听音 · 中级 Lv.20 · 中级结业', titleEn: 'Ear Training · Medium Lv.20 · Medium Finale',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 双黑键交错', nameEn: 'Phrase 1 · Twin Sharps', notes: ['C4', 'D#4', 'F#4', 'A4', 'G4'] },
+        { nameZh: '乐句二 · 五彩织音', nameEn: 'Phrase 2 · Polychrome Five', notes: ['C#4', 'F4', 'G#4', 'B4', 'C5'] }
+      ]
+    },
+
+    // ===== HARD 21-30 =====
+    {
+      level: 21, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.21 · 六音半音阶', titleEn: 'Ear Training · Hard Lv.21 · Six-Note Chromatic',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 三全音飞跃', nameEn: 'Phrase 1 · Tritone Leap', notes: ['C4', 'F#4', 'A4', 'G4', 'D#4', 'C5'] },
+        { nameZh: '乐句二 · 银汉波纹', nameEn: 'Phrase 2 · Galaxy Ripple', notes: ['D4', 'A4', 'G#4', 'E4', 'B4', 'C5'] }
+      ]
+    },
+    {
+      level: 22, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.22 · 减七和弦阵', titleEn: 'Ear Training · Hard Lv.22 · Diminished Arc',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 晶簇对称', nameEn: 'Phrase 1 · Crystal Symmetry', notes: ['C4', 'D#4', 'F#4', 'A4', 'C5', 'G#4'] },
+        { nameZh: '乐句二 · 暗夜钟摆', nameEn: 'Phrase 2 · Midnight Pendulum', notes: ['C#4', 'G4', 'E4', 'A#4', 'G#4', 'D4'] }
+      ]
+    },
+    {
+      level: 23, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.23 · 大七度张力', titleEn: 'Ear Training · Hard Lv.23 · Major Seventh',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 悬月七度', nameEn: 'Phrase 1 · Moonlit Seventh', notes: ['C4', 'B4', 'G#4', 'F4', 'C#4', 'E4'] },
+        { nameZh: '乐句二 · 虹桥交响', nameEn: 'Phrase 2 · Rainbow Bridge', notes: ['D#4', 'A#4', 'F#4', 'B4', 'G4', 'C5'] }
+      ]
+    },
+    {
+      level: 24, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.24 · 全音阶迷宫', titleEn: 'Ear Training · Hard Lv.24 · Whole-Tone Maze',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 漂浮全音阶', nameEn: 'Phrase 1 · Whole-Tone Drift', notes: ['C4', 'D4', 'E4', 'F#4', 'G#4', 'A#4'] },
+        { nameZh: '乐句二 · 幻影半音梯', nameEn: 'Phrase 2 · Mirage Steps', notes: ['C#4', 'D#4', 'F4', 'G4', 'A4', 'B4'] }
+      ]
+    },
+    {
+      level: 25, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.25 · 七音星穹曲', titleEn: 'Ear Training · Hard Lv.25 · Seven-Note Astral',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 晶穹交响', nameEn: 'Phrase 1 · Crystal Finale', notes: ['C4', 'E4', 'A#4', 'A4', 'F#4', 'G4', 'C5'] },
+        { nameZh: '乐句二 · 秘境织音', nameEn: 'Phrase 2 · Arcane Weave', notes: ['C4', 'G#4', 'F#4', 'A4', 'D#4', 'E4', 'B4'] }
+      ]
+    },
+    {
+      level: 26, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.26 · 远距音程跳', titleEn: 'Ear Training · Hard Lv.26 · Wide Chromatic Jumps',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 苍穹折翼', nameEn: 'Phrase 1 · Skyward Zigzag', notes: ['D4', 'A#4', 'G4', 'C#4', 'F4', 'B4', 'C5'] },
+        { nameZh: '乐句二 · 双子星脉冲', nameEn: 'Phrase 2 · Binary Pulse', notes: ['C#4', 'B4', 'D#4', 'A4', 'F#4', 'C5', 'G4'] }
+      ]
+    },
+    {
+      level: 27, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.27 · 十二律流转', titleEn: 'Ear Training · Hard Lv.27 · Chromatic Spiral',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 螺旋上升', nameEn: 'Phrase 1 · Chromatic Helix', notes: ['C4', 'C#4', 'F4', 'F#4', 'A#4', 'B4', 'G4'] },
+        { nameZh: '乐句二 · 极昼回响', nameEn: 'Phrase 2 · Solstice Echo', notes: ['C5', 'G#4', 'E4', 'D#4', 'A4', 'C#4', 'D4'] }
+      ]
+    },
+    {
+      level: 28, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.28 · 霓虹协奏曲', titleEn: 'Ear Training · Hard Lv.28 · Neon Concerto',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 赛博夜曲', nameEn: 'Phrase 1 · Cyber Nocturne', notes: ['E4', 'A#4', 'D#4', 'G#4', 'C#4', 'F#4', 'B4'] },
+        { nameZh: '乐句二 · 逆光变奏', nameEn: 'Phrase 2 · Backlit Theme', notes: ['F#4', 'C4', 'G#4', 'D4', 'A#4', 'E4', 'C5'] }
+      ]
+    },
+    {
+      level: 29, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.29 · 八音交响段', titleEn: 'Ear Training · Hard Lv.29 · Eight-Note Symphony',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 宗师长卷', nameEn: 'Phrase 1 · Master Scroll', notes: ['E4', 'B4', 'G#4', 'D#4', 'F#4', 'A#4', 'G4', 'C5'] },
+        { nameZh: '乐句二 · 星海潮汐', nameEn: 'Phrase 2 · Astral Tide', notes: ['C4', 'G4', 'F#4', 'D#4', 'A#4', 'A4', 'C#4', 'E4'] }
+      ]
+    },
+    {
+      level: 30, diff: 'hard',
+      titleZh: '听音 · 高级 Lv.30 · 绝对音感大考', titleEn: 'Ear Training · Hard Lv.30 · Grand Finale',
+      keys: CHROMATIC_KEYS, chromatic: true,
+      melodies: [
+        { nameZh: '乐句一 · 七彩华章', nameEn: 'Phrase 1 · Prismatic Cadenza', notes: ['C#4', 'A4', 'D#4', 'B4', 'F4', 'G#4', 'F#4', 'C5'] },
+        { nameZh: '乐句二 · 天籁终曲', nameEn: 'Phrase 2 · Celestial Finale', notes: ['C5', 'D#4', 'A#4', 'E4', 'G#4', 'C#4', 'F#4', 'C4'] }
+      ]
+    }
+  ];
+
+  function createNoiseBuffer(ac) {
+    const sampleRate = ac.sampleRate || 44100;
+    const len = Math.max(1, Math.floor(sampleRate * 1.0));
+    const buf = ac.createBuffer(1, len, sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = Math.random() * 2 - 1;
+    }
+    return buf;
+  }
+
+  function synthesizeInstrumentNote(ac, timbre, freq, durSec, activeNodes, getNoiseBuf) {
+    const now = ac.currentTime;
+    const dur = Math.max(0.22, Number(durSec) || 0.5);
+    const registerNode = (node) => {
+      if (!activeNodes) return;
+      activeNodes.add(node);
+      node.onended = () => activeNodes.delete(node);
+    };
+
+    if (timbre === 'guqin') {
+      // Plucked silk string + woody body resonance + subtle onset slide & vibrato
+      const master = ac.createGain();
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.setValueAtTime(1.8, now);
+      filter.frequency.setValueAtTime(Math.min(2600, freq * 5), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.4), now + dur * 1.1);
+
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.exponentialRampToValueAtTime(0.30, now + 0.010);
+      master.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.45);
+
+      filter.connect(master);
+      master.connect(ac.destination);
+
+      const lfo = ac.createOscillator();
+      const lfoGain = ac.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(4.4, now);
+      lfoGain.gain.setValueAtTime(2.2, now);
+      lfo.connect(lfoGain);
+
+      const layers = [
+        { type: 'triangle', ratio: 1, gain: 0.65, slide: true, vibrato: true },
+        { type: 'sine',     ratio: 2, gain: 0.32, slide: false, vibrato: false },
+        { type: 'sine',     ratio: 3, gain: 0.11, slide: false, vibrato: false }
+      ];
+      const stopAt = now + dur * 1.5;
+      for (const l of layers) {
+        const osc = ac.createOscillator();
+        const lg = ac.createGain();
+        osc.type = l.type;
+        if (l.slide) {
+          osc.frequency.setValueAtTime(freq * 0.982, now);
+          osc.frequency.exponentialRampToValueAtTime(freq, now + 0.038);
+        } else {
+          osc.frequency.setValueAtTime(freq * l.ratio, now);
+        }
+        if (l.vibrato) lfoGain.connect(osc.frequency);
+        lg.gain.setValueAtTime(l.gain, now);
+        osc.connect(lg);
+        lg.connect(filter);
+        osc.start(now);
+        osc.stop(stopAt);
+        registerNode(osc);
+      }
+      lfo.start(now);
+      lfo.stop(stopAt);
+      registerNode(lfo);
+      return;
+    }
+
+    if (timbre === 'flute') {
+      // Airy bamboo flute: soft wind swell, sustained body, delayed vibrato, bandpass breath chiff
+      const master = ac.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.exponentialRampToValueAtTime(0.24, now + 0.075);
+      master.gain.setValueAtTime(0.21, now + Math.min(0.14, dur * 0.35));
+      master.gain.setValueAtTime(0.20, now + dur * 0.82);
+      master.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.05);
+      master.connect(ac.destination);
+
+      const lfo = ac.createOscillator();
+      const lfoGain = ac.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(5.6, now);
+      lfoGain.gain.setValueAtTime(0.0001, now);
+      lfoGain.gain.setValueAtTime(0.0001, now + 0.08);
+      lfoGain.gain.linearRampToValueAtTime(freq * 0.009, now + Math.min(0.22, dur * 0.6));
+      lfo.connect(lfoGain);
+
+      const stopAt = now + dur * 1.1;
+      for (const l of [
+        { ratio: 1, gain: 0.78, vib: true },
+        { ratio: 2, gain: 0.16, vib: false },
+        { ratio: 3, gain: 0.04, vib: false }
+      ]) {
+        const osc = ac.createOscillator();
+        const lg = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * l.ratio, now);
+        if (l.vib) lfoGain.connect(osc.frequency);
+        lg.gain.setValueAtTime(l.gain, now);
+        osc.connect(lg);
+        lg.connect(master);
+        osc.start(now);
+        osc.stop(stopAt);
+        registerNode(osc);
+      }
+      lfo.start(now);
+      lfo.stop(stopAt);
+      registerNode(lfo);
+
+      // Breath air noise layer
+      const nBuf = getNoiseBuf ? getNoiseBuf() : null;
+      if (nBuf && typeof ac.createBufferSource === 'function') {
+        const src = ac.createBufferSource();
+        src.buffer = nBuf;
+        src.loop = true;
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(freq * 2.1, now);
+        bp.Q.setValueAtTime(3.2, now);
+        const ng = ac.createGain();
+        ng.gain.setValueAtTime(0.06, now);
+        ng.gain.exponentialRampToValueAtTime(0.028, now + 0.12);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(master);
+        src.start(now);
+        src.stop(stopAt);
+        registerNode(src);
+      }
+      return;
+    }
+
+    if (timbre === 'crystal') {
+      // Shimmering glass bell / celesta: crisp tap, inharmonic overtones, highshelf sparkle, long ring
+      const master = ac.createGain();
+      const shelf = ac.createBiquadFilter();
+      shelf.type = 'highshelf';
+      shelf.frequency.setValueAtTime(1800, now);
+      shelf.gain.setValueAtTime(4.0, now);
+
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.exponentialRampToValueAtTime(0.26, now + 0.003);
+      master.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.75);
+
+      shelf.connect(master);
+      master.connect(ac.destination);
+
+      const stopAt = now + dur * 1.8;
+      for (const l of [
+        { ratio: 1.0,   gain: 0.58 },
+        { ratio: 2.0,   gain: 0.26 },
+        { ratio: 3.015, gain: 0.20 },
+        { ratio: 5.04,  gain: 0.11 },
+        { ratio: 6.98,  gain: 0.05 }
+      ]) {
+        const osc = ac.createOscillator();
+        const lg = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * l.ratio, now);
+        lg.gain.setValueAtTime(l.gain, now);
+        osc.connect(lg);
+        lg.connect(shelf);
+        osc.start(now);
+        osc.stop(stopAt);
+        registerNode(osc);
+      }
+      return;
+    }
+
+    // 'piano' (default): Hammered grand piano (hammer noise burst + bright unison harmonics + ADSR)
+    const master = ac.createGain();
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(5200, now);
+    filter.frequency.exponentialRampToValueAtTime(1200, now + dur * 0.85);
+
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.32, now + 0.004);
+    master.gain.exponentialRampToValueAtTime(0.16, now + Math.min(0.11, dur * 0.4));
+    master.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.2);
+
+    filter.connect(master);
+    master.connect(ac.destination);
+
+    const stopAt = now + dur * 1.25;
+    for (const l of [
+      { type: 'sawtooth', ratio: 1, detune: 0,   gain: 0.22 },
+      { type: 'triangle', ratio: 1, detune: 1.6, gain: 0.48 },
+      { type: 'sine',     ratio: 2, detune: 0,   gain: 0.38 },
+      { type: 'sine',     ratio: 3, detune: 0,   gain: 0.18 },
+      { type: 'sine',     ratio: 4, detune: 0,   gain: 0.08 }
+    ]) {
+      const osc = ac.createOscillator();
+      const lg = ac.createGain();
+      osc.type = l.type;
+      osc.frequency.setValueAtTime(freq * l.ratio, now);
+      if (l.detune && osc.detune) osc.detune.setValueAtTime(l.detune, now);
+      lg.gain.setValueAtTime(l.gain, now);
+      osc.connect(lg);
+      lg.connect(filter);
+      osc.start(now);
+      osc.stop(stopAt);
+      registerNode(osc);
+    }
+
+    const nBuf = getNoiseBuf ? getNoiseBuf() : null;
+    if (nBuf && typeof ac.createBufferSource === 'function') {
+      const hSrc = ac.createBufferSource();
+      hSrc.buffer = nBuf;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200, now);
+      bp.Q.setValueAtTime(1.2, now);
+      const hg = ac.createGain();
+      hg.gain.setValueAtTime(0.14, now);
+      hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+      hSrc.connect(bp);
+      bp.connect(hg);
+      hg.connect(ac.destination);
+      hSrc.start(now);
+      hSrc.stop(now + 0.03);
+      registerNode(hSrc);
+    }
+  }
 
   function injectMusicStyles() {
     if (typeof document === 'undefined' || document.getElementById('mg-music-styles')) return;
@@ -192,9 +715,10 @@
   function mount(container, ctx) {
     injectMusicStyles();
     const isEn = ctx.isEn;
-    const tier = Math.max(1, Math.min(4, Number(ctx.config.tier) || 1));
+    const reqLevel = Math.max(0, Math.min(LEVELS_30.length, Math.floor(Number(ctx.config.level) || 0)));
+    const tier = Math.max(1, Math.min(5, Number(ctx.config.tier) || 1));
     const timbre = ctx.config.timbre || (tier === 1 ? 'guqin' : (tier === 2 ? 'piano' : 'crystal'));
-    const spec = TIER_SPECS[tier] || TIER_SPECS[1];
+    const spec = reqLevel > 0 ? LEVELS_30[reqLevel - 1] : (TIER_SPECS[tier] || TIER_SPECS[1]);
 
     let phraseIdx = 0;
     let recorded = [];
@@ -204,6 +728,7 @@
     let phraseWon = false;
     let allWon = false;
     let audioCtx = null;
+    let noiseBuffer = null;
     const timers = new Set();
     const activeNodes = new Set();
 
@@ -245,107 +770,37 @@
       return audioCtx;
     }
 
-    function playNote(noteId, durSec = 0.52) {
+    function getNoiseBuffer(ac) {
+      if (!noiseBuffer && ac && typeof ac.createBuffer === 'function') {
+        noiseBuffer = createNoiseBuffer(ac);
+      }
+      return noiseBuffer;
+    }
+
+    function playNote(noteId, durSec = 0.52, lightKey = true) {
       const n = NOTES[noteId];
       if (!n) return;
-      litKeyId = noteId;
-      updateKeyHighlight();
-      scheduleTimer(() => {
-        if (litKeyId === noteId) {
-          litKeyId = null;
-          updateKeyHighlight();
-        }
-      }, Math.max(180, durSec * 700));
+      if (lightKey) {
+        litKeyId = noteId;
+        updateKeyHighlight();
+        scheduleTimer(() => {
+          if (litKeyId === noteId) {
+            litKeyId = null;
+            updateKeyHighlight();
+          }
+        }, Math.max(180, durSec * 700));
+      }
 
       const ac = ensureAudio();
       if (!ac) return;
-
-      const now = ac.currentTime;
-      const gain = ac.createGain();
-      const osc1 = ac.createOscillator();
-      const osc2 = ac.createOscillator();
-
-      if (timbre === 'guqin') {
-        osc1.type = 'triangle';
-        osc2.type = 'sine';
-        osc1.frequency.setValueAtTime(n.freq, now);
-        osc2.frequency.setValueAtTime(n.freq * 2, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.28, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durSec * 1.15);
-      } else if (timbre === 'flute') {
-        osc1.type = 'sine';
-        osc2.type = 'sine';
-        osc1.frequency.setValueAtTime(n.freq, now);
-        osc2.frequency.setValueAtTime(n.freq * 2, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.055);
-        gain.gain.exponentialRampToValueAtTime(0.18, now + durSec * 0.72);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durSec * 1.1);
-      } else if (timbre === 'crystal') {
-        osc1.type = 'sine';
-        osc2.type = 'triangle';
-        osc1.frequency.setValueAtTime(n.freq, now);
-        osc2.frequency.setValueAtTime(n.freq * 3, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durSec * 1.25);
-      } else {
-        osc1.type = 'triangle';
-        osc2.type = 'sine';
-        osc1.frequency.setValueAtTime(n.freq, now);
-        osc2.frequency.setValueAtTime(n.freq * 2, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.25, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
-      }
-
-      const subGain = ac.createGain();
-      subGain.gain.setValueAtTime(timbre === 'crystal' ? 0.14 : 0.22, now);
-
-      osc1.connect(gain);
-      osc2.connect(subGain);
-      subGain.connect(gain);
-      gain.connect(ac.destination);
-
-      const stopAt = now + durSec * 1.3;
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(stopAt);
-      osc2.stop(stopAt);
-      activeNodes.add(osc1);
-      activeNodes.add(osc2);
-      osc1.onended = () => activeNodes.delete(osc1);
-      osc2.onended = () => activeNodes.delete(osc2);
+      synthesizeInstrumentNote(ac, timbre, n.freq, durSec, activeNodes, () => getNoiseBuffer(ac));
     }
 
     function playSequence(notesArr, stepMs, showLight = false) {
       clearAllPlayback();
       notesArr.forEach((nid, i) => {
         scheduleTimer(() => {
-          if (showLight) {
-            playNote(nid, (stepMs / 1000) * 0.9);
-          } else {
-            // Play without lighting the answer key during blind ear training!
-            const n = NOTES[nid];
-            const ac = ensureAudio();
-            if (n && ac) {
-              const now = ac.currentTime;
-              const g = ac.createGain();
-              const o = ac.createOscillator();
-              o.type = (timbre === 'crystal' || timbre === 'flute') ? 'sine' : 'triangle';
-              o.frequency.setValueAtTime(n.freq, now);
-              g.gain.setValueAtTime(0.001, now);
-              g.gain.exponentialRampToValueAtTime(0.26, now + 0.015);
-              g.gain.exponentialRampToValueAtTime(0.001, now + (stepMs / 1000) * 0.95);
-              o.connect(g);
-              g.connect(ac.destination);
-              o.start(now);
-              o.stop(now + (stepMs / 1000));
-              activeNodes.add(o);
-              o.onended = () => activeNodes.delete(o);
-            }
-          }
+          playNote(nid, (stepMs / 1000) * 0.9, showLight);
         }, i * stepMs);
       });
     }
@@ -433,8 +888,9 @@
               ctx.onWin({
                 gameId: 'pitch-melody',
                 tier,
-                summaryZh: '完成听音辨键与旋律音高记录试炼！',
-                summaryEn: 'Mastered pitch & melody ear-training trial!'
+                level: reqLevel || undefined,
+                summaryZh: `完成${reqLevel ? `第 ${reqLevel} 关` : ''}听音辨键与旋律音高记录试炼！`,
+                summaryEn: `Mastered ${reqLevel ? `Lv.${reqLevel} ` : ''}pitch & melody ear-training trial!`
               });
             }, 600);
           }
@@ -617,7 +1073,7 @@
       title: '听音辨键 · 旋律记谱',
       titleEn: 'Pitch & Melody Ear Training',
       mount,
-      _engine: { NOTES, TIER_SPECS }
+      _engine: { NOTES, TIER_SPECS, LEVELS_30, createNoiseBuffer, synthesizeInstrumentNote }
     });
   }
 })(window);

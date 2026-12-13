@@ -47,7 +47,7 @@
   <script src="game/player-store.js?v=20261212-genderlock1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261212-genderlock1"></script>
+  <script src="game/backpack-ui.js?v=20261212-miniprogram2"></script>
   <script>
     const Store = window.GHIBLI_RPG.PlayerStore;
     const I18N = window.GHIBLI_RPG.I18N;
@@ -125,6 +125,7 @@
       const tabsEl = document.getElementById('bp-tabs');
       tabsEl.innerHTML = BUI.tabsHtml(ctx, activeTab);
       tabsEl.querySelectorAll('[data-bp-tab]').forEach((b) => { b.onclick = () => setTab(b.dataset.bpTab); });
+      BUI.bindMiniProgramButton(tabsEl, ctx, { returnFile: retInfo.file });
       BUI.renderView('stats', document.getElementById('stats-strip'), ctx);
       BUI.renderView(activeTab, document.getElementById('bp-view'), ctx);
     }

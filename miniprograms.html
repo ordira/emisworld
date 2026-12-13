@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小程序 · Emi’s World</title>
+  <link rel="stylesheet" id="ui-base-css" href="ui-themes/ui-base.css" />
+  <script src="ui-themes/theme-manager.js"></script>
+  <style>
+    .mp-wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 20px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .mp-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mp-games-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 820px) {
+      .mp-games-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .mp-game-card {
+      appearance: none;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1.5px solid var(--ui-border, rgba(154, 118, 66, 0.35));
+      background: var(--ui-card-bg, rgba(255, 252, 244, 0.9));
+      color: var(--ui-text, #3a2a17);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .mp-game-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--ui-accent, #2d8a56);
+    }
+    .mp-game-card.is-active {
+      border-color: var(--ui-accent, #2d8a56);
+      background: var(--ui-gold-soft, rgba(250, 204, 21, 0.16));
+      box-shadow: 0 0 0 2px rgba(45, 138, 86, 0.25);
+    }
+    .mp-game-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    .mp-game-sub {
+      font-size: 11.5px;
+      opacity: 0.78;
+      line-height: 1.35;
+    }
+    .mp-controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mp-level-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mp-lv-btn {
+      appearance: none;
+      min-width: 58px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--ui-border, rgba(154, 118, 66, 0.35));
+      background: var(--ui-tab-bg, rgba(255, 250, 238, 0.85));
+      color: var(--ui-text, #3a2a17);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.12s ease, background 0.14s ease;
+    }
+    .mp-lv-btn:hover { transform: translateY(-1px); }
+    .mp-lv-btn.is-active {
+      background: var(--ui-tab-active-bg, #3d2b17);
+      color: var(--ui-tab-active-text, #fff9eb);
+      border-color: var(--ui-tab-active-border, #3d2b17);
+    }
+    .mp-lv-btn.is-cleared:not(.is-active) {
+      border-color: #16a34a;
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .mp-win-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1.5px solid rgba(22, 163, 74, 0.55);
+      margin-bottom: 10px;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .mp-lock-card {
+      text-align: center;
+      padding: 36px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .mp-lock-icon {
+      font-size: 46px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="ui-page">
+  <div class="mp-wrap">
+    <header class="ui-topbar">
+      <div class="mp-title-group">
+        <h1 class="ui-title" id="mp-heading">🎮 小程序</h1>
+        <span class="ui-chip is-lg" id="mp-lv-chip">Lv.1</span>
+      </div>
+      <div class="ui-actions">
+        <span id="theme-picker"></span>
+        <button type="button" class="ui-btn is-icon" id="btn-lang">EN</button>
+        <a class="ui-btn" id="btn-back-bag" href="backpack.html">🎒 背包</a>
+        <a class="ui-btn" id="btn-equip-page" href="equipment.html">🛡️ 装备</a>
+        <a class="ui-btn" id="btn-world-atlas" href="index.html">🌍 地图</a>
+        <a class="ui-btn is-primary" id="btn-back-world" href="ghibli-valley.html">← 返回世界</a>
+      </div>
+    </header>
+
+    <section class="ui-panel" id="mp-locked-section" style="display:none;"></section>
+
+    <div id="mp-unlocked-content" style="display:flex;flex-direction:column;gap:14px;">
+      <section class="ui-panel">
+        <div class="mp-games-grid" id="mp-games-grid"></div>
+      </section>
+
+      <section class="ui-panel mp-controls-panel" id="mp-controls-panel" style="display:none;"></section>
+
+      <section class="ui-panel" id="mp-stage-panel">
+        <div id="mp-win-banner" style="display:none;"></div>
+        <div id="mp-game-mount"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="game/player-store.js?v=20261212-genderlock1"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const RPG = window.GHIBLI_RPG || {};
+      const Store = RPG.PlayerStore;
+      const I18N = RPG.I18N;
+      const NAV = RPG.NAV;
+      const UITheme = RPG.UITheme;
+      const MG = RPG.MiniGames;
+
+      if (I18N && typeof I18N.initLang === 'function') I18N.initLang();
+
+      const GAMES = [
+        {
+          id: 'chakra-breathing',
+          icon: '🧘',
+          nameZh: '脉轮呼吸',
+          nameEn: 'Chakra Breathing',
+          subZh: '七脉轮静观 · 自由呼吸练习',
+          subEn: '7 Chakras · Guided Calm Breath',
+          mode: 'none'
+        },
+        {
+          id: 'go-beginner',
+          icon: '⚫',
+          nameZh: '围棋对弈',
+          nameEn: 'Go (Weiqi)',
+          subZh: '5 档难度 · 从 5×5 到 9×9 大师',
+          subEn: '5 Tiers · 5×5 Intro to 9×9 Master',
+          mode: 'tiers',
+          tiers: [
+            { tier: 1, zh: '低级 · 5×5 入门', en: 'Easy · 5×5 Intro' },
+            { tier: 2, zh: '初阶 · 7×7 门吃', en: 'Basic · 7×7 Edge' },
+            { tier: 3, zh: '中级 · 9×9 (3子)', en: 'Medium · 9×9 (3)' },
+            { tier: 4, zh: '高级 · 9×9 (4子)', en: 'Hard · 9×9 (4)' },
+            { tier: 5, zh: '大师 · 9×9 (5子)', en: 'Master · 9×9 (5)' }
+          ]
+        },
+        {
+          id: 'chess',
+          icon: '♟️',
+          nameZh: '国际象棋',
+          nameEn: 'Chess',
+          subZh: '4 档难度 · 入门到大帅搜杀',
+          subEn: '4 Tiers · Beginner to Master AI',
+          mode: 'tiers',
+          tiers: [
+            { tier: 1, zh: '低级 · 入门新手', en: 'Easy · Beginner' },
+            { tier: 2, zh: '中级 · 进阶棋手', en: 'Medium · Club' },
+            { tier: 3, zh: '高级 · 战术高手', en: 'Hard · Tactician' },
+            { tier: 4, zh: '大师 · 深度挑战', en: 'Master · Deep' }
+          ]
+        },
+        {
+          id: 'sudoku',
+          icon: '🔢',
+          nameZh: '数独推理',
+          nameEn: 'Sudoku',
+          subZh: '30 关 · 低/中/高各 10 级',
+          subEn: '30 Levels · 10 Easy / 10 Med / 10 Hard',
+          mode: 'levels30'
+        },
+        {
+          id: 'klotski-slide',
+          icon: '🧱',
+          nameZh: '华容道',
+          nameEn: 'Klotski',
+          subZh: '30 关 · 低/中/高各 10 级',
+          subEn: '30 Levels · 10 Easy / 10 Med / 10 Hard',
+          mode: 'levels30'
+        },
+        {
+          id: 'pipe-network',
+          icon: '🔧',
+          nameZh: '接水管工程',
+          nameEn: 'Pipe Network',
+          subZh: '30 关 · 低/中/高各 10 级',
+          subEn: '30 Levels · 10 Easy / 10 Med / 10 Hard',
+          mode: 'levels30'
+        },
+        {
+          id: 'pitch-melody',
+          icon: '🎵',
+          nameZh: '听音辨谱',
+          nameEn: 'Ear Training',
+          subZh: '30 关 · 低/中/高各 10 级 · 4 种音色',
+          subEn: '30 Levels · 10 Easy / 10 Med / 10 Hard · 4 Timbres',
+          mode: 'levels30_timbre'
+        },
+        {
+          id: 'color-tangram',
+          icon: '🧩',
+          nameZh: '彩色七巧板',
+          nameEn: 'Color Tangram',
+          subZh: '4 档难度 · 几何构图拼合',
+          subEn: '4 Tiers · Geometric Silhouettes',
+          mode: 'tiers',
+          tiers: [
+            { tier: 1, zh: '低级 · 入门图形', en: 'Easy · Starter' },
+            { tier: 2, zh: '中级 · 经典建筑', en: 'Medium · Classic' },
+            { tier: 3, zh: '高级 · 灵动生灵', en: 'Hard · Creatures' },
+            { tier: 4, zh: '大师 · 虹彩圣冠', en: 'Master · Crown' }
+          ]
+        }
+      ];
+
+      const TIMBRES = [
+        { id: 'guqin', zh: '🎻 古琴', en: '🎻 Guqin' },
+        { id: 'piano', zh: '🎹 钢琴', en: '🎹 Piano' },
+        { id: 'flute', zh: '🪈 龙笛', en: '🪈 Flute' },
+        { id: 'crystal', zh: '💎 水晶', en: '💎 Crystal' }
+      ];
+
+      const DIFF_BANDS = [
+        { id: 'easy', min: 1, max: 10, zh: '低级 (1–10)', en: 'Easy (1–10)' },
+        { id: 'medium', min: 11, max: 20, zh: '中级 (11–20)', en: 'Medium (11–20)' },
+        { id: 'hard', min: 21, max: 30, zh: '高级 (21–30)', en: 'Hard (21–30)' }
+      ];
+
+      let activeGameId = 'chakra-breathing';
+      let activeTierByGame = {
+        'go-beginner': 1,
+        'chess': 1,
+        'color-tangram': 1
+      };
+      let activeLevelByGame = {
+        'sudoku': 1,
+        'klotski-slide': 1,
+        'pipe-network': 1,
+        'pitch-melody': 1
+      };
+      let activeBandByGame = {
+        'sudoku': 'easy',
+        'klotski-slide': 'easy',
+        'pipe-network': 'easy',
+        'pitch-melody': 'easy'
+      };
+      const isLevels30 = (g) => Boolean(g && (g.mode === 'levels30' || g.mode === 'levels30_timbre'));
+      let activeTimbre = 'guqin';
+      let activeHandle = null;
+      let lastMountKey = '';
+      let lastWinInfo = null;
+
+      function getLang() {
+        return I18N ? I18N.getLang() : 'zh';
+      }
+
+      function progressStorageKey() {
+        const st = Store ? Store.getState() : {};
+        const pid = (st && (st.accountId || st.playerId || st.nickname)) || 'local';
+        return `emis_miniprograms_progress_v1_${pid}`;
+      }
+
+      function readProgress() {
+        try {
+          const raw = localStorage.getItem(progressStorageKey());
+          const parsed = raw ? JSON.parse(raw) : {};
+          return (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function writeProgress(prog) {
+        try {
+          localStorage.setItem(progressStorageKey(), JSON.stringify(prog || {}));
+        } catch (_) {}
+      }
+
+      function markCleared(gameId, key) {
+        const prog = readProgress();
+        if (!Array.isArray(prog[gameId])) prog[gameId] = [];
+        if (!prog[gameId].includes(key)) {
+          prog[gameId].push(key);
+          writeProgress(prog);
+        }
+      }
+
+      function getClearedSet(gameId) {
+        const prog = readProgress();
+        return new Set(Array.isArray(prog[gameId]) ? prog[gameId] : []);
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('is-show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('is-show'), 2600);
+      }
+
+      function destroyCurrentGame() {
+        if (activeHandle && typeof activeHandle.destroy === 'function') {
+          try { activeHandle.destroy(); } catch (_) {}
+        }
+        activeHandle = null;
+        const mountEl = document.getElementById('mp-game-mount');
+        if (mountEl) mountEl.innerHTML = '';
+      }
+
+      function currentThemeMode() {
+        const t = UITheme && typeof UITheme.get === 'function' ? UITheme.get() : '';
+        return t === 'console' ? 'dark' : 'light';
+      }
+
+      function getSelectionConfig(game) {
+        if (game.mode === 'none') return {};
+        if (game.mode === 'levels30') {
+          return { level: activeLevelByGame[game.id] || 1 };
+        }
+        if (game.mode === 'levels30_timbre') {
+          return { level: activeLevelByGame[game.id] || 1, timbre: activeTimbre };
+        }
+        if (game.mode === 'tiers_timbre') {
+          return { tier: activeTierByGame[game.id] || 1, timbre: activeTimbre };
+        }
+        return { tier: activeTierByGame[game.id] || 1 };
+      }
+
+      function currentMountKey(game, lang, themeMode) {
+        return JSON.stringify({
+          id: game.id,
+          cfg: getSelectionConfig(game),
+          lang,
+          themeMode
+        });
+      }
+
+      function renderWinBanner() {
+        const el = document.getElementById('mp-win-banner');
+        if (!el) return;
+        const isEn = getLang() === 'en';
+        if (!lastWinInfo) {
+          el.style.display = 'none';
+          el.innerHTML = '';
+          return;
+        }
+        const game = GAMES.find((g) => g.id === activeGameId);
+        let hasNext = false;
+        if (isLevels30(game)) {
+          hasNext = (activeLevelByGame[game.id] || 1) < 30;
+        } else if (game && game.tiers) {
+          hasNext = (activeTierByGame[game.id] || 1) < game.tiers.length;
+        }
+        el.style.display = 'flex';
+        el.className = 'mp-win-banner';
+        el.innerHTML = `
+          <span>🏆 ${isEn ? (lastWinInfo.summaryEn || 'Challenge Completed!') : (lastWinInfo.summaryZh || '挑战通关成功！')}</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="ui-btn is-sm" id="mp-btn-replay">🔄 ${isEn ? 'Play Again' : '再玩一次'}</button>
+            ${hasNext ? `<button type="button" class="ui-btn is-primary is-sm" id="mp-btn-next">${isEn ? 'Next Level →' : '下一关 →'}</button>` : ''}
+          </div>
+        `;
+        el.querySelector('#mp-btn-replay')?.addEventListener('click', () => {
+          lastWinInfo = null;
+          lastMountKey = '';
+          renderAll();
+        });
+        el.querySelector('#mp-btn-next')?.addEventListener('click', () => {
+          if (isLevels30(game)) {
+            const nextLv = Math.min(30, (activeLevelByGame[game.id] || 1) + 1);
+            activeLevelByGame[game.id] = nextLv;
+            activeBandByGame[game.id] = nextLv <= 10 ? 'easy' : (nextLv <= 20 ? 'medium' : 'hard');
+          } else if (game.tiers) {
+            activeTierByGame[game.id] = Math.min(game.tiers.length, (activeTierByGame[game.id] || 1) + 1);
+          }
+          lastWinInfo = null;
+          lastMountKey = '';
+          renderAll();
+        });
+      }
+
+      function mountSelectedGame(forceRemount = false) {
+        const game = GAMES.find((g) => g.id === activeGameId) || GAMES[0];
+        const lang = getLang();
+        const themeMode = currentThemeMode();
+        const key = currentMountKey(game, lang, themeMode);
+        if (!forceRemount && key === lastMountKey && activeHandle) return;
+
+        destroyCurrentGame();
+        lastMountKey = key;
+        const mountEl = document.getElementById('mp-game-mount');
+        if (!mountEl || !MG) return;
+
+        const st = Store ? Store.getState() : {};
+        activeHandle = MG.mount(mountEl, game.id, {
+          lang,
+          theme: themeMode,
+          age: Number(st.age) || 11,
+          config: getSelectionConfig(game),
+          freePlay: false,
+          onWin: (info) => {
+            if (isLevels30(game)) {
+              markCleared(game.id, activeLevelByGame[game.id] || 1);
+            } else if (game.mode === 'tiers' || game.mode === 'tiers_timbre') {
+              markCleared(game.id, activeTierByGame[game.id] || 1);
+            } else {
+              markCleared(game.id, 'done');
+            }
+            lastWinInfo = info || {};
+            showToast(lang === 'en' ? (lastWinInfo.summaryEn || '✓ Cleared!') : (lastWinInfo.summaryZh || '✓ 通关成功！'));
+            renderGamesGrid();
+            renderControlsPanel();
+            renderWinBanner();
+          },
+          onHint: () => {},
+          onToast: showToast
+        });
+      }
+
+      function renderGamesGrid() {
+        const grid = document.getElementById('mp-games-grid');
+        if (!grid) return;
+        const isEn = getLang() === 'en';
+        grid.innerHTML = GAMES.map((g) => {
+          const cleared = getClearedSet(g.id);
+          let badge = '';
+          if (isLevels30(g)) {
+            badge = `<span class="ui-chip ${cleared.size === 30 ? 'is-good' : ''}">${cleared.size}/30</span>`;
+          } else if (g.tiers) {
+            badge = `<span class="ui-chip ${cleared.size === g.tiers.length ? 'is-good' : ''}">${cleared.size}/${g.tiers.length}</span>`;
+          } else if (cleared.size > 0) {
+            badge = `<span class="ui-chip is-good">✓</span>`;
+          }
+          return `
+            <button type="button" class="mp-game-card ${g.id === activeGameId ? 'is-active' : ''}" data-mp-game="${g.id}">
+              <div class="mp-game-head">
+                <span>${g.icon} ${isEn ? g.nameEn : g.nameZh}</span>
+                ${badge}
+              </div>
+              <div class="mp-game-sub">${isEn ? g.subEn : g.subZh}</div>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-mp-game]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const nextId = btn.dataset.mpGame;
+            if (nextId === activeGameId) return;
+            activeGameId = nextId;
+            lastWinInfo = null;
+            renderGamesGrid();
+            renderControlsPanel();
+            renderWinBanner();
+            mountSelectedGame(true);
+          });
+        });
+      }
+
+      function renderControlsPanel() {
+        const panel = document.getElementById('mp-controls-panel');
+        if (!panel) return;
+        const game = GAMES.find((g) => g.id === activeGameId) || GAMES[0];
+        const isEn = getLang() === 'en';
+        const cleared = getClearedSet(game.id);
+
+        if (game.mode === 'none') {
+          panel.style.display = 'none';
+          panel.innerHTML = '';
+          return;
+        }
+
+        panel.style.display = 'flex';
+        if (isLevels30(game)) {
+          const bandId = activeBandByGame[game.id] || 'easy';
+          const band = DIFF_BANDS.find((b) => b.id === bandId) || DIFF_BANDS[0];
+          const curLv = activeLevelByGame[game.id] || 1;
+
+          const bandTabs = DIFF_BANDS.map((b) => {
+            let count = 0;
+            for (let lv = b.min; lv <= b.max; lv++) if (cleared.has(lv)) count++;
+            return `
+              <button type="button" class="ui-tab ${b.id === bandId ? 'is-active' : ''}" data-mp-band="${b.id}">
+                ${isEn ? b.en : b.zh} <span class="ui-count">${count}/10</span>
+              </button>
+            `;
+          }).join('');
+
+          const lvPills = [];
+          for (let lv = band.min; lv <= band.max; lv++) {
+            const done = cleared.has(lv);
+            lvPills.push(`
+              <button type="button" class="mp-lv-btn ${lv === curLv ? 'is-active' : ''} ${done ? 'is-cleared' : ''}" data-mp-level="${lv}">
+                ${done ? '✓ ' : ''}Lv.${lv}
+              </button>
+            `);
+          }
+
+          let timbreHtml30 = '';
+          if (game.mode === 'levels30_timbre') {
+            timbreHtml30 = `
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed var(--ui-border, rgba(154,118,66,0.28));">
+                <span class="ui-faint" style="font-weight:800;">${isEn ? 'Timbre:' : '音色：'}</span>
+                ${TIMBRES.map((tb) => `
+                  <button type="button" class="ui-btn is-sm ${tb.id === activeTimbre ? 'is-primary' : ''}" data-mp-timbre="${tb.id}">
+                    ${isEn ? tb.en : tb.zh}
+                  </button>
+                `).join('')}
+              </div>
+            `;
+          }
+
+          panel.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <div class="ui-tabs">${bandTabs}</div>
+              <span class="ui-chip">${isEn ? `Selected: Lv.${curLv}` : `当前关卡：第 ${curLv} 关`}</span>
+            </div>
+            <div class="mp-level-pills">${lvPills.join('')}</div>
+            ${timbreHtml30}
+          `;
+
+          panel.querySelectorAll('[data-mp-band]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const nb = btn.dataset.mpBand;
+              activeBandByGame[game.id] = nb;
+              const bObj = DIFF_BANDS.find((x) => x.id === nb);
+              const lvNow = activeLevelByGame[game.id] || 1;
+              if (bObj && (lvNow < bObj.min || lvNow > bObj.max)) {
+                activeLevelByGame[game.id] = bObj.min;
+                lastWinInfo = null;
+                mountSelectedGame(true);
+              }
+              renderControlsPanel();
+              renderWinBanner();
+            });
+          });
+
+          panel.querySelectorAll('[data-mp-level]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const lv = Number(btn.dataset.mpLevel);
+              if (lv === activeLevelByGame[game.id]) return;
+              activeLevelByGame[game.id] = lv;
+              lastWinInfo = null;
+              renderControlsPanel();
+              renderWinBanner();
+              mountSelectedGame(true);
+            });
+          });
+
+          panel.querySelectorAll('[data-mp-timbre]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const tb = btn.dataset.mpTimbre;
+              if (tb === activeTimbre) return;
+              activeTimbre = tb;
+              renderControlsPanel();
+              mountSelectedGame(true);
+            });
+          });
+          return;
+        }
+
+        // tiers or tiers_timbre
+        const curTier = activeTierByGame[game.id] || 1;
+        const tierBtns = game.tiers.map((t) => {
+          const done = cleared.has(t.tier);
+          return `
+            <button type="button" class="mp-lv-btn ${t.tier === curTier ? 'is-active' : ''} ${done ? 'is-cleared' : ''}" data-mp-tier="${t.tier}">
+              ${done ? '✓ ' : ''}${isEn ? t.en : t.zh}
+            </button>
+          `;
+        }).join('');
+
+        let timbreHtml = '';
+        if (game.mode === 'tiers_timbre') {
+          timbreHtml = `
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="ui-faint" style="font-weight:800;">${isEn ? 'Timbre:' : '音色：'}</span>
+              ${TIMBRES.map((tb) => `
+                <button type="button" class="ui-btn is-sm ${tb.id === activeTimbre ? 'is-primary' : ''}" data-mp-timbre="${tb.id}">
+                  ${isEn ? tb.en : tb.zh}
+                </button>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        panel.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div class="mp-level-pills">${tierBtns}</div>
+            ${timbreHtml}
+          </div>
+        `;
+
+        panel.querySelectorAll('[data-mp-tier]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tVal = Number(btn.dataset.mpTier);
+            if (tVal === activeTierByGame[game.id]) return;
+            activeTierByGame[game.id] = tVal;
+            lastWinInfo = null;
+            renderControlsPanel();
+            renderWinBanner();
+            mountSelectedGame(true);
+          });
+        });
+
+        panel.querySelectorAll('[data-mp-timbre]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tb = btn.dataset.mpTimbre;
+            if (tb === activeTimbre) return;
+            activeTimbre = tb;
+            renderControlsPanel();
+            mountSelectedGame(true);
+          });
+        });
+      }
+
+      function renderAll() {
+        const lang = getLang();
+        const isEn = lang === 'en';
+        const st = Store ? Store.getState() : { level: 1 };
+        const lv = Math.max(1, Math.floor(Number(st.level) || 1));
+
+        const retInfo = NAV ? NAV.getReturnInfo(lang, { from: 'miniprograms' }) : {
+          file: 'ghibli-valley.html',
+          zh: '风之河谷',
+          en: 'Valley of the Wind',
+          backText: isEn ? '← Back to Valley' : '← 返回风之河谷',
+          href: I18N ? I18N.withLang('ghibli-valley.html', lang) : 'ghibli-valley.html'
+        };
+
+        document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+        document.title = isEn ? 'Mini Programs · Emi’s World' : '小程序 · Emi’s World';
+        document.getElementById('mp-heading').textContent = isEn ? '🎮 Mini Programs' : '🎮 小程序';
+
+        const lvChip = document.getElementById('mp-lv-chip');
+        lvChip.textContent = `Lv.${lv}`;
+        lvChip.className = `ui-chip is-lg ${lv >= 65 ? 'is-good' : ''}`;
+
+        const langBtn = document.getElementById('btn-lang');
+        langBtn.textContent = isEn ? '中' : 'EN';
+        langBtn.title = isEn ? '中文' : 'English';
+
+        const bagHref = NAV ? NAV.withReturn('backpack.html', retInfo.file, lang) : (I18N ? I18N.withLang('backpack.html', lang) : 'backpack.html');
+        const eqHref = NAV ? NAV.withReturn('equipment.html', retInfo.file, lang) : (I18N ? I18N.withLang('equipment.html', lang) : 'equipment.html');
+        const mapHref = I18N ? I18N.withLang('index.html', lang) : 'index.html';
+
+        const bagBtn = document.getElementById('btn-back-bag');
+        bagBtn.textContent = isEn ? '🎒 Backpack' : '🎒 返回背包';
+        bagBtn.href = bagHref;
+
+        const eqBtn = document.getElementById('btn-equip-page');
+        eqBtn.textContent = isEn ? '🛡️ Gear' : '🛡️ 装备';
+        eqBtn.href = eqHref;
+
+        const mapBtn = document.getElementById('btn-world-atlas');
+        mapBtn.textContent = isEn ? '🌍 Map' : '🌍 世界地图';
+        mapBtn.href = mapHref;
+
+        const worldBtn = document.getElementById('btn-back-world');
+        worldBtn.textContent = `← ${isEn ? retInfo.en : retInfo.zh}`;
+        worldBtn.title = retInfo.backText;
+        worldBtn.href = retInfo.href;
+
+        if (UITheme) {
+          UITheme.mountPicker(document.getElementById('theme-picker'), {
+            onChange: () => mountSelectedGame(false)
+          });
+        }
+
+        const lockedSec = document.getElementById('mp-locked-section');
+        const unlockedWrap = document.getElementById('mp-unlocked-content');
+
+        if (lv < 65) {
+          destroyCurrentGame();
+          lastMountKey = '';
+          unlockedWrap.style.display = 'none';
+          lockedSec.style.display = 'block';
+          lockedSec.innerHTML = `
+            <div class="mp-lock-card">
+              <div class="mp-lock-icon">🔒</div>
+              <h2 class="ui-h" style="margin:0;">${isEn ? 'Mini Programs Unlock at Lv.65' : '「小程序」游乐室需 65 级以上开启'}</h2>
+              <p class="ui-muted" style="max-width:480px;margin:0;line-height:1.6;">
+                ${isEn
+                  ? `Your current level is Lv.${lv}. Keep exploring worlds, completing quests, and practicing habits to reach Lv.65!`
+                  : `你当前等级为 Lv.${lv}。继续探索世界、完成导师试炼与日常习惯任务，达到 Lv.65 后即可自由畅玩所有益智小程序！`}
+              </p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+                <a class="ui-btn is-primary" href="${bagHref}">${isEn ? '🎒 Back to Backpack' : '🎒 返回背包'}</a>
+                <a class="ui-btn" href="${retInfo.href}">${isEn ? `← Back to ${retInfo.en}` : `← 返回${retInfo.zh}`}</a>
+                <a class="ui-btn" href="${mapHref}">${isEn ? '🌍 World Map' : '🌍 世界地图'}</a>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        lockedSec.style.display = 'none';
+        unlockedWrap.style.display = 'flex';
+        renderGamesGrid();
+        renderControlsPanel();
+        renderWinBanner();
+        mountSelectedGame(false);
+      }
+
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        if (I18N) I18N.toggleLang();
+      });
+
+      if (I18N && typeof I18N.subscribe === 'function') {
+        I18N.subscribe(() => renderAll());
+      }
+      if (Store) {
+        if (typeof Store.subscribe === 'function') Store.subscribe(() => renderAll());
+        if (typeof Store.syncFromCloud === 'function') Store.syncFromCloud();
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

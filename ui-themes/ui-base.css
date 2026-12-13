@@ -342,6 +342,16 @@
   border-color: var(--ui-tab-active-border);
   box-shadow: var(--ui-tab-active-shadow);
 }
+.ui-tab.is-locked {
+  opacity: 0.62;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+  border-style: dashed;
+}
+.ui-tab.is-locked:hover {
+  background: var(--ui-tab-bg);
+  transform: none;
+}
 .ui-tabs.is-big .ui-tab { padding: 10px 18px; font-size: 15px; }
 .ui-count {
   font-family: var(--ui-font-num);

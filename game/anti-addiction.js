@@ -415,7 +415,7 @@
     const { Store } = getRefs();
     const age = Store && Store.getPlayerAge ? Store.getPlayerAge() : 11;
     const limitMs = getLimitMsForAge(age);
-    if (isStartBatLocalServer()) {
+    if (isLocalOrigin()) {
       const clean = {
         onlineMs: 0,
         lastActiveAt: now,
@@ -975,7 +975,7 @@
     const { Store, AuthGate } = getRefs();
 
     if (offlineDetected) {
-      if (isStartBatLocalServer()) {
+      if (isLocalOrigin()) {
         resetLocalCooldown();
         logoutInFlight = false;
         return;
@@ -1145,7 +1145,7 @@
 
   function start() {
     if (isAdminPage()) return;
-    if (isLocalOrigin() && (isStartBatLocalServer() || hasResetQueryParam())) {
+    if (isLocalOrigin()) {
       resetLocalCooldown();
       if (hasResetQueryParam() && global.history && typeof global.history.replaceState === 'function' && global.location) {
         try {

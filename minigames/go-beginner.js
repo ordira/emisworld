@@ -180,6 +180,16 @@
         score += 8;
       }
 
+      // 3b. On Master strength (>= 4), penalize moves that allow immediate enemy counter-capture
+      if (strength >= 4) {
+        const enemyReplies = getAllLegalMoves(res.board, playerColor, res.koKey);
+        let maxEnemyCap = 0;
+        for (const em of enemyReplies) {
+          if (em.res.captured.length > maxEnemyCap) maxEnemyCap = em.res.captured.length;
+        }
+        if (maxEnemyCap > 0) score -= 95 * maxEnemyCap;
+      }
+
       // 4. Put player group into atari or reduce liberties
       const postGroups = collectAllGroups(res.board);
       for (const g of postGroups) {
@@ -375,7 +385,9 @@
     }
 
     const target = tier === 3 ? 3 : (tier === 4 ? 4 : 5);
-    const strength = tier >= 4 ? 3 : 2;
+    const strength = tier >= 5 ? 4 : (tier >= 4 ? 3 : 2);
+    const tierTitleZh = tier >= 5 ? `大师 9×9 吃子棋（先提 ${target} 子胜）` : `9×9 吃子棋对弈（先提 ${target} 子胜）`;
+    const tierTitleEn = tier >= 5 ? `Master 9×9 Capture Go (First to ${target})` : `9×9 Capture Go Match (First to ${target} Captures)`;
     return [
       {
         kind: 'match',
@@ -383,8 +395,8 @@
         targetCaptures: target,
         aiStrength: strength,
         showLibertiesDefault: false,
-        titleZh: `9×9 吃子棋对弈（先提 ${target} 子胜）`,
-        titleEn: `9×9 Capture Go Match (First to ${target} Captures)`,
+        titleZh: tierTitleZh,
+        titleEn: tierTitleEn,
         tipZh: `你执黑先行！在 9×9 棋盘上先提掉对方 ${target} 颗棋子即胜。记得利用星位连接、避免单子落入虎口！`,
         tipEn: `You play Black! First to capture ${target} enemy stones on the 9×9 board wins. Stay connected and avoid self-atari!`,
         board: makeBoardFromCoords(9, [[2, 2], [6, 6]], [[2, 6], [6, 2]])
