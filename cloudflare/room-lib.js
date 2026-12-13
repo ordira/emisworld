@@ -33,6 +33,7 @@ export function buildStarterBattleStats({ playerAge, playerGender } = {}) {
   }
   if (playerGender === 'boy' || playerGender === 'girl') {
     stats.playerGender = playerGender;
+    stats.avatarId = playerGender === 'boy' ? 'adventure-boy' : 'pastoral-adventurer';
   }
   return stats;
 }

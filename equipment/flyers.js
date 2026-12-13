@@ -95,9 +95,9 @@
       icon: '🐉',
       price: 0,
       stats: { atk: 12, def: 8, maxHp: 35, maxMp: 35, speed: 0.72, canFly: true },
-      primaryColor: 0x8f6bff,
+      primaryColor: 0x24a8d8,
       accentColor: 0x7ef5ff,
-      emissive: 0x5c36d6,
+      emissive: 0x0d74a6,
       desc: '【中级大Boss专属掉落】时空魔龙双翼凝化而成的苍穹神翼（解锁飞行，速度 +72%，攻击 +12，防御 +8）。',
       descEn: '[Boss Exclusive Drop] Luminous wyrm-forged rift wings (Flight +72% Speed, +12 ATK, +8 DEF, +35 HP/MP).'
     },

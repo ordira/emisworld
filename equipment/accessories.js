@@ -112,9 +112,9 @@
       price: 0,
       stats: { atk: 14, def: 8, maxHp: 25, maxMp: 85, speed: 0.08 },
       primaryColor: 0xffdf78,
-      accentColor: 0xb68cff,
-      emissive: 0x7a4dff,
-      desc: '【中级大Boss专属掉落】环绕时空符文的紫金守望圣冠（灵力上限 +85，攻击 +14，防御 +8，速度 +8%）。',
+      accentColor: 0x38d9e8,
+      emissive: 0x1088a8,
+      desc: '【中级大Boss专属掉落】环绕时空符文的沧澜青金守望圣冠（灵力上限 +85，攻击 +14，防御 +8，速度 +8%）。',
       descEn: '[Boss Exclusive Drop] Imperial chrono rune halo (+85 Max MP, +14 ATK, +8 DEF, +8% SPD).'
     },
     {

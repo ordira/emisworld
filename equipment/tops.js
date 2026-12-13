@@ -95,10 +95,10 @@
       icon: '🛡️',
       price: 0,
       stats: { atk: 6, def: 32, maxHp: 120, maxMp: 30, speed: 0.05 },
-      primaryColor: 0x4b3b8c,
+      primaryColor: 0x0e5a7a,
       accentColor: 0xffd56b,
-      emissive: 0x2c1b6e,
-      desc: '【中级大Boss专属掉落】时空守卫遗留的紫金重甲（防御 +32，气血上限 +120，灵力 +30，攻击 +6）。',
+      emissive: 0x07344a,
+      desc: '【中级大Boss专属掉落】时空守卫遗留的沧澜青金重甲（防御 +32，气血上限 +120，灵力 +30，攻击 +6）。',
       descEn: '[Boss Exclusive Drop] Ancient chrono-forged heavy breastplate (+32 DEF, +120 Max HP, +30 MP, +6 ATK).'
     },
     {

@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'ghibli_valley_rpg_v1';
   const ACTIVE_ROOM_KEY = 'emi_active_room_v1';
   const DISPLAY_SID_KEY = 'emi_display_sid_v1';
+  const LAST_GENDER_KEY = 'emi_last_gender_v1';
   const SELF_SCRIPT_SRC = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
 
   function storageKeyForRoom(roomCode) {
@@ -1500,6 +1501,10 @@
       if (txt) {
         const parsed = JSON.parse(txt);
         const normalized = normalizeState(parsed);
+        const rawGender = normalizePlayerGender(parsed && (parsed.playerGender !== undefined ? parsed.playerGender : parsed.battleStats?.playerGender));
+        if (rawGender !== null) {
+          persistLastGender(normalized.playerGender);
+        }
         if (normalizePlayerAge(parsed && parsed.playerAge) === null) {
           saveToLocal(normalized);
         }
@@ -1507,6 +1512,11 @@
       }
     } catch (_) {}
     const fresh = createDefaultState();
+    const remembered = readLastGender();
+    if (remembered) {
+      fresh.playerGender = remembered;
+      fresh.avatarId = getDefaultAvatarForGender(remembered);
+    }
     fresh.roomCode = activeRoomCode || 'wind-valley';
     saveToLocal(fresh);
     return fresh;
@@ -1579,9 +1589,34 @@
     return { ok: true, playerAge: state.playerAge };
   }
 
+  function persistLastGender(gender) {
+    const clean = normalizePlayerGender(gender);
+    if (!clean) return;
+    try { localStorage.setItem(LAST_GENDER_KEY, clean); } catch (_) {}
+  }
+
+  function readLastGender() {
+    try {
+      return normalizePlayerGender(localStorage.getItem(LAST_GENDER_KEY));
+    } catch (_) {
+      return null;
+    }
+  }
+
   function getPlayerGender() {
     const clean = normalizePlayerGender(state.playerGender);
     return clean !== null ? clean : DEFAULT_PLAYER_GENDER;
+  }
+
+  function getLastKnownGender() {
+    try {
+      if (localStorage.getItem(activeStorageKey)) {
+        return getPlayerGender();
+      }
+      const last = readLastGender();
+      if (last) return last;
+    } catch (_) {}
+    return getPlayerGender();
   }
 
   function getDefaultAvatarId(genderOverride) {
@@ -1603,6 +1638,7 @@
     }
     const prev = getPlayerGender();
     state.playerGender = clean;
+    persistLastGender(clean);
     if (clean !== prev) {
       applyGenderAvatarDefault(clean);
     }
@@ -1721,6 +1757,7 @@
           applyGenderAvatarDefault(cleanGender);
         }
         state.playerGender = cleanGender;
+        persistLastGender(cleanGender);
       }
     }
     const profileChanged = nickChanged || ageChanged || genderChanged;
@@ -4108,19 +4145,6 @@
     return true;
   }
 
-  function debugShiftBackyardTime(deltaMs) {
-    if (!IS_OFFLINE_LOCAL) return false;
-    ensureSocialContainers();
-    const shift = Number(deltaMs) || 0;
-    for (let i = 0; i < 5; i++) {
-      if (state.backyard.crystalSlots[i]) state.backyard.crystalSlots[i].plantedAt -= shift;
-      if (state.backyard.herbSlots[i]) state.backyard.herbSlots[i].plantedAt -= shift;
-      if (state.backyard.pondSlots[i]) state.backyard.pondSlots[i].startedAt -= shift;
-    }
-    commit(false);
-    return true;
-  }
-
   function buyFishingRod(rodId) {
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
@@ -5287,6 +5311,15 @@
         account.uniqueId || generateUniqueId(),
         account.publicHandle || generatePublicHandle()
       );
+      if (restored) {
+        persistLastGender(state.playerGender);
+      } else {
+        const remembered = readLastGender();
+        if (remembered) {
+          state.playerGender = remembered;
+          state.avatarId = getDefaultAvatarForGender(remembered);
+        }
+      }
     }
     state.playerId = String(account.playerId);
     state.roomCode = targetRoom;
@@ -5295,6 +5328,12 @@
     if (account.publicHandle) state.publicHandle = String(account.publicHandle);
     const accAge = normalizePlayerAge(account.playerAge);
     if (accAge !== null && !hasPendingCloudSync) state.playerAge = accAge;
+    const accGender = normalizePlayerGender(account.playerGender);
+    if (accGender !== null) {
+      state.playerGender = accGender;
+      applyGenderAvatarDefault(accGender);
+      persistLastGender(accGender);
+    }
     saveToLocal(state);
     notify();
     syncDisplayUrlParams({ authenticated: true, clearAuth: true, nickname: state.nickname });
@@ -5307,6 +5346,9 @@
   function clearLocalSessionForLogout() {
     clearTimeout(syncTimer);
     try {
+      if (localStorage.getItem(activeStorageKey)) {
+        persistLastGender(getPlayerGender());
+      }
       localStorage.removeItem(activeStorageKey);
     } catch (_) {}
     try {
@@ -5317,6 +5359,11 @@
     } catch (_) {}
     setActiveRoomKey('wind-valley');
     state = createDefaultState();
+    const remembered = readLastGender();
+    if (remembered) {
+      state.playerGender = remembered;
+      state.avatarId = getDefaultAvatarForGender(remembered);
+    }
     cloudStatus = 'offline-local';
     notify();
     return getState();
@@ -5493,6 +5540,7 @@
           }
         }
         state = nextState;
+        persistLastGender(state.playerGender);
         saveToLocal(state);
         syncDisplayUrlParams();
         hasPendingCloudSync = false;
@@ -5636,10 +5684,12 @@
             applyAntiAddictionSnapshot(data.antiAddiction);
           }
           const accRoom = String(data.account.roomCode || 'wind-valley').toLowerCase();
+          const accGender = normalizePlayerGender(data.account.playerGender);
           if (
             state.playerId !== String(data.account.playerId) ||
             state.roomCode !== accRoom ||
-            (data.account.nickname && state.nickname !== String(data.account.nickname).slice(0, 16))
+            (data.account.nickname && state.nickname !== String(data.account.nickname).slice(0, 16)) ||
+            (accGender !== null && accGender !== state.playerGender)
           ) {
             applyAuthenticatedAccount(data.account);
           } else {
@@ -5667,6 +5717,7 @@
     getPlayerAge,
     setPlayerAge,
     getPlayerGender,
+    getLastKnownGender,
     setPlayerGender,
     getDefaultAvatarId,
     getHeroInfo,
@@ -5790,7 +5841,6 @@
     startFishing,
     harvestPlot,
     clearSpoiledPlot,
-    ...(IS_OFFLINE_LOCAL ? { debugShiftBackyardTime } : {}),
     buyFishingRod,
     equipFishingRod,
     computeEquipMarketValue,

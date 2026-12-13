@@ -431,7 +431,7 @@
     // ---- Ornaments: Corner Right (4) ----
     { id: 'decor_potted_peach', kind: 'ornament', slot: 'cornerR', icon: '🌺', name: '迷你桃花盆栽', nameEn: 'Mini Peach Bonsai', price: 110, desc: '四季盛开的粉嫩迷你桃树盆景。', descEn: 'Ever-blooming pink peach blossom pot.' },
     { id: 'decor_sunflower_vase', kind: 'ornament', slot: 'cornerR', icon: '🌻', name: '向日葵釉彩花瓶', nameEn: 'Starry Sunflower Vase', price: 140, desc: '致敬梵高星空的金灿灿向日葵陶瓶。', descEn: 'Golden sunflowers in a cobalt-glazed vase.' },
-    { id: 'decor_cyber_gramophone', kind: 'ornament', slot: 'cornerR', icon: '📻', name: '复古胶带留声机', nameEn: 'Retro Tape Gramophone', price: 165, desc: '零七与小葵用胶带修好的怀旧音乐盒。', descEn: 'Offline Club’s taped retro music player.' },
+    { id: 'decor_cyber_gramophone', kind: 'ornament', slot: 'cornerR', icon: '📻', name: '复古胶带留声机', nameEn: 'Retro Tape Gramophone', price: 165, desc: '零七与小葵用胶带修好的怀旧音乐盒。', descEn: 'Awaken Youth Club’s taped retro music player.' },
     { id: 'decor_celestial_globe', kind: 'ornament', slot: 'cornerR', icon: '🌐', name: '星辰浑天仪', nameEn: 'Celestial Star Globe', price: 215, desc: '双环缓缓旋转的九霄星象仪。', descEn: 'Spinning golden celestial armillary sphere.' },
 
     // ---- Ornaments: Window / Shelf (4) ----

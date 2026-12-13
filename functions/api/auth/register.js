@@ -22,7 +22,8 @@ import {
   DEFAULT_AGE,
   ensureAntiAddictionSchema,
   evaluateAndAdvanceAntiAddiction,
-  normalizeAge
+  normalizeAge,
+  normalizeGender
 } from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestPost(context) {
@@ -72,6 +73,7 @@ export async function onRequestPost(context) {
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
   const playerAge = normalizeAge(body.playerAge) ?? DEFAULT_AGE;
+  const playerGender = normalizeGender(body.playerGender) || 'girl';
 
   const hasRoomParam = body.roomCode !== undefined && body.roomCode !== null && String(body.roomCode).trim() !== '';
   const requestedRoom = hasRoomParam ? sanitizeRoomCode(body.roomCode) : DEFAULT_ROOM_CODE;
@@ -128,9 +130,9 @@ export async function onRequestPost(context) {
         player_id, nickname, nickname_lower, password_hash, status, must_change_password,
         sec_q1, sec_a1_hash, sec_q2, sec_a2_hash,
         failed_recovery_count, recovery_locked_until, invite_code_used,
-        player_age, anti_addiction_online_ms, anti_addiction_last_active_at, anti_addiction_cooldown_until, anti_addiction_cycle_id,
+        player_age, player_gender, anti_addiction_online_ms, anti_addiction_last_active_at, anti_addiction_cooldown_until, anti_addiction_cycle_id,
         created_at, last_login_at
-      ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, 0, ?, 0, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, ?, 0, ?, 0, ?, ?, ?)
     `).bind(
       accountId,
       nickname,
@@ -142,6 +144,7 @@ export async function onRequestPost(context) {
       secA2Hash,
       inviteCode,
       playerAge,
+      playerGender,
       now,
       now,
       now,
@@ -150,7 +153,7 @@ export async function onRequestPost(context) {
 
     const resolved = await resolveOrCreateRoomPlayer(
       env.DB,
-      { accountId, nickname, playerAge },
+      { accountId, nickname, playerAge, playerGender },
       activeRoom.roomCode
     );
     if (!resolved.ok) {
@@ -190,6 +193,7 @@ export async function onRequestPost(context) {
           playerId: resolved.player.playerId,
           nickname,
           playerAge,
+          playerGender,
           roomCode: activeRoom.roomCode,
           roomName: activeRoom.name,
           publicHandle: resolved.player.publicHandle,

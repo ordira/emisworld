@@ -57,7 +57,7 @@
       npcDone: (t) => `✅ ${t}/${t}`, npcWait: (s, t) => `⏳ ${s}/${t}`, npcReady: (t) => `0/${t}`, npcNow: (s, t) => `🎯 ${s}/${t}`,
       stage: (i) => `Stage ${i}`,
       nick: '🙂 Nickname', room: '🏰 Server / Room', age: '🎂 Age', gender: '🧑 Gender',
-      genderGirl: '👧 Girl (Candy Clay World)', genderBoy: '👦 Boy (Chocolate World)',
+      genderGirl: '👧 Girl · Emi', genderBoy: '👦 Boy · Fred',
       save: '💾 Save', sync: '☁️ Sync', exp: '📤 Export', imp: '📥 Import', reset: '🗑️ Reset',
       roomNote: 'Rooms are opened by Admin. Entering a new room starts a fresh Lv.1 server save; previous room saves stay intact.',
       aaTitle: '🛡️ Healthy Play & Anti-Addiction Rules',
@@ -103,7 +103,7 @@
       npcDone: (t) => `✅ ${t}/${t}`, npcWait: (s, t) => `⏳ ${s}/${t}`, npcReady: (t) => `0/${t}`, npcNow: (s, t) => `🎯 ${s}/${t}`,
       stage: (i) => `第 ${i} 阶`,
       nick: '🙂 昵称', room: '🏰 所在房间（区服）', age: '🎂 年龄', gender: '🧑 性别',
-      genderGirl: '👧 女孩（彩泥糖果世界）', genderBoy: '👦 男孩（醇香巧克力世界）',
+      genderGirl: '👧 女孩 · 艾米', genderBoy: '👦 男孩 · 弗雷德',
       save: '💾 保存', sync: '☁️ 同步', exp: '📤 导出', imp: '📥 导入', reset: '🗑️ 重置',
       roomNote: '房间（区服）由管理员开启。进入新房间将作为新服从 Lv.1 重新开始，原房间存档保留。',
       aaTitle: '🛡️ 健康游戏防沉迷说明',
@@ -742,7 +742,7 @@
               <select class="ui-input" data-pf="age">${[10, 11, 12, 13, 14, 15].map((a) => `<option value="${a}">${a}</option>`).join('')}</select>
             </div>
             <div class="ui-field"><label>${t.gender}</label>
-              <select class="ui-input" data-pf="gender"><option value="girl">${t.genderGirl}</option><option value="boy">${t.genderBoy}</option></select>
+              <select class="ui-input" data-pf="gender" disabled style="opacity:0.82;cursor:not-allowed;"><option value="girl">${t.genderGirl}</option><option value="boy">${t.genderBoy}</option></select>
             </div>
           </div>
           <div class="bp-profile-actions">
@@ -819,7 +819,7 @@
         global.addEventListener('emi:anti-addiction-update', onAaEvt);
       }
 
-      ['nick', 'room', 'age', 'gender'].forEach((k) => {
+      ['nick', 'room', 'age'].forEach((k) => {
         const inp = q(k);
         if (!inp) return;
         const markDirty = () => { inp.dataset.pfDirty = '1'; };
@@ -832,15 +832,14 @@
         const res = Store.setProfile({
           nickname: q('nick').value,
           ...(isOffline ? { roomCode: q('room').value } : {}),
-          playerAge: Number(q('age').value) || 11,
-          playerGender: q('gender').value || 'girl'
+          playerAge: Number(q('age').value) || 11
         }, { deferSync: !isOffline });
         paintAntiAddiction();
         if (res && res.ok === false) {
           ctx.toast(res.reason || 'Nickname unavailable');
           return;
         }
-        ['nick', 'room', 'age', 'gender'].forEach((k) => {
+        ['nick', 'room', 'age'].forEach((k) => {
           const inp = q(k);
           if (inp) delete inp.dataset.pfDirty;
         });

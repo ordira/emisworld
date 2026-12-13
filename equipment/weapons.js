@@ -116,12 +116,12 @@
       icon: '⚔️',
       price: 0,
       stats: { atk: 46, def: 4, maxHp: 25, maxMp: 20, speed: 0.08 },
-      primaryColor: 0x9c72ff,
+      primaryColor: 0x2ec8e8,
       accentColor: 0xffd86b,
-      emissive: 0x6234d9,
+      emissive: 0x0c7fa8,
       length: 0.96,
-      desc: '【中级大Boss专属掉落】凝聚时空裂隙威能的紫金巨剑（攻击 +46，防御 +4，气血 +25，灵力 +20，速度 +8%）。',
-      descEn: '[Boss Exclusive Drop] Violet-gold rift greatsword forged from time distortion (+46 ATK, +4 DEF, +25 HP, +20 MP, +8% SPD).'
+      desc: '【中级大Boss专属掉落】凝聚时空裂隙威能的沧澜青金巨剑（攻击 +46，防御 +4，气血 +25，灵力 +20，速度 +8%）。',
+      descEn: '[Boss Exclusive Drop] Cyan-azure & gold rift greatsword forged from time distortion (+46 ATK, +4 DEF, +25 HP, +20 MP, +8% SPD).'
     },
     {
       id: 'wp_merchant_katana',

@@ -283,6 +283,8 @@
       }
     }
 
+    // Remote peers sync/render ONLY their own avatar (avatarId + equipped) and nickname,
+    // never local story companions such as Zero-7 or Xiao Kui.
     function createPeerEntry(peerId, peerData) {
       const root = new THREE.Group();
       root.name = 'MultiplayerPeer_' + String(peerId).slice(0, 24);

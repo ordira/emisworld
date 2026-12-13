@@ -88,10 +88,10 @@
       icon: '🐉',
       price: 0,
       stats: { atk: 5, def: 28, maxHp: 95, maxMp: 20, speed: 0.06 },
-      primaryColor: 0x4b3b8c,
+      primaryColor: 0x0e5a7a,
       accentColor: 0xffd56b,
-      emissive: 0x2c1b6e,
-      desc: '【中级大Boss专属掉落】紫金龙鳞铸造的时空战裤（攻击 +5，防御 +28，气血 +95，灵力 +20，速度 +6%）。',
+      emissive: 0x07344a,
+      desc: '【中级大Boss专属掉落】沧澜青金龙鳞铸造的时空战裤（攻击 +5，防御 +28，气血 +95，灵力 +20，速度 +6%）。',
       descEn: '[Boss Exclusive Drop] Chrono dragon-scale greaves (+5 ATK, +28 DEF, +95 Max HP, +20 MP, +6% SPD).'
     },
     {

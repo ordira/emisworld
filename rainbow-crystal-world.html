@@ -304,101 +304,6 @@
       transform: none;
     }
 
-    /* ================= 右侧可折叠虹晶指南抽屉 ================= */
-    .guide-drawer {
-      position: fixed;
-      top: 108px;
-      right: 18px;
-      z-index: 21;
-      width: 256px;
-      max-height: calc(100vh - 224px);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: transform 0.3s ease, opacity 0.3s ease;
-    }
-    .guide-drawer.collapsed {
-      transform: translateX(285px);
-      opacity: 0;
-      pointer-events: none;
-    }
-    .guide-header {
-      padding: 10px 14px;
-      border-bottom: 1px solid rgba(206, 234, 255, 0.22);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #bef6ff;
-      letter-spacing: 0.6px;
-    }
-    .guide-list {
-      overflow-y: auto;
-      padding: 7px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .guide-list::-webkit-scrollbar {
-      width: 5px;
-    }
-    .guide-list::-webkit-scrollbar-thumb {
-      background: rgba(190, 234, 255, 0.34);
-      border-radius: 99px;
-    }
-    .guide-item {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 6px 9px;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      background: rgba(255, 255, 255, 0.05);
-      cursor: pointer;
-      text-align: left;
-      color: #f2f6ff;
-      font-family: inherit;
-      transition: all 0.18s ease;
-    }
-    .guide-item:hover {
-      background: rgba(126, 228, 255, 0.18);
-      border-color: rgba(190, 238, 255, 0.46);
-    }
-    .guide-item.active {
-      background: linear-gradient(135deg, rgba(255, 128, 198, 0.30), rgba(88, 226, 255, 0.24));
-      border-color: rgba(216, 246, 255, 0.80);
-    }
-    .guide-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 0 8px currentColor;
-    }
-    .guide-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-    .guide-name {
-      font-size: 12px;
-      font-weight: 600;
-      color: #ffffff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .guide-sub {
-      font-size: 10.5px;
-      color: rgba(220, 234, 255, 0.76);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     /* ================= 左下角地点/飞龙详情卡 ================= */
     .info-card {
       position: fixed;
@@ -595,12 +500,6 @@
         font-size: 11px;
         padding: 4px 7px;
       }
-      .guide-drawer {
-        top: 146px;
-        right: 10px;
-        width: 205px;
-        max-height: calc(100vh - 255px);
-      }
       .hud-hints { display: none; }
     }
       /* ================= 时光隧道提示与穿越过渡 ================= */
@@ -690,7 +589,6 @@
     </div>
 
     <div class="hud-row glass-panel">
-      <button class="hud-btn active" id="btn-guide">秘境导览</button>
       <button class="hud-btn active" id="btn-labels">地标</button>
       <button class="hud-btn active" id="btn-bloom">晶光</button>
       <button class="hud-btn" id="btn-quality">画质: 高</button>
@@ -701,15 +599,6 @@
   </div>
 
   <button class="hud-btn glass-panel hud-layer" id="hud-restore-btn">显示界面 (H)</button>
-
-  <!-- ================= 右侧可折叠秘境导览抽屉 ================= -->
-  <aside class="guide-drawer glass-panel hud-layer" id="guide-drawer">
-    <div class="guide-header">
-      <span id="guide-heading">秘境地标与飞龙图鉴</span>
-      <span id="guide-count">12</span>
-    </div>
-    <div class="guide-list" id="guide-list"></div>
-  </aside>
 
   <!-- ================= 左下角详情信息卡 ================= -->
   <section class="info-card glass-panel hud-layer" id="info-card">
@@ -1837,7 +1726,6 @@
         btnRose: '🌸 粉晶霞光',
         btnAzure: '☀ 碧晶晴空',
         btnLang: 'En',
-        btnGuide: '秘境导览',
         btnLabels: '地标',
         btnBloom: '晶光',
         btnQualityHigh: '画质: 高',
@@ -1845,7 +1733,6 @@
         btnTour: '巡游',
         btnHideHud: '纯净',
         restoreHud: '显示界面 (H)',
-        guideHeading: '秘境地标与飞龙图鉴',
         camPanorama: '全景俯瞰',
         camKeep: '中央主堡',
         camMarket: '七彩集市',
@@ -1887,7 +1774,6 @@
         btnRose: '🌸 Rose Dusk',
         btnAzure: '☀ Azure Day',
         btnLang: '中',
-        btnGuide: 'Guide',
         btnLabels: 'Labels',
         btnBloom: 'Glow',
         btnQualityHigh: 'Quality: High',
@@ -1895,7 +1781,6 @@
         btnTour: 'Tour',
         btnHideHud: 'Clean',
         restoreHud: 'Show UI (H)',
-        guideHeading: 'Realm & Dragon Guide',
         camPanorama: 'Panorama',
         camKeep: 'Cathedral Keep',
         camMarket: 'Bazaar',
@@ -5726,7 +5611,6 @@
         this.showLabels = true;
         this.useBloom = true;
         this.highQuality = true;
-        this.guideOpen = window.innerWidth >= 960;
         this.selectedGuideKey = null;
 
         this.clock = new THREE.Clock();
@@ -5738,10 +5622,7 @@
         this._projVec = new THREE.Vector3();
 
         this._initRenderer();
-        this._buildGuideDOM();
         this._bindUI();
-        document.getElementById('guide-drawer')?.classList.toggle('collapsed', !this.guideOpen);
-        document.getElementById('btn-guide')?.classList.toggle('active', this.guideOpen);
         this._applyLanguage();
         this._buildWorldAsync();
       }
@@ -5977,28 +5858,6 @@
         }
       }
 
-      _buildGuideDOM() {
-        const list = document.getElementById('guide-list');
-        list.innerHTML = '';
-        const countEl = document.getElementById('guide-count');
-        if (countEl) countEl.textContent = String(GUIDE_ITEMS.length);
-
-        for (const item of GUIDE_ITEMS) {
-          const btn = document.createElement('button');
-          btn.className = 'guide-item';
-          btn.setAttribute('data-guide', item.key);
-          btn.innerHTML = `
-            <span class="guide-dot" style="background:${item.color};color:${item.color}"></span>
-            <span class="guide-text">
-              <span class="guide-name" id="guide-name-${item.key}"></span>
-              <span class="guide-sub" id="guide-sub-${item.key}"></span>
-            </span>
-          `;
-          btn.addEventListener('click', () => this.focusGuide(item.key));
-          list.appendChild(btn);
-        }
-      }
-
       _buildFloatingLabelsDOM() {
         const layer = document.getElementById('landmark-layer');
         layer.innerHTML = '';
@@ -6024,9 +5883,6 @@
         if (!meta) return;
         this.selectedGuideKey = key;
 
-        document.querySelectorAll('.guide-item').forEach((el) => {
-          el.classList.toggle('active', el.getAttribute('data-guide') === key);
-        });
         document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
 
         this.cameraCtrl.jumpTo(meta.camPos, meta.camTarget, true);
@@ -6098,12 +5954,6 @@
           this._applyLanguage();
         });
 
-        $('btn-guide').addEventListener('click', (e) => {
-          this.guideOpen = !this.guideOpen;
-          e.currentTarget.classList.toggle('active', this.guideOpen);
-          $('guide-drawer').classList.toggle('collapsed', !this.guideOpen);
-        });
-
         $('btn-labels').addEventListener('click', (e) => {
           this.showLabels = !this.showLabels;
           e.currentTarget.classList.toggle('active', this.showLabels);
@@ -6135,7 +5985,6 @@
         $('info-close').addEventListener('click', () => {
           this.selectedGuideKey = null;
           this._renderInfoCard();
-          document.querySelectorAll('.guide-item').forEach((el) => el.classList.remove('active'));
         });
 
         document.querySelectorAll('[data-cam]').forEach((btn) => {
@@ -6292,14 +6141,12 @@
           'btn-rose': t.btnRose,
           'btn-azure': t.btnAzure,
           'btn-lang': t.btnLang,
-          'btn-guide': t.btnGuide,
           'btn-labels': t.btnLabels,
           'btn-bloom': t.btnBloom,
           'btn-quality': this.highQuality ? t.btnQualityHigh : t.btnQualityEco,
           'btn-tour': t.btnTour,
           'btn-hide-hud': t.btnHideHud,
           'hud-restore-btn': t.restoreHud,
-          'guide-heading': t.guideHeading,
           'cam-panorama': t.camPanorama,
           'cam-keep': t.camKeep,
           'cam-market': t.camMarket,
@@ -6324,14 +6171,6 @@
         const warpSub = document.querySelector('#portal-transition .portal-warp-sub');
         if (warpSub) warpSub.textContent = t.warpSub;
         if (this.portal) this.portal.setLabel(t.portalLabel);
-
-        for (const g of GUIDE_ITEMS) {
-          const gt = g[this.lang];
-          const nEl = document.getElementById(`guide-name-${g.key}`);
-          const sEl = document.getElementById(`guide-sub-${g.key}`);
-          if (nEl) nEl.textContent = gt.title;
-          if (sEl) sEl.textContent = gt.tag;
-        }
 
         for (const lb of this.labelEls) {
           const gm = GUIDE_ITEMS.find((g) => g.key === lb.key);
@@ -6392,10 +6231,9 @@
           const sx = (this._projVec.x * 0.5 + 0.5) * w;
           const sy = (-this._projVec.y * 0.5 + 0.5) * h;
 
-          const behindGuide  = this.guideOpen && sx > w - 285 && sy > 96 && sy < h - 96;
           const behindHudTop = sy < (w <= 1060 ? 150 : 96);
           const behindHudBot = sy > h - 108;
-          const inBounds = this._projVec.z < 1 && sx > 32 && sx < w - 32 && !behindGuide && !behindHudTop && !behindHudBot;
+          const inBounds = this._projVec.z < 1 && sx > 32 && sx < w - 32 && !behindHudTop && !behindHudBot;
 
           if (!inBounds) {
             lb.el.style.display = 'none';
@@ -6495,17 +6333,17 @@
   </script>
 
   <script src="game/ghibli-rpg-data.js"></script>
-  <script src="equipment/weapons.js"></script>
-  <script src="equipment/tops.js"></script>
-  <script src="equipment/pants.js"></script>
-  <script src="equipment/boots.js"></script>
-  <script src="equipment/flyers.js"></script>
-  <script src="equipment/accessories.js"></script>
+  <script src="equipment/weapons.js?v=20261212-canglan1"></script>
+  <script src="equipment/tops.js?v=20261212-canglan1"></script>
+  <script src="equipment/pants.js?v=20261212-canglan1"></script>
+  <script src="equipment/boots.js?v=20261212-canglan1"></script>
+  <script src="equipment/flyers.js?v=20261212-canglan1"></script>
+  <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
   <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261211-syncfix1"></script>
+  <script src="game/backpack-ui.js?v=20261212-genderlock1"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js"></script>

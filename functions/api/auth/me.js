@@ -18,7 +18,9 @@ import {
   sanitizeRoomCode
 } from '../../../cloudflare/room-lib.js';
 import {
-  evaluateAndAdvanceAntiAddiction
+  ensureAntiAddictionSchema,
+  evaluateAndAdvanceAntiAddiction,
+  resolveAccountGender
 } from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestGet(context) {
@@ -28,6 +30,7 @@ export async function onRequestGet(context) {
   }
 
   await ensureRoomsSchema(env.DB);
+  await ensureAntiAddictionSchema(env.DB);
   const configured = Boolean(env.SESSION_SECRET);
   const hadCookie = Boolean(parseCookies(request)[PLAYER_COOKIE]);
   const session = await getPlayerSession(request, env);
@@ -51,7 +54,7 @@ export async function onRequestGet(context) {
 
   const accountId = String(session.accountId || session.playerId || '').trim();
   const row = await env.DB.prepare(
-    'SELECT player_id, nickname, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, nickname, status, must_change_password, player_gender FROM player_accounts WHERE player_id = ? LIMIT 1'
   ).bind(accountId).first();
 
   if (!row) {
@@ -98,9 +101,11 @@ export async function onRequestGet(context) {
     activeRoom = await getActiveRoom(env.DB, DEFAULT_ROOM_CODE);
   }
 
+  const playerGender = await resolveAccountGender(env.DB, row);
+
   const resolved = await resolveOrCreateRoomPlayer(
     env.DB,
-    { accountId: row.player_id, nickname: row.nickname, playerAge: aa.age },
+    { accountId: row.player_id, nickname: row.nickname, playerAge: aa.age, playerGender },
     activeRoom ? activeRoom.roomCode : DEFAULT_ROOM_CODE
   );
   const rooms = await listAccountRoomSummaries(env.DB, row.player_id);
@@ -118,6 +123,7 @@ export async function onRequestGet(context) {
       playerId: resolved.ok ? resolved.player.playerId : row.player_id,
       nickname: row.nickname,
       playerAge: aa.age,
+      ...(playerGender ? { playerGender } : {}),
       roomCode: resolved.ok ? resolved.room.roomCode : DEFAULT_ROOM_CODE,
       roomName: resolved.ok ? resolved.room.name : 'Wind Valley · Main Server',
       publicHandle: resolved.ok ? resolved.player.publicHandle : '',

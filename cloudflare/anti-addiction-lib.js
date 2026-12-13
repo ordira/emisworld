@@ -11,6 +11,14 @@ export const WRITE_THROTTLE_MS = 15 * 1000;
 let schemaPromise = null;
 let schemaDb = null;
 
+export function normalizeGender(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const s = String(raw).trim().toLowerCase();
+  if (s === 'boy' || s === 'male' || s === 'm' || s === '男' || s === '男孩') return 'boy';
+  if (s === 'girl' || s === 'female' || s === 'f' || s === '女' || s === '女孩') return 'girl';
+  return null;
+}
+
 export function normalizeAge(raw) {
   if (raw === null || raw === undefined || raw === '') return null;
   const n = Math.round(Number(raw));
@@ -59,6 +67,7 @@ export async function ensureAntiAddictionSchema(db) {
     );
     const additions = [
       ['player_age', 'INTEGER'],
+      ['player_gender', 'TEXT'],
       ['anti_addiction_online_ms', 'INTEGER NOT NULL DEFAULT 0'],
       ['anti_addiction_last_active_at', 'INTEGER NOT NULL DEFAULT 0'],
       ['anti_addiction_cooldown_until', 'INTEGER NOT NULL DEFAULT 0'],
@@ -106,6 +115,34 @@ export async function resolveAccountAge(db, accountRow) {
     ).bind(finalAge, accountRow.player_id).run();
   } catch (_) {}
   return finalAge;
+}
+
+export async function resolveAccountGender(db, accountRow) {
+  if (!accountRow) return null;
+  const fromAcc = normalizeGender(accountRow.player_gender);
+  if (fromAcc !== null) return fromAcc;
+
+  let resolved = null;
+  try {
+    if (db && accountRow.player_id) {
+      const pRow = await db.prepare(
+        'SELECT battle_stats_json FROM players WHERE player_id = ? LIMIT 1'
+      ).bind(accountRow.player_id).first();
+      if (pRow && pRow.battle_stats_json) {
+        const parsed = JSON.parse(pRow.battle_stats_json);
+        resolved = normalizeGender(parsed && parsed.playerGender);
+      }
+    }
+  } catch (_) {}
+
+  if (resolved !== null && db && accountRow.player_id) {
+    try {
+      await db.prepare(
+        "UPDATE player_accounts SET player_gender = ? WHERE player_id = ? AND (player_gender IS NULL OR player_gender = '')"
+      ).bind(resolved, accountRow.player_id).run();
+    } catch (_) {}
+  }
+  return resolved;
 }
 
 export async function evaluateAndAdvanceAntiAddiction(db, accountId, opts = {}) {

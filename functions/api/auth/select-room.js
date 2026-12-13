@@ -16,7 +16,9 @@ import {
 } from '../../../cloudflare/room-lib.js';
 import {
   buildCooldownMessage,
-  evaluateAndAdvanceAntiAddiction
+  ensureAntiAddictionSchema,
+  evaluateAndAdvanceAntiAddiction,
+  resolveAccountGender
 } from '../../../cloudflare/anti-addiction-lib.js';
 
 export async function onRequestPost(context) {
@@ -47,8 +49,9 @@ export async function onRequestPost(context) {
   }
 
   await ensureRoomsSchema(env.DB);
+  await ensureAntiAddictionSchema(env.DB);
   const acc = await env.DB.prepare(
-    'SELECT player_id, nickname, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, nickname, status, must_change_password, player_gender FROM player_accounts WHERE player_id = ? LIMIT 1'
   ).bind(accountId).first();
 
   if (!acc || acc.status !== 'active') {
@@ -71,9 +74,11 @@ export async function onRequestPost(context) {
     );
   }
 
+  const playerGender = await resolveAccountGender(env.DB, acc);
+
   const resolved = await resolveOrCreateRoomPlayer(
     env.DB,
-    { accountId: acc.player_id, nickname: acc.nickname, playerAge: aa.age },
+    { accountId: acc.player_id, nickname: acc.nickname, playerAge: aa.age, playerGender },
     roomCode
   );
   if (!resolved.ok) {
@@ -122,6 +127,7 @@ export async function onRequestPost(context) {
         playerId: resolved.player.playerId,
         nickname: acc.nickname,
         playerAge: aa.age,
+        ...(playerGender ? { playerGender } : {}),
         roomCode: resolved.room.roomCode,
         roomName: resolved.room.name,
         publicHandle: resolved.player.publicHandle,

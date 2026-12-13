@@ -102,11 +102,6 @@
         display: block; height: 100%; background: linear-gradient(90deg, #4b9c6e, #f0b429); border-radius: 999px;
       }
       #by-modal .by-plot .ui-btn { width: 100%; margin-top: auto; }
-      #by-modal .by-debug {
-        margin-top: 14px; padding: 10px 12px; border-radius: var(--ui-card-radius);
-        border: 1px dashed var(--ui-card-border); background: var(--ui-inset-bg);
-        display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
-      }
       @media (max-width: 560px) {
         #by-modal .by-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         #by-modal .by-qty-group { margin-left: 0; }
@@ -459,13 +454,6 @@
         `);
       }
     }
-
-    const isOfflineDebug = typeof location !== 'undefined' && (
-      location.protocol === 'file:' ||
-      location.hostname === 'localhost' ||
-      location.hostname === '127.0.0.1' ||
-      (Store.getCloudStatus && Store.getCloudStatus() === 'offline-local')
-    );
 
     bodyEl.innerHTML = `
       <div class="by-top-bar">

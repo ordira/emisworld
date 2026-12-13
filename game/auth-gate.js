@@ -14,9 +14,10 @@
       background: radial-gradient(circle at 20% 15%, rgba(30, 41, 59, 0.94), rgba(7, 11, 22, 0.97));
       backdrop-filter: blur(10px);
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      padding: 16px;
+      box-sizing: border-box;
+      padding: 20px 16px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
       color: #f1f5f9;
       overflow-y: auto;
@@ -24,6 +25,9 @@
     #emi-auth-card {
       width: 100%;
       max-width: 470px;
+      margin: auto 0;
+      flex-shrink: 0;
+      box-sizing: border-box;
       background: rgba(15, 23, 42, 0.96);
       border: 1px solid rgba(251, 191, 36, 0.35);
       border-radius: 20px;
@@ -279,6 +283,29 @@
 
   function txt(zh, en) {
     return isEn() ? en : zh;
+  }
+
+  function getPreferredGender() {
+    try {
+      const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+      if (PS && typeof PS.getLastKnownGender === 'function') {
+        return PS.getLastKnownGender();
+      }
+      if (PS && typeof PS.getPlayerGender === 'function' && PS.getPlayerGender() === 'boy') {
+        return 'boy';
+      }
+      const saved = global.localStorage && global.localStorage.getItem('emi_last_gender_v1');
+      if (saved === 'boy' || saved === 'girl') return saved;
+    } catch (_) {}
+    return 'girl';
+  }
+
+  function getAuthBrandTitle(genderOverride) {
+    const g = genderOverride === 'boy' || genderOverride === 'girl' ? genderOverride : getPreferredGender();
+    if (g === 'boy') {
+      return txt('✨ 弗雷德的奇幻世界 · 冒险者通行证', "✨ Fred's World · Adventurer Pass");
+    }
+    return txt('✨ 艾米的奇幻世界 · 冒险者通行证', "✨ Emi's World · Adventurer Pass");
   }
 
   function toggleModalLang() {
@@ -759,7 +786,11 @@
       tabLogin.classList.toggle('active', name === 'login');
       tabReg.classList.toggle('active', name === 'register');
       tabRecover.classList.toggle('active', name === 'recover');
+      const titleEl = document.querySelector('#emi-auth-card .emi-auth-head h2');
+      if (titleEl) titleEl.textContent = getAuthBrandTitle();
       renderTab();
+      const ov = document.getElementById('emi-auth-overlay');
+      if (ov) ov.scrollTop = 0;
     }
 
     tabLogin.addEventListener('click', () => setTab('login'));
@@ -856,13 +887,26 @@
       const passIn = el('input', { type: 'password', autocomplete: 'new-password', placeholder: txt('至少 6 位密码', 'At least 6 characters'), required: 'true' });
       const ageSel = el('select');
       [10, 11, 12, 13, 14, 15].forEach((a) => {
-        const mins = a <= 12 ? 35 : (a === 13 ? 45 : 60);
         const opt = el('option', {
           value: String(a),
-          text: isEn() ? `${a} yrs (${mins} min / session)` : `${a} 岁（单次 ${mins} 分钟防沉迷）`
+          text: isEn() ? `${a} yrs` : `${a} 岁`
         });
         if (a === 11) opt.selected = true;
         ageSel.appendChild(opt);
+      });
+      const genderSel = el('select');
+      const defaultGender = getPreferredGender() === 'boy' ? 'boy' : 'girl';
+      [
+        { value: 'girl', text: txt('👧 女孩 · 艾米 (Emi)', '👧 Girl · Emi') },
+        { value: 'boy', text: txt('👦 男孩 · 弗雷德 (Fred)', '👦 Boy · Fred') }
+      ].forEach((item) => {
+        const opt = el('option', { value: item.value, text: item.text });
+        if (item.value === defaultGender) opt.selected = true;
+        genderSel.appendChild(opt);
+      });
+      genderSel.addEventListener('change', () => {
+        const titleEl = document.querySelector('#emi-auth-card .emi-auth-head h2');
+        if (titleEl) titleEl.textContent = getAuthBrandTitle(genderSel.value);
       });
       const q1Sel = buildQuestionSelect(0);
       const a1In = el('input', { type: 'text', maxlength: '80', placeholder: txt('密保问题 1 的答案', 'Answer 1'), required: 'true' });
@@ -876,7 +920,8 @@
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('邀请码', 'Invitation Code') }), inviteIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('登录密码', 'Password') }), passIn]),
-        el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('冒险者年龄（用于防沉迷保护）', 'Player Age (Anti-Addiction Tier)') }), ageSel]),
+        el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('冒险者年龄', 'Player Age') }), ageSel]),
+        el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('性别', 'Gender') }), genderSel]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('密保问题 1（用于找回密码）', 'Security Question 1') }), q1Sel]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('答案 1', 'Answer 1') }), a1In]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('密保问题 2（不能与问题 1 相同）', 'Security Question 2 (must differ)') }), q2Sel]),
@@ -904,6 +949,7 @@
               nickname: nickIn.value.trim(),
               password: passIn.value,
               playerAge: Number(ageSel.value) || 11,
+              playerGender: genderSel.value === 'boy' ? 'boy' : 'girl',
               secQ1: q1Sel.value,
               secA1: a1In.value,
               secQ2: q2Sel.value,
@@ -1035,9 +1081,11 @@
 
     renderTab();
 
+    const head = makeCardHead(getAuthBrandTitle());
+    head.style.marginBottom = '14px';
+
     const card = el('div', { id: 'emi-auth-card' }, [
-      makeCardHead(txt("✨ 艾米的奇幻世界 · 冒险者通行证", "✨ Emi's World · Adventurer Pass")),
-      el('div', { className: 'emi-auth-sub', text: txt('在线云端模式需登录账号；本地直接打开 HTML 文件仍可离线畅玩。', 'Sign in to play online & sync your D1 cloud save.') }),
+      head,
       globalMsg,
       el('div', { className: 'emi-auth-tabs' }, [tabLogin, tabReg, tabRecover]),
       bodyWrap
@@ -1089,6 +1137,14 @@
   };
   if (global.GHIBLI_RPG.I18N && typeof global.GHIBLI_RPG.I18N.subscribe === 'function') {
     global.GHIBLI_RPG.I18N.subscribe((nextLang) => refreshLanguage(nextLang));
+  }
+  if (global.GHIBLI_RPG.PlayerStore && typeof global.GHIBLI_RPG.PlayerStore.subscribe === 'function') {
+    global.GHIBLI_RPG.PlayerStore.subscribe(() => {
+      if (openModalType === 'auth') {
+        const titleEl = document.querySelector('#emi-auth-card .emi-auth-head h2');
+        if (titleEl) titleEl.textContent = getAuthBrandTitle();
+      }
+    });
   }
 
   if (typeof global.addEventListener === 'function') {

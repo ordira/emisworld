@@ -95,9 +95,9 @@
       icon: '⚡',
       price: 0,
       stats: { atk: 4, def: 14, maxHp: 45, maxMp: 25, speed: 0.62 },
-      primaryColor: 0x4b3b8c,
+      primaryColor: 0x0e5a7a,
       accentColor: 0xffd56b,
-      emissive: 0x2c1b6e,
+      emissive: 0x07344a,
       desc: '【中级大Boss专属掉落】御风破空的龙翼圣靴（攻击 +4，防御 +14，气血 +45，灵力 +25，速度 +62%）。',
       descEn: '[Boss Exclusive Drop] Storm-forged wyrm sky treads (+4 ATK, +14 DEF, +45 Max HP, +25 MP, +62% SPD).'
     },

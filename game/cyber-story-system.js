@@ -288,6 +288,18 @@
       }
     ];
     companions.forEach((c) => group.add(c.fig.root));
+    // Zero-7 & Xiao Kui are strictly local-client companions: never synced to /api/presence
+    // or rendered on remote players. Tag noWalk/wacAvatar so WorldAvatarController ignores them.
+    group.userData = group.userData || {};
+    group.userData.localCompanionOnly = true;
+    group.userData.noWalk = true;
+    group.userData.wacAvatar = true;
+    group.traverse((obj) => {
+      obj.userData = obj.userData || {};
+      obj.userData.localCompanionOnly = true;
+      obj.userData.noWalk = true;
+      obj.userData.wacAvatar = true;
+    });
 
     function update(dt, elapsed) {
       const { Store } = getRefs();
@@ -632,7 +644,7 @@
     if (!npcComp.allDone) {
       if (typeof opts.onToast === 'function') {
         opts.onToast(isEn
-          ? `Complete all 4 mentor trials first (${npcComp.done}/${npcComp.total}: Youth Club, Xuanweizi, Master Mo, Ah-Zhe)!`
+          ? `Complete all 4 mentor trials first (${npcComp.done}/${npcComp.total}: Awaken Youth Club, Xuanweizi, Master Mo, Ah-Zhe)!`
           : `请先集齐全部 4 位导师试炼（${npcComp.done}/${npcComp.total}：觉醒社、玄微子、墨匠、阿哲）！`);
       }
       return;
@@ -1237,7 +1249,7 @@
         badge: isEn ? 'XIAO KUI · SPARK OF MINDFULNESS' : '小葵 · 辛顿心法与呼吸共振',
         portrait: 'assets/npcs/oriental-cyberpunk-world/xiao_kui.png',
         fallback: 'assets/npcs/oriental-cyberpunk-world/npc_cyb_youth_duo.png',
-        portraitLabel: isEn ? 'Xiao Kui · Awakening Circle' : '觉醒少年社 · 小葵',
+        portraitLabel: isEn ? 'Xiao Kui · Awaken Youth Club' : '觉醒少年社 · 小葵',
         border: 'rgba(244,63,94,0.82)',
         speaker: isEn ? '🌻 Xiao Kui' : '🌻 小葵',
         text: isEn
@@ -1249,7 +1261,7 @@
         badge: isEn ? 'ZERO-7 · EYE OF SPIRIT SIGHT' : '零七 · 灵视锁定恐惧源头',
         portrait: 'assets/npcs/oriental-cyberpunk-world/zero_seven.png',
         fallback: 'assets/npcs/oriental-cyberpunk-world/npc_cyb_youth_duo.png',
-        portraitLabel: isEn ? 'Zero-7 · Awakening Circle' : '觉醒少年社 · 零七',
+        portraitLabel: isEn ? 'Zero-7 · Awaken Youth Club' : '觉醒少年社 · 零七',
         border: 'rgba(56,189,248,0.85)',
         speaker: isEn ? '⚡ Zero-7' : '⚡ 零七',
         text: isEn
@@ -1265,7 +1277,7 @@
         border: 'rgba(250,204,21,0.85)',
         speaker: `🌟 ${hero.name}`,
         text: isEn
-          ? '“Then let’s answer together! Awakening Circle’s red dawn, Xuanweizi’s golden breath on the Sky Garden, and Ah-Zhe’s blue starlight from University Ave—shine to the sky and project the true path beneath Cloudtop Pagoda!”'
+          ? '“Then let’s answer together! Awaken Youth Club’s red dawn, Xuanweizi’s golden breath on the Sky Garden, and Ah-Zhe’s blue starlight from University Ave—shine to the sky and project the true path beneath Cloudtop Pagoda!”'
           : '「太好了！请觉醒少年社的红光、空中花园玄微子前辈的金黄曙光、大学街阿哲的蓝色星芒一同照亮夜空——让我们在云顶宝塔正前方交汇，揭开地下终极真相！」',
         cta: isEn ? '✨ Ignite the Three Dawn Beams' : '✨ 绽放三束曙光投影！'
       }
@@ -1285,7 +1297,7 @@
             </div>
             <div style="padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.12);border:1px dashed rgba(110,231,183,0.45);font-size:12.5px;color:#a7f3d0;line-height:1.55;">
               ✨ ${isEn
-                ? 'Three dawn pillars from Awakening Circle (Red), Xuanweizi (Gold), and Ah-Zhe (Blue) are syncing to reveal the Doomsday Ark Bunker!'
+                ? 'Three dawn pillars from Awaken Youth Club (Red), Xuanweizi (Gold), and Ah-Zhe (Blue) are syncing to reveal the Doomsday Ark Bunker!'
                 : '觉醒少年社（红）、玄微子（黄）、阿哲（蓝）三处觉醒据点正在蓄能共鸣！'}
             </div>
             <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">

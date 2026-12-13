@@ -343,8 +343,8 @@
     unlockBossId: 'boss_cyber_overlord',
     unlockSource: '东方赛博世界 · 零号机皇',
     unlockSourceEn: 'Cyber World · Unit Zero',
-    desc: '零号机皇秘技（消耗 24 MP）：单体重击有高概率触发暴击，且 100% 对目标施加「疯魔」（使其随机攻击包括自己在内的己方全体）。',
-    descEn: 'Unit Zero Mastery (24 MP): Single-target strike with high Crit chance that 100% inflicts FRENZY (target randomly attacks its own allies or itself).',
+    desc: '零号机皇秘技（消耗 24 MP）：单体重击有高概率触发暴击，且有 50% 几率对目标施加「疯魔」（使其随机攻击包括自己在内的己方全体）。',
+    descEn: 'Unit Zero Mastery (24 MP): Single-target strike with high Crit chance and a 50% chance to inflict FRENZY (target randomly attacks its own allies or itself).',
 
     getCooldown(playerState) {
       const lv = (playerState && playerState.skillLevels && playerState.skillLevels[this.id]) || 1;
@@ -358,10 +358,10 @@
         return {
           ok: false,
           reason: isEn ? 'Not enough MP (requires 24 MP)' : '灵力不足（需要 24 MP）',
-          badge: isEn ? 'MP 24 · Crit+Frenzy' : 'MP 24 · 暴击疯魔'
+          badge: isEn ? 'MP 24 · Crit+50% Frenzy' : 'MP 24 · 暴击/50%疯魔'
         };
       }
-      return { ok: true, badge: isEn ? `MP 24 · Crit+Frenzy · ${cd}s` : `MP 24 · 暴击疯魔 · ${cd}秒` };
+      return { ok: true, badge: isEn ? `MP 24 · Crit+50% Frenzy · ${cd}s` : `MP 24 · 暴击/50%疯魔 · ${cd}秒` };
     },
 
     execute(ctx) {
@@ -804,16 +804,21 @@
             for (const g of disposablesGeo) g.dispose();
             for (const m of disposablesMat) m.dispose();
 
+            const inflictedFrenzy = Math.random() < 0.50;
             resolve({
               damage: dmg,
               isCrit,
-              inflictStatus: 'frenzy',
-              statusTurns: 2,
+              inflictStatus: inflictedFrenzy ? 'frenzy' : null,
+              statusTurns: inflictedFrenzy ? 2 : 0,
               heal: 0,
               mpRestore: 0,
               log: isEn
-                ? `⚡ Cyber Mind overload! ${isCrit ? 'CRITICAL ' : ''}Strike dealt ${dmg} damage & 100% inflicted FRENZY!`
-                : `⚡ 「电子机心」超频穿刺${isCrit ? '触发暴击！' : '！'}造成 ${dmg} 点伤害，并 100% 使其陷入「疯魔」！`
+                ? (inflictedFrenzy
+                    ? `⚡ Cyber Mind overload! ${isCrit ? 'CRITICAL ' : ''}Strike dealt ${dmg} damage & inflicted FRENZY!`
+                    : `⚡ Cyber Mind overload! ${isCrit ? 'CRITICAL ' : ''}Strike dealt ${dmg} damage (target resisted FRENZY).`)
+                : (inflictedFrenzy
+                    ? `⚡ 「电子机心」超频穿刺${isCrit ? '触发暴击！' : '！'}造成 ${dmg} 点伤害，并使其陷入「疯魔」！`
+                    : `⚡ 「电子机心」超频穿刺${isCrit ? '触发暴击！' : '！'}造成 ${dmg} 点伤害（未触发「疯魔」）。`)
             });
             return false;
           }

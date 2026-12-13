@@ -140,9 +140,9 @@
     clue_cyb_1: {
       id: 'clue_cyb_1',
       title: '觉醒少年社：封禁书库中的 HH 线索',
-      titleEn: 'Offline Study Club: Banned Library HH Trace',
+      titleEn: 'Awaken Youth Club: Banned Library HH Trace',
       source: '觉醒少年社',
-      sourceEn: 'Offline Study Club',
+      sourceEn: 'Awaken Youth Club',
       text: '两位觉醒少年从被封禁的电子图书馆残留文献里发现了神秘代号「HH」，并决定加入{hero}小队在赛博世界一路同行并肩战斗！下一步请乘电梯登上 38m 空中花园寻找隐士玄微子。',
       textEn: 'From a banned digital archive, the two youth found the clue "HH" and joined {hero}’s party! Ride the elevator to the 38m Sky Garden to meet Hermit Xuanweizi.'
     },
@@ -718,22 +718,25 @@
       ],
       herbs: [
         { id: 'cel_h1', itemId: 'herb_cloud_lotus', x: 5, z: 52 },
-        { id: 'cel_h2', itemId: 'herb_cloud_lotus', x: -16, z: 2 },
-        { id: 'cel_h3', itemId: 'herb_bell', x: 16, z: -6 },
-        { id: 'cel_h4', itemId: 'herb_cloud_lotus', x: -56, z: 14 },
-        { id: 'cel_h5', itemId: 'herb_mint', x: 56, z: 16 },
-        { id: 'cel_h6', itemId: 'herb_cloud_lotus', x: -58, z: -46 }
+        { id: 'cel_h2', itemId: 'herb_cloud_lotus', x: -18, z: 2 },
+        { id: 'cel_h3', itemId: 'herb_bell', x: 18, z: -6 },
+        { id: 'cel_h4', itemId: 'herb_cloud_lotus', x: -58, z: 17 },
+        { id: 'cel_h5', itemId: 'herb_mint', x: 48, z: 17 },
+        { id: 'cel_h6', itemId: 'herb_cloud_lotus', x: -55.5, z: -39.5 }
       ],
       beasts: [
-        { instanceId: 'cel_guard_west', beastId: 'cloud_guard', x: -62, z: 10, patrolRadius: 5.5, speed: 0.52, aggroRadius: 8.0 },
-        { instanceId: 'cel_crane_east', beastId: 'jade_crane', x: 60, z: 12, patrolRadius: 5.8, speed: 0.62, aggroRadius: 8.5 },
-        { instanceId: 'cel_guard_ling', beastId: 'cloud_guard', x: -62, z: -50, patrolRadius: 5.5, speed: 0.54, aggroRadius: 8.5 },
-        { instanceId: 'cel_crane_alchemy', beastId: 'jade_crane', x: 52, z: -62, patrolRadius: 5.0, speed: 0.58, aggroRadius: 8.0 },
-        // 外围补充：西、东、西北三座云台的外侧与西侧云道（云海上会被云团遮住，故都放在云台上；每图至少 8 只）
-        { instanceId: 'cel_guard_west_rim', beastId: 'cloud_guard', x: -70, z: 20, patrolRadius: 3.0, speed: 0.52, aggroRadius: 7.5 },
-        { instanceId: 'cel_crane_east_rim', beastId: 'jade_crane', x: 72, z: 20, patrolRadius: 3.0, speed: 0.6, aggroRadius: 7.5 },
-        { instanceId: 'cel_crane_ling_rim', beastId: 'jade_crane', x: -72, z: -64, patrolRadius: 3.0, speed: 0.58, aggroRadius: 7.5 },
-        { instanceId: 'cel_guard_cloudpath', beastId: 'cloud_guard', x: -53, z: -16, patrolRadius: 2.2, speed: 0.5, aggroRadius: 7.5 }
+        { instanceId: 'cel_guard_shangqing_w', beastId: 'cloud_guard', x: -18.5, z: -8.5, patrolRadius: 1.8, speed: 0.56, aggroRadius: 7.5 },
+        { instanceId: 'cel_guard_shangqing_e', beastId: 'cloud_guard', x: 18.5, z: -8.5, patrolRadius: 1.8, speed: 0.56, aggroRadius: 7.5 },
+        { instanceId: 'cel_guard_west', beastId: 'cloud_guard', x: -63.5, z: 22.0, patrolRadius: 2.5, speed: 0.54, aggroRadius: 8.0 },
+        { instanceId: 'cel_guard_west_rim', beastId: 'cloud_guard', x: -53.0, z: -1.5, patrolRadius: 1.5, speed: 0.52, aggroRadius: 7.5 },
+        { instanceId: 'cel_guard_cloudpath', beastId: 'cloud_guard', x: -44.0, z: -21.0, patrolRadius: 2.5, speed: 0.52, aggroRadius: 7.5 },
+        { instanceId: 'cel_guard_ling', beastId: 'cloud_guard', x: -54.7, z: -38.4, patrolRadius: 1.0, speed: 0.54, aggroRadius: 7.5 },
+        { instanceId: 'cel_crane_shangqing_s', beastId: 'jade_crane', x: -6.5, z: 15.2, patrolRadius: 1.6, speed: 0.62, aggroRadius: 6.5 },
+        { instanceId: 'cel_crane_mideast', beastId: 'jade_crane', x: 32.0, z: 6.0, patrolRadius: 2.4, speed: 0.60, aggroRadius: 7.5 },
+        { instanceId: 'cel_crane_east', beastId: 'jade_crane', x: 60.0, z: 25.8, patrolRadius: 1.8, speed: 0.62, aggroRadius: 8.0 },
+        { instanceId: 'cel_crane_east_rim', beastId: 'jade_crane', x: 73.8, z: 12.0, patrolRadius: 1.8, speed: 0.60, aggroRadius: 7.5 },
+        { instanceId: 'cel_crane_alchemy', beastId: 'jade_crane', x: 64.0, z: -56.5, patrolRadius: 1.8, speed: 0.58, aggroRadius: 8.0 },
+        { instanceId: 'cel_crane_ling_rim', beastId: 'jade_crane', x: -73.5, z: -57.5, patrolRadius: 1.1, speed: 0.58, aggroRadius: 7.5 }
       ]
     },
 
@@ -1286,6 +1289,84 @@
             correctIndex: 0,
             sootheReply: '看见你护住幼苗，灵猿立刻放松双肩，把怀里攒下的晶亮精魄塞给你！',
             sootheReplyEn: 'Seeing your gentle care for saplings, the ape gladly shares its gathered essence!'
+          }
+        },
+        {
+          instanceId: 'thg_grove_fox1',
+          beastId: 'petal_fox',
+          placement: 'ground',
+          x: 72,
+          z: 60,
+          patrolRadius: 5.5,
+          speed: 0.62,
+          aggroRadius: 8.2,
+          habitatZh: '🌸 南麓桃花草甸',
+          habitatEn: '🌸 South Peach Meadow',
+          whisperZh: '花影妖狐在南麓花丛间焦急踱步：风里飘着焦糊味，落下的花瓣都不香了……',
+          whisperEn: 'Petal Fox paces anxiously through the southern meadow: a scorched scent in the wind dulls the fallen petals…',
+          empathyPrompt: {
+            q: '想安抚南麓花丛里躁动的小狐狸，{hero}可以怎么做？',
+            qEn: 'How can {hero} calm the anxious Petal Fox in the southern blossom meadow?',
+            options: [
+              { text: '蹲下轻声安抚，并帮它拂去沾在尾尖的灰尘', textEn: 'Kneel gently to soothe it and brush dust off its five tails' },
+              { text: '大喊着追着它跑', textEn: 'Chase after it while shouting' },
+              { text: '把四周的花枝都折断', textEn: 'Snap off all the nearby blossom branches' }
+            ],
+            correctIndex: 0,
+            sootheReply: '小狐狸轻嗅你的袖口后安静下来，抖落一瓣闪亮的桃花精魄送给你！',
+            sootheReplyEn: 'Petal Fox sniffs your sleeve, calms down, and shakes loose a glowing peach essence for you!'
+          }
+        },
+        {
+          instanceId: 'thg_grove_fox2',
+          beastId: 'petal_fox',
+          placement: 'ground',
+          x: 78,
+          z: 10,
+          patrolRadius: 5.5,
+          speed: 0.64,
+          aggroRadius: 8.2,
+          habitatZh: '🌸 云深北坡桃林',
+          habitatEn: '🌸 North Peach Slope',
+          whisperZh: '花影妖狐竖起耳朵守在北坡桃树下：林间灵气忽强忽弱，小家伙有点认不清归路……',
+          whisperEn: 'Petal Fox perks its ears beneath the northern peach trees: flickering valley energy makes the trail hard to follow…',
+          empathyPrompt: {
+            q: '小狐狸在北坡桃林迷失了方向，{hero}怎样帮它安心？',
+            qEn: 'How does {hero} help the lost fox on the northern peach slope feel safe?',
+            options: [
+              { text: '沿花瓣飘落的方向指路，轻拍地面陪它认清林径', textEn: 'Point along the petal-strewn trail and tap the ground softly beside it' },
+              { text: '拿石头往远处丢惊吓它', textEn: 'Toss stones to startle it away' },
+              { text: '蒙住它的眼睛转圈', textEn: 'Cover its eyes and spin it around' }
+            ],
+            correctIndex: 0,
+            sootheReply: '小狐狸顺着花香找回了熟悉的树洞，开心地摇摇五条尾巴向你道谢！',
+            sootheReplyEn: 'Following the petal scent home, Petal Fox wags all five tails in gratitude!'
+          }
+        },
+        {
+          instanceId: 'thg_grove_ape3',
+          beastId: 'peach_mountain_ape',
+          placement: 'ground',
+          x: 34,
+          z: 46,
+          patrolRadius: 5.2,
+          speed: 0.56,
+          aggroRadius: 8.2,
+          habitatZh: '🌸 溪西落英林地',
+          habitatEn: '🌸 West-Bank Blossom Glade',
+          whisperZh: '桃林灵猿蹲在溪西花径旁揉着肚子：山坡那边的野桃这阵子总掉青果……',
+          whisperEn: 'A Peach Ridge Ape rubs its belly in the west-bank glade: nearby trees have been dropping unripe fruit…',
+          empathyPrompt: {
+            q: '面对溪西林地里郁闷的小灵猿，{hero}怎么帮它最贴心？',
+            qEn: 'What is the kindest way for {hero} to cheer up the glade ape?',
+            options: [
+              { text: '帮它挑出饱满成熟的甘甜桃果，并轻拍肩头安慰它', textEn: 'Pick out ripe sweet peaches for it and give a gentle reassuring pat' },
+              { text: '只把涩青果全塞给它', textEn: 'Hand it only sour unripe peaches' },
+              { text: '踢翻它身旁的果篮', textEn: 'Kick over its fruit basket' }
+            ],
+            correctIndex: 0,
+            sootheReply: '尝到香甜熟桃的灵猿乐得直拍掌，还挑了一枚最亮的灵魄回赠给你！',
+            sootheReplyEn: 'Delighted by the sweet ripe peach, the ape claps happily and gifts you a bright essence!'
           }
         },
         // 碧湖水里游弋水怪（贴合水面向下修正至 waterY: 0.15）
@@ -2166,9 +2247,9 @@
         {
           id: 'npc_cyb_youth_duo',
           name: '觉醒少年社',
-          nameEn: 'Offline Study Club',
+          nameEn: 'Awaken Youth Club',
           role: '第一站 · 线下学习社与电子书库线索',
-          roleEn: 'Stop 1 · Offline Study Circle & HH Clue',
+          roleEn: 'Stop 1 · Awaken Youth Club & HH Clue',
           x: -6.2,
           z: 48.0,
           locationHint: '托利托青龙大街西侧（第一站）',

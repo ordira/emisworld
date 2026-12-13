@@ -512,8 +512,10 @@
         playerPos.z = nextPt.z;
       } else {
         const safeNow = pushOutOfObstacles(playerPos.x, playerPos.z, playerPos.y);
-        playerPos.x = safeNow.x;
-        playerPos.z = safeNow.z;
+        if (!checkBlocked(safeNow.x, safeNow.z, playerPos.y)) {
+          playerPos.x = safeNow.x;
+          playerPos.z = safeNow.z;
+        }
       }
 
       if (eqStats.canTeleport && keys.has('KeyT')) {

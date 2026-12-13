@@ -582,24 +582,35 @@
         visualRoot.add(body);
       }
 
+      const isCelestialPatrol = !isBoss && (def.id === 'cloud_guard' || def.id === 'jade_crane');
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(isBoss ? 1.9 : 1.1, isBoss ? 2.2 : 1.35, 24),
-        new THREE.MeshBasicMaterial({ color: isBoss ? 0xb978ff : 0xff6247, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+        new THREE.RingGeometry(
+          isBoss ? 1.9 : (isCelestialPatrol ? 1.45 : 1.1),
+          isBoss ? 2.2 : (isCelestialPatrol ? 1.85 : 1.35),
+          24
+        ),
+        new THREE.MeshBasicMaterial({
+          color: isBoss ? 0xb978ff : (isCelestialPatrol ? 0xff3b2f : 0xff6247),
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: isCelestialPatrol ? 0.8 : 0.55
+        })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.08;
       const hit = new THREE.Mesh(
-        new THREE.SphereGeometry(isBoss ? 2.5 : 1.6, 8, 8),
+        new THREE.SphereGeometry(isBoss ? 2.5 : (isCelestialPatrol ? 2.1 : 1.6), 8, 8),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      hit.position.y = isBoss ? 1.7 : 1.05;
+      hit.position.y = isBoss ? 1.7 : (isCelestialPatrol ? 1.65 : 1.05);
       hit.userData.wrpgType = isBoss ? 'boss' : 'beast';
       hit.userData.instanceId = spawnCfg.instanceId;
 
       const lblZh = makeSpriteLabel(THREE, `${isBoss ? '👑 ' : '⚔️ '}${def.name}`, isBoss ? 'rgba(66,26,112,0.9)' : 'rgba(92,24,24,0.88)', isBoss ? '#ffd86b' : '#ff9c82');
       const lblEn = makeSpriteLabel(THREE, `${isBoss ? '👑 ' : '⚔️ '}${def.nameEn}`, isBoss ? 'rgba(66,26,112,0.9)' : 'rgba(92,24,24,0.88)', isBoss ? '#ffd86b' : '#ff9c82');
       const tag = lblZh.sprite;
-      tag.position.y = isBoss ? 4.35 : 2.75;
+      tag.position.y = isBoss ? 4.35 : (isCelestialPatrol ? 4.05 : 2.75);
+      if (isCelestialPatrol) tag.scale.multiplyScalar(1.18);
       g.add(ring, hit, tag);
       rootGroup.add(g);
       rayTargets.push(hit);

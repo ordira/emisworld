@@ -526,7 +526,9 @@
     'petal_fox',
     'stream_water_spirit',
     'lotus_koi_fiend',
-    'sylvan_guardian'
+    'sylvan_guardian',
+    'cloud_guard',
+    'jade_crane'
   ]);
 
   function hasCustomBeast(beastId) {
@@ -1083,6 +1085,263 @@
     };
   }
 
+  function buildCloudGuard(THREE, def) {
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: def.accentColor || 0xffc43d,
+      emissive: new THREE.Color(0x7a4800),
+      emissiveIntensity: 0.3,
+      metalness: 0.58,
+      roughness: 0.28
+    });
+    const crimsonMat = new THREE.MeshStandardMaterial({
+      color: def.bodyColor || 0xc81e32,
+      emissive: new THREE.Color(0x6b0b18),
+      emissiveIntensity: 0.38,
+      roughness: 0.42
+    });
+    const navyMat = new THREE.MeshStandardMaterial({
+      color: 0x1b2b4a,
+      roughness: 0.48,
+      metalness: 0.25
+    });
+    const bladeGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xffe478,
+      emissive: new THREE.Color(0xffb830),
+      emissiveIntensity: 0.78,
+      metalness: 0.65,
+      roughness: 0.2
+    });
+    const plumeMat = new THREE.MeshStandardMaterial({
+      color: 0xff2e44,
+      emissive: new THREE.Color(0xaa1122),
+      emissiveIntensity: 0.48,
+      roughness: 0.4
+    });
+
+    // Armored skirt & greaves
+    const greavesL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.78, 8), navyMat);
+    greavesL.position.set(-0.22, 0.39, 0);
+    const greavesR = greavesL.clone();
+    greavesR.position.x = 0.22;
+    bodyPivot.add(greavesL, greavesR);
+
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.52, 0.68, 10), crimsonMat);
+    skirt.position.y = 0.84;
+    skirt.castShadow = true;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.16, 12), armorMat);
+    belt.position.y = 1.15;
+    bodyPivot.add(skirt, belt);
+
+    // Golden breastplate & spiked pauldrons
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.66, 12), armorMat);
+    chest.position.y = 1.48;
+    chest.castShadow = true;
+    bodyPivot.add(chest);
+
+    for (const s of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), armorMat);
+      pauldron.scale.set(1.25, 0.78, 1.05);
+      pauldron.position.set(s * 0.48, 1.72, 0);
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 6), crimsonMat);
+      spike.position.set(s * 0.6, 1.88, 0);
+      spike.rotation.z = -s * 0.6;
+      bodyPivot.add(pauldron, spike);
+    }
+
+    // Flowing crimson cape
+    const cape = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 1.45),
+      new THREE.MeshStandardMaterial({
+        color: 0xc81e32,
+        emissive: new THREE.Color(0x5a0814),
+        emissiveIntensity: 0.32,
+        side: THREE.DoubleSide,
+        roughness: 0.5
+      })
+    );
+    cape.position.set(0, 1.05, -0.38);
+    cape.rotation.x = 0.22;
+    bodyPivot.add(cape);
+
+    // Head & high-crowned golden helmet with tall scarlet plume
+    const faceMat = makeFaceMaterial(THREE, { variant: 'guardian', skin: 0xf4cfa8 });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), faceMat);
+    head.position.y = 2.02;
+    head.rotation.y = -Math.PI * 0.5;
+    bodyPivot.add(head);
+
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), armorMat);
+    helm.position.y = 2.04;
+    const helmCrest = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 6), armorMat);
+    helmCrest.position.y = 2.42;
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.68, 8), plumeMat);
+    plume.position.set(0, 2.52, -0.22);
+    plume.rotation.x = -0.68;
+    bodyPivot.add(helm, helmCrest, plume);
+
+    // Left arm buckler shield
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 12), crimsonMat);
+    shield.rotation.z = Math.PI / 2;
+    shield.position.set(-0.56, 1.32, 0.24);
+    const shieldRim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 8, 16), armorMat);
+    shieldRim.rotation.y = Math.PI / 2;
+    shieldRim.position.copy(shield.position);
+    bodyPivot.add(shield, shieldRim);
+
+    // Right hand tall celestial halberd (方天画戟)
+    const halberd = new THREE.Group();
+    halberd.position.set(0.58, 1.25, 0.24);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 2.85, 8), navyMat);
+    shaft.position.y = 0.25;
+    const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.52, 6), bladeGlowMat);
+    spearTip.position.y = 1.88;
+    const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 6, 14, Math.PI * 1.15), bladeGlowMat);
+    crescent.position.set(0.16, 1.45, 0);
+    crescent.rotation.z = -Math.PI * 0.55;
+    halberd.add(shaft, spearTip, crescent);
+    bodyPivot.add(halberd);
+
+    // Rotating martial halo behind back so the guard pops against white jade
+    const haloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.055, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffb732 })
+    );
+    haloRing.position.set(0, 1.72, -0.28);
+    const innerHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72, 0.032, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff3b4e })
+    );
+    innerHalo.position.copy(haloRing.position);
+    bodyPivot.add(haloRing, innerHalo);
+
+    // Ground beacon ring
+    const auraRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.88, 1.08, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff4c38, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    );
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = 0.08;
+    g.add(auraRing);
+
+    const sc = def.scale || 1.45;
+    g.scale.setScalar(sc);
+    return {
+      group: g,
+      animate(dt, elapsed) {
+        bodyPivot.position.y = Math.abs(Math.sin(elapsed * 4.2)) * 0.07;
+        cape.rotation.x = 0.22 + Math.sin(elapsed * 4.5) * 0.12;
+        halberd.rotation.x = Math.sin(elapsed * 2.6) * 0.08;
+        haloRing.rotation.z += dt * 1.4;
+        innerHalo.rotation.z -= dt * 1.9;
+        const pulse = 1.0 + Math.sin(elapsed * 4.0) * 0.08;
+        auraRing.scale.setScalar(pulse);
+      }
+    };
+  }
+
+  function buildJadeCrane(THREE, def) {
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    bodyPivot.position.y = 0.45;
+    g.add(bodyPivot);
+
+    const tealMat = new THREE.MeshStandardMaterial({
+      color: def.bodyColor || 0x0d8fa6,
+      emissive: new THREE.Color(0x004a5e),
+      emissiveIntensity: 0.34,
+      roughness: 0.35
+    });
+    const pearlMat = new THREE.MeshStandardMaterial({
+      color: 0xf4fbff,
+      emissive: new THREE.Color(0x5cc8e6),
+      emissiveIntensity: 0.22,
+      roughness: 0.38
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: def.accentColor || 0xffd147,
+      emissive: new THREE.Color(0x885800),
+      emissiveIntensity: 0.32,
+      metalness: 0.5,
+      roughness: 0.28
+    });
+    const crestMat = new THREE.MeshStandardMaterial({
+      color: 0xe62b2b,
+      emissive: new THREE.Color(0x991414),
+      emissiveIntensity: 0.52
+    });
+
+    // Sleek crane body + tail feathers
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10), pearlMat);
+    torso.scale.set(0.85, 0.85, 1.48);
+    torso.position.y = 0.95;
+    torso.castShadow = true;
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 8), tealMat);
+    tail.rotation.x = -Math.PI * 0.56;
+    tail.position.set(0, 1.02, -0.88);
+    bodyPivot.add(torso, tail);
+
+    // Legs
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.82, 6), goldMat);
+      leg.position.set(s * 0.16, 0.25, -0.05);
+      bodyPivot.add(leg);
+    }
+
+    // Long curved neck, head, vermilion crown crest & golden beak
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.78, 8), pearlMat);
+    neck.position.set(0, 1.48, 0.45);
+    neck.rotation.x = 0.28;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), pearlMat);
+    head.position.set(0, 1.85, 0.58);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), crestMat);
+    crown.scale.set(1.0, 0.8, 1.35);
+    crown.position.set(0, 1.98, 0.55);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 6), goldMat);
+    beak.rotation.x = Math.PI * 0.52;
+    beak.position.set(0, 1.83, 0.86);
+    bodyPivot.add(neck, head, crown, beak);
+
+    // Wide teal + gold-tipped flapping wings
+    const wingPivots = [];
+    for (const s of [-1, 1]) {
+      const wp = new THREE.Group();
+      wp.position.set(s * 0.28, 1.12, 0.05);
+      const wingMain = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 0.62), tealMat);
+      wingMain.position.set(s * 0.56, 0, -0.05);
+      const wingTip = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.42), goldMat);
+      wingTip.position.set(s * 1.16, 0.02, -0.14);
+      wp.add(wingMain, wingTip);
+      bodyPivot.add(wp);
+      wingPivots.push({ grp: wp, s });
+    }
+
+    const auraRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.88, 0.042, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x3be8ff })
+    );
+    auraRing.rotation.x = Math.PI / 2;
+    auraRing.position.y = 0.08;
+    g.add(auraRing);
+
+    const sc = def.scale || 1.35;
+    g.scale.setScalar(sc);
+    return {
+      group: g,
+      animate(dt, elapsed) {
+        bodyPivot.position.y = 0.42 + Math.sin(elapsed * 2.8) * 0.16;
+        const flap = Math.sin(elapsed * 5.2) * 0.42;
+        for (const wp of wingPivots) {
+          wp.grp.rotation.z = wp.s * flap;
+        }
+        auraRing.rotation.z += dt * 1.6;
+      }
+    };
+  }
+
   function buildBeastVisual(THREE, def, isBoss) {
     const id = def && def.id;
     if (id === 'peach_mountain_ape') return buildPeachMountainApe(THREE, def);
@@ -1090,6 +1349,8 @@
     if (id === 'stream_water_spirit') return buildStreamWaterSpirit(THREE, def);
     if (id === 'lotus_koi_fiend') return buildLotusKoiFiend(THREE, def);
     if (id === 'sylvan_guardian') return buildSylvanGuardian(THREE, def);
+    if (id === 'cloud_guard') return buildCloudGuard(THREE, def);
+    if (id === 'jade_crane') return buildJadeCrane(THREE, def);
     return buildFallbackBeast(THREE, def || {}, Boolean(isBoss));
   }
 

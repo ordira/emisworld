@@ -9,15 +9,13 @@
   <script src="ui-themes/theme-manager.js"></script>
   <style>
     /* Layout only — colours, fonts and shapes come from ui-themes tokens. */
-    html, body { width: 100%; height: 100%; overflow: hidden; }
+    html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; }
+    body.ui-page { min-height: 0; height: 100%; }
 
-    .eq-layout { display: grid; grid-template-columns: minmax(340px, 44%) 1fr; height: 100vh; }
-    @media (max-width: 900px) {
-      .eq-layout { grid-template-columns: 1fr; grid-template-rows: 48vh 1fr; }
-    }
+    .eq-layout { display: grid; grid-template-columns: minmax(340px, 44%) 1fr; height: 100%; }
 
     /* ---------- 3D stage ---------- */
-    .eq-stage { position: relative; overflow: hidden; background: var(--ui-stage-bg); border-right: var(--ui-stage-divider); isolation: isolate; }
+    .eq-stage { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: var(--ui-stage-bg); border-right: var(--ui-stage-divider); isolation: isolate; }
     #stage-canvas { position: absolute; inset: 0; z-index: 1; }
     .eq-stage-top {
       position: absolute; top: 12px; left: 12px; right: 12px; z-index: 14;
@@ -90,7 +88,17 @@
     @keyframes eq-hint-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
     /* ---------- Right column ---------- */
-    .eq-side { height: 100%; overflow-y: auto; padding: 16px 18px 36px; display: flex; flex-direction: column; gap: 14px; }
+    .eq-side {
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 18px calc(48px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
     .eq-side > * { flex-shrink: 0; }
     .eq-view[hidden] { display: none !important; }
     .eq-gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
@@ -156,6 +164,42 @@
     .eq-skill { display: flex; flex-direction: column; gap: 8px; }
     .eq-skill.is-off { opacity: 0.72; }
     .eq-lock-line { font-size: 12.5px; font-weight: 700; color: var(--ui-bad); }
+
+    @media (max-width: 900px) {
+      html, body, body.ui-page {
+        height: auto;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .eq-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        height: auto;
+        min-height: 100dvh;
+      }
+      .eq-stage {
+        height: clamp(320px, 44dvh, 420px);
+        border-right: 0;
+        border-bottom: var(--ui-stage-divider);
+      }
+      .eq-side {
+        height: auto;
+        overflow: visible;
+        padding: 14px 12px calc(72px + env(safe-area-inset-bottom, 0px));
+      }
+      .eq-pick-list {
+        max-height: 220px;
+      }
+      .eq-altar {
+        padding: 14px 12px;
+        gap: 8px;
+      }
+      .eq-altar svg {
+        max-width: 260px;
+      }
+    }
   </style>
 
   <script type="importmap">
@@ -224,12 +268,12 @@
   <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="game/ghibli-rpg-data.js"></script>
-  <script src="equipment/weapons.js"></script>
-  <script src="equipment/tops.js"></script>
-  <script src="equipment/pants.js"></script>
-  <script src="equipment/boots.js"></script>
-  <script src="equipment/flyers.js"></script>
-  <script src="equipment/accessories.js"></script>
+  <script src="equipment/weapons.js?v=20261212-canglan1"></script>
+  <script src="equipment/tops.js?v=20261212-canglan1"></script>
+  <script src="equipment/pants.js?v=20261212-canglan1"></script>
+  <script src="equipment/boots.js?v=20261212-canglan1"></script>
+  <script src="equipment/flyers.js?v=20261212-canglan1"></script>
+  <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
   <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>

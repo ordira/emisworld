@@ -1597,6 +1597,89 @@
       bridgeSlope(z) {
         const eps = 0.05;
         return (this.bridgeDeckY(z + eps) - this.bridgeDeckY(z - eps)) / (2 * eps);
+      },
+      terrainHeight(x, z) {
+        const cz = this.riverCenterZ(x);
+        const dist = Math.abs(z - cz);
+        if (dist < this.RIVER_HALF_W - 0.6) {
+          return -2.2;
+        }
+        if (dist < this.RIVER_HALF_W + 0.8) {
+          const t = (dist - (this.RIVER_HALF_W - 0.6)) / 1.4;
+          return THREE.MathUtils.lerp(-2.2, this.BANK_Y, THREE.MathUtils.smoothstep(t, 0, 1));
+        }
+        // Keep urban strips flat up to dist <= 52 so row-2/row-3 buildings sit cleanly, then rise smoothly into outer hills
+        const outer = Math.max(0, dist - 52);
+        if (outer <= 0) return this.BANK_Y;
+        const hillWave = 0.5 + 0.5 * (Math.sin(x * 0.032 + z * 0.026) * 0.55 + Math.cos(x * 0.022 - z * 0.038) * 0.45);
+        return this.BANK_Y + Math.pow(outer * 0.052, 1.42) * 3.4 + THREE.MathUtils.smoothstep(outer, 0, 22) * hillWave * 2.4;
+      },
+      isOnBridge(x, z) {
+        return Math.abs(x) <= this.BRIDGE_HALF_X + 0.15 && Math.abs(z) <= this.BRIDGE_HALF_Z + 1.2;
+      },
+      isOnPromontory(x, z) {
+        const px = 23.0;
+        const cz = this.riverCenterZ(px) + 13.0;
+        const ang = -this.riverAngle(px);
+        const c = Math.cos(ang), s = Math.sin(ang);
+        const dx = x - px, dz = z - cz;
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        return Math.abs(lx) <= 8.0 && Math.abs(lz) <= 4.3;
+      },
+      stoneJettyY(x, z) {
+        const bx = -13.5;
+        const zBase = this.riverCenterZ(bx) + this.RIVER_HALF_W - 0.1;
+        const ang = -this.riverAngle(bx);
+        const c = Math.cos(ang), s = Math.sin(ang);
+        const dx = x - bx, dz = z - zBase;
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        if (Math.abs(lx) <= 1.85 && lz >= -2.2 && lz <= 1.8) {
+          const t = Math.max(0, Math.min(1, (lz + 2.0) / 3.4));
+          return 0.48 + (this.BANK_Y - 0.48) * t;
+        }
+        return null;
+      },
+      dockY(x, z) {
+        for (const dPosX of [-38, -16, 44]) {
+          const zBase = this.riverCenterZ(dPosX) + this.RIVER_HALF_W + 0.1;
+          const ang = -this.riverAngle(dPosX);
+          const c = Math.cos(ang), s = Math.sin(ang);
+          const dx = x - dPosX, dz = z - zBase;
+          const lx = dx * c - dz * s;
+          const lz = dx * s + dz * c;
+          if (Math.abs(lx) <= 3.6 && lz >= -3.8 && lz <= 0.6) {
+            return 1.50;
+          }
+          if (Math.abs(lx) <= 1.7 && lz > 0.6 && lz <= 2.3) {
+            const t = Math.max(0, Math.min(1, (lz - 0.6) / 1.7));
+            return 1.50 + (this.BANK_Y - 1.50) * t;
+          }
+        }
+        return null;
+      },
+      surfaceY(x, z) {
+        if (this.isOnBridge(x, z)) {
+          return Math.max(this.BANK_Y, this.bridgeDeckY(z));
+        }
+        if (this.isOnPromontory(x, z)) {
+          return this.BANK_Y + 0.18;
+        }
+        const jy = this.stoneJettyY(x, z);
+        if (jy !== null) return jy;
+        const dy = this.dockY(x, z);
+        if (dy !== null) return dy;
+        return Math.max(this.WATER_Y, this.terrainHeight(x, z));
+      },
+      isWaterBlocked(x, z) {
+        const dist = Math.abs(z - this.riverCenterZ(x));
+        if (dist >= this.RIVER_HALF_W - 0.35) return false;
+        if (Math.abs(x) <= this.BRIDGE_HALF_X - 0.2 && Math.abs(z) <= this.BRIDGE_HALF_Z + 1.2) return false;
+        if (this.isOnPromontory(x, z)) return false;
+        if (this.stoneJettyY(x, z) !== null) return false;
+        if (this.dockY(x, z) !== null) return false;
+        return true;
       }
     };
 
@@ -2925,19 +3008,7 @@
           const x = pos.getX(i), z = pos.getZ(i);
           const cz = WORLD.riverCenterZ(x);
           const dist = Math.abs(z - cz);
-
-          let y = WORLD.BANK_Y;
-          if (dist < WORLD.RIVER_HALF_W - 0.6) {
-            y = -2.2;
-          } else if (dist < WORLD.RIVER_HALF_W + 0.8) {
-            const t = (dist - (WORLD.RIVER_HALF_W - 0.6)) / 1.4;
-            y = THREE.MathUtils.lerp(-2.2, WORLD.BANK_Y, THREE.MathUtils.smoothstep(t, 0, 1));
-          } else {
-            // Keep urban strips flat up to dist <= 52 so row-2/row-3 buildings sit cleanly
-            const outer = Math.max(0, dist - 52);
-            const hill = Math.sin(x * 0.04 + z * 0.03) * 1.6 + Math.cos(x * 0.025 - z * 0.05) * 1.2;
-            y = WORLD.BANK_Y + Math.pow(outer * 0.055, 1.5) * 3.8 + Math.min(1, outer / 18) * hill;
-          }
+          const y = WORLD.terrainHeight(x, z);
           pos.setY(i, y);
 
           if (dist < WORLD.RIVER_HALF_W) {
@@ -3247,6 +3318,18 @@
         this.smokeFX = smokeFX;
         this.vendorAnchors = [];
         this.spectatorAnchors = [];
+        this.colliders = [
+          // Bridge flanks: abutments, stepped wing-walls, bridge-top stalls (|x| >= 2.75), & railings
+          { shape: 'box', x: -4.65, z: 0, halfW: 1.9, halfD: 19.9, rotY: 0, minY: 0, maxY: 12 },
+          { shape: 'box', x:  4.65, z: 0, halfW: 1.9, halfD: 19.9, rotY: 0, minY: 0, maxY: 12 },
+          // 4 archway stone drum plinths (x = ±4.2, z = -19.2 and +19.1)
+          { shape: 'circle', x: -4.2, z: -19.2, radius: 0.65, minY: 0, maxY: 9 },
+          { shape: 'circle', x:  4.2, z: -19.2, radius: 0.65, minY: 0, maxY: 9 },
+          { shape: 'circle', x: -4.2, z:  19.1, radius: 0.65, minY: 0, maxY: 9 },
+          { shape: 'circle', x:  4.2, z:  19.1, radius: 0.65, minY: 0, maxY: 9 }
+        ];
+        // Street-level guard box preventing street pedestrians/vehicles from cutting through bridge ramps & base
+        this.streetBridgeGuard = { shape: 'box', x: 0, z: 0, halfW: 6.7, halfD: 20.0, rotY: 0, minY: 0, maxY: 12 };
 
         this._buildBridgeStructure();
         this._buildBridgeStallsAndShops();
@@ -3621,6 +3704,7 @@
         this.smokeFX = smokeFX;
         this.figFactory = figFactory;
         this.flutterFlags = [];
+        this.colliders = [];
 
         this.roofMats = {
           slate: new THREE.MeshLambertMaterial({ map: textures.getRoofTiles('slate'), side: THREE.DoubleSide }),
@@ -3743,6 +3827,16 @@
         plinth.receiveShadow = true;
         plinth.castShadow = true;
         shop.add(plinth);
+        this.colliders.push({
+          shape: 'box',
+          x,
+          z,
+          halfW: (w + 0.65) * 0.5,
+          halfD: (d + 0.65) * 0.5,
+          rotY,
+          minY: WORLD.BANK_Y - 1,
+          maxY: WORLD.BANK_Y + h1 + (floors >= 2 ? h2 : 0) + 4
+        });
 
         const wallMat = (floors === 2 && !hasCailou) ? this.warmWallMat : this.plasterMat;
 
@@ -4211,11 +4305,23 @@
           g.add(wall);
           this._addSongCurvedRoof(g, c.w + 1.3, c.d + 1.3, 2.35, c.h, true, c.tone);
           this.group.add(g);
+          this.colliders.push({
+            shape: 'box',
+            x: c.x,
+            z,
+            halfW: c.w * 0.5 + 0.3,
+            halfD: c.d * 0.5 + 0.3,
+            rotY: 0,
+            minY: WORLD.BANK_Y - 1,
+            maxY: WORLD.BANK_Y + c.h + 3
+          });
         }
 
         // Rear Imperial Drum/Bell Tower Silhouette (宣德楼远景轮廓)
         const tower = new THREE.Group();
-        tower.position.set(28, WORLD.BANK_Y, WORLD.riverCenterZ(28) - 62);
+        const towerZ = WORLD.riverCenterZ(28) - 62;
+        const towerY = WORLD.terrainHeight(28, towerZ);
+        tower.position.set(28, towerY, towerZ);
         const baseT = new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 9), this.stoneBase);
         baseT.position.y = 2.75;
         const bodyT = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.8, 6.8), this.redWood);
@@ -4223,6 +4329,16 @@
         tower.add(baseT, bodyT);
         this._addSongCurvedRoof(tower, 13.5, 9.2, 3.2, 10.3, true, 'slate');
         this.group.add(tower);
+        this.colliders.push({
+          shape: 'box',
+          x: 28,
+          z: towerZ,
+          halfW: 7.3,
+          halfD: 4.8,
+          rotY: 0,
+          minY: towerY - 1,
+          maxY: towerY + 14
+        });
       }
 
       update(elapsed) {
@@ -4243,8 +4359,22 @@
         scene.add(this.group);
 
         const gateX = 69.5, gateZ = WORLD.riverCenterZ(gateX) - 20.8;
+        const gateRot = -WORLD.riverAngle(gateX);
         this.group.position.set(gateX, WORLD.BANK_Y, gateZ);
-        this.group.rotation.y = -WORLD.riverAngle(gateX);
+        this.group.rotation.y = gateRot;
+        const gateCos = Math.cos(gateRot), gateSin = Math.sin(gateRot);
+        const toGateWorld = (lx, lz) => ({
+          x: gateX + lx * gateCos + lz * gateSin,
+          z: gateZ - lx * gateSin + lz * gateCos
+        });
+        const pierN = toGateWorld(0, -6.2);
+        const pierS = toGateWorld(0, 6.2);
+        const wallN = toGateWorld(0, -22.5);
+        this.colliders = [
+          { shape: 'box', x: pierN.x, z: pierN.z, halfW: 3.7, halfD: 2.8, rotY: gateRot, minY: WORLD.BANK_Y - 1, maxY: WORLD.BANK_Y + 9 },
+          { shape: 'box', x: pierS.x, z: pierS.z, halfW: 3.7, halfD: 2.8, rotY: gateRot, minY: WORLD.BANK_Y - 1, maxY: WORLD.BANK_Y + 9 },
+          { shape: 'box', x: wallN.x, z: wallN.z, halfW: 2.3, halfD: 14.2, rotY: gateRot, minY: WORLD.BANK_Y - 1, maxY: WORLD.BANK_Y + 8 }
+        ];
 
         const brickMat = new THREE.MeshLambertMaterial({ map: textures.getStoneWall(4, 2), color: 0xc2b6a2 });
         const redMat   = new THREE.MeshLambertMaterial({ color: 0xb03a28 });
@@ -4335,6 +4465,7 @@
         this.smokeFX = smokeFX;
         this.figFactory = figFactory;
         this.streetVendorAnchors = [];
+        this.colliders = [];
 
         this.woodMat  = new THREE.MeshLambertMaterial({ map: textures.getAgedWood('#785537') });
         this.darkWood = new THREE.MeshLambertMaterial({ color: 0x523620 });
@@ -4457,6 +4588,19 @@
           rate: 0.65, spread: 0.24, rise: 1.0, warm: true
         });
         prom.add(pav);
+
+        const promRot = -WORLD.riverAngle(px);
+        const promCos = Math.cos(promRot), promSin = Math.sin(promRot);
+        const toPromWorld = (lx, lz) => ({
+          x: px + lx * promCos + lz * promSin,
+          z: cz + 13.0 - lx * promSin + lz * promCos
+        });
+        const pavCenter = toPromWorld(3.8, 0.4);
+        const umbCenter = toPromWorld(-3.6, -0.6);
+        this.colliders.push(
+          { shape: 'circle', x: pavCenter.x, z: pavCenter.z, radius: 0.95, minY: WORLD.BANK_Y - 0.5, maxY: WORLD.BANK_Y + 2.5 },
+          { shape: 'circle', x: umbCenter.x, z: umbCenter.z, radius: 0.85, minY: WORLD.BANK_Y - 0.5, maxY: WORLD.BANK_Y + 2.5 }
+        );
 
         this.group.add(prom);
       }
@@ -4583,6 +4727,14 @@
           }
 
           this.group.add(g);
+          this.colliders.push({
+            shape: 'circle',
+            x: tx,
+            z: WORLD.riverCenterZ(tx) + oz,
+            radius: 0.95,
+            minY: WORLD.BANK_Y - 0.5,
+            maxY: WORLD.BANK_Y + 1.5
+          });
         }
       }
 
@@ -4651,6 +4803,16 @@
           });
           g.add(pole, umbrella, desk, sign);
           this.group.add(g);
+          this.colliders.push({
+            shape: 'box',
+            x: s.x,
+            z,
+            halfW: 1.1,
+            halfD: 0.85,
+            rotY: 0,
+            minY: WORLD.BANK_Y - 0.5,
+            maxY: WORLD.BANK_Y + 3.0
+          });
 
           this.streetVendorAnchors.push({
             x: s.x,
@@ -4674,6 +4836,7 @@
         this.textures = textures;
         this.swayWillows = [];
         this.birds = [];
+        this.colliders = [];
 
         this.clusterMats = {
           willow:       this._makeAlphaMat(textures.getGongbiFoliageCluster('willow')),
@@ -4767,6 +4930,14 @@
 
           this.swayWillows.push({ pivot: canopyPivot, phase: idx * 0.87 });
           this.group.add(tree);
+          this.colliders.push({
+            shape: 'circle',
+            x,
+            z: WORLD.riverCenterZ(x) + oz,
+            radius: 0.42 * s,
+            minY: WORLD.BANK_Y - 0.5,
+            maxY: WORLD.BANK_Y + 4.0
+          });
         });
       }
 
@@ -4776,10 +4947,10 @@
         // Gnarled Song ancient trees + selective warm autumn-ochre accent trees near archways & courtyards (ref Image 4)
         const specs = [
           // Archway & Courtyard accents (including autumnOchre!)
-          { x: -6.5, oz: -22.5, s: 1.15, pal: 'autumnOchre' },
-          { x:  6.8, oz: -22.8, s: 1.08, pal: 'mineralGreen' },
-          { x:  6.2, oz:  21.5, s: 1.12, pal: 'autumnOchre' },
-          { x: -6.5, oz:  21.8, s: 1.05, pal: 'mineralGreen' },
+          { x: -9.5, oz: -25.2, s: 1.15, pal: 'autumnOchre' },
+          { x:  9.8, oz: -25.2, s: 1.08, pal: 'mineralGreen' },
+          { x:  9.2, oz:  24.6, s: 1.12, pal: 'autumnOchre' },
+          { x: -9.5, oz:  24.6, s: 1.05, pal: 'mineralGreen' },
           { x: -20.5, oz: -34.5, s: 1.25, pal: 'mineralGreen' },
           { x:  21.5, oz: -35.0, s: 1.22, pal: 'autumnOchre' },
           { x: -34.5, oz: -34.0, s: 1.2,  pal: 'sage' },
@@ -4840,6 +5011,14 @@
           g.add(mainCrown, subCrown1, subCrown2);
 
           this.group.add(g);
+          this.colliders.push({
+            shape: 'circle',
+            x: sp.x,
+            z: WORLD.riverCenterZ(sp.x) + sp.oz,
+            radius: 0.42 * sc,
+            minY: WORLD.BANK_Y - 0.5,
+            maxY: WORLD.BANK_Y + 4.5
+          });
         });
       }
 
@@ -5348,6 +5527,9 @@
         this.caravans = [];
         this.vehicles = [];
         this.dogs = [];
+        this.streetColliders = [];
+        this.bridgeColliders = [];
+        this.getPlayerPos = null;
 
         this.camelMat = new THREE.MeshLambertMaterial({ color: 0xc89e64 });
         this.horseMat = new THREE.MeshLambertMaterial({ color: 0x7a5134 });
@@ -5364,10 +5546,65 @@
         this._spawnStreetDogs();
       }
 
+      setCollisionContext(ctx = {}) {
+        this.streetColliders = Array.isArray(ctx.streetColliders) ? ctx.streetColliders : [];
+        this.bridgeColliders = Array.isArray(ctx.bridgeColliders) ? ctx.bridgeColliders : [];
+        this.getPlayerPos = typeof ctx.getPlayerPos === 'function' ? ctx.getPlayerPos : null;
+      }
+
+      resolvePlayerAgainstCrowd(px, pz, py) {
+        const playerRadius = 0.55;
+        let rx = px;
+        let rz = pz;
+        const pushFromPoint = (ex, ez, ey, er) => {
+          if (Number.isFinite(py) && Number.isFinite(ey) && Math.abs(ey - py) > 2.2) return;
+          const minR = playerRadius + er;
+          const dx = rx - ex;
+          const dz = rz - ez;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minR * minR) {
+            const d = Math.sqrt(dSq);
+            if (d < 1e-4) {
+              rz += minR;
+            } else {
+              const sc = minR / d;
+              rx = ex + dx * sc;
+              rz = ez + dz * sc;
+            }
+          }
+        };
+        for (let pass = 0; pass < 2; pass++) {
+          for (const w of this.walkers) {
+            const wx = Number.isFinite(w.worldX) ? w.worldX : w.person.position.x;
+            const wy = Number.isFinite(w.worldY) ? w.worldY : w.person.position.y;
+            const wz = Number.isFinite(w.worldZ) ? w.worldZ : w.person.position.z;
+            pushFromPoint(wx, wz, wy, 0.42);
+          }
+          for (const v of this.vendors) {
+            const pos = v.person.position;
+            pushFromPoint(pos.x, pos.z, pos.y, 0.44);
+          }
+          for (const s of this.spectators) {
+            const pos = s.person.position;
+            pushFromPoint(pos.x, pos.z, pos.y, 0.44);
+          }
+          for (const c of this.caravans) {
+            const pos = c.group.position;
+            pushFromPoint(pos.x, pos.z, pos.y, 0.85);
+          }
+          for (const v of this.vehicles) {
+            const pos = v.group.position;
+            const vr = v.kind === 'cart' ? 1.15 : (v.kind === 'sedan' ? 0.95 : 0.72);
+            pushFromPoint(pos.x, pos.z, pos.y, vr);
+          }
+        }
+        return { x: rx, z: rz };
+      }
+
       _spawnPedestrians() {
         const roles = ['citizen', 'merchant', 'porter', 'scholar', 'lady', 'merchant', 'porter', 'child'];
 
-        // 50 North Market Avenue & Plaza walkers (flat Z_rel in [-23.5, -17.5])
+        // 50 North Market Avenue walkers (unobstructed corridor offsetZ in [-22.8, -21.0], clear of bridge abutments & stalls)
         for (let i = 0; i < 50; i++) {
           const role = roles[i % roles.length];
           const isChild = role === 'child';
@@ -5377,17 +5614,21 @@
             castShadow: false
           });
           this.group.add(p.person);
+          const initX = -76 + Math.random() * 142;
+          const initOz = -21.2 - Math.random() * 1.0;
           this.walkers.push({
             ...p, mode: 'street',
-            x: -76 + Math.random() * 142,
-            offsetZ: -17.8 - Math.random() * 5.6,
+            x: initX,
+            offsetZ: initOz,
+            dodgeX: 0, dodgeZ: 0,
             dir: Math.random() > 0.5 ? 1 : -1,
             speed: 1.25 + Math.random() * 0.95,
-            phase: Math.random() * Math.PI * 2
+            phase: Math.random() * Math.PI * 2,
+            worldX: initX, worldY: WORLD.BANK_Y, worldZ: WORLD.riverCenterZ(initX) + initOz
           });
         }
 
-        // 28 South Avenue & Promontory walkers (flat Z_rel in [+19.2, +24.2])
+        // 28 South Avenue walkers (unobstructed corridor offsetZ in [+21.0, +22.8], clear of promontory, stalls & shops)
         for (let i = 0; i < 28; i++) {
           const role = roles[(i + 2) % roles.length];
           const isChild = role === 'child';
@@ -5397,17 +5638,21 @@
             castShadow: false
           });
           this.group.add(p.person);
+          const initX = -60 + Math.random() * 120;
+          const initOz = 21.2 + Math.random() * 1.0;
           this.walkers.push({
             ...p, mode: 'street',
-            x: -60 + Math.random() * 120,
-            offsetZ: 19.4 + Math.random() * 4.4,
+            x: initX,
+            offsetZ: initOz,
+            dodgeX: 0, dodgeZ: 0,
             dir: Math.random() > 0.5 ? 1 : -1,
             speed: 1.15 + Math.random() * 0.85,
-            phase: Math.random() * Math.PI * 2
+            phase: Math.random() * Math.PI * 2,
+            worldX: initX, worldY: WORLD.BANK_Y, worldZ: WORLD.riverCenterZ(initX) + initOz
           });
         }
 
-        // 32 Rainbow Bridge walkers (central laneX in [-2.35, +2.35] safely clear of bridge stalls)
+        // 32 Rainbow Bridge walkers (central laneX in [-2.05, +2.05] clear of bridge stalls & railings)
         for (let i = 0; i < 32; i++) {
           const role = roles[(i + 1) % roles.length];
           const isChild = role === 'child';
@@ -5417,13 +5662,17 @@
             castShadow: false
           });
           this.group.add(p.person);
+          const initZ = -(WORLD.BRIDGE_HALF_Z - 0.8) + Math.random() * (WORLD.BRIDGE_HALF_Z * 2 - 1.6);
+          const initLaneX = (Math.random() - 0.5) * 4.1;
           this.walkers.push({
             ...p, mode: 'bridge',
-            z: -WORLD.BRIDGE_HALF_Z + Math.random() * WORLD.BRIDGE_HALF_Z * 2,
-            laneX: (Math.random() - 0.5) * 4.5,
+            z: initZ,
+            laneX: initLaneX,
+            dodgeX: 0, dodgeZ: 0,
             dir: Math.random() > 0.5 ? 1 : -1,
             speed: 1.05 + Math.random() * 0.78,
-            phase: Math.random() * Math.PI * 2
+            phase: Math.random() * Math.PI * 2,
+            worldX: initLaneX, worldY: WORLD.bridgeDeckY(initZ), worldZ: initZ
           });
         }
       }
@@ -5542,6 +5791,7 @@
           this.walkers.push({
             ...driver, mode: 'caravan',
             x: -96 + (i === 0 ? 13.8 : -2.6), offsetZ: -21.8, dir: 1, speed: 1.55,
+            dodgeX: 0, dodgeZ: 0,
             minX: -108, maxX: 90, phase: i * 1.2
           });
         }
@@ -5552,7 +5802,7 @@
           this.group.add(donkey.group);
           this.caravans.push({
             type: 'animal', ...donkey,
-            x: 34 + i * 3.1, offsetZ: -19.2, dir: -1, speed: 1.45,
+            x: 34 + i * 3.1, offsetZ: -21.3, dir: -1, speed: 1.45,
             minX: -96, maxX: 84, phase: i * 0.9
           });
         }
@@ -5592,7 +5842,7 @@
           this.group.add(cart);
           this.vehicles.push({
             kind: 'cart', group: cart, wheels, legs: horse.legs,
-            x: c === 0 ? -34 : 18, offsetZ: c === 0 ? -20.5 : -22.2,
+            x: c === 0 ? -34 : 18, offsetZ: c === 0 ? -21.3 : -22.2,
             dir: c === 0 ? 1 : -1, speed: 1.65, minX: -94, maxX: 84, phase: c * 1.5
           });
         }
@@ -5621,7 +5871,7 @@
           this.vehicles.push({
             kind: 'sedan', group: sedan, mode,
             bearers: [bFront, bBack],
-            pos: startPos, laneX: 0.2, offsetZ: -19.6,
+            pos: startPos, laneX: 0.2, offsetZ: -21.6,
             dir, speed: 1.4, phase: Math.random() * 4
           });
         };
@@ -5648,8 +5898,8 @@
           });
         };
         makeBarrow('bridge', 6.0, -1.35, -1);
-        makeBarrow('street', 12.0, -18.5, 1);
-        makeBarrow('street', -20.0, 20.6, 1);
+        makeBarrow('street', 12.0, -21.4, 1);
+        makeBarrow('street', -20.0, 21.6, 1);
 
         // 6. Three Mounted Riders (骑马商客)
         for (let r = 0; r < 3; r++) {
@@ -5657,7 +5907,7 @@
           this.group.add(horse.group);
           this.caravans.push({
             type: 'animal', ...horse,
-            x: -55 + r * 42, offsetZ: r === 2 ? -22.6 : -18.4,
+            x: -55 + r * 42, offsetZ: r === 2 ? -22.1 : -21.3,
             dir: r % 2 === 0 ? 1 : -1, speed: 2.1,
             minX: -102, maxX: 84, phase: r * 1.4
           });
@@ -5690,7 +5940,11 @@
       }
 
       update(dt, elapsed) {
-        // Walkers
+        const PHYSICS = window.GHIBLI_RPG && window.GHIBLI_RPG.PHYSICS;
+        const playerPos = this.getPlayerPos ? this.getPlayerPos() : null;
+        const dodgeDecay = Math.exp(-dt * 4.5);
+
+        // Walkers (with player dodge & static obstacle resolution against bridge base / shops / stalls)
         for (const w of this.walkers) {
           const stride = elapsed * (w.speed * 4.4) + w.phase;
           const swing = Math.sin(stride) * 0.45;
@@ -5702,6 +5956,9 @@
           w.rightArm.rotation.x = swing * 0.7;
           if (w.propPivot) w.propPivot.rotation.x = Math.sin(stride) * 0.06;
 
+          w.dodgeX = (w.dodgeX || 0) * dodgeDecay;
+          w.dodgeZ = (w.dodgeZ || 0) * dodgeDecay;
+
           if (w.mode === 'street' || w.mode === 'caravan') {
             const minX = w.minX ?? -76, maxX = w.maxX ?? 66;
             w.x += w.dir * w.speed * dt;
@@ -5712,14 +5969,79 @@
               if (w.x > maxX) { w.x = maxX; w.dir = -1; }
               if (w.x < minX) { w.x = minX; w.dir = 1; }
             }
-            w.person.position.set(w.x, WORLD.BANK_Y + bob, WORLD.riverCenterZ(w.x) + w.offsetZ);
-            w.person.rotation.y = (w.dir === 1 ? Math.PI * 0.5 : -Math.PI * 0.5) - WORLD.riverAngle(w.x);
+            let wx = w.x + w.dodgeX;
+            let wz = WORLD.riverCenterZ(wx) + w.offsetZ + w.dodgeZ;
+            let baseY = WORLD.surfaceY(wx, wz);
+
+            if (playerPos && Math.abs(playerPos.y - baseY) < 2.2) {
+              const dx = wx - playerPos.x;
+              const dz = wz - playerPos.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist < 1.65) {
+                const sideZ = dz >= 0 ? 1 : -1;
+                const pushStrength = (1.65 - dist) * 2.2 * dt;
+                w.dodgeZ = THREE.MathUtils.clamp(w.dodgeZ + sideZ * pushStrength, -1.8, 1.8);
+                if (dist > 1e-4) {
+                  w.dodgeX = THREE.MathUtils.clamp(w.dodgeX + (dx / dist) * pushStrength * 0.4, -1.2, 1.2);
+                }
+                wx = w.x + w.dodgeX;
+                wz = WORLD.riverCenterZ(wx) + w.offsetZ + w.dodgeZ;
+                if (dist < 1.0) {
+                  const nx = dist > 1e-4 ? dx / dist : 0;
+                  const nz = dist > 1e-4 ? dz / dist : sideZ;
+                  wx = playerPos.x + nx * 1.0;
+                  wz = playerPos.z + nz * 1.0;
+                }
+              }
+            }
+
+            if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && this.streetColliders.length) {
+              const res = PHYSICS.resolveHorizontal(wx, wz, this.streetColliders, { radius: 0.45, y: baseY, height: 1.75, passes: 2 });
+              wx = res.x;
+              wz = res.z;
+              baseY = WORLD.surfaceY(wx, wz);
+            }
+            const wy = baseY + bob;
+            w.worldX = wx; w.worldY = wy; w.worldZ = wz;
+            w.person.position.set(wx, wy, wz);
+            w.person.rotation.y = (w.dir === 1 ? Math.PI * 0.5 : -Math.PI * 0.5) - WORLD.riverAngle(wx);
           } else {
             w.z += w.dir * w.speed * dt;
-            if (w.z > WORLD.BRIDGE_HALF_Z + 1.2) { w.z = WORLD.BRIDGE_HALF_Z + 1.2; w.dir = -1; }
-            if (w.z < -WORLD.BRIDGE_HALF_Z - 1.2) { w.z = -WORLD.BRIDGE_HALF_Z - 1.2; w.dir = 1; }
-            const y = Math.abs(w.z) <= WORLD.BRIDGE_HALF_Z ? WORLD.bridgeDeckY(w.z) : WORLD.BANK_Y;
-            w.person.position.set(w.laneX, y + bob, w.z);
+            const bLimit = WORLD.BRIDGE_HALF_Z - 0.6;
+            if (w.z > bLimit) { w.z = bLimit; w.dir = -1; }
+            if (w.z < -bLimit) { w.z = -bLimit; w.dir = 1; }
+            let wx = w.laneX + w.dodgeX;
+            let wz = w.z + w.dodgeZ;
+            let baseY = Math.abs(wz) <= WORLD.BRIDGE_HALF_Z ? WORLD.bridgeDeckY(wz) : WORLD.BANK_Y;
+
+            if (playerPos && Math.abs(playerPos.y - baseY) < 2.2) {
+              const dx = wx - playerPos.x;
+              const dz = wz - playerPos.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist < 1.50) {
+                const sideX = dx >= 0 ? 1 : -1;
+                const pushStrength = (1.50 - dist) * 2.2 * dt;
+                w.dodgeX = THREE.MathUtils.clamp(w.dodgeX + sideX * pushStrength, -1.6, 1.6);
+                wx = w.laneX + w.dodgeX;
+                if (dist < 0.98) {
+                  const nx = dist > 1e-4 ? dx / dist : sideX;
+                  const nz = dist > 1e-4 ? dz / dist : 0;
+                  wx = playerPos.x + nx * 0.98;
+                  wz = playerPos.z + nz * 0.98;
+                }
+              }
+            }
+
+            if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && this.bridgeColliders.length) {
+              const res = PHYSICS.resolveHorizontal(wx, wz, this.bridgeColliders, { radius: 0.45, y: baseY, height: 1.75, passes: 2 });
+              wx = res.x;
+              wz = res.z;
+            }
+            wx = THREE.MathUtils.clamp(wx, -2.35, 2.35);
+            wz = THREE.MathUtils.clamp(wz, -WORLD.BRIDGE_HALF_Z + 0.3, WORLD.BRIDGE_HALF_Z - 0.3);
+            const wy = (Math.abs(wz) <= WORLD.BRIDGE_HALF_Z ? WORLD.bridgeDeckY(wz) : WORLD.BANK_Y) + bob;
+            w.worldX = wx; w.worldY = wy; w.worldZ = wz;
+            w.person.position.set(wx, wy, wz);
             w.person.rotation.y = w.dir === 1 ? 0 : Math.PI;
           }
         }
@@ -5773,8 +6095,9 @@
               b.rightLeg.rotation.x = -swing;
             }
             if (v.mode === 'bridge') {
-              if (v.pos > WORLD.BRIDGE_HALF_Z) { v.pos = WORLD.BRIDGE_HALF_Z; v.dir = -1; }
-              if (v.pos < -WORLD.BRIDGE_HALF_Z) { v.pos = -WORLD.BRIDGE_HALF_Z; v.dir = 1; }
+              const bLim = WORLD.BRIDGE_HALF_Z - 1.2;
+              if (v.pos > bLim) { v.pos = bLim; v.dir = -1; }
+              if (v.pos < -bLim) { v.pos = -bLim; v.dir = 1; }
               const y = WORLD.bridgeDeckY(v.pos) + Math.abs(Math.sin(stride)) * 0.04;
               v.group.position.set(v.laneX, y, v.pos);
               v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
@@ -5792,8 +6115,9 @@
             v.pusher.leftLeg.rotation.x = Math.sin(stride) * 0.42;
             v.pusher.rightLeg.rotation.x = -Math.sin(stride) * 0.42;
             if (v.mode === 'bridge') {
-              if (v.pos > WORLD.BRIDGE_HALF_Z) { v.pos = WORLD.BRIDGE_HALF_Z; v.dir = -1; }
-              if (v.pos < -WORLD.BRIDGE_HALF_Z) { v.pos = -WORLD.BRIDGE_HALF_Z; v.dir = 1; }
+              const bLim = WORLD.BRIDGE_HALF_Z - 1.2;
+              if (v.pos > bLim) { v.pos = bLim; v.dir = -1; }
+              if (v.pos < -bLim) { v.pos = -bLim; v.dir = 1; }
               v.group.position.set(v.lane, WORLD.bridgeDeckY(v.pos), v.pos);
               v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
               v.group.rotation.x = -WORLD.bridgeSlope(v.pos) * (v.dir === 1 ? 1 : -1) * 0.5;
@@ -5809,11 +6133,16 @@
         // Street dogs
         for (const d of this.dogs) {
           const a = elapsed * 0.75 + d.phase;
-          const nx = d.cx + Math.cos(a) * 1.4;
-          const nz = d.cz + Math.sin(a * 1.3) * 0.9;
+          let nx = d.cx + Math.cos(a) * 1.4;
+          let nz = d.cz + Math.sin(a * 1.3) * 0.9;
           const dx = -Math.sin(a) * 1.4;
           const dz = Math.cos(a * 1.3) * 0.9 * 1.3;
-          d.group.position.set(nx, WORLD.BANK_Y + Math.abs(Math.sin(elapsed * 6 + d.phase)) * 0.03, nz);
+          if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && this.streetColliders.length) {
+            const dRes = PHYSICS.resolveHorizontal(nx, nz, this.streetColliders, { radius: 0.35, y: WORLD.BANK_Y, height: 0.8, passes: 2 });
+            nx = dRes.x;
+            nz = dRes.z;
+          }
+          d.group.position.set(nx, WORLD.surfaceY(nx, nz) + Math.abs(Math.sin(elapsed * 6 + d.phase)) * 0.03, nz);
           d.group.rotation.y = Math.atan2(-dz, dx);
           d.tail.rotation.y = Math.sin(elapsed * 9 + d.phase) * 0.38;
         }
@@ -6171,6 +6500,7 @@
         this.autoTour = false;
         this.tourAngle = 0;
         this.fly = null;
+        this.collisionResolver = null;
 
         this._bindEvents();
         this.fpExplorer = installFirstPersonExplorer({
@@ -6179,26 +6509,11 @@
           spawnPos: [-16, 4.2, 16],
           spawnLookAt: [0, 6.2, 0],
           eyeHeight: 2.0,
-          bounds: { minX: -105, maxX: 120, minZ: -86, maxZ: 86, minY: 2.8, maxY: 78 },
-          // Kept on this.walkGroundY so the 3D character walks the same Rainbow Bridge and quays.
-          getGroundY: this.walkGroundY = (x, z) => {
-            // 汴京虹桥全跨度（含南北引桥坡道与拱顶）
-            if (Math.abs(x) <= WORLD.BRIDGE_HALF_X + 1.1 && Math.abs(z) <= WORLD.BRIDGE_HALF_Z + 1.5) {
-              return Math.max(WORLD.BANK_Y, WORLD.bridgeDeckY(z));
-            }
-            // 西侧金波石步桥（沿河斜向石阶码头）
-            const bx = -13.5;
-            const zBase = WORLD.riverCenterZ(bx) + WORLD.RIVER_HALF_W - 0.1;
-            const ang = -WORLD.riverAngle(bx);
-            const c = Math.cos(ang), s = Math.sin(ang);
-            const dx = x - bx, dz = z - zBase;
-            const lx = dx * c - dz * s;
-            const lz = dx * s + dz * c;
-            if (Math.abs(lx) <= 1.85 && lz >= -2.2 && lz <= 1.8) {
-              const t = Math.max(0, Math.min(1, (lz + 2.0) / 3.4));
-              return 0.48 + (WORLD.BANK_Y - 0.48) * t;
-            }
-            return WORLD.BANK_Y;
+          bounds: { minX: -98, maxX: 102, minZ: -72, maxZ: 72, maxRadius: 122, minY: 2.2, maxY: 78 },
+          // Kept on this.walkGroundY so the 3D character walks the same Rainbow Bridge, hills and quays.
+          getGroundY: this.walkGroundY = (x, z) => WORLD.surfaceY(x, z),
+          resolveCollision: (pos, prevPos) => {
+            if (typeof this.collisionResolver === 'function') this.collisionResolver(pos, prevPos);
           },
           onUserMove: () => {
             this.fly = null;
@@ -6559,6 +6874,18 @@
           this._setProgress(100, 'done');
           await this._yieldFrame();
 
+          this.staticColliders = [
+            ...(this.bridge?.colliders || []),
+            ...(this.shops?.colliders || []),
+            ...(this.cityGate?.colliders || []),
+            ...(this.docks?.colliders || []),
+            ...(this.nature?.colliders || [])
+          ];
+          this.allColliders = [...this.staticColliders];
+          const getPlayerPos = () => (
+            this.worldAvatar && this.worldAvatar.isActive() ? this.worldAvatar.getPosition() : this.camera.position
+          );
+
           this.renderer.compile(this.scene, this.camera);
           this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
             THREE,
@@ -6570,17 +6897,61 @@
             renderer: this.renderer,
             customHudBar: true,
             radarBottomOffset: 74,
-            getGroundY: (x, z) => {
-              if (Math.abs(x) <= WORLD.BRIDGE_HALF_X && Math.abs(z) <= WORLD.BRIDGE_HALF_Z) {
-                return Math.max(WORLD.BANK_Y, WORLD.bridgeDeckY(z));
-              }
-              return WORLD.BANK_Y;
-            },
+            getGroundY: (x, z) => WORLD.surfaceY(x, z),
+            colliders: this.staticColliders,
+            dynamicCollidersOut: this.allColliders,
+            getPlayerPos,
             getLang: () => this.lang
           });
 
-          // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, bridge & quays.
+          this.crowd.setCollisionContext({
+            streetColliders: [...this.allColliders, this.bridge.streetBridgeGuard],
+            bridgeColliders: this.allColliders,
+            getPlayerPos
+          });
+
+          const resolvePlayerCollision = (pos, prevPos) => {
+            const isAvatarActive = Boolean(this.worldAvatar && this.worldAvatar.isActive());
+            const eyeH = isAvatarActive ? 1.8 : 2.0;
+            const footY = Number.isFinite(pos.y) ? (pos.y - eyeH) : WORLD.BANK_Y;
+            const maxR = 122;
+            const rXZ = Math.hypot(pos.x, pos.z);
+            if (rXZ > maxR) {
+              const sc = maxR / rXZ;
+              pos.x *= sc;
+              pos.z *= sc;
+            }
+            const PHYSICS = window.GHIBLI_RPG && window.GHIBLI_RPG.PHYSICS;
+            let rx = pos.x;
+            let rz = pos.z;
+            if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && this.allColliders.length) {
+              const s1 = PHYSICS.resolveHorizontal(rx, rz, this.allColliders, { radius: 0.62, y: footY, height: 1.85 });
+              rx = s1.x;
+              rz = s1.z;
+            }
+            if (this.crowd && typeof this.crowd.resolvePlayerAgainstCrowd === 'function') {
+              const cRes = this.crowd.resolvePlayerAgainstCrowd(rx, rz, footY);
+              rx = cRes.x;
+              rz = cRes.z;
+              if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && this.allColliders.length) {
+                const s2 = PHYSICS.resolveHorizontal(rx, rz, this.allColliders, { radius: 0.62, y: footY, height: 1.85 });
+                rx = s2.x;
+                rz = s2.z;
+              }
+            }
+            if (!isAvatarActive && footY <= WORLD.BANK_Y + 0.8 && WORLD.isWaterBlocked(rx, rz)) {
+              if (prevPos && !WORLD.isWaterBlocked(prevPos.x, prevPos.z)) {
+                rx = prevPos.x;
+                rz = prevPos.z;
+              }
+            }
+            pos.x = rx;
+            pos.z = rz;
+          };
+
+          // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, hills, bridge & quays.
           const cam = this.cameraCtrl;
+          cam.collisionResolver = resolvePlayerCollision;
           this.worldAvatar = window.GHIBLI_RPG?.WorldAvatarController?.mountWorldAvatar({
             THREE,
             scene: this.scene,
@@ -6589,9 +6960,12 @@
             renderer: this.renderer,
             getLang: () => this.lang,
             baseGroundY: (x, z) => cam.walkGroundY(x, z),
+            colliders: this.allColliders,
+            isBlockedPos: (x, z) => WORLD.isWaterBlocked(x, z),
+            resolveCollision: resolvePlayerCollision,
             spawnPos: [-16, cam.walkGroundY(-16, 16), 16],
             spawnYaw: Math.atan2(0 - (-16), 0 - 16),
-            bounds: { minX: -105, maxX: 120, minZ: -86, maxZ: 86, maxY: 78 },
+            bounds: { minX: -98, maxX: 102, minZ: -72, maxZ: 72, maxY: 78 },
             isBusy: () => Boolean(cam.fly || cam.autoTour),
             onUserMove: () => {
               cam.fly = null;
@@ -6939,17 +7313,17 @@
   </script>
 
   <script src="game/ghibli-rpg-data.js"></script>
-  <script src="equipment/weapons.js"></script>
-  <script src="equipment/tops.js"></script>
-  <script src="equipment/pants.js"></script>
-  <script src="equipment/boots.js"></script>
-  <script src="equipment/flyers.js"></script>
-  <script src="equipment/accessories.js"></script>
+  <script src="equipment/weapons.js?v=20261212-canglan1"></script>
+  <script src="equipment/tops.js?v=20261212-canglan1"></script>
+  <script src="equipment/pants.js?v=20261212-canglan1"></script>
+  <script src="equipment/boots.js?v=20261212-canglan1"></script>
+  <script src="equipment/flyers.js?v=20261212-canglan1"></script>
+  <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
   <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261211-syncfix1"></script>
+  <script src="game/backpack-ui.js?v=20261212-genderlock1"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/world-rpg-data.js"></script>

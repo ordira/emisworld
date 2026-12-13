@@ -11,8 +11,10 @@ import {
 } from '../../cloudflare/auth-lib.js';
 import {
   buildCooldownMessage,
+  ensureAntiAddictionSchema,
   evaluateAndAdvanceAntiAddiction,
-  normalizeAge
+  normalizeAge,
+  normalizeGender
 } from '../../cloudflare/anti-addiction-lib.js';
 
 const CORS_HEADERS = {
@@ -50,6 +52,7 @@ export async function onRequestGet(context) {
   }
   const url = new URL(request.url);
   await ensureRoomsSchema(env.DB);
+  await ensureAntiAddictionSchema(env.DB);
   const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
   const playerId = sessionPlayerId || (url.searchParams.get('id') || '').trim();
   if (!playerId) return jsonResponse({ error: 'Missing player id' }, 400);
@@ -59,14 +62,26 @@ export async function onRequestGet(context) {
 
   const battleStats = safeParseJson(row.battle_stats_json, {});
   const sessionAccountId = context.data && context.data.session && context.data.session.accountId;
-  if (battleStats.playerAge === undefined && sessionAccountId) {
+  if ((battleStats.playerAge === undefined || !normalizeGender(battleStats.playerGender)) && sessionAccountId) {
     try {
+      await ensureAntiAddictionSchema(env.DB);
       const accRow = await env.DB.prepare(
-        'SELECT player_age FROM player_accounts WHERE player_id = ? LIMIT 1'
+        'SELECT player_age, player_gender FROM player_accounts WHERE player_id = ? LIMIT 1'
       ).bind(sessionAccountId).first();
-      const accAge = normalizeAge(accRow && accRow.player_age);
-      if (accAge !== null) {
-        battleStats.playerAge = accAge;
+      if (battleStats.playerAge === undefined) {
+        const accAge = normalizeAge(accRow && accRow.player_age);
+        if (accAge !== null) {
+          battleStats.playerAge = accAge;
+        }
+      }
+      if (!normalizeGender(battleStats.playerGender)) {
+        const accGender = normalizeGender(accRow && accRow.player_gender);
+        if (accGender) {
+          battleStats.playerGender = accGender;
+          if (!battleStats.avatarId) {
+            battleStats.avatarId = accGender === 'boy' ? 'adventure-boy' : 'pastoral-adventurer';
+          }
+        }
       }
     } catch (_) {}
   }
@@ -282,6 +297,7 @@ export async function onRequestPost(context) {
   }
 
   await ensureRoomsSchema(env.DB);
+  await ensureAntiAddictionSchema(env.DB);
   const session = context.data && context.data.session;
   const sessionPlayerId = session && session.playerId;
   const playerId = sessionPlayerId || String(body.playerId || '').trim().slice(0, 64);
@@ -311,6 +327,26 @@ export async function onRequestPost(context) {
   const checked = validateAndSanitizePlayerWrite(body, existing, now);
   if (checked.error) {
     return jsonResponse({ ok: false, error: 'INVALID_STATE_DELTA', reason: checked.error }, 422);
+  }
+
+  const prevStats = existing ? safeParseJson(existing.battle_stats_json, {}) : {};
+  let accGenderRow = null;
+  try {
+    accGenderRow = await env.DB.prepare(
+      'SELECT player_gender FROM player_accounts WHERE player_id = ? LIMIT 1'
+    ).bind(accountId).first();
+  } catch (_) {}
+  const lockedGender = normalizeGender(accGenderRow && accGenderRow.player_gender) || normalizeGender(prevStats && prevStats.playerGender);
+  if (lockedGender) {
+    checked.battleStats.playerGender = lockedGender;
+  } else {
+    const incomingGender = normalizeGender(checked.battleStats.playerGender);
+    if (incomingGender) {
+      checked.battleStats.playerGender = incomingGender;
+      await env.DB.prepare(
+        "UPDATE player_accounts SET player_gender = ? WHERE player_id = ? AND (player_gender IS NULL OR player_gender = '')"
+      ).bind(incomingGender, accountId).run().catch(() => {});
+    }
   }
 
   const uniqueId = (existing && existing.unique_id) || String(body.uniqueId || genUniqueId()).toUpperCase().slice(0, 24);

@@ -127,9 +127,9 @@
     'oriental-cyberpunk-world:npc_cyb_youth_duo': {
       portrait: 'npcs/oriental-cyberpunk-world/npc_cyb_youth_duo.png',
       name: '觉醒少年社 · 零七 & 小葵',
-      nameEn: 'Offline Club · Zero-7 & Xiao Kui',
+      nameEn: 'Awaken Youth Club · Zero-7 & Xiao Kui',
       role: '第一站 · 线下学习社与 HH 线索',
-      roleEn: 'Stop 1 · Offline Club & HH Clue',
+      roleEn: 'Stop 1 · Awaken Youth Club & HH Clue',
       themeColor: '#0284c7',
       accentColor: '#22d3ee',
       emoji: '⚡'

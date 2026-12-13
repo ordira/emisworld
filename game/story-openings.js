@@ -1050,12 +1050,25 @@
         const hasIndexCg = Boolean(getCgUrl('index', 'opening'));
 
         if (stepMode === 'age') {
+          const isOnlineMode = typeof location !== 'undefined' && location.protocol !== 'file:';
           const ages = [10, 11, 12, 13, 14, 15];
           const ageBtns = ages.map((a) => `
             <button type="button" class="amys-age-btn ${selectedAge === a ? 'selected' : ''}" data-age-pick="${a}">
               ${isEn ? `${a} yrs` : `${a} 岁`}
             </button>
           `).join('');
+          const genderSection = isOnlineMode ? '' : `
+                <div style="font-size:13px;font-weight:800;color:#5a3f1f;margin:8px 0 6px;">
+                  ${isEn ? 'Choose Explorer Gender (unlocks your personal Maker World):' : '选择冒险者性别（决定专属创客秘境传送门）：'}
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+                  <button type="button" class="amys-age-btn ${selectedGender === 'girl' ? 'selected' : ''}" data-gender-pick="girl">
+                    ${isEn ? '👧 Girl · Emi (Candy Clay)' : '👧 女孩 · 艾米（彩泥糖果）'}
+                  </button>
+                  <button type="button" class="amys-age-btn ${selectedGender === 'boy' ? 'selected' : ''}" data-gender-pick="boy">
+                    ${isEn ? '👦 Boy · Fred (Chocolate)' : '👦 男孩 · 弗雷德（醇香巧克力）'}
+                  </button>
+                </div>`;
           card.innerHTML = `
             <div id="amys-age-gate">
               <div class="amys-story-hero" style="background:linear-gradient(135deg, #2d5a47 0%, #3d7a70 100%);">
@@ -1075,17 +1088,7 @@
                     : '第一次冒险前请先选择你的真实年龄（仅限 10–15 岁，未选时默认 11 岁）。全站每位 NPC 都有独立主题题库，且三阶试炼全部精准适配你的年龄、由浅入深！'}
                 </div>
                 <div class="amys-age-grid">${ageBtns}</div>
-                <div style="font-size:13px;font-weight:800;color:#5a3f1f;margin:8px 0 6px;">
-                  ${isEn ? 'Choose Explorer Gender (unlocks your personal Maker World):' : '选择冒险者性别（决定专属创客秘境传送门）：'}
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-                  <button type="button" class="amys-age-btn ${selectedGender === 'girl' ? 'selected' : ''}" data-gender-pick="girl">
-                    ${isEn ? '👧 Girl · Emi (Candy Clay)' : '👧 女孩 · 艾米（彩泥糖果）'}
-                  </button>
-                  <button type="button" class="amys-age-btn ${selectedGender === 'boy' ? 'selected' : ''}" data-gender-pick="boy">
-                    ${isEn ? '👦 Boy · Fred (Chocolate)' : '👦 男孩 · 弗雷德（醇香巧克力）'}
-                  </button>
-                </div>
+                ${genderSection}
                 <div class="amys-story-footer" style="justify-content:space-between;">
                   ${hasIndexCg ? `<button type="button" class="amys-story-btn" id="amys-atlas-replay-cg">🎬 ${isEn ? 'Replay CG' : '重播 CG'}</button>` : '<span></span>'}
                   <button type="button" class="amys-story-btn primary" id="amys-age-confirm" ${selectedAge ? '' : 'disabled'}>
@@ -1121,12 +1124,12 @@
           card.querySelector('#amys-age-confirm').onclick = () => {
             if (!selectedAge || selectedAge < 10 || selectedAge > 15) return;
             if (store && typeof store.setProfile === 'function') {
-              store.setProfile({ playerAge: selectedAge, playerGender: selectedGender });
+              store.setProfile(isOnlineMode ? { playerAge: selectedAge } : { playerAge: selectedAge, playerGender: selectedGender });
             } else {
               if (store && typeof store.setPlayerAge === 'function') {
                 store.setPlayerAge(selectedAge);
               }
-              if (store && typeof store.setPlayerGender === 'function') {
+              if (!isOnlineMode && store && typeof store.setPlayerGender === 'function') {
                 store.setPlayerGender(selectedGender);
               }
             }

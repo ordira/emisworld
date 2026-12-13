@@ -2963,25 +2963,47 @@
         plazaFloor.receiveShadow = true;
         this.group.add(plazaFloor);
 
-        // 广场四周汉白玉栏杆（前、左、右、后留桥口）
+        // 广场四周汉白玉栏杆（前、左、右、后精准贴合各桥口宽度，杜绝缝隙坠落）
+        this.colliders = [];
+        const baseY = REALM_POS.shangqing.y;
+        const wx0 = REALM_POS.shangqing.x;
+        const wz0 = REALM_POS.shangqing.z;
         const addRail = (len, x, z, rotY, lanterns = true) => {
           const b = Arch.createBalustrade(len, mats, { postSpacing: 3.1, lanterns });
           b.position.set(x, 0.2, z);
           b.rotation.y = rotY;
           this.group.add(b);
+          this.colliders.push({
+            shape: 'box',
+            x: wx0 + x,
+            z: wz0 + z,
+            halfW: len * 0.5,
+            halfD: 0.28,
+            rotY,
+            minY: baseY - 0.5,
+            maxY: baseY + 2.2
+          });
         };
-        // 前侧（中间留出10m直桥口）
-        addRail(16, -14, 18.2, 0);
-        addRail(16, 14, 18.2, 0);
-        // 后侧（右侧留出虹桥口）
-        addRail(22, -11, -18.2, 0, false);
-        addRail(8, 18, -18.2, 0, false);
-        // 左侧（留拱桥口）
-        addRail(13, -22.2, -11.5, Math.PI / 2);
-        addRail(13, -22.2, 11.5, Math.PI / 2);
-        // 右侧（留直桥口）
-        addRail(13, 22.2, -11.5, Math.PI / 2);
-        addRail(13, 22.2, 11.5, Math.PI / 2);
+        // 前侧（紧贴观云玉台直桥 width=6.8，留 [-3.4, +3.4] 桥口）
+        addRail(18.8, -12.8, 18.2, 0);
+        addRail(18.8, 12.8, 18.2, 0);
+        // 后侧（紧贴炼丹房七宝虹桥口 [+6.4, +13.6]）
+        addRail(28.6, -7.9, -18.2, 0, false);
+        addRail(8.6, 17.9, -18.2, 0, false);
+        // 左侧（紧贴玄清宫拱桥口 z ∈ [-1.0, +5.0]）
+        addRail(17.2, -22.2, -9.6, Math.PI / 2);
+        addRail(13.2, -22.2, 11.6, Math.PI / 2);
+        // 右侧（紧贴藏宝阁直桥口 z ∈ [-1.0, +5.0]）
+        addRail(17.2, 22.2, -9.6, Math.PI / 2);
+        addRail(13.2, 22.2, 11.6, Math.PI / 2);
+
+        // 大殿台基、殿体与盘龙柱实体碰撞（正面御道台阶口 x∈[-4.8, 4.8] 保持畅通可拾级而上）
+        this.colliders.push(
+          { shape: 'box', x: wx0 - 10.1, z: wz0 - 2.0, halfW: 5.1, halfD: 11.1, rotY: 0, minY: baseY - 0.2, maxY: baseY + 3.65 },
+          { shape: 'box', x: wx0 + 10.1, z: wz0 - 2.0, halfW: 5.1, halfD: 11.1, rotY: 0, minY: baseY - 0.2, maxY: baseY + 3.65 },
+          { shape: 'box', x: wx0, z: wz0 - 3.35, halfW: 5.0, halfD: 9.75, rotY: 0, minY: baseY - 0.2, maxY: baseY + 3.55 },
+          { shape: 'box', x: wx0, z: wz0 - 2.5, halfW: 10.35, halfD: 6.55, rotY: 0, minY: baseY + 3.6, maxY: baseY + 34.0 }
+        );
 
         // 大殿双层汉白玉台基 + 正面御道玉阶
         const dais1 = new THREE.Mesh(new THREE.BoxGeometry(30, 2.2, 22), mats.whiteJade);
@@ -3029,7 +3051,7 @@
         const plinthGeo = new THREE.CylinderGeometry(0.75, 0.85, 0.65, 8);
         const colCoords = [];
         for (let i = -3; i <= 3; i++) {
-          colCoords.push([i * 3.6, 5.4]);
+          if (i !== 0) colCoords.push([i * 3.6, 5.4]); // 正中留宽敞明间对齐御道玉阶，不挡通行
           colCoords.push([i * 3.6, -10.4]);
         }
         colCoords.push([-10.8, -2.5], [10.8, -2.5]);
@@ -3041,6 +3063,14 @@
           const plinth = new THREE.Mesh(plinthGeo, mats.whiteJade);
           plinth.position.set(cx, floor1Y + 0.32, cz);
           this.group.add(plinth);
+          this.colliders.push({
+            shape: 'circle',
+            x: wx0 + cx,
+            z: wz0 + cz,
+            radius: 0.78,
+            minY: baseY + 3.6,
+            maxY: baseY + 12.5
+          });
         }
 
         // 斗拱彩绘额枋层
@@ -3220,9 +3250,36 @@
 
         this.group.add(mainHall);
 
-        // === 2) 悬空盘龙柱长廊（参考图2：一排盘龙金柱 + 汉白玉栏杆俯瞰云海） ===
+        this.colliders = [];
+        const baseY = REALM_POS.xuanqing.y;
+        const wx0 = REALM_POS.xuanqing.x;
+        const wz0 = REALM_POS.xuanqing.z;
+
+        const addXuanRail = (len, x, z, rotY, lanterns = true) => {
+          const b = Arch.createBalustrade(len, mats, { postSpacing: 3.1, lanterns });
+          b.position.set(x, 0.2, z);
+          b.rotation.y = rotY;
+          this.group.add(b);
+          this.colliders.push({
+            shape: 'box',
+            x: wx0 + x,
+            z: wz0 + z,
+            halfW: len * 0.5,
+            halfD: 0.28,
+            rotY,
+            minY: baseY - 0.5,
+            maxY: baseY + 2.2
+          });
+        };
+
+        // 主殿台基及殿身碰撞
+        this.colliders.push(
+          { shape: 'box', x: wx0 - 4.0, z: wz0 - 5.0, halfW: 8.6, halfD: 6.6, rotY: 0, minY: baseY - 0.2, maxY: baseY + 22.0 }
+        );
+
+        // === 2) 悬空盘龙柱长廊（中央留出 6.4m 畅通门洞迎接东侧拱桥） ===
         const veranda = new THREE.Group();
-        veranda.position.set(8.5, 0.2, 1.5);
+        veranda.position.set(12.2, 0.2, 0.0);
 
         const vRoof = Arch.createChineseRoof(7.8, 24.0, 2.2, mats.goldGlaze, mats.gold, {
           cornerLift: 1.0, ridgeRatio: 0.16, bells: true
@@ -3236,17 +3293,22 @@
 
         const vColGeo = new THREE.CylinderGeometry(0.32, 0.36, 5.4, 10);
         for (let i = -3; i <= 3; i++) {
-          for (const sx of [-2.3, 2.3]) {
+          if (i === 0) continue; // 正对东侧拱桥门洞，不设遮挡廊柱
+          for (const sx of [-2.2, 2.2]) {
             const c = new THREE.Mesh(vColGeo, mats.dragonColumnRed);
             c.position.set(sx, 2.7, i * 3.2);
             c.castShadow = true;
             veranda.add(c);
+            this.colliders.push({
+              shape: 'circle',
+              x: wx0 + 12.2 + sx,
+              z: wz0 + i * 3.2,
+              radius: 0.42,
+              minY: baseY - 0.2,
+              maxY: baseY + 6.5
+            });
           }
         }
-        const vRail = Arch.createBalustrade(21.5, mats, { postSpacing: 3.1, lanterns: true });
-        vRail.position.set(2.9, 0, 0);
-        vRail.rotation.y = Math.PI / 2;
-        veranda.add(vRail);
         this.group.add(veranda);
 
         // === 3) 临崖仙门亭 + 横探云海的苍劲迎客仙松（参考图1！） ===
@@ -3258,6 +3320,16 @@
           const p = new THREE.Mesh(pillarGeo, mats.whiteJade);
           p.position.set(px, 2.6, pz);
           pineGate.add(p);
+          this.colliders.push({
+            shape: 'box',
+            x: wx0 - 11.8 + px,
+            z: wz0 + 10.5 + pz,
+            halfW: 0.58,
+            halfD: 0.58,
+            rotY: 0,
+            minY: baseY - 0.2,
+            maxY: baseY + 6.2
+          });
         }
         const gateRoof = Arch.createChineseRoof(8.8, 7.6, 2.8, mats.cyanGlaze, mats.gold, {
           cornerLift: 1.35, ridgeRatio: 0.4
@@ -3270,7 +3342,7 @@
           golden: true,
           horizontalReach: 21
         });
-        this.celestialPine.position.set(-2.4, 2.8, 0.4);
+        this.celestialPine.position.set(-2.4, 3.0, 0.4);
         pineGate.add(this.celestialPine);
         this.group.add(pineGate);
 
@@ -3280,14 +3352,28 @@
         this.mistSprites = this.waterfall.mistSprites;
         this.group.add(this.waterfall.group);
 
-        // 平台南侧两侧留出飞瀑口，其余以白玉栏杆护边
-        const railSouthL = Arch.createBalustrade(8.5, mats, { postSpacing: 2.8, lanterns: true });
-        railSouthL.position.set(-11.2, 0.2, 17.6);
-        this.group.add(railSouthL);
-
-        const railNorth = Arch.createBalustrade(28, mats, { postSpacing: 3.5, lanterns: false });
-        railNorth.position.set(0, 0.2, -17.6);
-        this.group.add(railNorth);
+        // 四周完整汉白玉护栏（精准留出东侧入桥口与北侧凌霄瞻佛拱桥口）
+        // 东侧（留 z ∈ [-3.3, +3.3] 迎上清殿拱桥）
+        addXuanRail(14.3, 15.6, -10.45, Math.PI / 2, true);
+        addXuanRail(14.3, 15.6, 10.45, Math.PI / 2, true);
+        // 北侧（留 local x ∈ [-1.4, +5.4] 迎灵山瞻佛拱桥）
+        addXuanRail(14.2, -8.5, -17.6, 0, false);
+        addXuanRail(10.2, 10.5, -17.6, 0, false);
+        // 西侧全封闭护栏
+        addXuanRail(35.2, -15.6, 0.0, Math.PI / 2, true);
+        // 南侧飞瀑悬崖两侧护栏 + 泉池隐形防跌落护堤
+        addXuanRail(8.8, -11.2, 17.6, 0, true);
+        addXuanRail(2.8, 14.2, 17.6, 0, false);
+        this.colliders.push({
+          shape: 'box',
+          x: wx0 + 3.0,
+          z: wz0 + 17.2,
+          halfW: 10.0,
+          halfD: 1.1,
+          rotY: 0,
+          minY: baseY - 0.5,
+          maxY: baseY + 2.2
+        });
 
         // 碧玉与飞瀑柔光
         const cyanLight = new THREE.PointLight(0x7beeff, 18, 42, 1.5);
@@ -3360,19 +3446,77 @@
         }
 
         // === 2) 灵山圣台与庄严金色大佛（面朝东南俯瞰九霄天宫） ===
+        this.colliders = [];
+        const rotS = 0.56;
+        const cosS = Math.cos(rotS);
+        const sinS = Math.sin(rotS);
+        const sWorldX = REALM_POS.lingshan.x + 4;
+        const sWorldZ = REALM_POS.lingshan.z + 6;
+        const sFloorY = REALM_POS.lingshan.y + 13.0 + 2.38;
+        const toSanctuaryWorld = (lx, lz) => ({
+          x: sWorldX + lx * cosS + lz * sinS,
+          z: sWorldZ - lx * sinS + lz * cosS
+        });
+
         const sanctuary = new THREE.Group();
         sanctuary.position.set(4, 13.0, 6);
-        sanctuary.rotation.y = 0.56;
+        sanctuary.rotation.y = rotS;
 
-        // 汉白玉八角佛坛广场
-        const jadeTerrace = new THREE.Mesh(new THREE.CylinderGeometry(17.5, 18.6, 2.2, 8), mats.whiteJade);
+        // 汉白玉八角佛坛广场（旋转 π/8 使平边对齐八方护栏与拱桥朝向）
+        const jadeTerrace = new THREE.Mesh(new THREE.CylinderGeometry(17.6, 18.6, 2.2, 8), mats.whiteJade);
+        jadeTerrace.rotation.y = Math.PI / 8;
         jadeTerrace.position.y = 1.1;
         jadeTerrace.receiveShadow = true;
         sanctuary.add(jadeTerrace);
 
-        const terraceFloor = new THREE.Mesh(new THREE.CylinderGeometry(16.8, 16.8, 0.24, 8), mats.jadePlazaFloor);
+        const terraceFloor = new THREE.Mesh(new THREE.CylinderGeometry(17.1, 17.1, 0.24, 8), mats.jadePlazaFloor);
+        terraceFloor.rotation.y = Math.PI / 8;
         terraceFloor.position.y = 2.26;
         sanctuary.add(terraceFloor);
+
+        // 八角佛坛汉白玉四周护栏（正前方 i=2 对接凌霄瞻佛拱桥，两侧各留护栏封严缝隙）
+        const rSanctuary = 15.6;
+        const sideSanctuary = 2 * rSanctuary * Math.tan(Math.PI / 8); // 12.92m
+        const addLingRail = (len, lx, lz, lRotY, lanterns = false) => {
+          const rail = Arch.createBalustrade(len, mats, { postSpacing: 3.1, lanterns });
+          rail.position.set(lx, 2.38, lz);
+          rail.rotation.y = lRotY;
+          sanctuary.add(rail);
+          const wp = toSanctuaryWorld(lx, lz);
+          this.colliders.push({
+            shape: 'box',
+            x: wp.x,
+            z: wp.z,
+            halfW: len * 0.5,
+            halfD: 0.28,
+            rotY: rotS + lRotY,
+            minY: sFloorY - 0.5,
+            maxY: sFloorY + 2.2
+          });
+        };
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const lRotY = -ang + Math.PI / 2;
+          if (i === 2) {
+            // 前方正对凌霄瞻佛拱桥（width=4.8，留 5.4m 入口）
+            const openW = 5.4;
+            const flankLen = (sideSanctuary - openW) * 0.5;
+            const off = openW * 0.5 + flankLen * 0.5;
+            addLingRail(flankLen, -off, rSanctuary, 0, true);
+            addLingRail(flankLen, off, rSanctuary, 0, true);
+          } else {
+            addLingRail(sideSanctuary, Math.cos(ang) * rSanctuary, Math.sin(ang) * rSanctuary, lRotY, i % 2 === 0);
+          }
+        }
+        // 须弥莲花宝座及大佛主体碰撞
+        this.colliders.push({
+          shape: 'circle',
+          x: sWorldX,
+          z: sWorldZ,
+          radius: 11.4,
+          minY: sFloorY - 0.5,
+          maxY: sFloorY + 35.0
+        });
 
         // 坛前朝圣白玉石阶
         for (let s = 0; s < 6; s++) {
@@ -3760,6 +3904,15 @@
           const lampTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 1), mats.lanternGlow);
           lampTop.position.set(sx * 11.5, 7.9, 9.2);
           sanctuary.add(lampTop);
+          const lpWorld = toSanctuaryWorld(sx * 11.5, 9.2);
+          this.colliders.push({
+            shape: 'circle',
+            x: lpWorld.x,
+            z: lpWorld.z,
+            radius: 0.55,
+            minY: sFloorY - 0.5,
+            maxY: sFloorY + 9.0
+          });
         }
 
         // 柔和佛光暖金照明
@@ -3790,27 +3943,80 @@
         // 浮空仙岩基底
         this.group.add(Arch.createFloatingIslandBase(21, 21, 18, mats));
 
-        // 八角汉白玉丹台主广场
+        // 八角汉白玉丹台主广场（旋转 π/8 使平边精确对齐八方护栏与虹桥）
         const base = new THREE.Mesh(new THREE.CylinderGeometry(20.5, 19.0, 2.4, 8), mats.whiteJade);
+        base.rotation.y = Math.PI / 8;
         base.position.y = -1.2;
         base.receiveShadow = true;
         this.group.add(base);
 
         const floor = new THREE.Mesh(new THREE.CylinderGeometry(19.6, 19.6, 0.28, 8), mats.jadePlazaFloor);
+        floor.rotation.y = Math.PI / 8;
         floor.position.y = 0.08;
         floor.receiveShadow = true;
         this.group.add(floor);
 
-        // 八边白玉栏杆（西南侧留虹桥接入口，东南对侧留飞瀑悬崖口）
-        for (let i = 0; i < 8; i++) {
-          if (i === 3 || i === 1) continue; // i=3 面向西南虹桥口，i=1 对侧留东南仙瀑口
-          const ang = (i / 8) * Math.PI * 2;
-          const r = 18.0;
-          const rail = Arch.createBalustrade(13.8, mats, { postSpacing: 3.4, lanterns: i % 2 === 0 });
-          rail.position.set(Math.cos(ang) * r, 0.2, Math.sin(ang) * r);
-          rail.rotation.y = -ang + Math.PI / 2;
+        // 八边白玉栏杆（西南侧 i=3 精准留出 5.6m 虹桥口，东南 i=1 仙瀑悬崖设防坠碰撞）
+        this.colliders = [];
+        const ax0 = REALM_POS.alchemy.x;
+        const az0 = REALM_POS.alchemy.z;
+        const ay0 = REALM_POS.alchemy.y;
+        const rAlc = 17.8;
+        const sideAlc = 2 * rAlc * Math.tan(Math.PI / 8); // 14.75m
+        const addAlcRail = (len, lx, lz, rotY, lanterns = false) => {
+          const rail = Arch.createBalustrade(len, mats, { postSpacing: 3.2, lanterns });
+          rail.position.set(lx, 0.2, lz);
+          rail.rotation.y = rotY;
           this.group.add(rail);
+          this.colliders.push({
+            shape: 'box',
+            x: ax0 + lx,
+            z: az0 + lz,
+            halfW: len * 0.5,
+            halfD: 0.28,
+            rotY,
+            minY: ay0 - 0.5,
+            maxY: ay0 + 2.2
+          });
+        };
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const rotY = -ang + Math.PI / 2;
+          const nx = Math.cos(ang);
+          const nz = Math.sin(ang);
+          const tx = -nz;
+          const tz = nx;
+          if (i === 1) {
+            // 东南仙瀑悬崖侧设隐形安全挡墙，可观瀑不坠崖
+            this.colliders.push({
+              shape: 'box',
+              x: ax0 + nx * 16.5,
+              z: az0 + nz * 16.5,
+              halfW: sideAlc * 0.52,
+              halfD: 0.9,
+              rotY,
+              minY: ay0 - 0.5,
+              maxY: ay0 + 2.2
+            });
+            continue;
+          }
+          if (i === 3) {
+            // 西南虹桥接入口（width=5.2，留 5.6m 桥口，左右两段护栏补齐缺口）
+            const openW = 5.6;
+            const flankLen = (sideAlc - openW) * 0.5;
+            const off = openW * 0.5 + flankLen * 0.5;
+            addAlcRail(flankLen, nx * rAlc - tx * off, nz * rAlc - tz * off, rotY, true);
+            addAlcRail(flankLen, nx * rAlc + tx * off, nz * rAlc + tz * off, rotY, true);
+          } else {
+            addAlcRail(sideAlc, nx * rAlc, nz * rAlc, rotY, i % 2 === 0);
+          }
         }
+
+        // 炼丹主阁、八卦丹炉与青铜玉鼎碰撞体
+        this.colliders.push(
+          { shape: 'box', x: ax0 + 3.2, z: az0 - 5.2, halfW: 8.35, halfD: 6.2, rotY: -0.35, minY: ay0 - 0.2, maxY: ay0 + 22.0 },
+          { shape: 'circle', x: ax0 + 2.0, z: az0 + 7.2, radius: 7.2, minY: ay0 - 0.2, maxY: ay0 + 16.0 }
+        );
 
         // === 1) 后方双层重檐道家炼丹主阁 ===
         const hall = new THREE.Group();
@@ -3872,7 +4078,7 @@
 
         // === 2) 庭院中央：巨型九转八卦仙丹炉 ===
         const furnaceGroup = new THREE.Group();
-        furnaceGroup.position.set(-2.5, 0.2, 6.2);
+        furnaceGroup.position.set(2.0, 0.2, 7.2);
 
         // 八卦阵法玉坛
         const altar = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 7.6, 1.1, 8), mats.whiteJade);
@@ -3989,6 +4195,14 @@
           const urnGlow = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), mats.spiritFire);
           urnGlow.position.set(ux, 2.6, uz);
           this.group.add(urnGlow);
+          this.colliders.push({
+            shape: 'circle',
+            x: ax0 + ux,
+            z: az0 + uz,
+            radius: 1.25,
+            minY: ay0 - 0.2,
+            maxY: ay0 + 4.5
+          });
         }
 
         // === 3) 东南悬崖仙泉玉池与飞瀑直灌云海（位于连接拱桥的对侧 i=1） ===
@@ -4017,7 +4231,7 @@
 
         // 丹炉碧焰与暖金柔和照明
         const furnaceLight = new THREE.PointLight(0x8af5ff, 18, 42, 1.5);
-        furnaceLight.position.set(-2.5, 8.5, 6.2);
+        furnaceLight.position.set(2.0, 8.5, 7.2);
         this.group.add(furnaceLight);
       }
 
@@ -4110,12 +4324,24 @@
         }
 
         // 左右护门石柱与悬浮晶球
+        this.colliders = [];
         this.floatingCrystals = [];
+        const pCos = Math.cos(cfg.yaw);
+        const pSin = Math.sin(cfg.yaw);
         for (const side of [-1, 1]) {
           const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 3.6, 8), stoneMat);
           pillar.position.set(side * 4.15, 2.35, 0);
           pillar.castShadow = true;
           this.group.add(pillar);
+          const lx = side * 4.15 * cfg.scale;
+          this.colliders.push({
+            shape: 'circle',
+            x: cfg.x + lx * pCos,
+            z: cfg.z - lx * pSin,
+            radius: 0.55,
+            minY: cfg.y - 0.5,
+            maxY: cfg.y + 5.0
+          });
 
           const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.46, 0.32, 8), stoneMat);
           cap.position.set(side * 4.15, 4.25, 0);
@@ -4332,26 +4558,63 @@
 
         this.group.add(Arch.createFloatingIslandBase(20, 20, 18, mats));
 
-        // 八角汉白玉浮岛台基
+        // 八角汉白玉浮岛台基（旋转 π/8 使平边精确对齐八方护栏与直桥）
         const base = new THREE.Mesh(new THREE.CylinderGeometry(19.5, 18.2, 2.2, 8), mats.whiteJade);
+        base.rotation.y = Math.PI / 8;
         base.position.y = -1.1;
         base.receiveShadow = true;
         this.group.add(base);
 
         const floor = new THREE.Mesh(new THREE.CylinderGeometry(18.6, 18.6, 0.26, 8), mats.jadePlazaFloor);
+        floor.rotation.y = Math.PI / 8;
         floor.position.y = 0.08;
         this.group.add(floor);
 
-        // 八边护栏（西侧留直桥接入口）
-        for (let i = 0; i < 8; i++) {
-          if (i === 4) continue; // 面向西侧上清殿的入口
-          const ang = (i / 8) * Math.PI * 2;
-          const r = 17.1;
-          const rail = Arch.createBalustrade(13.2, mats, { postSpacing: 3.3, lanterns: i % 2 === 0 });
-          rail.position.set(Math.cos(ang) * r, 0.2, Math.sin(ang) * r);
-          rail.rotation.y = -ang + Math.PI / 2;
+        // 八边护栏（西侧 i=4 精准留 6.4m 桥口，补齐两侧护栏消除缝隙）
+        this.colliders = [];
+        const cx0 = REALM_POS.cangbao.x;
+        const cz0 = REALM_POS.cangbao.z;
+        const cy0 = REALM_POS.cangbao.y;
+        const rCb = 16.9;
+        const sideCb = 2 * rCb * Math.tan(Math.PI / 8); // 14.00m
+        const addCbRail = (len, lx, lz, rotY, lanterns = false) => {
+          const rail = Arch.createBalustrade(len, mats, { postSpacing: 3.1, lanterns });
+          rail.position.set(lx, 0.2, lz);
+          rail.rotation.y = rotY;
           this.group.add(rail);
+          this.colliders.push({
+            shape: 'box',
+            x: cx0 + lx,
+            z: cz0 + lz,
+            halfW: len * 0.5,
+            halfD: 0.28,
+            rotY,
+            minY: cy0 - 0.5,
+            maxY: cy0 + 2.2
+          });
+        };
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const rotY = -ang + Math.PI / 2;
+          if (i === 4) {
+            const openW = 6.4;
+            const flankLen = (sideCb - openW) * 0.5;
+            const off = openW * 0.5 + flankLen * 0.5;
+            addCbRail(flankLen, -rCb, -off, rotY, true);
+            addCbRail(flankLen, -rCb, off, rotY, true);
+          } else {
+            addCbRail(sideCb, Math.cos(ang) * rCb, Math.sin(ang) * rCb, rotY, i % 2 === 0);
+          }
         }
+        // 五层宝阁台基与殿身实体碰撞
+        this.colliders.push({
+          shape: 'circle',
+          x: cx0,
+          z: cz0,
+          radius: 10.35,
+          minY: cy0 - 0.5,
+          maxY: cy0 + 36.0
+        });
 
         // 五层八角七宝藏宝阁（逐层收分）
         const tiers = [
@@ -4445,55 +4708,101 @@
         this.group.name = 'BridgesAndTerracesComponent';
         this.mats = mats;
         this.bridgePaths = []; // 导出桥面曲线供羽衣仙人漫步使用
+        this.bridgeSpecs = []; // 导出精确桥面范围供可走区域检测
+        this.colliders = [];
 
         // 1) 前景观云玉台（参考图3：雕花汉白玉望柱护栏，正对无垠云海与天宫群）
         this.buildViewingTerrace(REALM_POS.terrace);
 
         // 2) 白玉直桥：上清殿 <---> 观云玉台
         this.buildStraightBridge(
-          new THREE.Vector3(0, 14.1, 18.2),
-          new THREE.Vector3(0, 12.6, 40.5),
+          new THREE.Vector3(0, 14.15, 18.0),
+          new THREE.Vector3(0, 12.65, 41.0),
           6.8,
           mats.whiteJade
         );
 
         // 3) 白玉拱桥：上清殿 <---> 玄清宫
         this.buildArchedBridge(
-          new THREE.Vector3(-22.2, 14.1, 2),
-          new THREE.Vector3(-46.5, 18.1, 8),
+          new THREE.Vector3(-21.8, 14.15, 2.0),
+          new THREE.Vector3(-46.0, 18.15, 12.0),
           5.6,
-          6.2,
+          5.5,
           mats.whiteJade,
           mats.gold
         );
 
-        // 4) 金银白玉直桥 + 居中流云六角亭：上清殿 <---> 藏宝阁
+        // 4) 金银白玉直桥 + 居中流云六角亭：上清殿 <---> 藏宝阁（桥头精确停在凉亭边缘，不穿亭体与护栏）
         const midEast = new THREE.Vector3(32, 15.6, 6);
-        this.buildStraightBridge(new THREE.Vector3(22.2, 14.1, 2), midEast, 5.6, mats.whiteJade);
-        this.buildStraightBridge(midEast, new THREE.Vector3(41.5, 17.1, 11), 5.6, mats.whiteJade);
-        this.buildMidPavilion(midEast, mats.cyanGlaze);
+        const midEastRot = -0.44;
+        const midRim = 6.5;
+        const meCos = Math.cos(-midEastRot);
+        const meSin = Math.sin(-midEastRot);
+        this.buildStraightBridge(
+          new THREE.Vector3(21.8, 14.15, 2.0),
+          new THREE.Vector3(midEast.x - meCos * midRim, midEast.y + 0.05, midEast.z - meSin * midRim),
+          5.6,
+          mats.whiteJade
+        );
+        this.buildStraightBridge(
+          new THREE.Vector3(midEast.x + meCos * midRim, midEast.y + 0.05, midEast.z + meSin * midRim),
+          new THREE.Vector3(43.3, 17.15, 12.0),
+          5.6,
+          mats.whiteJade
+        );
+        this.buildMidPavilion(midEast, mats.cyanGlaze, {
+          radius: 7.6,
+          rotY: midEastRot,
+          openFaces: [0, 4]
+        });
 
         // 5) 七宝琉璃虹桥（高挑飞拱）：上清殿 <---> 炼丹房
         this.buildArchedBridge(
-          new THREE.Vector3(10, 14.2, -18),
-          new THREE.Vector3(39, 32.1, -48),
+          new THREE.Vector3(10.0, 14.15, -17.6),
+          new THREE.Vector3(39.6, 32.15, -49.6),
           5.2,
-          10.5,
+          7.0,
           mats.prismGlaze,
           mats.gold
         );
 
-        // 6) 凌霄瞻佛拱桥：玄清宫 <---> 灵山大佛朝圣亭
-        const worshipDeck = new THREE.Vector3(-48, 22.0, -24);
+        // 6) 凌霄瞻佛拱桥（玄清宫 ---> 瞻佛云亭 ---> 灵山大佛圣台！）
+        const worshipDeck = new THREE.Vector3(-44.0, 27.2, -21.0);
+        const wRot = -0.117;
+        const wRim = 6.2;
+        const ang3 = (3 * Math.PI) / 4 - wRot;
+        const ang5 = (5 * Math.PI) / 4 - wRot;
+        const p6End = new THREE.Vector3(
+          worshipDeck.x + Math.cos(ang3) * wRim,
+          worshipDeck.y + 0.05,
+          worshipDeck.z + Math.sin(ang3) * wRim
+        );
+        const p7Start = new THREE.Vector3(
+          worshipDeck.x + Math.cos(ang5) * wRim,
+          worshipDeck.y + 0.05,
+          worshipDeck.z + Math.sin(ang5) * wRim
+        );
         this.buildArchedBridge(
-          new THREE.Vector3(-60, 18.1, -5.5),
-          worshipDeck,
+          new THREE.Vector3(-60.0, 18.15, -5.0),
+          p6End,
           4.8,
-          4.5,
+          3.2,
           mats.whiteJade,
           mats.silver
         );
-        this.buildMidPavilion(worshipDeck, mats.goldGlaze);
+        this.buildMidPavilion(worshipDeck, mats.goldGlaze, {
+          radius: 7.2,
+          rotY: wRot,
+          openFaces: [3, 5]
+        });
+        this.buildArchedBridge(
+          p7Start,
+          new THREE.Vector3(-53.71, 35.38, -36.78),
+          4.8,
+          2.2,
+          mats.whiteJade,
+          mats.gold
+        );
       }
 
       buildViewingTerrace(pos) {
@@ -4511,49 +4820,98 @@
         floor.receiveShadow = true;
         g.add(floor);
 
-        // 雕花汉白玉护栏（南侧全封、东西全封、北侧留桥口）
-        const rS = Arch.createBalustrade(21, this.mats, { postSpacing: 3.0, lanterns: true });
-        rS.position.set(0, 0.2, 7.2);
-        g.add(rS);
-
-        const rW = Arch.createBalustrade(14.4, this.mats, { postSpacing: 2.88, lanterns: true });
-        rW.position.set(-10.5, 0.2, 0);
-        rW.rotation.y = Math.PI / 2;
-        g.add(rW);
-
-        const rE = Arch.createBalustrade(14.4, this.mats, { postSpacing: 2.88, lanterns: true });
-        rE.position.set(10.5, 0.2, 0);
-        rE.rotation.y = Math.PI / 2;
-        g.add(rE);
-
+        // 雕花汉白玉护栏（南侧全封、东西全封、北侧紧贴 6.8m 桥口）
+        const addTRail = (len, lx, lz, rotY, lanterns) => {
+          const r = Arch.createBalustrade(len, this.mats, { postSpacing: 3.0, lanterns });
+          r.position.set(lx, 0.2, lz);
+          r.rotation.y = rotY;
+          g.add(r);
+          this.colliders.push({
+            shape: 'box',
+            x: pos.x + lx,
+            z: pos.z + lz,
+            halfW: len * 0.5,
+            halfD: 0.28,
+            rotY,
+            minY: pos.y - 0.5,
+            maxY: pos.y + 2.2
+          });
+        };
+        addTRail(21.0, 0, 7.2, 0, true);
+        addTRail(14.4, -10.5, 0, Math.PI / 2, true);
+        addTRail(14.4, 10.5, 0, Math.PI / 2, true);
         for (const sx of [-1, 1]) {
-          const rN = Arch.createBalustrade(6.6, this.mats, { postSpacing: 3.3, lanterns: false });
-          rN.position.set(sx * 7.2, 0.2, -7.2);
-          g.add(rN);
+          addTRail(7.1, sx * 6.95, -7.2, 0, false);
         }
         this.group.add(g);
       }
 
-      buildMidPavilion(pos, roofMat) {
+      buildMidPavilion(pos, roofMat, opts = {}) {
+        const radius = opts.radius || 7.6;
+        const rotY = opts.rotY || 0;
+        const openSet = new Set(opts.openFaces || []);
         const g = new THREE.Group();
         g.position.copy(pos);
-        g.add(Arch.createFloatingIslandBase(7.5, 7.5, 10, this.mats));
+        g.rotation.y = rotY;
+        g.add(Arch.createFloatingIslandBase(radius + 0.8, radius + 0.8, 10, this.mats));
 
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 7.2, 1.4, 8), this.mats.whiteJade);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.4, radius + 0.9, 1.4, 8), this.mats.whiteJade);
+        base.rotation.y = Math.PI / 8;
         base.position.y = -0.7;
         g.add(base);
 
-        const floor = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.2, 8), this.mats.jadePlazaFloor);
+        const floor = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.2, 8), this.mats.jadePlazaFloor);
+        floor.rotation.y = Math.PI / 8;
         floor.position.y = 0.06;
         g.add(floor);
 
-        for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * Math.PI * 2;
+        // 八角角柱置于顶点，绝不挡住桥口通行
+        const pillarR = radius * 0.84;
+        const pCos = Math.cos(rotY);
+        const pSin = Math.sin(rotY);
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const lx = Math.cos(ang) * pillarR;
+          const lz = Math.sin(ang) * pillarR;
           const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.8, 8), this.mats.dragonColumnRed);
-          col.position.set(Math.cos(ang) * 4.5, 2.4, Math.sin(ang) * 4.5);
+          col.position.set(lx, 2.4, lz);
           g.add(col);
+          this.colliders.push({
+            shape: 'circle',
+            x: pos.x + lx * pCos + lz * pSin,
+            z: pos.z - lx * pSin + lz * pCos,
+            radius: 0.36,
+            minY: pos.y - 0.5,
+            maxY: pos.y + 5.5
+          });
         }
-        const roof = Arch.createOctagonalRoof(7.4, 3.4, roofMat, this.mats.gold, 1.0);
+
+        // 未接桥梁的边全部补齐汉白玉护栏
+        const railR = radius * Math.cos(Math.PI / 8) - 0.28;
+        const sideLen = 2 * railR * Math.tan(Math.PI / 8);
+        for (let i = 0; i < 8; i++) {
+          if (openSet.has(i)) continue;
+          const ang = (i / 8) * Math.PI * 2;
+          const lRotY = -ang + Math.PI / 2;
+          const lx = Math.cos(ang) * railR;
+          const lz = Math.sin(ang) * railR;
+          const rail = Arch.createBalustrade(sideLen, this.mats, { postSpacing: 2.8, lanterns: i % 2 === 0 });
+          rail.position.set(lx, 0.16, lz);
+          rail.rotation.y = lRotY;
+          g.add(rail);
+          this.colliders.push({
+            shape: 'box',
+            x: pos.x + lx * pCos + lz * pSin,
+            z: pos.z - lx * pSin + lz * pCos,
+            halfW: sideLen * 0.5,
+            halfD: 0.26,
+            rotY: rotY + lRotY,
+            minY: pos.y - 0.5,
+            maxY: pos.y + 2.2
+          });
+        }
+
+        const roof = Arch.createOctagonalRoof(radius + 1.0, 3.6, roofMat, this.mats.gold, 1.0);
         roof.position.y = 4.8;
         g.add(roof);
         this.group.add(g);
@@ -4582,15 +4940,31 @@
         carpet.position.y = 0.02;
         bridge.add(carpet);
 
+        const railOff = width * 0.5 - 0.22;
+        const bCos = Math.cos(yaw);
+        const bSin = Math.sin(yaw);
         for (const sx of [-1, 1]) {
           const rail = Arch.createBalustrade(len, this.mats, { postSpacing: 3.4, lanterns: true });
-          rail.position.set(sx * (width * 0.5 - 0.22), 0.05, 0);
+          rail.position.set(sx * railOff, 0.05, 0);
           rail.rotation.y = Math.PI / 2;
           bridge.add(rail);
+          // 直桥两侧护栏实体碰撞
+          this.colliders.push({
+            shape: 'box',
+            x: mid.x + sx * railOff * bCos,
+            z: mid.z - sx * railOff * bSin,
+            halfW: len * 0.5,
+            halfD: 0.26,
+            rotY: yaw + Math.PI / 2,
+            minY: Math.min(start.y, end.y) - 1.0,
+            maxY: Math.max(start.y, end.y) + 2.4
+          });
         }
 
         this.group.add(bridge);
-        this.bridgePaths.push(new THREE.LineCurve3(start.clone().add(new THREE.Vector3(0, 0.15, 0)), end.clone().add(new THREE.Vector3(0, 0.15, 0))));
+        const curve = new THREE.LineCurve3(start.clone().add(new THREE.Vector3(0, 0.12, 0)), end.clone().add(new THREE.Vector3(0, 0.12, 0)));
+        this.bridgePaths.push(curve);
+        this.bridgeSpecs.push({ curve, start: start.clone(), end: end.clone(), width });
       }
 
       buildArchedBridge(start, end, width, archHeight, deckMat, trimMat) {
@@ -4598,10 +4972,12 @@
         mid.y += archHeight;
         const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
         this.bridgePaths.push(curve);
+        this.bridgeSpecs.push({ curve, start: start.clone(), end: end.clone(), width });
 
         const segs = 20;
         const postGeo = new THREE.BoxGeometry(0.32, 1.35, 0.32);
         const orbGeo = new THREE.OctahedronGeometry(0.2, 0);
+        const railOff = width * 0.5 - 0.18;
 
         for (let i = 0; i < segs; i++) {
           const t0 = i / segs;
@@ -4611,11 +4987,12 @@
           const segDir = new THREE.Vector3().subVectors(p1, p0);
           const segLen = segDir.length();
           const segMid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+          const segYaw = Math.atan2(segDir.x, segDir.z);
 
           const slice = new THREE.Group();
           slice.position.copy(segMid);
           slice.rotation.order = 'YXZ';
-          slice.rotation.y = Math.atan2(segDir.x, segDir.z);
+          slice.rotation.y = segYaw;
           slice.rotation.x = -Math.atan2(segDir.y, Math.hypot(segDir.x, segDir.z));
 
           const plank = new THREE.Mesh(new THREE.BoxGeometry(width, 0.85, segLen * 1.12), deckMat);
@@ -4624,27 +5001,41 @@
           plank.receiveShadow = true;
           slice.add(plank);
 
-          // 两侧金银弧形护栏扶手与望柱
+          const sCos = Math.cos(segYaw);
+          const sSin = Math.sin(segYaw);
+
+          // 两侧金银弧形护栏扶手、望柱与对应分段实体碰撞
           for (const sx of [-1, 1]) {
             const railBar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, segLen * 1.16), trimMat);
-            railBar.position.set(sx * (width * 0.5 - 0.18), 1.12, 0);
+            railBar.position.set(sx * railOff, 1.12, 0);
             slice.add(railBar);
 
             const panel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.82, segLen * 1.1), this.mats.whiteJade);
-            panel.position.set(sx * (width * 0.5 - 0.18), 0.56, 0);
+            panel.position.set(sx * railOff, 0.56, 0);
             slice.add(panel);
 
             if (i % 2 === 0) {
               const post = new THREE.Mesh(postGeo, this.mats.whiteJade);
-              post.position.set(sx * (width * 0.5 - 0.18), 0.68, -segLen * 0.5);
+              post.position.set(sx * railOff, 0.68, -segLen * 0.5);
               slice.add(post);
 
               if (i % 4 === 0) {
                 const orb = new THREE.Mesh(orbGeo, this.mats.lanternGlow);
-                orb.position.set(sx * (width * 0.5 - 0.18), 1.56, -segLen * 0.5);
+                orb.position.set(sx * railOff, 1.56, -segLen * 0.5);
                 slice.add(orb);
               }
             }
+
+            this.colliders.push({
+              shape: 'box',
+              x: segMid.x + sx * railOff * sCos,
+              z: segMid.z - sx * railOff * sSin,
+              halfW: segLen * 0.6,
+              halfD: 0.24,
+              rotY: segYaw + Math.PI / 2,
+              minY: segMid.y - 1.2,
+              maxY: segMid.y + 2.4
+            });
           }
           this.group.add(slice);
         }
@@ -4660,6 +5051,9 @@
       constructor(mats, bridgePaths) {
         this.group = new THREE.Group();
         this.group.name = 'ImmortalsAndCranesComponent';
+        this.group.userData.noWalk = true;
+        this.colliders = [];
+        this.physicsCtx = null;
 
         const robePalettes = [
           { dress: 0xf4f7ff, sash: 0x8beeff, glow: 0xb7f4ff }, // 月白碧霞
@@ -4778,19 +5172,21 @@
           return { fig, ribbons, sleeveL, sleeveR };
         };
 
-        // === 1) 漫步仙人（分布于上清殿白玉广场、玄清宫长廊、观云玉台与各大仙桥） ===
+        // === 1) 漫步仙人（分布于上清殿、玄清宫、观云玉台、炼丹房、藏宝阁开阔区域与各大仙桥） ===
         this.walkers = [];
         const walkRoutes = [
-          // 上清殿前白玉广场悠闲漫步
-          new THREE.LineCurve3(new THREE.Vector3(-12, 14.25, 14), new THREE.Vector3(12, 14.25, 14)),
-          new THREE.LineCurve3(new THREE.Vector3(-16, 14.25, 9), new THREE.Vector3(-16, 14.25, -8)),
-          new THREE.LineCurve3(new THREE.Vector3(16, 14.25, -8), new THREE.Vector3(16, 14.25, 11)),
-          // 观云玉台赏云（参考图4双仙并立远眺）
-          new THREE.LineCurve3(new THREE.Vector3(-7, 12.75, 51), new THREE.Vector3(7, 12.75, 51)),
-          // 玄清宫盘龙长廊漫步（参考图2）
-          new THREE.LineCurve3(new THREE.Vector3(-53.5, 18.25, 6), new THREE.Vector3(-53.5, 18.25, 24)),
-          // 炼丹房八卦丹台庭院
-          new THREE.LineCurve3(new THREE.Vector3(41, 32.25, -51), new THREE.Vector3(55, 32.25, -50)),
+          // 上清殿前白玉广场悠闲漫步（避开御道台阶与两侧仙官）
+          new THREE.LineCurve3(new THREE.Vector3(-9.5, 14.23, 15.2), new THREE.Vector3(9.5, 14.23, 15.2)),
+          new THREE.LineCurve3(new THREE.Vector3(-18.2, 14.23, 10.0), new THREE.Vector3(-18.2, 14.23, -10.0)),
+          new THREE.LineCurve3(new THREE.Vector3(18.2, 14.23, -10.0), new THREE.Vector3(18.2, 14.23, 10.0)),
+          // 观云玉台赏云（避开仙商与两位仙官）
+          new THREE.LineCurve3(new THREE.Vector3(-4.0, 12.70, 48.2), new THREE.Vector3(6.5, 12.70, 48.2)),
+          // 玄清宫庭院与盘龙长廊前漫步（避开主殿、廊柱与仙瀑）
+          new THREE.LineCurve3(new THREE.Vector3(-54.8, 18.20, 4.0), new THREE.Vector3(-54.8, 18.20, 23.5)),
+          // 炼丹房东侧丹台（避开主阁、八卦丹炉与铜鼎）
+          new THREE.LineCurve3(new THREE.Vector3(62.8, 32.22, -62.5), new THREE.Vector3(63.6, 32.22, -54.5)),
+          // 藏宝阁西南外环廊（远离五层宝阁基座）
+          new THREE.LineCurve3(new THREE.Vector3(47.0, 17.21, 15.0), new THREE.Vector3(54.0, 17.21, 25.0)),
           // 各座仙桥漫步
           ...bridgePaths
         ];
@@ -4801,32 +5197,73 @@
           const imm = createImmortalFigure(pal, false);
           imm.fig.scale.setScalar(0.95 + (i % 3) * 0.08);
           this.group.add(imm.fig);
+          const initT = (i * 0.29) % 1;
+          const initPt = route.getPoint(initT);
+          const collider = {
+            shape: 'circle',
+            x: initPt.x,
+            z: initPt.z,
+            radius: 0.58,
+            minY: initPt.y - 0.3,
+            maxY: initPt.y + 2.8,
+            isDynamicActor: true
+          };
+          this.colliders.push(collider);
+          imm.fig.position.set(initPt.x, initPt.y, initPt.z);
           this.walkers.push({
             ...imm,
             route,
-            t: (i * 0.29) % 1,
+            t: initT,
             dir: i % 2 === 0 ? 1 : -1,
             speed: 0.022 + (i % 4) * 0.008,
-            phase: i * 1.3
+            phase: i * 1.3,
+            curX: initPt.x,
+            curY: initPt.y,
+            curZ: initPt.z,
+            latOffset: 0,
+            yaw: 0,
+            collider
           });
         }
 
-        // === 2) 御风飞仙（在各殿宇与瀑布云海间划出优美 3D 仙轨） ===
+        // === 2) 御风飞仙（在各殿宇与瀑布云海间划出优美 3D 仙轨，带物理绕避碰撞体） ===
         this.flyers = [];
         for (let i = 0; i < 12; i++) {
           const pal = robePalettes[i % robePalettes.length];
           const imm = createImmortalFigure(pal, true);
           imm.fig.scale.setScalar(1.08);
           this.group.add(imm.fig);
+          const radiusX = 36 + (i % 4) * 22;
+          const radiusZ = 32 + ((i + 1) % 4) * 20;
+          const centerY = 28 + (i % 5) * 9;
+          const phase = (i / 12) * Math.PI * 2;
+          const figureEight = i % 3 === 0;
+          const initX = figureEight ? Math.sin(phase) * radiusX : Math.cos(phase) * radiusX;
+          const initZ = figureEight ? Math.sin(phase * 2) * radiusZ * 0.65 : Math.sin(phase) * radiusZ;
+          const initY = centerY + Math.sin(phase * 1.5 + phase) * (5 + (i % 3) * 3.5);
+          const collider = {
+            shape: 'circle',
+            x: initX,
+            z: initZ,
+            radius: 0.68,
+            minY: initY - 0.4,
+            maxY: initY + 3.0,
+            isDynamicActor: true
+          };
+          this.colliders.push(collider);
           this.flyers.push({
             ...imm,
-            radiusX: 36 + (i % 4) * 22,
-            radiusZ: 32 + ((i + 1) % 4) * 20,
-            centerY: 28 + (i % 5) * 9,
+            radiusX,
+            radiusZ,
+            centerY,
             ampY: 5 + (i % 3) * 3.5,
             speed: (0.11 + (i % 4) * 0.03) * (i % 2 === 0 ? 1 : -1),
-            phase: (i / 12) * Math.PI * 2,
-            figureEight: i % 3 === 0
+            phase,
+            figureEight,
+            curX: initX,
+            curY: initY,
+            curZ: initZ,
+            collider
           });
         }
 
@@ -4880,37 +5317,216 @@
         }
       }
 
+      setPhysicsContext(ctx) {
+        this.physicsCtx = ctx || null;
+      }
+
       update(time, delta) {
-        // 更新漫步仙人
+        const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.05);
+        const ctx = this.physicsCtx;
+        const PHYSICS = window.GHIBLI_RPG && window.GHIBLI_RPG.PHYSICS;
+        const staticCols = ctx && Array.isArray(ctx.staticColliders) ? ctx.staticColliders : null;
+        const getGroundY = ctx && typeof ctx.getGroundY === 'function' ? ctx.getGroundY : null;
+        const isWalkable = ctx && typeof ctx.isPointWalkable === 'function' ? ctx.isPointWalkable : null;
+        const heroPos = ctx && typeof ctx.getPlayerPos === 'function' ? ctx.getPlayerPos() : null;
+
+        const resolveStaticWalkable = (candX, candZ, footY, fallbackX, fallbackZ) => {
+          let x = candX;
+          let z = candZ;
+          if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && staticCols && staticCols.length) {
+            const res = PHYSICS.resolveHorizontal(x, z, staticCols, { radius: 0.62, y: footY, height: 2.6 });
+            x = res.x;
+            z = res.z;
+          }
+          if (isWalkable && !isWalkable(x, z, footY)) {
+            if (isWalkable(fallbackX, fallbackZ, footY)) {
+              x = fallbackX;
+              z = fallbackZ;
+              if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && staticCols && staticCols.length) {
+                const res2 = PHYSICS.resolveHorizontal(x, z, staticCols, { radius: 0.62, y: footY, height: 2.6 });
+                if (isWalkable(res2.x, res2.z, footY)) {
+                  x = res2.x;
+                  z = res2.z;
+                }
+              }
+            }
+          }
+          return { x, z };
+        };
+
+        // 1) 更新漫步仙人（含英雄避让、建筑栏杆碰撞、可走区约束）
         for (const w of this.walkers) {
-          w.t += w.dir * w.speed * delta;
+          const curPt = w.route.getPoint(w.t);
+          const aheadPt = w.route.getPoint(Math.min(1, Math.max(0, w.t + w.dir * 0.025)));
+          let tx = aheadPt.x - curPt.x;
+          let tz = aheadPt.z - curPt.z;
+          const tLen = Math.hypot(tx, tz);
+          if (tLen > 1e-4) { tx /= tLen; tz /= tLen; } else { tx = 0; tz = 1; }
+          const rx = -tz;
+          const rz = tx;
+
+          let desiredLat = 0;
+          let moveFactor = 1.0;
+          if (heroPos && Number.isFinite(heroPos.x) && Math.abs(w.curY - heroPos.y) < 2.4) {
+            const dxH = heroPos.x - w.curX;
+            const dzH = heroPos.z - w.curZ;
+            const dH = Math.hypot(dxH, dzH);
+            const fwdDot = dxH * tx + dzH * tz;
+            const sideDot = dxH * rx + dzH * rz;
+            if (dH < 3.2 && fwdDot > -0.4) {
+              const urgency = Math.min(1, (3.2 - dH) / 1.8);
+              desiredLat = (sideDot >= 0 ? -1.15 : 1.15) * urgency;
+            }
+            if (dH < 1.65 && fwdDot > 0.15) {
+              moveFactor = 0.0;
+            }
+          }
+
+          w.latOffset += (desiredLat - w.latOffset) * Math.min(1, dt * 4.5);
+          w.latOffset = Math.max(-1.35, Math.min(1.35, w.latOffset));
+
+          w.t += w.dir * w.speed * dt * moveFactor;
           if (w.t > 0.96) { w.t = 0.96; w.dir = -1; }
           if (w.t < 0.04) { w.t = 0.04; w.dir = 1; }
-          const pos = w.route.getPoint(w.t);
-          const ahead = w.route.getPoint(Math.min(1, Math.max(0, w.t + w.dir * 0.02)));
-          w.fig.position.copy(pos);
-          w.fig.position.y += Math.abs(Math.sin(time * 2.8 + w.phase)) * 0.08;
-          w.fig.lookAt(ahead.x, w.fig.position.y, ahead.z);
+
+          const routePt = w.route.getPoint(w.t);
+          const targetX = routePt.x + rx * w.latOffset;
+          const targetZ = routePt.z + rz * w.latOffset;
+          const maxStep = 3.2 * dt;
+          let stepDx = targetX - w.curX;
+          let stepDz = targetZ - w.curZ;
+          const stepD = Math.hypot(stepDx, stepDz);
+          if (stepD > maxStep && stepD > 1e-5) {
+            stepDx = (stepDx / stepD) * maxStep;
+            stepDz = (stepDz / stepD) * maxStep;
+          }
+
+          const solved = resolveStaticWalkable(w.curX + stepDx, w.curZ + stepDz, w.curY, routePt.x, routePt.z);
+          w._prevX = w.curX;
+          w._prevZ = w.curZ;
+          w._tx = tx;
+          w._tz = tz;
+          w._moveFactor = moveFactor;
+          w.curX = solved.x;
+          w.curZ = solved.z;
+        }
+
+        // 2) 仙人之间互不穿模 + 与英雄硬防穿模分离
+        const MIN_WALKER_SEP = 1.36;
+        const MIN_HERO_SEP = 1.32;
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < this.walkers.length; i++) {
+            const wA = this.walkers[i];
+            for (let j = i + 1; j < this.walkers.length; j++) {
+              const wB = this.walkers[j];
+              if (Math.abs(wA.curY - wB.curY) >= 2.2) continue;
+              const dx = wB.curX - wA.curX;
+              const dz = wB.curZ - wA.curZ;
+              const d = Math.hypot(dx, dz);
+              if (d < MIN_WALKER_SEP) {
+                const nx = d > 1e-4 ? dx / d : (wA._tz || 0);
+                const nz = d > 1e-4 ? dz / d : -(wA._tx || 1);
+                const push = (MIN_WALKER_SEP - d) * 0.52;
+                const sA = resolveStaticWalkable(wA.curX - nx * push, wA.curZ - nz * push, wA.curY, wA.curX, wA.curZ);
+                const sB = resolveStaticWalkable(wB.curX + nx * push, wB.curZ + nz * push, wB.curY, wB.curX, wB.curZ);
+                wA.curX = sA.x; wA.curZ = sA.z;
+                wB.curX = sB.x; wB.curZ = sB.z;
+              }
+            }
+            if (heroPos && Number.isFinite(heroPos.x) && Math.abs(wA.curY - heroPos.y) < 2.4) {
+              const dxH = wA.curX - heroPos.x;
+              const dzH = wA.curZ - heroPos.z;
+              const dH = Math.hypot(dxH, dzH);
+              if (dH < MIN_HERO_SEP) {
+                const nx = dH > 1e-4 ? dxH / dH : (wA._tz || 1);
+                const nz = dH > 1e-4 ? dzH / dH : -(wA._tx || 0);
+                const push = MIN_HERO_SEP - dH + 0.04;
+                const sH = resolveStaticWalkable(wA.curX + nx * push, wA.curZ + nz * push, wA.curY, wA.curX, wA.curZ);
+                wA.curX = sH.x; wA.curZ = sH.z;
+              }
+            }
+          }
+        }
+
+        // 3) 落位地面高度、朝向平滑与动态碰撞体同步
+        for (const w of this.walkers) {
+          if (getGroundY) {
+            const gY = getGroundY(w.curX, w.curZ, w.curY);
+            if (gY > 6.5) w.curY = gY;
+          } else {
+            w.curY = w.route.getPoint(w.t).y;
+          }
+          const bob = w._moveFactor > 0.05 ? Math.abs(Math.sin(time * 2.8 + w.phase)) * 0.08 : 0;
+          w.fig.position.set(w.curX, w.curY + bob, w.curZ);
+
+          const moveDx = w.curX - w._prevX;
+          const moveDz = w.curZ - w._prevZ;
+          if (Math.hypot(moveDx, moveDz) > 0.008) {
+            w.yaw = Math.atan2(moveDx, moveDz);
+          } else {
+            w.yaw = Math.atan2(w._tx, w._tz);
+          }
+          w.fig.rotation.y = w.yaw;
+
+          w.collider.x = w.curX;
+          w.collider.z = w.curZ;
+          w.collider.minY = w.curY - 0.3;
+          w.collider.maxY = w.curY + 2.8;
 
           // 飘带轻盈摆动
           w.ribbons[0].rotation.x = 0.32 + Math.sin(time * 3.1 + w.phase) * 0.22;
           w.ribbons[1].rotation.x = 0.32 + Math.cos(time * 2.9 + w.phase) * 0.22;
         }
 
-        // 更新御风飞仙
+        // 4) 更新御风飞仙（自动绕开楼阁/大佛实体，遇窄缝则顺势御剑拔高越过屋檐，不穿模）
         for (const f of this.flyers) {
           const a = time * f.speed + f.phase;
-          const x = f.figureEight ? Math.sin(a) * f.radiusX : Math.cos(a) * f.radiusX;
-          const z = f.figureEight ? Math.sin(a * 2) * f.radiusZ * 0.65 : Math.sin(a) * f.radiusZ;
-          const y = f.centerY + Math.sin(a * 1.5 + f.phase) * f.ampY;
+          let x = f.figureEight ? Math.sin(a) * f.radiusX : Math.cos(a) * f.radiusX;
+          let z = f.figureEight ? Math.sin(a * 2) * f.radiusZ * 0.65 : Math.sin(a) * f.radiusZ;
+          let y = f.centerY + Math.sin(a * 1.5 + f.phase) * f.ampY;
+
+          if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && staticCols && staticCols.length) {
+            const fRes = PHYSICS.resolveHorizontal(x, z, staticCols, { radius: 0.85, y, height: 2.8, passes: 8 });
+            x = fRes.x;
+            z = fRes.z;
+            if (typeof PHYSICS.isInsideAny === 'function' && PHYSICS.isInsideAny(x, z, staticCols, { radius: 0.72, y, height: 2.4 })) {
+              let clearY = y;
+              for (let ci = 0; ci < staticCols.length; ci++) {
+                const c = staticCols[ci];
+                if (c && Number.isFinite(c.maxY) && y < c.maxY && y + 2.4 > (c.minY ?? -Infinity)) {
+                  const single = PHYSICS.resolveHorizontal(x, z, [c], { radius: 0.75, y, height: 2.4, passes: 1 });
+                  if (single.moved && c.maxY + 0.5 > clearY) clearY = c.maxY + 0.5;
+                }
+              }
+              y = clearY;
+            }
+          }
+          if (heroPos && Number.isFinite(heroPos.x) && Math.abs(y - heroPos.y) < 2.6) {
+            const dxF = x - heroPos.x;
+            const dzF = z - heroPos.z;
+            const dF = Math.hypot(dxF, dzF);
+            if (dF < 2.2) {
+              const nx = dF > 1e-4 ? dxF / dF : 1;
+              const nz = dF > 1e-4 ? dzF / dF : 0;
+              x = heroPos.x + nx * 2.2;
+              z = heroPos.z + nz * 2.2;
+            }
+          }
 
           const nextA = a + 0.04 * Math.sign(f.speed);
           const nx = f.figureEight ? Math.sin(nextA) * f.radiusX : Math.cos(nextA) * f.radiusX;
           const nz = f.figureEight ? Math.sin(nextA * 2) * f.radiusZ * 0.65 : Math.sin(nextA) * f.radiusZ;
-          const ny = f.centerY + Math.sin(nextA * 1.5 + f.phase) * f.ampY;
+          const ny = Math.max(y, f.centerY + Math.sin(nextA * 1.5 + f.phase) * f.ampY);
 
+          f.curX = x;
+          f.curY = y;
+          f.curZ = z;
           f.fig.position.set(x, y, z);
           f.fig.lookAt(nx, ny, nz);
+          f.collider.x = x;
+          f.collider.z = z;
+          f.collider.minY = y - 0.4;
+          f.collider.maxY = y + 3.0;
           f.ribbons[0].rotation.x = 1.2 + Math.sin(time * 6.0 + f.phase) * 0.22;
           f.ribbons[1].rotation.x = 1.2 + Math.cos(time * 5.6 + f.phase) * 0.22;
         }
@@ -5134,6 +5750,7 @@
         // WSAD 键盘状态与平滑飞行速度
         this.keys = {};
         this.moveVel = new THREE.Vector3();
+        this.worldColliders = [];
 
         // 相机平滑过渡状态
         this.camLerp = null;
@@ -5191,6 +5808,7 @@
           eyeHeight: 2.0,
           bounds: { minX: -120, maxX: 120, minZ: -120, maxZ: 120, minY: 6.5, maxY: 125 },
           getGroundY: (x, z, footY) => this.getWalkableGroundY(x, z, footY),
+          resolveCollision: (pos, prevPos) => this.resolveFirstPersonCollision(pos, prevPos),
           onUserMove: () => { this.camLerp = null; },
           getLang: () => this.lang
         });
@@ -5290,6 +5908,7 @@
         this.fx = new CelestialEffectsComponent(this.mats);
         this.scene.add(this.fx.group);
         this.components.push(this.fx);
+        this.worldColliders = this.buildWorldColliders();
         this.worldRpg = window.GHIBLI_RPG?.WorldRpgEngine?.mount({
           THREE,
           mapId: 'celestial-palace',
@@ -5298,9 +5917,22 @@
           scene: this.scene,
           camera: this.camera,
           renderer: this.renderer,
+          colliders: this.worldColliders,
+          dynamicCollidersOut: this.worldColliders,
           getGroundY: (x, z) => this.getWalkableGroundY(x, z, 100),
           getLang: () => this.lang
         });
+        const staticActorColliders = this.worldColliders.slice();
+        if (this.immortals && Array.isArray(this.immortals.colliders)) {
+          this.worldColliders.push(...this.immortals.colliders);
+          this.immortals.setPhysicsContext({
+            staticColliders: staticActorColliders,
+            getGroundY: (x, z, footY) => this.getWalkableGroundY(x, z, footY),
+            isPointWalkable: (x, z, footY) => this.isPointWalkable(x, z, footY),
+            getPlayerPos: () => this.getHeroFootPosition()
+          });
+          this.immortals.update(0, 0.016);
+        }
         window.GHIBLI_RPG?.CelestialStory?.mountCelestialStoryTrigger?.({ getLang: () => this.lang });
 
         // 3D character (same system as Valley of the Wind / Peach Blossom): picker, WASD·QE controls, cloud terraces, stairs & palace halls.
@@ -5312,6 +5944,9 @@
           renderer: this.renderer,
           getLang: () => this.lang,
           baseGroundY: (x, z, footY) => this.getWalkableGroundY(x, z, footY),
+          colliders: this.worldColliders,
+          isBlockedPos: (x, z, footY) => !this.isPointWalkable(x, z, footY),
+          stepUp: 0.65,
           spawnPos: [0, this.getWalkableGroundY(0, 30, 20.0), 30],
           spawnYaw: Math.atan2(0 - 0, 0 - 30),
           bounds: { minX: -120, maxX: 120, minZ: -120, maxZ: 120, maxY: 125 },
@@ -5338,39 +5973,161 @@
         this.animate();
       }
 
-      getWalkableGroundY(x, z, footY) {
-        const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
-        let bestY = 6.0;
-        const plazas = [
-          { x: REALM_POS.shangqing.x, z: REALM_POS.shangqing.z, y: 14.1, r: 22.5 },
-          { x: REALM_POS.terrace.x,   z: REALM_POS.terrace.z,   y: 12.6, r: 12.8 },
-          { x: REALM_POS.xuanqing.x,  z: REALM_POS.xuanqing.z,  y: 18.1, r: 17.5 },
-          { x: REALM_POS.cangbao.x,   z: REALM_POS.cangbao.z,   y: 17.1, r: 17.5 },
-          { x: REALM_POS.lingshan.x,  z: REALM_POS.lingshan.z,  y: 20.1, r: 17.5 },
-          { x: REALM_POS.alchemy.x,   z: REALM_POS.alchemy.z,   y: 32.1, r: 15.5 },
-          { x: 32,  z: 6,   y: 15.6, r: 6.2 },
-          { x: -48, z: -24, y: 22.0, r: 6.2 }
-        ];
-        for (const p of plazas) {
-          if (Math.hypot(x - p.x, z - p.z) <= p.r && refFoot >= p.y - 3.6 && p.y > bestY) {
-            bestY = p.y;
+      getHeroFootPosition() {
+        if (this.worldAvatar && typeof this.worldAvatar.isActive === 'function' && this.worldAvatar.isActive()) {
+          return this.worldAvatar.getPosition();
+        }
+        return {
+          x: this.camera.position.x,
+          y: this.camera.position.y - 2.0,
+          z: this.camera.position.z
+        };
+      }
+
+      buildWorldColliders() {
+        const list = [];
+        for (const comp of [this.shangqing, this.xuanqing, this.lingshan, this.alchemy, this.portal, this.cangbao, this.bridges]) {
+          if (comp && Array.isArray(comp.colliders)) {
+            list.push(...comp.colliders);
           }
         }
-        const paths = this.bridges?.bridgePaths;
-        if (paths) {
-          for (const curve of paths) {
-            const p0 = curve.v0 || curve.v1;
-            const pEnd = curve.v2 || curve.v1;
-            if (!p0 || !pEnd) continue;
-            const vx = pEnd.x - p0.x, vz = pEnd.z - p0.z;
+        return list;
+      }
+
+      _inRect(x, z, cx, cz, hx, hz) {
+        return Math.abs(x - cx) <= hx && Math.abs(z - cz) <= hz;
+      }
+
+      _inOctagon(x, z, cx, cz, apothem, rotY = 0) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const c = Math.cos(rotY);
+        const s = Math.sin(rotY);
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        return Math.abs(lx) <= apothem && Math.abs(lz) <= apothem && (Math.abs(lx) + Math.abs(lz)) * Math.SQRT1_2 <= apothem;
+      }
+
+      _getWalkableCandidates(x, z, refFoot, margin = 0) {
+        const hits = [];
+        const addHit = (y) => hits.push(y);
+
+        // 1) 上清殿主广场（44 × 36 矩形，不含护栏外边缘）+ 御道玉阶 + 上层台基
+        if (this._inRect(x, z, REALM_POS.shangqing.x, REALM_POS.shangqing.z, 22.0 - margin, 18.0 - margin)) {
+          addHit(14.23);
+        }
+        if (x >= -4.8 && x <= 4.8 && z >= 6.2 && z <= 13.1) {
+          const u = Math.max(0, Math.min(1, (13.1 - z) / (13.1 - 6.2)));
+          addHit(14.23 + u * (18.15 - 14.23));
+        }
+        if (this._inRect(x, z, 0, -2.5, 12.6 - margin, 8.7 - margin) && refFoot >= 16.4) {
+          addHit(18.15);
+        }
+
+        // 2) 观云玉台（20.6 × 14 矩形）
+        if (this._inRect(x, z, REALM_POS.terrace.x, REALM_POS.terrace.z, 10.3 - margin, 7.0 - margin)) {
+          addHit(12.70);
+        }
+
+        // 3) 玄清宫主平台（30.8 × 34.8 矩形，南侧截止到仙泉护堤）
+        if (this._inRect(x, z, REALM_POS.xuanqing.x, REALM_POS.xuanqing.z, 15.4 - margin, 17.4 - margin) && z <= REALM_POS.xuanqing.z + 16.8 - margin) {
+          addHit(18.20);
+        }
+
+        // 4) 炼丹房八角丹台（东南亚仙瀑悬崖侧收束于 22.8）
+        if (this._inOctagon(x, z, REALM_POS.alchemy.x, REALM_POS.alchemy.z, 17.6 - margin, 0)) {
+          const dxA = x - REALM_POS.alchemy.x;
+          const dzA = z - REALM_POS.alchemy.z;
+          if ((dxA + dzA) * Math.SQRT1_2 <= 15.8 - margin) {
+            addHit(32.22);
+          }
+        }
+
+        // 5) 藏宝阁八角广场
+        if (this._inOctagon(x, z, REALM_POS.cangbao.x, REALM_POS.cangbao.z, 16.7 - margin, 0)) {
+          addHit(17.21);
+        }
+
+        // 6) 灵山大佛八角圣台
+        if (this._inOctagon(x, z, REALM_POS.lingshan.x + 4, REALM_POS.lingshan.z + 6, 15.5 - margin, 0.56)) {
+          addHit(35.38);
+        }
+
+        // 7) 居中流云六角/八角亭与瞻佛云亭
+        if (this._inOctagon(x, z, 32, 6, 6.75 - margin, -0.44)) {
+          addHit(15.70);
+        }
+        if (this._inOctagon(x, z, -44.0, -21.0, 6.4 - margin, -0.117)) {
+          addHit(27.30);
+        }
+
+        // 8) 全部直桥与拱桥走廊
+        const specs = this.bridges?.bridgeSpecs;
+        if (specs) {
+          for (const b of specs) {
+            const p0 = b.start;
+            const pEnd = b.end;
+            const vx = pEnd.x - p0.x;
+            const vz = pEnd.z - p0.z;
             const lenSq = vx * vx + vz * vz;
             if (lenSq < 1e-4) continue;
-            const t = Math.max(0, Math.min(1, ((x - p0.x) * vx + (z - p0.z) * vz) / lenSq));
-            const pt = curve.getPoint(t);
-            const dXZ = Math.hypot(x - pt.x, z - pt.z);
-            if (dXZ <= 3.6 && refFoot >= pt.y - 3.8 && pt.y > bestY) {
-              bestY = pt.y;
+            const tRaw = ((x - p0.x) * vx + (z - p0.z) * vz) / lenSq;
+            if (tRaw < -0.06 || tRaw > 1.06) continue;
+            const t = Math.max(0, Math.min(1, tRaw));
+            const pt = b.curve.getPoint(t);
+            const dPerp = Math.hypot(x - pt.x, z - pt.z);
+            const halfClear = margin > 0 ? (b.width * 0.5 - 0.35) : (b.width * 0.5 + 0.15);
+            if (dPerp <= halfClear) {
+              addHit(pt.y + 0.08);
             }
+          }
+        }
+        return hits;
+      }
+
+      isPointWalkable(x, z, footY) {
+        const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
+        const hits = this._getWalkableCandidates(x, z, refFoot, 0.15);
+        for (const y of hits) {
+          if (y >= refFoot - 5.2 && y <= refFoot + 3.8) return true;
+        }
+        return false;
+      }
+
+      resolveFirstPersonCollision(pos, prevPos) {
+        const footY = pos.y - 2.0;
+        const prevFootY = prevPos ? (prevPos.y - 2.0) : footY;
+        const PHYSICS = window.GHIBLI_RPG && window.GHIBLI_RPG.PHYSICS;
+        if (PHYSICS && typeof PHYSICS.resolveHorizontal === 'function' && this.worldColliders && this.worldColliders.length) {
+          const res = PHYSICS.resolveHorizontal(pos.x, pos.z, this.worldColliders, {
+            radius: 0.62,
+            y: footY,
+            height: 2.0,
+            bounds: { minX: -120, maxX: 120, minZ: -120, maxZ: 120 }
+          });
+          pos.x = res.x;
+          pos.z = res.z;
+        }
+        const prevGround = this.getWalkableGroundY(prevPos.x, prevPos.z, prevFootY);
+        if (footY <= prevGround + 3.2 && !this.isPointWalkable(pos.x, pos.z, footY)) {
+          if (this.isPointWalkable(pos.x, prevPos.z, prevFootY)) {
+            pos.z = prevPos.z;
+          } else if (this.isPointWalkable(prevPos.x, pos.z, prevFootY)) {
+            pos.x = prevPos.x;
+          } else {
+            pos.x = prevPos.x;
+            pos.z = prevPos.z;
+          }
+        }
+      }
+
+      getWalkableGroundY(x, z, footY) {
+        const refFoot = Number.isFinite(footY) ? footY : (this.camera.position.y - 2.0);
+        const hits = this._getWalkableCandidates(x, z, refFoot, 0);
+        let bestY = 6.0;
+        for (const y of hits) {
+          if (refFoot >= y - 3.8 && y > bestY) {
+            bestY = y;
           }
         }
         return bestY;
@@ -5679,17 +6436,17 @@
   </script>
 
   <script src="game/ghibli-rpg-data.js"></script>
-  <script src="equipment/weapons.js"></script>
-  <script src="equipment/tops.js"></script>
-  <script src="equipment/pants.js"></script>
-  <script src="equipment/boots.js"></script>
-  <script src="equipment/flyers.js"></script>
-  <script src="equipment/accessories.js"></script>
+  <script src="equipment/weapons.js?v=20261212-canglan1"></script>
+  <script src="equipment/tops.js?v=20261212-canglan1"></script>
+  <script src="equipment/pants.js?v=20261212-canglan1"></script>
+  <script src="equipment/boots.js?v=20261212-canglan1"></script>
+  <script src="equipment/flyers.js?v=20261212-canglan1"></script>
+  <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy1"></script>
   <script src="game/player-store.js?v=20261212-opt1"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261211-syncfix1"></script>
+  <script src="game/backpack-ui.js?v=20261212-genderlock1"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/celestial-story-system.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
