@@ -6,7 +6,7 @@
   const GAME_SCRIPTS = {
     'go-beginner': 'minigames/go-beginner.js',
     'chess': 'minigames/chess-game.js',
-    'chakra-breathing': 'minigames/chakra-breathing.js',
+    'chakra-breathing': 'minigames/chakra-breathing.js?v=20261213-ckui5',
     'sudoku': 'minigames/sudoku-game.js',
     'pitch-melody': 'minigames/pitch-melody.js',
     'color-tangram': 'minigames/color-tangram.js',

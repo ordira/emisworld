@@ -84,8 +84,8 @@
     }
   ];
 
-  const ORB_MIN_SCALE = 0.84;
-  const ORB_MAX_SCALE = 1.28;
+  const ORB_MIN_SCALE = 0.76;
+  const ORB_MAX_SCALE = 1.30;
 
   const CHAKRA_FREQS = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88];
   const PHASE_PITCH_RATIOS = {
@@ -96,6 +96,12 @@
   };
 
   const CUSTOM_STORAGE_KEY = 'emis_chakra_custom_rhythm_v1';
+  const TIMBRE_STORAGE_KEY = 'emis_chakra_timbre_v1';
+  const TIMBRES = [
+    { id: 'bowl',    icon: '🔔', zh: '水晶钵',      en: 'Crystal Bowl' },
+    { id: 'tibetan', icon: '🥣', zh: '颂钵',        en: 'Singing Bowl' },
+    { id: 'pad',     icon: '🌌', zh: 'Ambient Pad', en: 'Ambient Pad' }
+  ];
 
   const RHYTHMS = {
     classic: {
@@ -132,7 +138,8 @@
       inhale: clamp(src.inhale, 1, 20, 4),
       hold: clamp(src.hold, 0, 20, 2),
       exhale: clamp(src.exhale, 1, 20, 4),
-      holdEmpty: clamp(src.holdEmpty, 0, 20, 0)
+      holdEmpty: clamp(src.holdEmpty, 0, 20, 0),
+      cycles: clamp(src.cycles, 1, 99, 3)
     };
   }
 
@@ -207,29 +214,47 @@
         border: 1.5px solid var(--ck-col, #8ce99a);
         box-shadow: 0 10px 28px rgba(8, 12, 32, 0.28);
       }
-      .mg-ck-body {
-        flex: 0 0 104px;
-        width: 104px;
-        height: 156px;
-        border-radius: 14px;
-        background: rgba(8, 12, 34, 0.72);
-        border: 1px solid rgba(196, 234, 255, 0.26);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+      @media (max-width: 600px) {
+        .mg-ck-stage {
+          justify-content: center;
+          gap: 14px;
+          padding: 12px;
+        }
       }
-      .mg-ck-orb-col {
+      .mg-ck-visual-col {
+        flex: 0 0 auto;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        min-width: 140px;
       }
-      .mg-ck-orb-wrap {
-        min-height: 128px;
+      .mg-ck-body-square {
+        position: relative;
+        width: 176px;
+        height: 176px;
+        aspect-ratio: 1 / 1;
+        border-radius: 18px;
+        background: radial-gradient(circle at 50% 50%, rgba(18, 28, 66, 0.88), rgba(7, 11, 30, 0.94));
+        border: 1px solid rgba(196, 234, 255, 0.28);
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
+      }
+      @media (max-width: 520px) {
+        .mg-ck-body-square {
+          width: 158px;
+          height: 158px;
+        }
+      }
+      .mg-ck-orb-layer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 1;
       }
       @keyframes mgCkHoldGlow {
         0%, 100% {
@@ -242,19 +267,44 @@
         }
       }
       .mg-ck-orb {
-        width: 96px;
-        height: 96px;
+        width: 60%;
+        height: 60%;
         border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 19px;
-        font-weight: 900;
-        color: #0b1128;
         transition: transform 0.25s ease, box-shadow 0.45s ease, background 0.6s ease;
       }
       .mg-ck-orb.is-holding {
         animation: mgCkHoldGlow 1.5s ease-in-out infinite;
+      }
+      .mg-ck-body-layer {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+      .mg-ck-body-layer svg {
+        height: 86%;
+        width: auto;
+        max-width: 86%;
+        filter: drop-shadow(0 2px 6px rgba(6, 10, 28, 0.55));
+      }
+      .mg-ck-timer-pill {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 3;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        background: rgba(8, 12, 34, 0.72);
+        border: 1px solid color-mix(in srgb, var(--ck-col, #8ce99a) 55%, rgba(255, 255, 255, 0.25));
+        color: #ffffff;
+        backdrop-filter: blur(4px);
       }
       .mg-ck-track {
         width: 100%;
@@ -300,6 +350,23 @@
         font-weight: 800;
         text-align: center;
       }
+      .mg-ck-timbre-select {
+        appearance: auto;
+        padding: 6px 10px;
+        border-radius: 9px;
+        border: 1px solid var(--mg-btn-border);
+        background: var(--mg-btn-bg);
+        color: var(--mg-btn-text);
+        font-size: 12.5px;
+        font-weight: 800;
+        font-family: inherit;
+        cursor: pointer;
+        outline: none;
+      }
+      .mg-ck-timbre-select option {
+        background: var(--mg-surface);
+        color: var(--mg-text);
+      }
     `;
     document.head.appendChild(s);
   }
@@ -321,15 +388,15 @@
       <svg viewBox="0 0 104 156" width="104" height="156" aria-hidden="true">
         <defs>
           <linearGradient id="mgCkBodyGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#c4f1ff" stop-opacity="0.34" />
-            <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.22" />
+            <stop offset="0%" stop-color="#182552" stop-opacity="0.62" />
+            <stop offset="100%" stop-color="#0d1433" stop-opacity="0.54" />
           </linearGradient>
         </defs>
-        <circle cx="52" cy="28" r="14" fill="url(#mgCkBodyGrad)" stroke="rgba(210,242,255,0.55)" stroke-width="1.3" />
+        <circle cx="52" cy="28" r="14" fill="url(#mgCkBodyGrad)" stroke="rgba(232,248,255,0.84)" stroke-width="1.45" />
         <path d="M34 52 C34 45 70 45 70 52 L75 102 C75 112 68 122 52 122 C36 122 29 112 29 102 Z"
-          fill="url(#mgCkBodyGrad)" stroke="rgba(210,242,255,0.55)" stroke-width="1.3" />
+          fill="url(#mgCkBodyGrad)" stroke="rgba(232,248,255,0.84)" stroke-width="1.45" />
         <path d="M22 134 C28 118 76 118 82 134 C84 140 72 142 52 142 C32 142 20 140 22 134 Z"
-          fill="url(#mgCkBodyGrad)" stroke="rgba(210,242,255,0.55)" stroke-width="1.3" />
+          fill="url(#mgCkBodyGrad)" stroke="rgba(232,248,255,0.84)" stroke-width="1.45" />
         <line x1="52" y1="16" x2="52" y2="132" stroke="rgba(255,255,255,0.22)" stroke-dasharray="2 3" />
         ${dotsHtml}
       </svg>
@@ -352,14 +419,23 @@
       }
     })();
     let cycleCount = 3;
-    let soundOn = true;
+    const savedTimbreRaw = (() => {
+      try {
+        return global.localStorage && global.localStorage.getItem(TIMBRE_STORAGE_KEY);
+      } catch (_) {
+        return null;
+      }
+    })();
+    let soundOn = savedTimbreRaw !== 'mute';
+    let timbreId = TIMBRES.some((t) => t.id === savedTimbreRaw) ? savedTimbreRaw : 'bowl';
     let isRunning = false;
     let completed = false;
     let elapsedSec = 0;
     let lastPhaseSlot = null;
     let timer = null;
     let audioCtx = null;
-    let activeBowlVoice = null;
+    let noiseBuffer = null;
+    let activeVoice = null;
 
     const root = document.createElement('div');
     root.className = `mg-root ${ctx.theme === 'dark' ? 'mg-theme-dark' : 'mg-theme-light'}`;
@@ -436,83 +512,216 @@
       }
     }
 
-    function stopBowlVoice(fadeSec = 0.2) {
-      const voice = activeBowlVoice;
-      activeBowlVoice = null;
+    function getNoiseBuffer(ac) {
+      if (noiseBuffer && Math.abs(noiseBuffer.sampleRate - ac.sampleRate) < 1) {
+        return noiseBuffer;
+      }
+      const len = Math.max(1, Math.floor(ac.sampleRate * 1.5));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      noiseBuffer = buf;
+      return buf;
+    }
+
+    function stopActiveVoice(fadeSec = 0.2) {
+      const voice = activeVoice;
+      activeVoice = null;
       if (!voice) return;
       try {
         voice.stop(fadeSec);
       } catch (_) {}
     }
 
-    function startBowlVoice(freq, durationSec, isResume = false) {
-      stopBowlVoice(0.08);
+    function startTimbreVoice(chosenTimbre, freq, durationSec, isResume = false) {
+      stopActiveVoice(0.08);
       if (!soundOn || durationSec <= 0.2) return;
       const AC = global.AudioContext || global.webkitAudioContext;
       if (!AC) return;
       try {
-        if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AC();
+        if (!audioCtx || audioCtx.state === 'closed') {
+          audioCtx = new AC();
+          noiseBuffer = null;
+        }
         if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
 
         const ac = audioCtx;
         const now = ac.currentTime;
         const dur = Math.max(0.3, Number(durationSec) || 2);
-
-        const masterGain = ac.createGain();
-        const filter = ac.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.Q.setValueAtTime(0.8, now);
-
-        const bloomStart = Math.min(2800, freq * 5.2);
-        const warmEnd = Math.min(1800, freq * 3.2);
-        filter.frequency.setValueAtTime(bloomStart, now);
-        filter.frequency.exponentialRampToValueAtTime(warmEnd, now + dur);
-
-        // Ethereal Crystal Singing Bowl: soft bloom attack, steady hold, last-1.0s fade-out
         const fadeOutLen = Math.min(1.0, dur * 0.5);
         const fadeStart = Math.max(0.10, dur - fadeOutLen);
-        const attackEnd = isResume ? Math.min(0.25, fadeStart) : Math.min(0.32, fadeStart);
-        masterGain.gain.setValueAtTime(0.0001, now);
-        masterGain.gain.exponentialRampToValueAtTime(0.17, now + attackEnd);
-        masterGain.gain.setValueAtTime(0.17, now + fadeStart);
-        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
-        filter.connect(masterGain);
+        const masterGain = ac.createGain();
         masterGain.connect(ac.destination);
-
-        // Pure sine partials with gentle binaural shimmer & quartz bowl overtone (2.756x)
-        const layers = [
-          { freq: freq,             gain: 0.50 },
-          { freq: freq + 1.4,       gain: 0.36 },
-          { freq: freq * 0.5,       gain: 0.14 },
-          { freq: freq * 1.5,       gain: 0.05 },
-          { freq: freq * 2.0 + 0.8, gain: 0.16 },
-          { freq: freq * 2.756,     gain: 0.055, softenTo: 0.025 },
-          { freq: freq * 4.0,       gain: 0.022 }
-        ];
-
         const nodes = [];
-        for (const l of layers) {
-          const osc = ac.createOscillator();
-          const lg = ac.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(l.freq, now);
-          lg.gain.setValueAtTime(l.gain, now);
-          if (l.softenTo && dur > 1.0) {
-            lg.gain.exponentialRampToValueAtTime(l.softenTo, now + Math.min(1.6, dur * 0.7));
+
+        if (chosenTimbre === 'tibetan') {
+          // Tibetan Bronze Singing Bowl: uniform lower octave so holdEmpty stays below exhale across all chakras
+          const tbFreq = freq * 0.5;
+          const filter = ac.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.setValueAtTime(0.8, now);
+          filter.frequency.setValueAtTime(Math.min(2200, tbFreq * 9.0), now);
+          filter.frequency.exponentialRampToValueAtTime(Math.min(1250, tbFreq * 5.5), now + dur);
+          filter.connect(masterGain);
+
+          const attackEnd = isResume ? Math.min(0.25, fadeStart * 0.6) : Math.min(0.065, fadeStart * 0.4);
+          const peakGain = isResume ? 0.18 : 0.21;
+          masterGain.gain.setValueAtTime(0.0001, now);
+          masterGain.gain.exponentialRampToValueAtTime(peakGain, now + attackEnd);
+          const settleEnd = Math.min(fadeStart, attackEnd + 0.45);
+          if (!isResume && settleEnd > attackEnd + 0.01) {
+            masterGain.gain.exponentialRampToValueAtTime(0.18, now + settleEnd);
           }
-          osc.connect(lg);
-          lg.connect(filter);
-          osc.start(now);
-          osc.stop(now + dur + 0.06);
-          nodes.push(osc);
+          masterGain.gain.setValueAtTime(0.18, now + fadeStart);
+          masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          const tbLayers = [
+            { freq: tbFreq,              gain: 0.48 },
+            { freq: tbFreq + 0.7,        gain: 0.30 },
+            { freq: tbFreq * 2.71,       gain: 0.22, softenTo: 0.14,  softenSec: 1.5 },
+            { freq: tbFreq * 2.71 + 2.1, gain: 0.14, softenTo: 0.08,  softenSec: 1.5 },
+            { freq: tbFreq * 5.14,       gain: 0.055, softenTo: 0.015, softenSec: 1.1 },
+            { freq: tbFreq * 0.5,        gain: 0.10 }
+          ];
+          for (const l of tbLayers) {
+            const osc = ac.createOscillator();
+            const lg = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(l.freq, now);
+            lg.gain.setValueAtTime(l.gain, now);
+            if (l.softenTo && dur > 0.35) {
+              lg.gain.exponentialRampToValueAtTime(l.softenTo, now + Math.min(l.softenSec || 1.4, dur * 0.7));
+            }
+            osc.connect(lg);
+            lg.connect(filter);
+            osc.start(now);
+            osc.stop(now + dur + 0.08);
+            nodes.push(osc);
+          }
+
+          if (!isResume) {
+            const malletSrc = ac.createBufferSource();
+            malletSrc.buffer = getNoiseBuffer(ac);
+            const mbp = ac.createBiquadFilter();
+            mbp.type = 'bandpass';
+            mbp.frequency.setValueAtTime(Math.min(420, tbFreq * 2.2), now);
+            mbp.Q.setValueAtTime(1.8, now);
+            const mg = ac.createGain();
+            const tapDur = Math.min(0.055, dur * 0.2);
+            mg.gain.setValueAtTime(0.06, now);
+            mg.gain.exponentialRampToValueAtTime(0.0001, now + tapDur);
+            malletSrc.connect(mbp);
+            mbp.connect(mg);
+            mg.connect(filter);
+            malletSrc.start(now);
+            malletSrc.stop(now + tapDur + 0.03);
+            nodes.push(malletSrc);
+          }
+        } else if (chosenTimbre === 'pad') {
+          // Warm Lush Ambient Pad: detuned open-fifth + octave chorus with gentle breathing lowpass swell
+          const pFreq = freq * 0.5;
+          const filter = ac.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.setValueAtTime(0.65, now);
+          const lpStart = Math.min(900, pFreq * 3.8);
+          const lpPeak = Math.min(1850, pFreq * 7.5);
+          const lpEnd = Math.min(850, pFreq * 3.5);
+          const midAt = now + Math.max(0.12, Math.min(fadeStart, dur * 0.48));
+          filter.frequency.setValueAtTime(lpStart, now);
+          filter.frequency.exponentialRampToValueAtTime(lpPeak, midAt);
+          if (now + dur > midAt + 0.05) {
+            filter.frequency.exponentialRampToValueAtTime(lpEnd, now + dur);
+          }
+          filter.connect(masterGain);
+
+          const lfo = ac.createOscillator();
+          const lfoGain = ac.createGain();
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(0.28, now);
+          lfoGain.gain.setValueAtTime(140, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+          lfo.start(now);
+          lfo.stop(now + dur + 0.08);
+          nodes.push(lfo);
+
+          const attackEnd = isResume ? Math.min(0.30, fadeStart * 0.85) : Math.min(0.65, fadeStart * 0.85);
+          masterGain.gain.setValueAtTime(0.0001, now);
+          masterGain.gain.exponentialRampToValueAtTime(0.19, now + attackEnd);
+          masterGain.gain.setValueAtTime(0.19, now + fadeStart);
+          masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          const padLayers = [
+            { freq: pFreq,                type: 'triangle', gain: 0.26 },
+            { freq: pFreq * 0.997,        type: 'triangle', gain: 0.20 },
+            { freq: pFreq * 1.003,        type: 'sine',     gain: 0.22 },
+            { freq: pFreq * 1.5 * 0.998,  type: 'sine',     gain: 0.14 },
+            { freq: pFreq * 1.5 * 1.002,  type: 'sine',     gain: 0.14 },
+            { freq: pFreq * 2.0 * 0.9985, type: 'sine',     gain: 0.12 },
+            { freq: pFreq * 2.0 * 1.0015, type: 'sine',     gain: 0.12 },
+            { freq: pFreq * 0.5,          type: 'sine',     gain: 0.13 }
+          ];
+          for (const l of padLayers) {
+            const osc = ac.createOscillator();
+            const lg = ac.createGain();
+            osc.type = l.type;
+            osc.frequency.setValueAtTime(l.freq, now);
+            lg.gain.setValueAtTime(l.gain, now);
+            osc.connect(lg);
+            lg.connect(filter);
+            osc.start(now);
+            osc.stop(now + dur + 0.08);
+            nodes.push(osc);
+          }
+        } else {
+          // Ethereal Crystal Singing Bowl (default): soft bloom attack, steady hold, last-1.0s fade-out
+          const filter = ac.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.setValueAtTime(0.8, now);
+          filter.frequency.setValueAtTime(Math.min(2800, freq * 5.2), now);
+          filter.frequency.exponentialRampToValueAtTime(Math.min(1800, freq * 3.2), now + dur);
+          filter.connect(masterGain);
+
+          const attackEnd = isResume ? Math.min(0.25, fadeStart * 0.85) : Math.min(0.32, fadeStart * 0.85);
+          masterGain.gain.setValueAtTime(0.0001, now);
+          masterGain.gain.exponentialRampToValueAtTime(0.17, now + attackEnd);
+          masterGain.gain.setValueAtTime(0.17, now + fadeStart);
+          masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          const layers = [
+            { freq: freq,             gain: 0.50 },
+            { freq: freq + 1.4,       gain: 0.36 },
+            { freq: freq * 0.5,       gain: 0.14 },
+            { freq: freq * 1.5,       gain: 0.05 },
+            { freq: freq * 2.0 + 0.8, gain: 0.16 },
+            { freq: freq * 2.756,     gain: 0.055, softenTo: 0.025 },
+            { freq: freq * 4.0,       gain: 0.022 }
+          ];
+
+          for (const l of layers) {
+            const osc = ac.createOscillator();
+            const lg = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(l.freq, now);
+            lg.gain.setValueAtTime(l.gain, now);
+            if (l.softenTo && dur > 1.0) {
+              lg.gain.exponentialRampToValueAtTime(l.softenTo, now + Math.min(1.6, dur * 0.7));
+            }
+            osc.connect(lg);
+            lg.connect(filter);
+            osc.start(now);
+            osc.stop(now + dur + 0.08);
+            nodes.push(osc);
+          }
         }
 
         let stopped = false;
-        activeBowlVoice = {
+        activeVoice = {
           nodes,
           masterGain,
-          filter,
           stop(fadeSec = 0.2) {
             if (stopped) return;
             stopped = true;
@@ -526,17 +735,17 @@
               masterGain.gain.exponentialRampToValueAtTime(0.0001, t + f);
             } catch (_) {}
             for (const o of nodes) {
-              try { o.stop(t + f + 0.05); } catch (_) {}
+              try { o.stop(t + f + 0.06); } catch (_) {}
             }
           }
         };
       } catch (_) {}
     }
 
-    function startPhaseBowl(phaseKey, durSec, isResume = false) {
+    function startPhaseVoice(phaseKey, durSec, isResume = false) {
       const base = CHAKRA_FREQS[selectedIdx] || 261.63;
       const ratio = PHASE_PITCH_RATIOS[phaseKey] || 1.0;
-      startBowlVoice(base * ratio, durSec, isResume);
+      startTimbreVoice(timbreId, base * ratio, durSec, isResume);
     }
 
     function stopTimer() {
@@ -555,6 +764,8 @@
       const ss = String(rem % 60).padStart(2, '0');
 
       const orb = root.querySelector('#mg-ck-orb');
+      const timerEl = root.querySelector('#mg-ck-timer');
+      const totalBadge = root.querySelector('#mg-ck-total-badge');
       const cyc = root.querySelector('#mg-ck-cycle');
       const phaseEl = root.querySelector('#mg-ck-phase');
       const fill = root.querySelector('#mg-ck-fill');
@@ -566,11 +777,12 @@
       const slot = `${ps.cycleNum}:${ps.phase.key}`;
       if (isRunning && slot !== lastPhaseSlot) {
         lastPhaseSlot = slot;
-        startPhaseBowl(ps.phase.key, ps.phase.dur, false);
+        startPhaseVoice(ps.phase.key, ps.phase.dur, false);
         triggerOrbPhaseMotion(orb, ps, ps.phase.dur);
       }
 
-      orb.textContent = isRunning ? `${ps.phaseRem}s` : `${mm}:${ss}`;
+      if (timerEl) timerEl.textContent = isRunning ? `${ps.phaseRem}s` : `${mm}:${ss}`;
+      if (totalBadge) totalBadge.textContent = `${mm}:${ss}`;
       cyc.textContent = `${isEn ? `Cycle ${ps.cycleNum}/${cycleCount}` : `第 ${ps.cycleNum}/${cycleCount} 轮`} · ${mm}:${ss}`;
       phaseEl.textContent = completed
         ? (isEn ? '✨ Session Complete · Rest in Calm Awareness' : '✨ 脉轮呼吸圆满完成 · 静享清明与安稳')
@@ -589,7 +801,7 @@
           isRunning = false;
           completed = true;
           stopTimer();
-          stopBowlVoice(0.4);
+          stopActiveVoice(0.4);
           render();
           if (!ctx.freePlay) {
             ctx.onWin({
@@ -606,7 +818,7 @@
 
     function resetSession() {
       stopTimer();
-      stopBowlVoice(0.15);
+      stopActiveVoice(0.15);
       isRunning = false;
       completed = false;
       elapsedSec = 0;
@@ -641,19 +853,20 @@
           <div class="mg-title">🧘 ${isEn ? 'Seven Chakras · Mindful Breathing' : '七脉轮 · 正念呼吸静观'}</div>
           <div class="mg-badges">
             <span class="mg-badge">${isEn ? ch.nameEn : ch.nameZh}</span>
-            <span class="mg-badge ${completed ? 'success' : ''}">${mm}:${ss}</span>
+            <span class="mg-badge ${completed ? 'success' : ''}" id="mg-ck-total-badge">${mm}:${ss}</span>
           </div>
         </div>
         <div class="mg-mentor-tip">💎 ${isEn ? ch.lessonEn : ch.lessonZh}</div>
         <div class="mg-ck-strip">${pillsHtml}</div>
         <div class="mg-ck-stage" style="--ck-col:${ch.color};">
-          <div class="mg-ck-body">${renderBodySvg(chakras, ch.idx)}</div>
-          <div class="mg-ck-orb-col">
-            <div class="mg-ck-orb-wrap">
-              <div class="mg-ck-orb" id="mg-ck-orb"
-                style="--ck-col:${ch.color};--ck-glow:${ch.glow};transform:scale(${computeOrbScaleAt(elapsedSec).toFixed(3)});${isRunning ? 'transition:none;' : ''}background:radial-gradient(circle at 35% 30%, ${ch.core}, ${ch.glow}, ${ch.color});box-shadow:0 0 28px ${ch.glow}88;">
-                ${isRunning ? `${ps.phaseRem}s` : `${mm}:${ss}`}
+          <div class="mg-ck-visual-col">
+            <div class="mg-ck-body-square" style="--ck-col:${ch.color};">
+              <div class="mg-ck-orb-layer">
+                <div class="mg-ck-orb" id="mg-ck-orb"
+                  style="--ck-col:${ch.color};--ck-glow:${ch.glow};transform:scale(${computeOrbScaleAt(elapsedSec).toFixed(3)});${isRunning ? 'transition:none;' : ''}background:radial-gradient(circle at 42% 38%, ${ch.core}f2 0%, ${ch.glow}d8 48%, ${ch.color}c4 100%);box-shadow:0 0 28px ${ch.glow}88;"></div>
               </div>
+              <div class="mg-ck-body-layer">${renderBodySvg(chakras, ch.idx)}</div>
+              <div class="mg-ck-timer-pill" id="mg-ck-timer">${isRunning ? `${ps.phaseRem}s` : `${mm}:${ss}`}</div>
             </div>
             <div id="mg-ck-cycle" style="font-size:12px;font-weight:700;color:rgba(226,240,255,0.9);margin-top:8px;">
               ${isEn ? `Cycle ${ps.cycleNum}/${cycleCount}` : `第 ${ps.cycleNum}/${cycleCount} 轮`} · ${mm}:${ss}
@@ -681,7 +894,12 @@
           <button type="button" class="mg-btn ${cycleCount === 3 ? 'active' : ''}" data-ck-cycles="3">${isEn ? '3 Cycles' : '3 轮'}</button>
           <button type="button" class="mg-btn ${cycleCount === 5 ? 'active' : ''}" data-ck-cycles="5">${isEn ? '5 Cycles' : '5 轮'}</button>
           <button type="button" class="mg-btn ${cycleCount === 8 ? 'active' : ''}" data-ck-cycles="8">${isEn ? '8 Cycles' : '8 轮'}</button>
-          <button type="button" class="mg-btn ${soundOn ? 'active' : ''}" id="mg-ck-sound">${soundOn ? '🔔' : '🔇'} ${isEn ? 'Crystal Bowl' : '水晶钵'}</button>
+          <select class="mg-ck-timbre-select" id="mg-ck-timbre-select" aria-label="${isEn ? 'Sound Timbre' : '呼吸音色'}">
+            ${TIMBRES.map((tb) => `
+              <option value="${tb.id}" ${soundOn && timbreId === tb.id ? 'selected' : ''}>${tb.icon} ${isEn ? tb.en : tb.zh}</option>
+            `).join('')}
+            <option value="mute" ${!soundOn ? 'selected' : ''}>🔇 ${isEn ? 'Mute' : '静音'}</option>
+          </select>
         </div>
         ${rhythmKey === 'custom' ? `
           <div class="mg-ck-custom-bar">
@@ -696,6 +914,9 @@
             </label>
             <label class="mg-ck-custom-field">${isEn ? 'Hold Out(s)' : '呼后屏息(秒)'}
               <input type="number" class="mg-ck-custom-input" data-ck-custom="holdEmpty" min="0" max="20" value="${customDurs.holdEmpty}" />
+            </label>
+            <label class="mg-ck-custom-field">${isEn ? 'Cycles' : '轮数'}
+              <input type="number" class="mg-ck-custom-input" data-ck-custom="cycles" min="1" max="99" value="${cycleCount}" />
             </label>
           </div>
         ` : ''}
@@ -717,6 +938,9 @@
       root.querySelectorAll('[data-ck-rhythm]').forEach((btn) => {
         btn.addEventListener('click', () => {
           rhythmKey = btn.dataset.ckRhythm;
+          if (rhythmKey === 'custom') {
+            cycleCount = customDurs.cycles;
+          }
           resetSession();
         });
       });
@@ -725,6 +949,9 @@
         inp.addEventListener('change', () => {
           const field = inp.dataset.ckCustom;
           customDurs = clampCustomDurs({ ...customDurs, [field]: inp.value });
+          if (field === 'cycles') {
+            cycleCount = customDurs.cycles;
+          }
           try {
             if (global.localStorage) global.localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customDurs));
           } catch (_) {}
@@ -735,18 +962,37 @@
       root.querySelectorAll('[data-ck-cycles]').forEach((btn) => {
         btn.addEventListener('click', () => {
           cycleCount = Number(btn.dataset.ckCycles) || 3;
+          if (rhythmKey === 'custom') {
+            customDurs = clampCustomDurs({ ...customDurs, cycles: cycleCount });
+            try {
+              if (global.localStorage) global.localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customDurs));
+            } catch (_) {}
+          }
           resetSession();
         });
       });
 
-      root.querySelector('#mg-ck-sound')?.addEventListener('click', () => {
-        soundOn = !soundOn;
-        if (!soundOn) {
-          stopBowlVoice(0.2);
-        } else if (isRunning) {
+      root.querySelector('#mg-ck-timbre-select')?.addEventListener('change', (ev) => {
+        const val = (ev && ev.target && ev.target.value) || root.querySelector('#mg-ck-timbre-select')?.value;
+        if (val === 'mute') {
+          soundOn = false;
+          stopActiveVoice(0.2);
+          try {
+            if (global.localStorage) global.localStorage.setItem(TIMBRE_STORAGE_KEY, 'mute');
+          } catch (_) {}
+          render();
+          return;
+        }
+        if (!TIMBRES.some((t) => t.id === val)) return;
+        timbreId = val;
+        soundOn = true;
+        try {
+          if (global.localStorage) global.localStorage.setItem(TIMBRE_STORAGE_KEY, timbreId);
+        } catch (_) {}
+        if (isRunning) {
           const ps = getPhaseState(elapsedSec);
           lastPhaseSlot = `${ps.cycleNum}:${ps.phase.key}`;
-          startPhaseBowl(ps.phase.key, ps.phaseRem, true);
+          startPhaseVoice(ps.phase.key, ps.phaseRem, true);
         }
         render();
       });
@@ -754,7 +1000,7 @@
       root.querySelector('#mg-ck-toggle')?.addEventListener('click', () => {
         if (isRunning) {
           stopTimer();
-          stopBowlVoice(0.25);
+          stopActiveVoice(0.25);
           isRunning = false;
           render();
         } else {
@@ -766,7 +1012,7 @@
           isRunning = true;
           const ps = getPhaseState(elapsedSec);
           lastPhaseSlot = `${ps.cycleNum}:${ps.phase.key}`;
-          startPhaseBowl(ps.phase.key, ps.phaseRem, wasResume);
+          startPhaseVoice(ps.phase.key, ps.phaseRem, wasResume);
           render();
           startTimer();
         }
@@ -790,7 +1036,8 @@
     return {
       destroy() {
         stopTimer();
-        stopBowlVoice(0.05);
+        stopActiveVoice(0.05);
+        noiseBuffer = null;
         if (audioCtx && typeof audioCtx.close === 'function') {
           try { audioCtx.close(); } catch (_) {}
           audioCtx = null;

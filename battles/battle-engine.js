@@ -1120,11 +1120,28 @@
         const coreName = I18N.pick(coreDef, 'name');
         const coreChancePct = Math.round((Number.isFinite(wildCoreRoll.chance) ? wildCoreRoll.chance : 0.70) * 100);
         if (wildCoreRoll.droppedQty > 0) {
-          extraHtml += `<div style="color:#b84514;font-weight:800;margin-top:3px;">✨ ${isEn ? `${wildCoreRoll.milestone}-Mob Milestone Drop (${coreChancePct}%): ` : `满 ${wildCoreRoll.milestone} 怪幸运掉落（${coreChancePct}%）：`}<strong>${coreDef.icon} ${coreName} ×${wildCoreRoll.droppedQty}</strong></div>`;
+          const dropLabel = wildCoreRoll.pityTriggered
+            ? (isEn ? `${wildCoreRoll.milestone}-Mob Pity Guaranteed Drop: ` : `满 ${wildCoreRoll.milestone} 怪保底必掉：`)
+            : (isEn ? `${wildCoreRoll.milestone}-Mob Milestone Drop (${coreChancePct}%): ` : `满 ${wildCoreRoll.milestone} 怪幸运掉落（${coreChancePct}%）：`);
+          extraHtml += `<div style="color:#b84514;font-weight:800;margin-top:3px;">✨ ${dropLabel}<strong>${coreDef.icon} ${coreName} ×${wildCoreRoll.droppedQty}</strong></div>`;
         } else if (wildCoreRoll.rolls > 0) {
-          extraHtml += `<div style="color:#6d5a3e;font-size:12.5px;margin-top:2px;">🎯 ${isEn ? `Realm kills reached ${wildCoreRoll.totalKills} (${wildCoreRoll.milestone}-mob ${coreChancePct}% ${coreName} roll missed—keep going!)` : `本域累计讨伐 ${wildCoreRoll.totalKills} 只（满 ${wildCoreRoll.milestone} 怪 ${coreChancePct}% ${coreName}掉落未触发，再接再厉！）`}</div>`;
+          const missMsg = wildCoreRoll.nextGuaranteed
+            ? (isEn
+                ? `Realm kills reached ${wildCoreRoll.totalKills} (${wildCoreRoll.milestone}-mob ${coreChancePct}% ${coreName} missed — Pity armed: next ${wildCoreRoll.milestone}-mob milestone is 100% guaranteed!)`
+                : `本域累计讨伐 ${wildCoreRoll.totalKills} 只（满 ${wildCoreRoll.milestone} 怪 ${coreChancePct}% ${coreName}未触发 — 已激活保底，下次满 ${wildCoreRoll.milestone} 怪 100% 必掉！）`)
+            : (isEn
+                ? `Realm kills reached ${wildCoreRoll.totalKills} (${wildCoreRoll.milestone}-mob ${coreChancePct}% ${coreName} roll missed—keep going!)`
+                : `本域累计讨伐 ${wildCoreRoll.totalKills} 只（满 ${wildCoreRoll.milestone} 怪 ${coreChancePct}% ${coreName}掉落未触发，再接再厉！）`);
+          extraHtml += `<div style="color:${wildCoreRoll.nextGuaranteed ? '#b84514' : '#6d5a3e'};font-size:12.5px;margin-top:2px;font-weight:${wildCoreRoll.nextGuaranteed ? '700' : '400'};">🎯 ${missMsg}</div>`;
         } else {
-          extraHtml += `<div style="color:#6d5a3e;font-size:12.5px;margin-top:2px;">🐾 ${isEn ? `Realm kill progress: ${wildCoreRoll.progressInMilestone}/${wildCoreRoll.milestone} (${coreChancePct}% ${coreDef.icon} ${coreName} drop every ${wildCoreRoll.milestone})` : `本域讨伐进度：${wildCoreRoll.progressInMilestone}/${wildCoreRoll.milestone}（满 ${wildCoreRoll.milestone} 怪 ${coreChancePct}% 掉落 ${coreDef.icon} ${coreName}）`}</div>`;
+          const progMsg = wildCoreRoll.nextGuaranteed
+            ? (isEn
+                ? `Realm kill progress: ${wildCoreRoll.progressInMilestone}/${wildCoreRoll.milestone} (Pity ready: 100% guaranteed ${coreDef.icon} ${coreName} at ${wildCoreRoll.milestone})`
+                : `本域讨伐进度：${wildCoreRoll.progressInMilestone}/${wildCoreRoll.milestone}（保底已就绪：满 ${wildCoreRoll.milestone} 怪 100% 必掉 ${coreDef.icon} ${coreName}）`)
+            : (isEn
+                ? `Realm kill progress: ${wildCoreRoll.progressInMilestone}/${wildCoreRoll.milestone} (${coreChancePct}% ${coreDef.icon} ${coreName} drop every ${wildCoreRoll.milestone}, pity guaranteed on miss)`
+                : `本域讨伐进度：${wildCoreRoll.progressInMilestone}/${wildCoreRoll.milestone}（满 ${wildCoreRoll.milestone} 怪 ${coreChancePct}% 掉落 ${coreDef.icon} ${coreName}，未中下次必掉）`);
+          extraHtml += `<div style="color:${wildCoreRoll.nextGuaranteed ? '#b84514' : '#6d5a3e'};font-size:12.5px;margin-top:2px;font-weight:${wildCoreRoll.nextGuaranteed ? '700' : '400'};">🐾 ${progMsg}</div>`;
         }
       }
 

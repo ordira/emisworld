@@ -168,7 +168,7 @@
   <script src="game/ghibli-rpg-data.js"></script>
   <script src="game/world-rpg-data.js"></script>
   <script src="game/player-store.js?v=20261213-nick1"></script>
-  <script src="minigames/minigame-host.js"></script>
+  <script src="minigames/minigame-host.js?v=20261213-ckui5"></script>
   <script>
     (function () {
       'use strict';
@@ -402,7 +402,7 @@
         const el = document.getElementById('mp-win-banner');
         if (!el) return;
         const isEn = getLang() === 'en';
-        if (!lastWinInfo) {
+        if (!lastWinInfo || activeGameId === 'chakra-breathing') {
           el.style.display = 'none';
           el.innerHTML = '';
           return;
@@ -469,8 +469,9 @@
             } else {
               markCleared(game.id, 'done');
             }
-            lastWinInfo = info || {};
-            showToast(lang === 'en' ? (lastWinInfo.summaryEn || '✓ Cleared!') : (lastWinInfo.summaryZh || '✓ 通关成功！'));
+            lastWinInfo = game.id === 'chakra-breathing' ? null : (info || {});
+            const winMsg = info || {};
+            showToast(lang === 'en' ? (winMsg.summaryEn || '✓ Cleared!') : (winMsg.summaryZh || '✓ 通关成功！'));
             renderGamesGrid();
             renderControlsPanel();
             renderWinBanner();

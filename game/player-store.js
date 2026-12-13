@@ -804,7 +804,8 @@
       battleStats: {
         wins: 0,
         totalHerbs: 0,
-        worldKills: {}
+        worldKills: {},
+        worldCoreMisses: {}
       },
       avatarId: getDefaultAvatarForGender(DEFAULT_PLAYER_GENDER),
       avatarExplicitlyChosen: false,
@@ -864,7 +865,7 @@
     base.clues = Array.isArray(raw.clues) ? raw.clues.slice(0, 50) : [];
     base.completedNpcs = Object.assign({}, raw.completedNpcs || {});
     base.defeatedBeasts = Object.assign({}, raw.defeatedBeasts || {});
-    base.battleStats = Object.assign({ wins: 0, totalHerbs: 0, worldKills: {} }, raw.battleStats || {});
+    base.battleStats = Object.assign({ wins: 0, totalHerbs: 0, worldKills: {}, worldCoreMisses: {} }, raw.battleStats || {});
     const cleanWorldKills = {};
     if (base.battleStats.worldKills && typeof base.battleStats.worldKills === 'object') {
       for (const [wk, wv] of Object.entries(base.battleStats.worldKills)) {
@@ -873,6 +874,14 @@
       }
     }
     base.battleStats.worldKills = cleanWorldKills;
+    const cleanWorldCoreMisses = {};
+    if (base.battleStats.worldCoreMisses && typeof base.battleStats.worldCoreMisses === 'object') {
+      for (const [wk, wv] of Object.entries(base.battleStats.worldCoreMisses)) {
+        const cnt = Math.max(0, Math.floor(Number(wv) || 0));
+        if (wk && cnt > 0) cleanWorldCoreMisses[String(wk)] = cnt;
+      }
+    }
+    base.battleStats.worldCoreMisses = cleanWorldCoreMisses;
 
     const cloudMirror = base.battleStats || {};
     const rawHerbRespawns = (raw.herbRespawns && typeof raw.herbRespawns === 'object')
@@ -2989,26 +2998,37 @@
     const DATA = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
     const milestone = Math.max(1, Number((DATA && DATA.WILD_CORE_MILESTONE) || 8));
     const chance = Number.isFinite(DATA && DATA.WILD_CORE_DROP_CHANCE) ? DATA.WILD_CORE_DROP_CHANCE : 0.70;
+    const pityMisses = Math.max(1, Math.floor(Number((DATA && DATA.WILD_CORE_PITY_MISSES) || 1)));
     const wid = String(worldId || 'ghibli-valley');
     const coreId = (DATA && DATA.WORLD_CORE_DROPS && DATA.WORLD_CORE_DROPS[wid]) || null;
 
-    state.battleStats = Object.assign({ wins: 0, totalHerbs: 0, worldKills: {} }, state.battleStats || {});
+    state.battleStats = Object.assign({ wins: 0, totalHerbs: 0, worldKills: {}, worldCoreMisses: {} }, state.battleStats || {});
     state.battleStats.worldKills = Object.assign({}, state.battleStats.worldKills || {});
+    state.battleStats.worldCoreMisses = Object.assign({}, state.battleStats.worldCoreMisses || {});
     const addN = Math.max(1, Math.floor(Number(defeatedCount) || 1));
     const prevKills = Math.max(0, Number(state.battleStats.worldKills[wid]) || 0);
     const nextKills = prevKills + addN;
     state.battleStats.worldKills[wid] = nextKills;
 
     const rolls = Math.max(0, Math.floor(nextKills / milestone) - Math.floor(prevKills / milestone));
+    let misses = Math.max(0, Math.floor(Number(state.battleStats.worldCoreMisses[wid]) || 0));
     let droppedQty = 0;
+    let pityTriggered = false;
     if (coreId && rolls > 0) {
       for (let i = 0; i < rolls; i++) {
-        if (Math.random() < chance) {
+        const isPity = misses >= pityMisses;
+        if (isPity || Math.random() < chance) {
           droppedQty += 1;
+          if (isPity) pityTriggered = true;
+          misses = 0;
           state.inventory[coreId] = (state.inventory[coreId] || 0) + 1;
           markItemUnsortedIfNonHerb(coreId);
+        } else {
+          misses += 1;
         }
       }
+      if (misses > 0) state.battleStats.worldCoreMisses[wid] = misses;
+      else delete state.battleStats.worldCoreMisses[wid];
     }
     commit(true);
     return {
@@ -3019,6 +3039,10 @@
       progressInMilestone: nextKills % milestone,
       milestone,
       chance,
+      pityMisses,
+      consecutiveMisses: misses,
+      nextGuaranteed: Boolean(coreId && misses >= pityMisses),
+      pityTriggered,
       rolls,
       droppedQty
     };

@@ -942,8 +942,8 @@
       usable: false,
       buyPrice: 280,
       rarity: 'epic',
-      desc: '击败东方赛博「零号机皇」或每在赛博世界累计击败 8 只巡逻机有 70% 几率掉落（集市不售卖）：可用于升级「电子机心」或半价出售(140G)。',
-      descEn: 'Dropped by Cyber Overlord or 70% chance every 8 Cyber Sky patrols defeated (not sold in Market): upgrades Cyber Mind or sells (140G).'
+      desc: '击败东方赛博「零号机皇」或每在赛博世界累计击败 8 只巡逻机有 70% 几率掉落（未中下次必掉，集市不售卖）：可用于升级「电子机心」或半价出售(140G)。',
+      descEn: 'Dropped by Cyber Overlord or 70% chance every 8 Cyber Sky patrols defeated (pity guaranteed next on miss; not sold in Market): upgrades Cyber Mind or sells (140G).'
     },
     cloud_feather: {
       id: 'cloud_feather',
@@ -1156,8 +1156,8 @@
       usable: false,
       buyPrice: 234,
       rarity: 'epic',
-      desc: '苍岚魔龙掉落，或每在风之河谷/驯龙世界累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可用于提炼龙族晶石、锻造龙族神器或半价出售(117G)。',
-      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters defeated in Wind/Dragon Worlds (not sold in Market): transmute to Dragon Crystal, forge a Dragon Relic, or sell (117G).'
+      desc: '苍岚魔龙掉落，或每在风之河谷/驯龙世界累计击败 8 只小怪有 70% 几率掉落（未中下次必掉，集市不售卖）：可用于提炼龙族晶石、锻造龙族神器或半价出售(117G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters defeated in Wind/Dragon Worlds (pity guaranteed next on miss; not sold in Market): transmute to Dragon Crystal, forge a Dragon Relic, or sell (117G).'
     },
     celestial_core: {
       id: 'celestial_core',
@@ -1169,8 +1169,8 @@
       usable: false,
       buyPrice: 247,
       rarity: 'epic',
-      desc: '天界/水晶 Boss 掉落，或每在该域累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可提炼天族晶石、锻造天族神器或半价出售(123G)。',
-      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Celestial/Crystal Worlds (not sold in Market): transmute to Celestial Crystal, forge a Celestial Relic, or sell (123G).'
+      desc: '天界/水晶 Boss 掉落，或每在该域累计击败 8 只小怪有 70% 几率掉落（未中下次必掉，集市不售卖）：可提炼天族晶石、锻造天族神器或半价出售(123G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Celestial/Crystal Worlds (pity guaranteed next on miss; not sold in Market): transmute to Celestial Crystal, forge a Celestial Relic, or sell (123G).'
     },
     sylvan_core: {
       id: 'sylvan_core',
@@ -1182,8 +1182,8 @@
       usable: false,
       buyPrice: 247,
       rarity: 'epic',
-      desc: '古林圣灵守卫掉落，或每在桃花谷累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可提炼精灵族晶石、锻造精灵神器或半价出售(123G)。',
-      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Peach Blossom Valley (not sold in Market): transmute to Sylvan Crystal, forge a Sylvan Relic, or sell (123G).'
+      desc: '古林圣灵守卫掉落，或每在桃花谷累计击败 8 只小怪有 70% 几率掉落（未中下次必掉，集市不售卖）：可提炼精灵族晶石、锻造精灵神器或半价出售(123G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Peach Blossom Valley (pity guaranteed next on miss; not sold in Market): transmute to Sylvan Crystal, forge a Sylvan Relic, or sell (123G).'
     },
     pyro_core: {
       id: 'pyro_core',
@@ -1195,8 +1195,8 @@
       usable: false,
       buyPrice: 260,
       rarity: 'epic',
-      desc: '地心炽焰魔君掉落，或每在火星/埃及累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可提炼炽焰族晶石、锻造炽焰神器或半价出售(130G)。',
-      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Mars/Egypt (not sold in Market): transmute to Pyro Crystal, forge a Pyro Relic, or sell (130G).'
+      desc: '地心炽焰魔君掉落，或每在火星/埃及累计击败 8 只小怪有 70% 几率掉落（未中下次必掉，集市不售卖）：可提炼炽焰族晶石、锻造炽焰神器或半价出售(130G)。',
+      descEn: 'Dropped by Bosses or 70% chance every 8 wild monsters in Mars/Egypt (pity guaranteed next on miss; not sold in Market): transmute to Pyro Crystal, forge a Pyro Relic, or sell (130G).'
     },
     vangogh_brush_relic: {
       id: 'vangogh_brush_relic',
@@ -1208,8 +1208,8 @@
       usable: false,
       buyPrice: 280,
       rarity: 'epic',
-      desc: '击败梵高小镇「星月画灵」或每在梵高小镇累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可用于升级「艺术人心」或半价出售(140G)。',
-      descEn: 'Dropped by Starry Brush Spirit or 70% chance every 8 wild monsters defeated in Van Gogh Town (not sold in Market): upgrades Artistic Heart or sells (140G).'
+      desc: '击败梵高小镇「星月画灵」或每在梵高小镇累计击败 8 只小怪有 70% 几率掉落（未中下次必掉，集市不售卖）：可用于升级「艺术人心」或半价出售(140G)。',
+      descEn: 'Dropped by Starry Brush Spirit or 70% chance every 8 wild monsters defeated in Van Gogh Town (pity guaranteed next on miss; not sold in Market): upgrades Artistic Heart or sells (140G).'
     },
     qingming_jade_relic: {
       id: 'qingming_jade_relic',
@@ -4739,6 +4739,7 @@
 
   const WILD_CORE_MILESTONE = 8;
   const WILD_CORE_DROP_CHANCE = 0.70;
+  const WILD_CORE_PITY_MISSES = 1;
   const WORLD_CORE_DROPS = {
     'ghibli-valley': 'rift_core',
     'dragon-masters-world': 'rift_core',
@@ -4899,6 +4900,7 @@
     BOSS_CORES_CONFIG,
     WILD_CORE_MILESTONE,
     WILD_CORE_DROP_CHANCE,
+    WILD_CORE_PITY_MISSES,
     WORLD_CORE_DROPS
   };
 })(window);
