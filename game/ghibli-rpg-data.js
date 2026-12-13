@@ -1208,8 +1208,8 @@
       usable: false,
       buyPrice: 280,
       rarity: 'epic',
-      desc: '梵高星空「星月画灵」赠予的金色试炼纪念信物，象征不惧笔触歪斜的真诚艺术感知。',
-      descEn: 'Golden keepsake gifted by the Starry Brush Spirit, celebrating fearless, heartfelt artistry.'
+      desc: '击败梵高小镇「星月画灵」或每在梵高小镇累计击败 8 只小怪有 70% 几率掉落（集市不售卖）：可用于升级「艺术人心」或半价出售(140G)。',
+      descEn: 'Dropped by Starry Brush Spirit or 70% chance every 8 wild monsters defeated in Van Gogh Town (not sold in Market): upgrades Artistic Heart or sells (140G).'
     },
     qingming_jade_relic: {
       id: 'qingming_jade_relic',
@@ -4743,6 +4743,7 @@
     'ghibli-valley': 'rift_core',
     'dragon-masters-world': 'rift_core',
     'taohuagu': 'sylvan_core',
+    'van-gogh-world': 'vangogh_brush_relic',
     'qingming-shanghe-tu': 'sylvan_core',
     'oriental-cyberpunk-world': 'cyber_core',
     'egypt-giza-world': 'pyro_core',
