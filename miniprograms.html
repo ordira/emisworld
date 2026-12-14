@@ -23,7 +23,7 @@
     }
     .mp-games-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
     }
     @media (max-width: 820px) {
@@ -168,7 +168,7 @@
   <script src="game/ghibli-rpg-data.js"></script>
   <script src="game/world-rpg-data.js"></script>
   <script src="game/player-store.js?v=20261213-nick1"></script>
-  <script src="minigames/minigame-host.js?v=20261213-ckui5"></script>
+  <script src="minigames/minigame-host.js?v=20261213-bridge1"></script>
   <script>
     (function () {
       'use strict';
@@ -272,6 +272,15 @@
             { tier: 3, zh: '高级 · 灵动生灵', en: 'Hard · Creatures' },
             { tier: 4, zh: '大师 · 虹彩圣冠', en: 'Master · Crown' }
           ]
+        },
+        {
+          id: 'bridge-architect',
+          icon: '🌉',
+          nameZh: '桥梁建筑师',
+          nameEn: 'Bridge Architect',
+          subZh: '30 关 · 物理造桥 · 低/中/高各 10 级',
+          subEn: '30 Levels · Physics Bridges · 10 Easy / Med / Hard',
+          mode: 'levels30'
         }
       ];
 
@@ -298,13 +307,15 @@
         'sudoku': 1,
         'klotski-slide': 1,
         'pipe-network': 1,
-        'pitch-melody': 1
+        'pitch-melody': 1,
+        'bridge-architect': 1
       };
       let activeBandByGame = {
         'sudoku': 'easy',
         'klotski-slide': 'easy',
         'pipe-network': 'easy',
-        'pitch-melody': 'easy'
+        'pitch-melody': 'easy',
+        'bridge-architect': 'easy'
       };
       const isLevels30 = (g) => Boolean(g && (g.mode === 'levels30' || g.mode === 'levels30_timbre'));
       let activeTimbre = 'guqin';

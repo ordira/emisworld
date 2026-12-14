@@ -11,7 +11,8 @@
     'pitch-melody': 'minigames/pitch-melody.js',
     'color-tangram': 'minigames/color-tangram.js',
     'klotski-slide': 'minigames/klotski-slide.js',
-    'pipe-network': 'minigames/pipe-network.js'
+    'pipe-network': 'minigames/pipe-network.js',
+    'bridge-architect': 'minigames/bridge-architect.js?v=20261213-bridge1'
   };
 
   /**
