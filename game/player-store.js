@@ -1488,6 +1488,17 @@
     return { maxHp: target.maxHp, maxMp: target.maxMp };
   }
 
+  let sessionEvicted = false;
+  let tabSuperseded = false;
+
+  function isSyncFrozen() {
+    return sessionEvicted || tabSuperseded;
+  }
+
+  function isTabSuperseded() {
+    return tabSuperseded;
+  }
+
   let state = loadFromLocal();
   let cloudStatus = 'offline-local';
   let cloudDisabled = IS_OFFLINE_LOCAL;
@@ -1553,6 +1564,7 @@
   }
 
   function saveToLocal(nextState) {
+    if (tabSuperseded) return;
     try {
       nextState.updatedAt = Date.now();
       localStorage.setItem(activeStorageKey, JSON.stringify(nextState));
@@ -1567,10 +1579,11 @@
   }
 
   function commit(scheduleCloud = true) {
+    if (tabSuperseded) return;
     localStateRevision += 1;
     saveToLocal(state);
     notify();
-    if (scheduleCloud && !cloudDisabled) {
+    if (scheduleCloud && !cloudDisabled && !isSyncFrozen()) {
       hasPendingCloudSync = true;
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => { syncToCloud(); }, 500);
@@ -4251,12 +4264,17 @@
     return { baseValue, refineCost, marketPrice: baseValue + refineCost };
   }
 
+  const BAZAAR_AUTO_SELL_MAX_PCT = 60;
+  let bazaarCloudUnavailable = false;
+
+  function isCloudBazaarActive() {
+    return !IS_OFFLINE_LOCAL && !cloudDisabled && !bazaarCloudUnavailable && !isSyncFrozen() && typeof fetch === 'function';
+  }
+
   function getSimSaleDelayMs(discountPct) {
     const pct = Number(discountPct) || 75;
-    if (pct <= 60) return 25 * 1000;
-    if (pct <= 75) return 75 * 1000;
-    if (pct <= 85) return 180 * 1000;
-    return 420 * 1000;
+    if (pct <= BAZAAR_AUTO_SELL_MAX_PCT) return 25 * 1000;
+    return 0;
   }
 
   function listEquipOnBazaar(itemId, discountPct = 75) {
@@ -4284,6 +4302,8 @@
     const val = computeEquipMarketValue(itemId, listingRefine);
     const askPrice = Math.max(1, Math.round(val.marketPrice * pct / 100));
     const now = Date.now();
+    const autoSell = pct <= BAZAAR_AUTO_SELL_MAX_PCT;
+    const delayMs = getSimSaleDelayMs(pct);
     const listing = {
       listingId: 'lst_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       kind: 'equip',
@@ -4293,8 +4313,10 @@
       discountPct: pct,
       askPrice,
       status: 'active',
+      autoSell,
+      isServerListing: false,
       createdAt: now,
-      expectedSaleAt: now + getSimSaleDelayMs(pct)
+      expectedSaleAt: autoSell ? (now + delayMs) : 0
     };
     state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
     if (state.equipRefines) delete state.equipRefines[itemId];
@@ -4314,6 +4336,8 @@
     const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
     const askPrice = Math.max(1, Math.round(rod.price * pct / 100));
     const now = Date.now();
+    const autoSell = pct <= BAZAAR_AUTO_SELL_MAX_PCT;
+    const delayMs = getSimSaleDelayMs(pct);
     const listing = {
       listingId: 'lst_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       kind: 'rod',
@@ -4322,8 +4346,10 @@
       discountPct: pct,
       askPrice,
       status: 'active',
+      autoSell,
+      isServerListing: false,
       createdAt: now,
-      expectedSaleAt: now + getSimSaleDelayMs(pct)
+      expectedSaleAt: autoSell ? (now + delayMs) : 0
     };
     state.backyard.ownedRods = state.backyard.ownedRods.filter((id) => id !== rodId);
     state.bazaar.myListings.unshift(listing);
@@ -4335,8 +4361,16 @@
     ensureSocialContainers();
     let changed = false;
     for (const lst of state.bazaar.myListings) {
-      if (lst && lst.status === 'active' && nowMs >= Number(lst.expectedSaleAt || 0)) {
+      if (
+        lst &&
+        lst.status === 'active' &&
+        !lst.isServerListing &&
+        Number(lst.discountPct) <= BAZAAR_AUTO_SELL_MAX_PCT &&
+        Number(lst.expectedSaleAt) > 0 &&
+        nowMs >= Number(lst.expectedSaleAt)
+      ) {
         lst.status = 'sold';
+        lst.autoSell = true;
         lst.soldAt = nowMs;
         changed = true;
       }
@@ -4346,8 +4380,9 @@
   }
 
   function simulateInstantBazaarSale(listingId) {
+    if (isCloudBazaarActive()) return false;
     ensureSocialContainers();
-    const lst = state.bazaar.myListings.find((l) => l && l.listingId === listingId && l.status === 'active');
+    const lst = state.bazaar.myListings.find((l) => l && l.listingId === listingId && l.status === 'active' && !l.isServerListing);
     if (!lst) return false;
     lst.status = 'sold';
     lst.soldAt = Date.now();
@@ -4387,12 +4422,58 @@
     return { ok: true, gained, gold: state.gold };
   }
 
-  function getSimBazaarOffers() {
+  function getSimBazaarOffers(nowMs = Date.now()) {
     ensureSocialContainers();
     const bd = getByData();
-    const sims = (bd && bd.SIM_FRIENDS) || [];
     const bought = new Set(state.bazaar.boughtSimIds || []);
     const out = [];
+
+    if (bd && typeof bd.getDailySimBazaarOffers === 'function') {
+      const daily = bd.getDailySimBazaarOffers(nowMs);
+      for (const off of (daily && daily.offers) || []) {
+        if (!off || bought.has(off.offerId)) continue;
+        if (off.kind === 'rod') {
+          const rod = bd.getRodDef && bd.getRodDef(off.rodId);
+          if (!rod) continue;
+          const askPrice = Math.max(1, Math.round(rod.price * off.discountPct / 100));
+          out.push({
+            offerId: off.offerId,
+            kind: 'rod',
+            rodId: off.rodId,
+            sellerHandle: off.sellerHandle,
+            sellerNickname: off.sellerNickname,
+            sellerLevel: off.sellerLevel,
+            leveledUpToday: Boolean(off.leveledUpToday),
+            marketPrice: rod.price,
+            discountPct: off.discountPct,
+            askPrice,
+            simSoldOut: Boolean(off.simSoldOut),
+            simSoldBuyer: off.simSoldBuyer || ''
+          });
+        } else {
+          const val = computeEquipMarketValue(off.itemId, off.refine);
+          const askPrice = Math.max(1, Math.round(val.marketPrice * off.discountPct / 100));
+          out.push({
+            offerId: off.offerId,
+            kind: 'equip',
+            itemId: off.itemId,
+            refine: Object.assign({}, off.refine),
+            sellerHandle: off.sellerHandle,
+            sellerNickname: off.sellerNickname,
+            sellerLevel: off.sellerLevel,
+            leveledUpToday: Boolean(off.leveledUpToday),
+            marketPrice: val.marketPrice,
+            discountPct: off.discountPct,
+            askPrice,
+            simSoldOut: Boolean(off.simSoldOut),
+            simSoldBuyer: off.simSoldBuyer || ''
+          });
+        }
+      }
+      return out;
+    }
+
+    const sims = (bd && bd.SIM_FRIENDS) || [];
     for (const sim of sims) {
       for (const off of (sim.bazaarOffers || [])) {
         if (bought.has(off.offerId)) continue;
@@ -4408,7 +4489,9 @@
             sellerLevel: sim.level,
             marketPrice: rod.price,
             discountPct: off.discountPct,
-            askPrice
+            askPrice,
+            simSoldOut: false,
+            simSoldBuyer: ''
           });
         } else {
           const val = computeEquipMarketValue(off.itemId, off.refine);
@@ -4422,7 +4505,9 @@
             sellerLevel: sim.level,
             marketPrice: val.marketPrice,
             discountPct: off.discountPct,
-            askPrice
+            askPrice,
+            simSoldOut: false,
+            simSoldBuyer: ''
           });
         }
       }
@@ -4430,11 +4515,37 @@
     return out;
   }
 
+  function getDailySimBazaarDigest(nowMs = Date.now()) {
+    const bd = getByData();
+    if (bd && typeof bd.getDailySimBazaarOffers === 'function') {
+      const daily = bd.getDailySimBazaarOffers(nowMs);
+      const offers = getSimBazaarOffers(nowMs);
+      const availableCount = offers.filter((o) => !o.simSoldOut).length;
+      return {
+        dateKey: daily.dateKey,
+        dayIndex: daily.dayIndex,
+        residents: daily.residents || [],
+        leveledNames: daily.leveledNames || [],
+        soldTodayCount: Number(daily.soldTodayCount) || 0,
+        availableCount
+      };
+    }
+    return { dateKey: '', dayIndex: 0, residents: [], leveledNames: [], soldTodayCount: 0, availableCount: 0 };
+  }
+
   function buySimBazaarOffer(offerId) {
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const offer = getSimBazaarOffers().find((o) => o.offerId === offerId);
     if (!offer) return { ok: false, reason: isEn ? 'Offer no longer available' : '该商品已被买走或下架' };
+    if (offer.simSoldOut) {
+      return {
+        ok: false,
+        reason: isEn
+          ? 'Already snapped up by another traveler today — check back tomorrow!'
+          : '该商品今天已被其他旅人抢先买走啦，明天 0 点再来逛逛吧！'
+      };
+    }
     if (state.gold < offer.askPrice) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     if (offer.kind === 'rod') {
       const bd = getByData();
@@ -4465,7 +4576,368 @@
     }
     state.bazaar.boughtSimIds.push(offerId);
     commit(true);
+    if (isCloudBazaarActive()) {
+      syncToCloud().catch(() => {});
+    }
     return { ok: true, offer, gold: state.gold };
+  }
+
+  async function bazaarFetchJson(url, opts = {}) {
+    try {
+      const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts));
+      if (res.status === 404 || res.status === 405) {
+        bazaarCloudUnavailable = true;
+        return { ok: false, offline: true, status: res.status, data: null };
+      }
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) {
+        if (data && data.error === 'SESSION_REPLACED') {
+          handleSessionReplacedRedirect('kicked');
+        } else {
+          handleSessionExpiredRedirect();
+        }
+        return { ok: false, authError: true, status: 401, data };
+      }
+      if (res.status === 403 && data && data.error === 'ANTI_ADDICTION_COOLDOWN') {
+        handleAntiAddictionRedirect(data.cooldownUntil);
+        return { ok: false, authError: true, status: 403, data };
+      }
+      return { ok: res.ok, offline: false, status: res.status, data };
+    } catch (_) {
+      return { ok: false, offline: false, networkError: true, status: 0, data: null };
+    }
+  }
+
+  async function fetchCloudBazaarShelf() {
+    if (!isCloudBazaarActive()) {
+      return { ok: false, offline: true, listings: [] };
+    }
+    const r = await bazaarFetchJson('/api/bazaar', { method: 'GET' });
+    if (r.offline) return { ok: false, offline: true, listings: [] };
+    if (!r.ok || !r.data || !r.data.ok) {
+      return { ok: false, offline: false, listings: [] };
+    }
+    return {
+      ok: true,
+      offline: false,
+      listings: Array.isArray(r.data.listings) ? r.data.listings : []
+    };
+  }
+
+  async function syncMyCloudBazaarListings() {
+    ensureSocialContainers();
+    if (!isCloudBazaarActive()) {
+      return { ok: false, offline: true, listings: state.bazaar.myListings };
+    }
+    const r = await bazaarFetchJson('/api/bazaar?sellerId=me', { method: 'GET' });
+    if (r.offline) return { ok: false, offline: true, listings: state.bazaar.myListings };
+    if (!r.ok || !r.data || !r.data.ok) {
+      return { ok: false, offline: false, listings: state.bazaar.myListings };
+    }
+    const remoteRows = Array.isArray(r.data.listings) ? r.data.listings : [];
+    const mappedServer = remoteRows.map((row) => ({
+      listingId: String(row.listingId),
+      kind: row.kind === 'rod' ? 'rod' : 'equip',
+      ...(row.kind === 'rod' ? { rodId: String(row.rodId || row.itemId || '') } : { itemId: String(row.itemId || '') }),
+      ...(row.kind === 'rod' ? {} : { refine: row.refine && typeof row.refine === 'object' ? Object.assign({}, row.refine) : { level: 0, bonusPct: 0 } }),
+      marketPrice: Math.max(1, Number(row.marketPrice) || 100),
+      discountPct: Math.max(50, Math.min(95, Number(row.discountPct) || 75)),
+      askPrice: Math.max(1, Number(row.askPrice) || 1),
+      status: row.status === 'sold' ? 'sold' : 'active',
+      autoSell: false,
+      isServerListing: true,
+      buyerNickname: String(row.buyerNickname || ''),
+      createdAt: Number(row.createdAt) || Date.now(),
+      soldAt: Number(row.soldAt) || 0,
+      expectedSaleAt: 0
+    }));
+    const localKept = (state.bazaar.myListings || []).filter((l) => l && !l.isServerListing);
+    const nextListings = [...mappedServer, ...localKept].slice(0, 40);
+    const prevJson = JSON.stringify(state.bazaar.myListings || []);
+    const nextJson = JSON.stringify(nextListings);
+    if (prevJson !== nextJson) {
+      state.bazaar.myListings = nextListings;
+      saveToLocal(state);
+      notify();
+    }
+    return { ok: true, offline: false, listings: state.bazaar.myListings };
+  }
+
+  async function listEquipOnBazaarAsync(itemId, discountPct = 75) {
+    const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
+    if (pct <= BAZAAR_AUTO_SELL_MAX_PCT || !isCloudBazaarActive()) {
+      return listEquipOnBazaar(itemId, pct);
+    }
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const eqMgr = global.GHIBLI_EQUIP;
+    const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
+    if (!item || !Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
+      return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
+    }
+    if (Object.values(state.equipped || {}).includes(itemId)) {
+      return { ok: false, reason: isEn ? 'Unequip gear before listing' : '请先卸下正在穿戴的装备再挂牌' };
+    }
+    if (!eqMgr.isRefinable || !eqMgr.isRefinable(item)) {
+      return { ok: false, reason: isEn ? 'Only refinable gear & relics can be listed' : '仅可炼化高级装备与神器可在此挂牌' };
+    }
+    const refineRec = state.equipRefines && state.equipRefines[itemId];
+    const hasRefine = Boolean(refineRec && Number(refineRec.level) >= 1);
+    const isRelic = Boolean(item.bossDropOnly || item.setId);
+    if (!isRelic && !hasRefine) {
+      return { ok: false, reason: isEn ? 'Refine non-relic gear at least once before listing' : '普通可炼化装备需至少炼化 +1 才可挂牌（未穿戴神器可直接挂牌）' };
+    }
+    const listingRefine = hasRefine ? Object.assign({}, refineRec) : { level: 0, bonusPct: 0 };
+    const val = computeEquipMarketValue(itemId, listingRefine);
+    const r = await bazaarFetchJson('/api/bazaar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'list',
+        kind: 'equip',
+        itemId,
+        refine: listingRefine,
+        marketPrice: val.marketPrice,
+        discountPct: pct,
+        sellerHandle: state.publicHandle,
+        sellerNickname: state.nickname
+      })
+    });
+    if (r.offline) {
+      return listEquipOnBazaar(itemId, pct);
+    }
+    if (!r.ok || !r.data || !r.data.ok) {
+      return {
+        ok: false,
+        reason: (r.data && r.data.message) || (isEn ? 'Failed to list item on bazaar' : '挂牌失败，请稍后重试')
+      };
+    }
+    const srv = r.data.listing || {};
+    const listing = {
+      listingId: String(srv.listingId || r.data.listingId),
+      kind: 'equip',
+      itemId,
+      refine: listingRefine,
+      marketPrice: val.marketPrice,
+      discountPct: pct,
+      askPrice: Math.max(1, Number(r.data.askPrice || srv.askPrice) || Math.round(val.marketPrice * pct / 100)),
+      status: 'active',
+      autoSell: false,
+      isServerListing: true,
+      buyerNickname: '',
+      createdAt: Number(srv.createdAt) || Date.now(),
+      soldAt: 0,
+      expectedSaleAt: 0
+    };
+    state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
+    if (state.equipRefines) delete state.equipRefines[itemId];
+    state.bazaar.myListings.unshift(listing);
+    commit(true);
+    await syncToCloud();
+    return { ok: true, listing };
+  }
+
+  async function listRodOnBazaarAsync(rodId, discountPct = 75) {
+    const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
+    if (pct <= BAZAAR_AUTO_SELL_MAX_PCT || !isCloudBazaarActive()) {
+      return listRodOnBazaar(rodId, pct);
+    }
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const bd = getByData();
+    const rod = bd && bd.getRodDef && bd.getRodDef(rodId);
+    if (!rod || rod.starter) return { ok: false, reason: isEn ? 'Starter rod cannot be sold' : '新手自带简易竹钓竿不可出售' };
+    if (!state.backyard.ownedRods.includes(rodId)) return { ok: false, reason: isEn ? 'Rod not owned' : '尚未拥有该渔具' };
+    if (state.backyard.activeRodId === rodId) return { ok: false, reason: isEn ? 'Switch active rod first' : '请先切换其他渔具再挂牌' };
+    const r = await bazaarFetchJson('/api/bazaar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'list',
+        kind: 'rod',
+        itemId: rodId,
+        marketPrice: rod.price,
+        discountPct: pct,
+        sellerHandle: state.publicHandle,
+        sellerNickname: state.nickname
+      })
+    });
+    if (r.offline) {
+      return listRodOnBazaar(rodId, pct);
+    }
+    if (!r.ok || !r.data || !r.data.ok) {
+      return {
+        ok: false,
+        reason: (r.data && r.data.message) || (isEn ? 'Failed to list rod on bazaar' : '渔具挂牌失败，请稍后重试')
+      };
+    }
+    const srv = r.data.listing || {};
+    const listing = {
+      listingId: String(srv.listingId || r.data.listingId),
+      kind: 'rod',
+      rodId,
+      marketPrice: rod.price,
+      discountPct: pct,
+      askPrice: Math.max(1, Number(r.data.askPrice || srv.askPrice) || Math.round(rod.price * pct / 100)),
+      status: 'active',
+      autoSell: false,
+      isServerListing: true,
+      buyerNickname: '',
+      createdAt: Number(srv.createdAt) || Date.now(),
+      soldAt: 0,
+      expectedSaleAt: 0
+    };
+    state.backyard.ownedRods = state.backyard.ownedRods.filter((id) => id !== rodId);
+    state.bazaar.myListings.unshift(listing);
+    commit(true);
+    await syncToCloud();
+    return { ok: true, listing };
+  }
+
+  async function buyCloudBazaarOfferAsync(listing) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (!listing || !listing.listingId) {
+      return { ok: false, reason: isEn ? 'Offer no longer available' : '该商品已被买走或下架' };
+    }
+    if (listing.isMine) {
+      return { ok: false, reason: isEn ? 'Cannot buy your own listing' : '不能购买自己寄售的商品' };
+    }
+    const estPrice = Math.max(1, Number(listing.askPrice) || 0);
+    if (state.gold < estPrice) {
+      return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+    }
+    if (listing.kind === 'rod') {
+      const rodId = String(listing.rodId || listing.itemId || '');
+      const bd = getByData();
+      const rodDef = bd && bd.getRodDef && bd.getRodDef(rodId);
+      const reqLv = Math.max(1, Number(rodDef && rodDef.reqLevel) || 1);
+      const curLv = Math.max(1, Number(state.level) || 1);
+      if (curLv < reqLv) {
+        return {
+          ok: false,
+          reason: isEn
+            ? `Requires Lv.${reqLv} to buy this rod (currently Lv.${curLv})`
+            : `需达到 Lv.${reqLv} 才可购买此阶鱼竿（当前 Lv.${curLv}）`
+        };
+      }
+      if (state.backyard.ownedRods.includes(rodId)) {
+        return { ok: false, reason: isEn ? 'You already own this rod' : '你已经拥有同款渔具啦' };
+      }
+    } else {
+      const itemId = String(listing.itemId || '');
+      if (state.ownedEquip.includes(itemId)) {
+        return { ok: false, reason: isEn ? 'You already own this gear' : '衣橱里已经拥有该装备啦' };
+      }
+    }
+
+    const r = await bazaarFetchJson('/api/bazaar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'buy',
+        listingId: listing.listingId
+      })
+    });
+    if (!r.ok || !r.data || !r.data.ok || !r.data.item) {
+      return {
+        ok: false,
+        reason: (r.data && r.data.message) || (isEn ? 'Item already sold or unavailable' : '该商品已被其他玩家抢先买走或已下架')
+      };
+    }
+    const bought = r.data.item;
+    const paid = Math.max(1, Number(bought.askPrice || estPrice) || estPrice);
+    if (state.gold < paid) {
+      return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
+    }
+    if (bought.kind === 'rod') {
+      const rodId = String(bought.rodId || bought.itemId || '');
+      state.gold -= paid;
+      if (!state.backyard.ownedRods.includes(rodId)) state.backyard.ownedRods.push(rodId);
+    } else {
+      const itemId = String(bought.itemId || '');
+      const refObj = bought.refine && typeof bought.refine === 'object' ? Object.assign({}, bought.refine) : { level: 0, bonusPct: 0 };
+      state.gold -= paid;
+      if (!state.ownedEquip.includes(itemId)) state.ownedEquip.push(itemId);
+      if (Number(refObj.level) >= 1) {
+        state.equipRefines = Object.assign({}, state.equipRefines || {});
+        state.equipRefines[itemId] = refObj;
+      }
+    }
+    commit(true);
+    await syncToCloud();
+    return { ok: true, offer: bought, gold: state.gold };
+  }
+
+  async function cancelBazaarListingAsync(listingId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const idx = state.bazaar.myListings.findIndex((l) => l && l.listingId === listingId);
+    if (idx < 0) return { ok: false, reason: isEn ? 'Listing not found' : '未找到挂牌记录' };
+    const lst = state.bazaar.myListings[idx];
+    if (!lst.isServerListing || !isCloudBazaarActive()) {
+      return cancelBazaarListing(listingId);
+    }
+    const r = await bazaarFetchJson('/api/bazaar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel', listingId })
+    });
+    if (r.offline) {
+      return cancelBazaarListing(listingId);
+    }
+    if (!r.ok || !r.data || !r.data.ok) {
+      if (r.data && r.data.error === 'ALREADY_SOLD') {
+        lst.status = 'sold';
+        lst.soldAt = Number(r.data.soldAt) || Date.now();
+        lst.buyerNickname = String(r.data.buyerNickname || '');
+        commit(true);
+        return { ok: false, soldJustNow: true, reason: r.data.message };
+      }
+      return { ok: false, reason: (r.data && r.data.message) || (isEn ? 'Failed to cancel listing' : '下架失败，请重试') };
+    }
+    if (lst.kind === 'rod') {
+      if (!state.backyard.ownedRods.includes(lst.rodId)) state.backyard.ownedRods.push(lst.rodId);
+    } else {
+      if (!state.ownedEquip.includes(lst.itemId)) state.ownedEquip.push(lst.itemId);
+      if (lst.refine && Number(lst.refine.level) >= 1) {
+        state.equipRefines = Object.assign({}, state.equipRefines || {});
+        state.equipRefines[lst.itemId] = Object.assign({}, lst.refine);
+      }
+    }
+    state.bazaar.myListings.splice(idx, 1);
+    commit(true);
+    await syncToCloud();
+    return { ok: true };
+  }
+
+  async function claimBazaarSaleAsync(listingId) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const idx = state.bazaar.myListings.findIndex((l) => l && l.listingId === listingId);
+    if (idx < 0) return { ok: false, reason: isEn ? 'Listing not found' : '未找到挂牌记录' };
+    const lst = state.bazaar.myListings[idx];
+    if (!lst.isServerListing || !isCloudBazaarActive()) {
+      const res = claimBazaarSale(listingId);
+      if (res.ok && isCloudBazaarActive()) {
+        await syncToCloud();
+      }
+      return res;
+    }
+    const r = await bazaarFetchJson('/api/bazaar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'claim', listingId })
+    });
+    if (!r.ok || !r.data || !r.data.ok) {
+      return { ok: false, reason: (r.data && r.data.message) || (isEn ? 'Failed to claim gold' : '领取失败，请重试') };
+    }
+    const gained = Math.max(0, Number(r.data.askPrice || lst.askPrice) || 0);
+    state.gold += gained;
+    state.bazaar.myListings.splice(idx, 1);
+    commit(true);
+    await syncToCloud();
+    return { ok: true, gained, gold: state.gold };
   }
 
   function buyCottageHouse(houseId) {
@@ -5021,7 +5493,7 @@
     if (state.cottage.friendGuestbooks[h].length > 80) state.cottage.friendGuestbooks[h].length = 80;
     commit(true);
 
-    if (!cloudDisabled && global.location && global.location.protocol !== 'file:' && typeof global.fetch === 'function') {
+    if (!isSyncFrozen() && !cloudDisabled && global.location && global.location.protocol !== 'file:' && typeof global.fetch === 'function') {
       try {
         global.fetch('/api/cottage', {
           method: 'POST',
@@ -5327,6 +5799,7 @@
 
   function applyAuthenticatedAccount(account) {
     if (!account || !account.playerId) return getState();
+    sessionEvicted = false;
     const targetRoom = String(account.roomCode || 'wind-valley').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'wind-valley';
     setActiveRoomKey(targetRoom);
 
@@ -5383,7 +5856,9 @@
   }
 
   function clearLocalSessionForLogout() {
+    hasPendingCloudSync = false;
     clearTimeout(syncTimer);
+    syncTimer = null;
     try {
       if (localStorage.getItem(activeStorageKey)) {
         persistLastGender(getPlayerGender());
@@ -5449,7 +5924,12 @@
   }
 
   async function syncToCloud() {
-    if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
+    if (isSyncFrozen() || cloudDisabled || typeof fetch !== 'function') {
+      return {
+        ok: false,
+        status: tabSuperseded ? 'tab-superseded' : (sessionEvicted ? 'kicked' : cloudStatus)
+      };
+    }
     clearTimeout(syncTimer);
     syncTimer = null;
     const sentRev = localStateRevision;
@@ -5465,10 +5945,14 @@
       });
       if (!res.ok) {
         if (res.status === 401 && typeof global.location !== 'undefined') {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'SESSION_REPLACED') {
+            handleSessionReplacedRedirect('kicked');
+            return { ok: false, status: 'kicked' };
+          }
           const pn = String(global.location.pathname || '');
           if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
-            clearLocalSessionForLogout();
-            global.location.href = '/?auth=expired';
+            handleSessionExpiredRedirect();
             return { ok: false, status: 'expired' };
           }
         }
@@ -5538,7 +6022,12 @@
   }
 
   async function syncFromCloud(forceOverwrite = false) {
-    if (cloudDisabled || typeof fetch !== 'function') return { ok: false, status: cloudStatus };
+    if (isSyncFrozen() || cloudDisabled || typeof fetch !== 'function') {
+      return {
+        ok: false,
+        status: tabSuperseded ? 'tab-superseded' : (sessionEvicted ? 'kicked' : cloudStatus)
+      };
+    }
     const startRev = localStateRevision;
     const prevCloudStatus = cloudStatus;
     cloudStatus = 'syncing';
@@ -5549,10 +6038,14 @@
       });
       if (!res.ok) {
         if (res.status === 401 && typeof global.location !== 'undefined') {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'SESSION_REPLACED') {
+            handleSessionReplacedRedirect('kicked');
+            return { ok: false, status: 'kicked' };
+          }
           const pn = String(global.location.pathname || '');
           if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
-            clearLocalSessionForLogout();
-            global.location.href = '/?auth=expired';
+            handleSessionExpiredRedirect();
             return { ok: false, status: 'expired' };
           }
         }
@@ -5637,13 +6130,15 @@
 
   if (typeof global.addEventListener === 'function') {
     global.addEventListener('storage', (e) => {
+      if (tabSuperseded) return;
       if (!e || e.key === activeStorageKey) reloadFromLocal();
     });
     global.addEventListener('pageshow', (e) => {
+      if (tabSuperseded) return;
       if (e && e.persisted) reloadFromLocal();
     });
     global.addEventListener('pagehide', () => {
-      if (hasPendingCloudSync && !cloudDisabled && typeof fetch === 'function') {
+      if (!isSyncFrozen() && hasPendingCloudSync && !cloudDisabled && typeof fetch === 'function') {
         hasPendingCloudSync = false;
         clearTimeout(syncTimer);
         try {
@@ -5664,12 +6159,48 @@
   let sessionExpiresAt = 0;
   let sessionExpiryTimer = null;
 
+  function handleSessionReplacedRedirect(reason = 'kicked') {
+    if (cloudDisabled || !global.location) return;
+    const pathname = String(global.location.pathname || '');
+    const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
+    if (isAdmin) return;
+    sessionEvicted = true;
+    hasPendingCloudSync = false;
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    if (sessionExpiryTimer) {
+      clearTimeout(sessionExpiryTimer);
+      sessionExpiryTimer = null;
+    }
+    sessionExpiresAt = 0;
+    clearLocalSessionForLogout();
+    applyAntiAddictionSnapshot(null);
+    if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+      try {
+        global.dispatchEvent(new global.CustomEvent('emi:session-replaced', { detail: { reason } }));
+      } catch (_) {}
+    }
+    const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
+    if (isIndex) {
+      const AG = global.GHIBLI_RPG && global.GHIBLI_RPG.AuthGate;
+      if (AG && typeof AG.showKickedNotice === 'function') {
+        AG.showKickedNotice();
+        return;
+      }
+    }
+    global.location.href = '/?auth=kicked';
+  }
+
   function handleSessionExpiredRedirect() {
     if (cloudDisabled || !global.location) return;
     const pathname = String(global.location.pathname || '');
     const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
     const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
     if (isIndex || isAdmin) return;
+    sessionEvicted = true;
+    hasPendingCloudSync = false;
+    clearTimeout(syncTimer);
+    syncTimer = null;
     if (sessionExpiryTimer) {
       clearTimeout(sessionExpiryTimer);
       sessionExpiryTimer = null;
@@ -5677,6 +6208,259 @@
     sessionExpiresAt = 0;
     clearLocalSessionForLogout();
     global.location.href = '/?auth=expired';
+  }
+
+  // Same-browser anti-multi-tab guard: newest tab claims leadership; older tabs pause sync & lock UI.
+  const TAB_CHANNEL_NAME = 'emi_single_tab_v1';
+  const TAB_LOCK_KEY = 'emi_active_tab_lock_v1';
+  const TAB_ID = 'tab_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  let myClaimTs = 0;
+  let tabBc = null;
+
+  function isTabGuardEligible() {
+    if (IS_OFFLINE_LOCAL) return false;
+    if (typeof global.document === 'undefined' || !global.localStorage || !global.location) return false;
+    try {
+      if (global.self !== global.top) return false;
+    } catch (_) {
+      return false;
+    }
+    const pn = String(global.location.pathname || '');
+    if (/^\/admin(\.html)?\/?$/i.test(pn)) return false;
+    return true;
+  }
+
+  function getTabGuardLang() {
+    try {
+      const i18n = global.GHIBLI_RPG && global.GHIBLI_RPG.I18N;
+      if (i18n && typeof i18n.getLang === 'function') return i18n.getLang() === 'en' ? 'en' : 'zh';
+    } catch (_) {}
+    try {
+      const stored = global.localStorage && global.localStorage.getItem('ghibli_valley_lang');
+      if (stored === 'en' || stored === 'zh') return stored;
+    } catch (_) {}
+    try {
+      const docLang = global.document && global.document.documentElement && global.document.documentElement.lang;
+      if (docLang && /^en/i.test(docLang)) return 'en';
+    } catch (_) {}
+    return 'zh';
+  }
+
+  function renderTabSupersededOverlay() {
+    const doc = global.document;
+    if (!doc) return;
+    if (!doc.body) {
+      doc.addEventListener('DOMContentLoaded', renderTabSupersededOverlay, { once: true });
+      return;
+    }
+    if (doc.getElementById('emi-multitab-overlay')) return;
+    const isEnLang = getTabGuardLang() === 'en';
+    const overlay = doc.createElement('div');
+    overlay.id = 'emi-multitab-overlay';
+    overlay.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:100001',
+      'background:radial-gradient(circle at 20% 15%, rgba(15,23,42,0.95), rgba(2,6,23,0.98))',
+      'backdrop-filter:blur(10px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px 16px',
+      'box-sizing:border-box',
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif',
+      'color:#f1f5f9'
+    ].join(';');
+
+    const card = doc.createElement('div');
+    card.style.cssText = [
+      'width:100%',
+      'max-width:440px',
+      'background:rgba(15,23,42,0.96)',
+      'border:1px solid rgba(251,191,36,0.45)',
+      'border-radius:20px',
+      'padding:24px 22px 20px',
+      'box-shadow:0 24px 60px rgba(0,0,0,0.65)',
+      'text-align:center'
+    ].join(';');
+
+    const title = doc.createElement('h2');
+    title.style.cssText = 'margin:0 0 10px;font-size:20px;color:#fde68a;';
+    title.textContent = isEnLang ? '🔒 Game Opened in Another Tab' : '🔒 已在另一个标签页打开游戏';
+
+    const desc = doc.createElement('p');
+    desc.style.cssText = 'margin:0 0 18px;font-size:13.5px;line-height:1.6;color:#cbd5e1;';
+    desc.textContent = isEnLang
+      ? 'Another tab of this game was opened in the same browser. To prevent save, gold, and equipment conflicts, syncing has been paused on this tab.'
+      : '检测到你在同一浏览器中打开了新的游戏标签页。为避免存档、金币与装备数据互相覆盖，当前页面已自动暂停同步。';
+
+    const btnTakeOver = doc.createElement('button');
+    btnTakeOver.type = 'button';
+    btnTakeOver.style.cssText = [
+      'width:100%',
+      'border:0',
+      'border-radius:12px',
+      'padding:11px 14px',
+      'font-size:14px',
+      'font-weight:700',
+      'cursor:pointer',
+      'background:linear-gradient(135deg,#fbbf24,#f59e0b)',
+      'color:#1e1b0f',
+      'margin-bottom:10px'
+    ].join(';');
+    btnTakeOver.textContent = isEnLang ? 'Take Over Here (Load Latest Save)' : '在此页继续游玩（同步最新存档）';
+    btnTakeOver.addEventListener('click', () => {
+      global.location.reload();
+    });
+
+    const btnHome = doc.createElement('button');
+    btnHome.type = 'button';
+    btnHome.style.cssText = [
+      'width:100%',
+      'border:1px solid rgba(148,163,184,0.32)',
+      'background:rgba(255,255,255,0.06)',
+      'color:#e2e8f0',
+      'border-radius:12px',
+      'padding:9px 14px',
+      'font-size:13px',
+      'font-weight:600',
+      'cursor:pointer'
+    ].join(';');
+    btnHome.textContent = isEnLang ? 'Return to Home' : '返回首页';
+    btnHome.addEventListener('click', () => {
+      global.location.href = '/';
+    });
+
+    card.appendChild(title);
+    card.appendChild(desc);
+    card.appendChild(btnTakeOver);
+    card.appendChild(btnHome);
+    overlay.appendChild(card);
+    doc.body.appendChild(overlay);
+  }
+
+  function enterTabSuperseded() {
+    if (tabSuperseded) return;
+    tabSuperseded = true;
+    hasPendingCloudSync = false;
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+      try {
+        global.dispatchEvent(new global.CustomEvent('emi:tab-superseded', { detail: { tabId: TAB_ID } }));
+      } catch (_) {}
+    }
+    try {
+      const bgm = global.GHIBLI_RPG && global.GHIBLI_RPG.BGM;
+      if (bgm && typeof bgm.pause === 'function') bgm.pause();
+    } catch (_) {}
+    try {
+      const doc = global.document;
+      if (doc && typeof doc.querySelectorAll === 'function') {
+        doc.querySelectorAll('audio').forEach((a) => {
+          try { a.pause(); } catch (_) {}
+        });
+      }
+    } catch (_) {}
+    renderTabSupersededOverlay();
+  }
+
+  function handleIncomingTabClaim(msg) {
+    if (!msg || !msg.tabId || msg.tabId === TAB_ID || msg.released) return;
+    const msgTs = Number(msg.ts) || 0;
+    if (msgTs > myClaimTs || (msgTs === myClaimTs && String(msg.tabId) > TAB_ID)) {
+      enterTabSuperseded();
+    }
+  }
+
+  function claimTabLeadership() {
+    if (!isTabGuardEligible() || tabSuperseded) return;
+    myClaimTs = Date.now();
+    const payload = {
+      type: 'claim',
+      tabId: TAB_ID,
+      ts: myClaimTs,
+      released: false,
+      path: String((global.location && global.location.pathname) || '')
+    };
+    try {
+      global.localStorage.setItem(TAB_LOCK_KEY, JSON.stringify(payload));
+    } catch (_) {}
+    if (tabBc) {
+      try { tabBc.postMessage(payload); } catch (_) {}
+    }
+  }
+
+  function checkTabLockOwnership() {
+    if (!isTabGuardEligible() || tabSuperseded) return;
+    try {
+      const raw = global.localStorage.getItem(TAB_LOCK_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.tabId && parsed.tabId !== TAB_ID && !parsed.released) {
+        enterTabSuperseded();
+      }
+    } catch (_) {}
+  }
+
+  if (isTabGuardEligible()) {
+    try {
+      if (typeof global.BroadcastChannel === 'function') {
+        tabBc = new global.BroadcastChannel(TAB_CHANNEL_NAME);
+        tabBc.onmessage = (ev) => {
+          if (ev && ev.data && ev.data.type === 'claim') {
+            handleIncomingTabClaim(ev.data);
+          }
+        };
+      }
+    } catch (_) {}
+
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('storage', (e) => {
+        if (!e || e.key !== TAB_LOCK_KEY || !e.newValue) return;
+        try {
+          handleIncomingTabClaim(JSON.parse(e.newValue));
+        } catch (_) {}
+      });
+      global.addEventListener('focus', checkTabLockOwnership);
+      if (global.document) {
+        global.document.addEventListener('visibilitychange', () => {
+          if (!global.document.hidden) checkTabLockOwnership();
+        });
+      }
+      global.addEventListener('pagehide', () => {
+        if (tabSuperseded) return;
+        try {
+          const raw = global.localStorage.getItem(TAB_LOCK_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && parsed.tabId === TAB_ID) {
+            global.localStorage.setItem(TAB_LOCK_KEY, JSON.stringify({
+              type: 'release',
+              tabId: TAB_ID,
+              ts: myClaimTs,
+              released: true,
+              path: parsed.path || ''
+            }));
+          }
+        } catch (_) {}
+      });
+      global.addEventListener('pageshow', (e) => {
+        if (!e || !e.persisted || tabSuperseded) return;
+        try {
+          const raw = global.localStorage.getItem(TAB_LOCK_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (!parsed || parsed.tabId === TAB_ID || parsed.released === true) {
+            claimTabLeadership();
+            reloadFromLocal();
+            if (!cloudDisabled && !isSyncFrozen()) syncFromCloud(false);
+          } else {
+            enterTabSuperseded();
+          }
+        } catch (_) {}
+      });
+    }
+
+    claimTabLeadership();
   }
 
   function scheduleSessionExpiryCheck(expiresAt) {
@@ -5719,8 +6503,14 @@
       global.fetch('/api/auth/me', { credentials: 'same-origin' })
         .then((res) => {
           if (res && res.status === 401) {
-            handleSessionExpiredRedirect();
-            return null;
+            return res.json().catch(() => null).then((errData) => {
+              if (errData && errData.error === 'SESSION_REPLACED') {
+                handleSessionReplacedRedirect('kicked');
+              } else {
+                handleSessionExpiredRedirect();
+              }
+              return null;
+            });
           }
           return res && res.ok ? res.json().catch(() => null) : null;
         })
@@ -5731,7 +6521,8 @@
             return;
           }
           if (!data.authenticated || !data.account) {
-            if (data.expired) handleSessionExpiredRedirect();
+            if (data.replaced) handleSessionReplacedRedirect('kicked');
+            else if (data.expired) handleSessionExpiredRedirect();
             return;
           }
           if (data.sessionExpiresAt) {
@@ -5880,6 +6671,10 @@
     applyAuthenticatedAccount,
     setActiveRoomKey,
     clearLocalSessionForLogout,
+    handleSessionReplacedRedirect,
+    handleSessionExpiredRedirect,
+    isTabSuperseded,
+    claimTabLeadership,
     syncDisplayUrlParams,
     syncToCloud,
     syncFromCloud,
@@ -5900,14 +6695,24 @@
     clearSpoiledPlot,
     buyFishingRod,
     equipFishingRod,
+    BAZAAR_AUTO_SELL_MAX_PCT,
+    isCloudBazaarActive,
     computeEquipMarketValue,
     listEquipOnBazaar,
+    listEquipOnBazaarAsync,
     listRodOnBazaar,
+    listRodOnBazaarAsync,
     tickSimBazaarSales,
     simulateInstantBazaarSale,
     cancelBazaarListing,
+    cancelBazaarListingAsync,
     claimBazaarSale,
+    claimBazaarSaleAsync,
+    fetchCloudBazaarShelf,
+    syncMyCloudBazaarListings,
+    buyCloudBazaarOfferAsync,
     getSimBazaarOffers,
+    getDailySimBazaarDigest,
     buySimBazaarOffer,
     buyCottageHouse,
     selectCottageHouse,
@@ -5948,7 +6753,7 @@
       const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
       const sc = doc.createElement('script');
       sc.id = 'emi-anti-addiction-js';
-      sc.src = root + 'game/anti-addiction.js?v=20261212-localtest2';
+      sc.src = root + 'game/anti-addiction.js?v=20261213-single1';
       (doc.head || doc.documentElement).appendChild(sc);
     }
   } catch (_) {}

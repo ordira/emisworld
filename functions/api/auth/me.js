@@ -2,7 +2,9 @@ import {
   PLAYER_COOKIE,
   PLAYER_SESSION_TTL_MS,
   SECURITY_QUESTIONS,
+  checkActiveSession,
   clearCookieHeader,
+  ensureSessionSchema,
   getPlayerSession,
   isSecureRequest,
   jsonResponse,
@@ -31,6 +33,7 @@ export async function onRequestGet(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSessionSchema(env.DB);
   const configured = Boolean(env.SESSION_SECRET);
   const hadCookie = Boolean(parseCookies(request)[PLAYER_COOKIE]);
   const session = await getPlayerSession(request, env);
@@ -54,7 +57,7 @@ export async function onRequestGet(context) {
 
   const accountId = String(session.accountId || session.playerId || '').trim();
   const row = await env.DB.prepare(
-    'SELECT player_id, nickname, status, must_change_password, player_gender FROM player_accounts WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, nickname, status, must_change_password, player_gender, active_session_id FROM player_accounts WHERE player_id = ? LIMIT 1'
   ).bind(accountId).first();
 
   if (!row) {
@@ -70,6 +73,24 @@ export async function onRequestGet(context) {
     const rooms = await listActiveRooms(env.DB);
     return jsonResponse(
       { authenticated: false, suspended: true, configured, rooms, questions: SECURITY_QUESTIONS },
+      200,
+      { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+    );
+  }
+
+  const sessCheck = checkActiveSession(session, row);
+  if (!sessCheck.ok) {
+    const rooms = await listActiveRooms(env.DB);
+    return jsonResponse(
+      {
+        authenticated: false,
+        expired: sessCheck.reason === 'SESSION_EXPIRED',
+        replaced: sessCheck.reason === 'SESSION_REPLACED',
+        reason: sessCheck.reason,
+        configured,
+        rooms,
+        questions: SECURITY_QUESTIONS
+      },
       200,
       { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
     );

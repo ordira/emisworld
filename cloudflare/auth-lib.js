@@ -8,6 +8,12 @@ export const ADMIN_SESSION_TTL_SEC = 60 * 60 * 8; // 8 hours
 export const RECOVERY_MAX_FAILS = 5;
 export const RECOVERY_LOCK_MS = 15 * 60 * 1000;
 
+export const SESSION_REPLACED_MSG = '你的账号已在另一台设备登录，当前终端已自动下线 / Your account was signed in on another device. This session has been signed out.';
+export const SESSION_EXPIRED_MSG = '登录已失效或已超过 24 小时，请重新登录 / Your session has expired. Please sign in again.';
+
+let sessionSchemaPromise = null;
+let sessionSchemaDb = null;
+
 export const SECURITY_QUESTIONS = [
   { id: 'q_animal', zh: '你最喜欢的小动物是什么？', en: 'What is your favorite animal?' },
   { id: 'q_color', zh: '你最喜欢的颜色是什么？', en: 'What is your favorite color?' },
@@ -156,6 +162,55 @@ export function genUniqueId() {
 
 export function genPublicHandle() {
   return 'h_' + randomReadableChars(8, '23456789abcdefghjkmnpqrstuvwxyz');
+}
+
+export function genSessionId() {
+  if (typeof crypto.randomUUID === 'function') {
+    return 'sid_' + crypto.randomUUID().replace(/-/g, '');
+  }
+  return 'sid_' + randomReadableChars(24, '0123456789abcdef');
+}
+
+export async function ensureSessionSchema(db) {
+  if (!db) return;
+  if (sessionSchemaPromise && sessionSchemaDb === db) {
+    return sessionSchemaPromise;
+  }
+  sessionSchemaDb = db;
+  sessionSchemaPromise = (async () => {
+    const info = await db.prepare('PRAGMA table_info(player_accounts)').all();
+    const cols = new Set(
+      (Array.isArray(info && info.results) ? info.results : [])
+        .map((c) => String(c && c.name ? c.name : '').toLowerCase())
+    );
+    if (!cols.has('active_session_id')) {
+      try {
+        await db.prepare('ALTER TABLE player_accounts ADD COLUMN active_session_id TEXT').run();
+      } catch (err) {
+        const msg = String(err && err.message ? err.message : err).toLowerCase();
+        if (!msg.includes('duplicate column')) throw err;
+      }
+    }
+  })().catch((err) => {
+    if (sessionSchemaDb === db) {
+      sessionSchemaPromise = null;
+      sessionSchemaDb = null;
+    }
+    throw err;
+  });
+  return sessionSchemaPromise;
+}
+
+export function checkActiveSession(session, accountRow) {
+  const tokSid = String((session && session.sid) || '').trim();
+  const dbSid = String((accountRow && accountRow.active_session_id) || '').trim();
+  if (dbSid && tokSid !== dbSid) {
+    return { ok: false, reason: 'SESSION_REPLACED' };
+  }
+  if (!tokSid || !dbSid) {
+    return { ok: false, reason: 'SESSION_EXPIRED' };
+  }
+  return { ok: true, reason: null };
 }
 
 async function importHmacKey(secret, usage) {

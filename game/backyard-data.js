@@ -784,6 +784,232 @@
     }
   ];
 
+  const SIM_EPOCH_UTC_MS = Date.UTC(2026, 11, 1); // 2026-12-01
+
+  function getSimLocalDateKey(nowMs = Date.now()) {
+    const d = new Date(Number(nowMs) || Date.now());
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getSimDayIndex(nowMs = Date.now()) {
+    const d = new Date(Number(nowMs) || Date.now());
+    const utcDay = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    return Math.max(0, Math.floor((utcDay - SIM_EPOCH_UTC_MS) / 86400000));
+  }
+
+  function simHashInt(str) {
+    let h = 2166136261;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  const SIM_DAILY_DISCOUNTS = [65, 70, 75, 80, 85];
+  const SIM_TRAVELER_BUYERS = ['WindWanderer', 'StarlightFox', 'CloudRunner', 'PeachPetal', 'CrystalSeeker', 'CocoaCrafter'];
+
+  const SIM_DAILY_ACTIVITIES = [
+    { zh: '风之河谷采药炼化', en: 'Refining gear in Wind Valley' },
+    { zh: '糖果可可湖畔垂钓', en: 'Fishing at Candy-Cocoa Pond' },
+    { zh: '秘境挑战守护灵兽', en: 'Challenging realm guardians' },
+    { zh: '后花园培育部族晶石', en: 'Growing clan crystals' },
+    { zh: '集市巡游淘换装备', en: 'Browsing the Maker Bazaar' }
+  ];
+
+  // Note: baseRefineMin/Max strictly stay within 1..3 to match online /api/player +3 refine sync cap.
+  const SIM_DAILY_OFFER_POOLS = {
+    sim_candy_01: [
+      { kind: 'equip', itemId: 'wp_star_greatsword', crystalId: 'crystal_arcane', baseRefineMin: 1, baseRefineMax: 2, minSimLevel: 20 },
+      { kind: 'equip', itemId: 'top_amber_plate', crystalId: 'crystal_arcane', baseRefineMin: 1, baseRefineMax: 2, minSimLevel: 20 },
+      { kind: 'equip', itemId: 'wp_jade_spear', crystalId: 'crystal_arcane', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 20 },
+      { kind: 'rod', rodId: 'rod_2_candy', minSimLevel: 25 },
+      { kind: 'equip', itemId: 'pants_star_cuisses', crystalId: 'crystal_star', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 30 }
+    ],
+    sim_choco_02: [
+      { kind: 'equip', itemId: 'wp_merchant_katana', crystalId: 'crystal_star', baseRefineMin: 2, baseRefineMax: 3, minSimLevel: 35 },
+      { kind: 'equip', itemId: 'top_starlight_robe', crystalId: 'crystal_star', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 35 },
+      { kind: 'rod', rodId: 'rod_3_cocoa', minSimLevel: 40 },
+      { kind: 'equip', itemId: 'pants_star_cuisses', crystalId: 'crystal_arcane', baseRefineMin: 2, baseRefineMax: 3, minSimLevel: 40 },
+      { kind: 'equip', itemId: 'wp_rift_blade', crystalId: 'crystal_dragon', baseRefineMin: 1, baseRefineMax: 2, minSimLevel: 48 }
+    ],
+    sim_star_03: [
+      { kind: 'equip', itemId: 'top_chrono_aegis', crystalId: 'crystal_dragon', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 50 },
+      { kind: 'equip', itemId: 'pants_rift_greaves', crystalId: 'crystal_dragon', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 50 },
+      { kind: 'equip', itemId: 'wp_pyro_greatsword', crystalId: 'crystal_pyro', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 55 },
+      { kind: 'rod', rodId: 'rod_4_starlight', minSimLevel: 55 },
+      { kind: 'equip', itemId: 'top_pyro_plate', crystalId: 'crystal_pyro', baseRefineMin: 2, baseRefineMax: 3, minSimLevel: 60 }
+    ],
+    sim_peach_04: [
+      { kind: 'equip', itemId: 'wp_sylvan_staff', crystalId: 'crystal_elf', baseRefineMin: 2, baseRefineMax: 3, minSimLevel: 60 },
+      { kind: 'equip', itemId: 'top_sylvan_vestment', crystalId: 'crystal_elf', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 65 },
+      { kind: 'rod', rodId: 'rod_4_starlight', minSimLevel: 65 },
+      { kind: 'equip', itemId: 'pants_sylvan_leggings', crystalId: 'crystal_elf', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 68 },
+      { kind: 'rod', rodId: 'rod_5_emerald', minSimLevel: 72 }
+    ],
+    sim_sky_05: [
+      { kind: 'equip', itemId: 'wp_celestial_halberd', crystalId: 'crystal_celestial', baseRefineMin: 2, baseRefineMax: 3, minSimLevel: 75 },
+      { kind: 'equip', itemId: 'top_celestial_aegis', crystalId: 'crystal_celestial', baseRefineMin: 2, baseRefineMax: 3, minSimLevel: 80 },
+      { kind: 'equip', itemId: 'pants_celestial_greaves', crystalId: 'crystal_celestial', baseRefineMin: 1, baseRefineMax: 3, minSimLevel: 82 },
+      { kind: 'rod', rodId: 'rod_6_dragon', minSimLevel: 85 },
+      { kind: 'rod', rodId: 'rod_7_rainbow', minSimLevel: 95 }
+    ]
+  };
+
+  const CRYSTAL_PRICE_FALLBACK = {
+    crystal_arcane: 90,
+    crystal_star: 130,
+    crystal_dragon: 468,
+    crystal_elf: 494,
+    crystal_pyro: 494,
+    crystal_celestial: 494
+  };
+
+  function getDailySimProgress(nowMs = Date.now()) {
+    const ms = Number(nowMs) || Date.now();
+    const dateKey = getSimLocalDateKey(ms);
+    const dayIndex = getSimDayIndex(ms);
+    const hour = new Date(ms).getHours();
+
+    const residents = SIM_FRIENDS.map((sim, idx) => {
+      const gained = Math.floor((dayIndex + idx) * 0.45);
+      const prevGained = Math.floor((Math.max(0, dayIndex - 1) + idx) * 0.45);
+      const currentLevel = Math.min(125, sim.level + gained);
+      const prevLevel = Math.min(125, sim.level + prevGained);
+      const leveledUpToday = dayIndex > 0 && currentLevel > prevLevel;
+      const actIdx = simHashInt(`${dateKey}:${sim.publicHandle}:act`) % SIM_DAILY_ACTIVITIES.length;
+      const act = SIM_DAILY_ACTIVITIES[actIdx];
+      return {
+        publicHandle: sim.publicHandle,
+        nickname: sim.nickname,
+        baseLevel: sim.level,
+        currentLevel,
+        leveledUpToday,
+        activityZh: act.zh,
+        activityEn: act.en
+      };
+    });
+
+    const leveledNames = residents.filter((r) => r.leveledUpToday).map((r) => `${r.nickname} Lv.${r.currentLevel}`);
+    return {
+      dateKey,
+      dayIndex,
+      hour,
+      residents,
+      leveledNames
+    };
+  }
+
+  function getDailySimBazaarOffers(nowMs = Date.now()) {
+    const progress = getDailySimProgress(nowMs);
+    const { dateKey, dayIndex, hour, residents, leveledNames } = progress;
+    const rawOffers = [];
+
+    residents.forEach((res, idx) => {
+      const sim = SIM_FRIENDS[idx];
+      const poolAll = SIM_DAILY_OFFER_POOLS[sim.publicHandle] || [];
+      const eligible = poolAll.filter((entry) => res.currentLevel >= (Number(entry.minSimLevel) || 1));
+      const pool = eligible.length ? eligible : poolAll;
+      if (!pool.length) return;
+
+      const slotCount = ((dayIndex + idx) % 2 === 0 || idx === 0) ? 2 : 1;
+      const startIdx = simHashInt(`${dateKey}:${sim.publicHandle}:pick`) % pool.length;
+      const pickedIndices = [];
+      for (let s = 0; s < Math.min(slotCount, pool.length); s++) {
+        pickedIndices.push((startIdx + s) % pool.length);
+      }
+
+      pickedIndices.forEach((pIdx, slotIdx) => {
+        const tpl = pool[pIdx];
+        const seed = `${dateKey}:${sim.publicHandle}:${slotIdx}`;
+        const h = simHashInt(seed);
+        const discountPct = SIM_DAILY_DISCOUNTS[h % SIM_DAILY_DISCOUNTS.length];
+        const offerId = `sim_daily_${dateKey}_${sim.publicHandle}_${slotIdx}`;
+
+        if (tpl.kind === 'rod') {
+          rawOffers.push({
+            offerId,
+            kind: 'rod',
+            rodId: tpl.rodId,
+            sellerHandle: sim.publicHandle,
+            sellerNickname: sim.nickname,
+            sellerLevel: res.currentLevel,
+            leveledUpToday: res.leveledUpToday,
+            discountPct,
+            _seedHash: h
+          });
+        } else {
+          const minRef = Math.max(1, Math.min(3, Number(tpl.baseRefineMin) || 1));
+          const maxRef = Math.max(minRef, Math.min(3, Number(tpl.baseRefineMax) || 2));
+          const refLevel = minRef + ((h >>> 4) % (maxRef - minRef + 1));
+          const bonusPct = Math.round(refLevel * (14 + (refLevel * 2)));
+          const cId = tpl.crystalId || 'crystal_arcane';
+          const cPrice = CRYSTAL_PRICE_FALLBACK[cId] || 90;
+          const totalCostGold = Math.round(refLevel * (235 + cPrice));
+          rawOffers.push({
+            offerId,
+            kind: 'equip',
+            itemId: tpl.itemId,
+            refine: {
+              level: refLevel,
+              bonusPct,
+              crystalId: cId,
+              totalCostGold
+            },
+            sellerHandle: sim.publicHandle,
+            sellerNickname: sim.nickname,
+            sellerLevel: res.currentLevel,
+            leveledUpToday: res.leveledUpToday,
+            discountPct,
+            _seedHash: h
+          });
+        }
+      });
+    });
+
+    // Deterministically simulate up to 2 intra-day sales across the resident pool (hours 10 & 16)
+    // so the market shows live turnover while keeping 5+ offers buyable every day.
+    const ranked = rawOffers
+      .map((o, idx) => ({ idx, key: simHashInt(`${dateKey}:soldrank:${o.offerId}`) }))
+      .sort((a, b) => a.key - b.key);
+    const soldSlots = new Map();
+    if (ranked.length >= 4) {
+      soldSlots.set(ranked[0].idx, 10);
+      soldSlots.set(ranked[1].idx, 16);
+    } else if (ranked.length >= 2) {
+      soldSlots.set(ranked[0].idx, 12);
+    }
+
+    let soldTodayCount = 0;
+    const offers = rawOffers.map((o, idx) => {
+      const soldAtHour = soldSlots.has(idx) ? soldSlots.get(idx) : 99;
+      const simSoldOut = hour >= soldAtHour;
+      if (simSoldOut) soldTodayCount += 1;
+      const buyerIdx = simHashInt(`${dateKey}:buyer:${o.offerId}`) % SIM_TRAVELER_BUYERS.length;
+      const out = Object.assign({}, o, {
+        simSoldOut,
+        simSoldAtHour: soldAtHour < 24 ? soldAtHour : 0,
+        simSoldBuyer: simSoldOut ? SIM_TRAVELER_BUYERS[buyerIdx] : ''
+      });
+      delete out._seedHash;
+      return out;
+    });
+
+    return {
+      dateKey,
+      dayIndex,
+      hour,
+      residents,
+      leveledNames,
+      offers,
+      soldTodayCount
+    };
+  }
+
   const byId = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
   const HOUSE_MAP = byId(COTTAGE_HOUSES);
   const DECOR_MAP = byId(COTTAGE_DECOR);
@@ -815,6 +1041,8 @@
     BAZAAR_DISCOUNT_STEPS,
     FRIEND_STEAL_RULES,
     SIM_FRIENDS,
+    getDailySimProgress,
+    getDailySimBazaarOffers,
     getHouseDef: (id) => HOUSE_MAP[id] || null,
     getDecorDef: (id) => DECOR_MAP[id] || null,
     getRodDef: (id) => ROD_MAP[id] || null,

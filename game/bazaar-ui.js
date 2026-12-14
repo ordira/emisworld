@@ -14,6 +14,12 @@
   let tickTimer = null;
   let toastTimer = null;
   let unsubFn = null;
+  let cloudShelf = [];
+  let cloudLoaded = false;
+  let cloudLoading = false;
+  let cloudOffline = false;
+  let actionInFlight = false;
+  let lastCloudRefreshAt = 0;
 
   function getRefs() {
     const R = global.GHIBLI_RPG || {};
@@ -87,9 +93,48 @@
   }
 
   function speedLabel(pct, isEn) {
-    if (pct <= 65) return isEn ? '🔥 Fast deal' : '🔥 秒抢热门价';
-    if (pct <= 80) return isEn ? '✨ Sweet spot' : '✨ 性价比推荐';
-    return isEn ? '💎 Premium ask' : '💎 精挑细选价';
+    if (pct <= 60) return isEn ? '⚡ Auto-Buyout (~25s)' : '⚡ 集市自动收购（约25秒）';
+    if (pct <= 80) return isEn ? '🤝 Player Trade · Sweet Spot' : '🤝 玩家自主交易 · 性价比佳';
+    return isEn ? '💎 Player Trade · Premium' : '💎 玩家自主交易 · 精品高价';
+  }
+
+  async function refreshCloudBazaar(silent = false) {
+    const { Store } = getRefs();
+    if (!Store || typeof Store.isCloudBazaarActive !== 'function' || !Store.isCloudBazaarActive()) {
+      cloudOffline = true;
+      cloudLoaded = true;
+      cloudLoading = false;
+      if (!silent && isOpen()) render();
+      return;
+    }
+    if (cloudLoading) return;
+    cloudLoading = true;
+    if (!cloudLoaded && isOpen()) render();
+    try {
+      const [shelfRes, mineRes] = await Promise.all([
+        typeof Store.fetchCloudBazaarShelf === 'function'
+          ? Store.fetchCloudBazaarShelf()
+          : Promise.resolve({ ok: false, offline: true, listings: [] }),
+        typeof Store.syncMyCloudBazaarListings === 'function'
+          ? Store.syncMyCloudBazaarListings()
+          : Promise.resolve({ ok: false, offline: true, listings: [] })
+      ]);
+      if ((shelfRes && shelfRes.offline) || (mineRes && mineRes.offline)) {
+        cloudOffline = true;
+      } else {
+        cloudOffline = false;
+        if (shelfRes && shelfRes.ok) {
+          cloudShelf = Array.isArray(shelfRes.listings) ? shelfRes.listings : [];
+        }
+      }
+      cloudLoaded = true;
+      lastCloudRefreshAt = Date.now();
+    } catch (_) {
+      cloudLoaded = true;
+    } finally {
+      cloudLoading = false;
+      if (isOpen()) render();
+    }
   }
 
   function getCottageHref(lang) {
@@ -180,7 +225,13 @@
       <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-bztab="${t.id}">${t.label}</button>
     `).join('');
     modal.querySelectorAll('[data-bztab]').forEach((b) => {
-      b.onclick = () => { activeTab = b.dataset.bztab; render(); };
+      b.onclick = () => {
+        activeTab = b.dataset.bztab;
+        if (activeTab === 'exchange' && (Date.now() - lastCloudRefreshAt > 2000)) {
+          refreshCloudBazaar(true);
+        }
+        render();
+      };
     });
 
     const subEl = modal.querySelector('#bz-subtabs');
@@ -197,79 +248,160 @@
         <button type="button" role="tab" class="ui-tab ${activeExchangeSub === t.id ? 'is-active' : ''}" data-bzexsub="${t.id}">${t.label}</button>
       `).join('');
       subEl.querySelectorAll('[data-bzexsub]').forEach((b) => {
-        b.onclick = () => { activeExchangeSub = b.dataset.bzexsub; render(); };
+        b.onclick = () => {
+          activeExchangeSub = b.dataset.bzexsub;
+          if ((activeExchangeSub === 'browse' || activeExchangeSub === 'mine') && (Date.now() - lastCloudRefreshAt > 1500)) {
+            refreshCloudBazaar(true);
+          }
+          render();
+        };
       });
 
+      const isOnlineBazaar = !cloudOffline && typeof Store.isCloudBazaarActive === 'function' && Store.isCloudBazaarActive();
+
       if (activeExchangeSub === 'browse') {
-        const offers = Store.getSimBazaarOffers();
-        if (!offers.length) {
-          bodyEl.innerHTML = `<div class="bz-banner">${isEn ? 'All player offers have been bought! Check back later.' : '货架上的玩家商品都被抢光啦，过会儿再来看看吧！'}</div>`;
-          return;
-        }
-        bodyEl.innerHTML = `
-          <div class="bz-banner">
-            <span>🤝 ${isEn ? 'Only seller nicknames are shown for child safety.' : '为保护小朋友隐私，货架仅显示卖家昵称，绝不显示任何私人 ID。'}</span>
-          </div>
-          <div class="bz-grid">
-            ${offers.map((o) => {
-              if (o.kind === 'rod') {
-                const rod = BD.getRodDef(o.rodId);
-                const owned = (st.backyard && st.backyard.ownedRods || []).includes(o.rodId);
-                const reqLv = (rod && rod.reqLevel) || 1;
-                const lvLocked = (st.level || 1) < reqLv;
-                return `
-                  <div class="ui-card bz-card">
-                    <div class="bz-head-row">
-                      <div class="ui-icon bz-ico">${rod ? rod.icon : '🎣'}</div>
-                      <div>
-                        <div class="bz-name">${esc(rod ? (isEn ? rod.nameEn : rod.name) : o.rodId)}</div>
-                        <div class="bz-sub">${isEn ? 'Seller' : '卖家'}: <b>${esc(o.sellerNickname)}</b> (Lv.${o.sellerLevel})</div>
-                      </div>
-                    </div>
-                    <div class="bz-tags">
-                      <span class="ui-chip is-good">25m → ${rod ? rod.fishCount : 1}${isEn ? ' ess' : '精魄'}</span>
-                      <span class="ui-chip ${lvLocked ? '' : 'is-good'}">${lvLocked ? '🔒 ' : ''}Lv.${reqLv}+</span>
-                      <span class="ui-chip is-gold">${o.discountPct}%</span>
-                    </div>
-                    <div class="bz-price-row">
-                      <span class="bz-price">💰 ${o.askPrice}</span>
-                      <span class="bz-strike">${o.marketPrice}G</span>
-                    </div>
-                    <div class="bz-actions">
-                      <button type="button" class="ui-btn is-primary" data-bz-buyoffer="${o.offerId}" ${(owned || lvLocked) ? 'disabled' : ''}>
-                        ${owned ? (isEn ? '✓ Owned' : '✓ 已有同款') : (lvLocked ? (isEn ? `🔒 Lv.${reqLv}+` : `🔒 需 Lv.${reqLv}`) : (isEn ? 'Buy Now' : '金币买下'))}
-                      </button>
-                    </div>
-                  </div>
-                `;
-              }
-              const item = EQUIP && EQUIP.getItem ? EQUIP.getItem(o.itemId) : null;
-              const nm = item ? (isEn ? item.nameEn : item.name) : o.itemId;
-              return `
-                <div class="ui-card bz-card">
-                  <div class="bz-head-row">
-                    <div class="ui-icon bz-ico">${item ? item.icon : '⚔️'}</div>
-                    <div>
-                      <div class="bz-name">${esc(nm)}</div>
-                      <div class="bz-sub">${isEn ? 'Seller' : '卖家'}: <b>${esc(o.sellerNickname)}</b> (Lv.${o.sellerLevel})</div>
-                    </div>
-                  </div>
-                  <div class="bz-tags">
-                    <span class="ui-chip is-relic">✨ +${o.refine.level} (+${o.refine.bonusPct}%)</span>
-                    <span class="ui-chip is-gold">${o.discountPct}% ${isEn ? 'Market' : '市场价'}</span>
-                  </div>
-                  <div class="bz-price-row">
-                    <span class="bz-price">💰 ${o.askPrice}</span>
-                    <span class="bz-strike">${isEn ? 'Market' : '参考'} ${o.marketPrice}G</span>
-                  </div>
-                  <div class="bz-actions">
-                    <button type="button" class="ui-btn is-primary" data-bz-buyoffer="${o.offerId}">${isEn ? 'Buy Refined Gear' : '金币购买'}</button>
+        const renderBrowseCard = (o, isCloud) => {
+          const isMine = isCloud && Boolean(o.isMine);
+          const isSimSold = !isCloud && Boolean(o.simSoldOut);
+          const sellerBadge = !isCloud
+            ? `<span class="ui-chip">${isEn ? '🧳 Resident' : '🧳 游历旅人'}</span>`
+            : '';
+          const levelUpChip = (!isCloud && o.leveledUpToday)
+            ? `<span class="ui-chip is-good">${isEn ? '⬆ Leveled Up' : '⬆ 今日升级'}</span>`
+            : '';
+          const cardStyle = isMine
+            ? 'border-color:var(--ui-gold);'
+            : (isSimSold ? 'opacity:0.72;' : '');
+
+          if (o.kind === 'rod') {
+            const rodId = o.rodId || o.itemId;
+            const rod = BD.getRodDef(rodId);
+            const owned = (st.backyard && st.backyard.ownedRods || []).includes(rodId);
+            const reqLv = (rod && rod.reqLevel) || 1;
+            const lvLocked = (st.level || 1) < reqLv;
+            let actionBtnHtml = '';
+            if (isMine) {
+              actionBtnHtml = `<button type="button" class="ui-btn" disabled>${isEn ? '📦 My Listing' : '📦 我的挂牌'}</button>`;
+            } else if (isSimSold) {
+              actionBtnHtml = `<button type="button" class="ui-btn" disabled>${isEn ? '✅ Sold Today' : '✅ 今日已售出'}</button>`;
+            } else {
+              const btnAttr = isCloud ? `data-bz-buycloud="${esc(o.listingId)}"` : `data-bz-buyoffer="${esc(o.offerId)}"`;
+              const disabled = (owned || lvLocked || (isCloud && actionInFlight)) ? 'disabled' : '';
+              const label = owned
+                ? (isEn ? '✓ Owned' : '✓ 已有同款')
+                : (lvLocked ? (isEn ? `🔒 Lv.${reqLv}+` : `🔒 需 Lv.${reqLv}`) : (isEn ? 'Buy Now' : '金币买下'));
+              actionBtnHtml = `<button type="button" class="ui-btn is-primary" ${btnAttr} ${disabled}>${label}</button>`;
+            }
+            return `
+              <div class="ui-card bz-card" style="${cardStyle}">
+                <div class="bz-head-row">
+                  <div class="ui-icon bz-ico">${rod ? rod.icon : '🎣'}</div>
+                  <div>
+                    <div class="bz-name">${esc(rod ? (isEn ? rod.nameEn : rod.name) : rodId)}</div>
+                    <div class="bz-sub">${isEn ? 'Seller' : '卖家'}: <b>${esc(o.sellerNickname)}</b> (Lv.${o.sellerLevel || 1})</div>
                   </div>
                 </div>
-              `;
-            }).join('')}
-          </div>
-        `;
+                <div class="bz-tags">
+                  ${sellerBadge}${levelUpChip}
+                  <span class="ui-chip is-good">25m → ${rod ? rod.fishCount : 1}${isEn ? ' ess' : '精魄'}</span>
+                  <span class="ui-chip ${lvLocked ? '' : 'is-good'}">${lvLocked ? '🔒 ' : ''}Lv.${reqLv}+</span>
+                  <span class="ui-chip is-gold">${o.discountPct}%</span>
+                </div>
+                <div class="bz-price-row">
+                  <span class="bz-price">💰 ${o.askPrice}</span>
+                  <span class="bz-strike">${o.marketPrice}G</span>
+                </div>
+                <div class="bz-actions">${actionBtnHtml}</div>
+              </div>
+            `;
+          }
+
+          const item = EQUIP && EQUIP.getItem ? EQUIP.getItem(o.itemId) : null;
+          const nm = item ? (isEn ? item.nameEn : item.name) : o.itemId;
+          const refLv = Number(o.refine && o.refine.level) || 0;
+          const refPct = Number(o.refine && o.refine.bonusPct) || 0;
+          const ownedEq = (st.ownedEquip || []).includes(o.itemId);
+          let actionBtnHtml = '';
+          if (isMine) {
+            actionBtnHtml = `<button type="button" class="ui-btn" disabled>${isEn ? '📦 My Listing' : '📦 我的挂牌'}</button>`;
+          } else if (isSimSold) {
+            actionBtnHtml = `<button type="button" class="ui-btn" disabled>${isEn ? '✅ Sold Today' : '✅ 今日已售出'}</button>`;
+          } else {
+            const btnAttr = isCloud ? `data-bz-buycloud="${esc(o.listingId)}"` : `data-bz-buyoffer="${esc(o.offerId)}"`;
+            const disabled = (ownedEq || (isCloud && actionInFlight)) ? 'disabled' : '';
+            const label = ownedEq ? (isEn ? '✓ Owned' : '✓ 已有同款') : (isEn ? 'Buy Gear' : '金币购买');
+            actionBtnHtml = `<button type="button" class="ui-btn is-primary" ${btnAttr} ${disabled}>${label}</button>`;
+          }
+          return `
+            <div class="ui-card bz-card" style="${cardStyle}">
+              <div class="bz-head-row">
+                <div class="ui-icon bz-ico">${item ? item.icon : '⚔️'}</div>
+                <div>
+                  <div class="bz-name">${esc(nm)}</div>
+                  <div class="bz-sub">${isEn ? 'Seller' : '卖家'}: <b>${esc(o.sellerNickname)}</b> (Lv.${o.sellerLevel || 1})</div>
+                </div>
+              </div>
+              <div class="bz-tags">
+                ${sellerBadge}${levelUpChip}
+                <span class="ui-chip is-relic">${refLv >= 1 ? `✨ +${refLv} (+${refPct}%)` : (isEn ? '👑 Unrefined Relic' : '👑 原生神器')}</span>
+                <span class="ui-chip is-gold">${o.discountPct}% ${isEn ? 'Market' : '市场价'}</span>
+              </div>
+              <div class="bz-price-row">
+                <span class="bz-price">💰 ${o.askPrice}</span>
+                <span class="bz-strike">${isEn ? 'Market' : '参考'} ${o.marketPrice}G</span>
+              </div>
+              <div class="bz-actions">${actionBtnHtml}</div>
+            </div>
+          `;
+        };
+
+        let realSectionHtml = '';
+        if (isOnlineBazaar) {
+          if (!cloudLoaded && cloudLoading) {
+            realSectionHtml = `<div class="bz-banner"><span>⏳ ${isEn ? 'Loading live player market shelf...' : '正在加载同服真实玩家货架...'}</span></div>`;
+          } else if (cloudShelf.length > 0) {
+            realSectionHtml = `
+              <div class="bz-banner">
+                <span>🤝 <b>${isEn ? 'Live Player Shelf' : '同服真实玩家货架'}</b> · ${isEn ? 'Only seller nicknames are shown for child safety.' : '为保护小朋友隐私，仅显示卖家昵称。'}</span>
+                <button type="button" class="ui-btn is-sm" data-bz-refresh>${cloudLoading ? '⏳' : (isEn ? '🔄 Refresh' : '🔄 刷新货架')}</button>
+              </div>
+              <div class="bz-grid" style="margin-bottom:16px;">
+                ${cloudShelf.map((o) => renderBrowseCard(o, true)).join('')}
+              </div>
+            `;
+          } else {
+            realSectionHtml = `
+              <div class="bz-banner">
+                <span>🤝 <b>${isEn ? 'Live Player Shelf' : '同服真实玩家货架'}</b> · ${isEn ? 'No player listings right now (65%–95% listings appear here). Browse today\'s resident stalls below!' : '当前暂无其他玩家挂牌（65%–95% 寄售将展示在此处），下方可逛每日游历旅人货架！'}</span>
+                <button type="button" class="ui-btn is-sm" data-bz-refresh>${cloudLoading ? '⏳' : (isEn ? '🔄 Refresh' : '🔄 刷新货架')}</button>
+              </div>
+            `;
+          }
+        }
+
+        const offers = Store.getSimBazaarOffers();
+        const digest = typeof Store.getDailySimBazaarDigest === 'function' ? Store.getDailySimBazaarDigest() : null;
+        const lvSummary = digest && Array.isArray(digest.residents) && digest.residents.length
+          ? digest.residents.map((r) => `${esc(r.nickname)} Lv.${r.currentLevel}`).join(' · ')
+          : '';
+        const dailyHighlight = digest
+          ? (isEn
+            ? `📅 <b>Daily Resident Stalls (${esc(digest.dateKey)})</b> · Refreshes daily at 00:00 · ${digest.soldTodayCount} traded today${digest.leveledNames && digest.leveledNames.length ? ` · ⬆ ${esc(digest.leveledNames.join(', '))}` : ''}${lvSummary ? `<br/><span class="ui-faint">${lvSummary}</span>` : ''}`
+            : `📅 <b>每日游历旅人货架（${esc(digest.dateKey)}）</b> · 每日 0 点更新进度与商品 · 今日已成交 ${digest.soldTodayCount} 件${digest.leveledNames && digest.leveledNames.length ? ` · ⬆ 今日升级：${esc(digest.leveledNames.join('、'))}` : ''}${lvSummary ? `<br/><span class="ui-faint">${lvSummary}</span>` : ''}`)
+          : (isEn ? '🧳 Daily Resident Stalls' : '🧳 每日游历旅人货架');
+
+        const simSectionHtml = offers.length
+          ? `
+            <div class="bz-banner">
+              <span>${dailyHighlight}</span>
+            </div>
+            <div class="bz-grid">
+              ${offers.map((o) => renderBrowseCard(o, false)).join('')}
+            </div>
+          `
+          : `<div class="bz-banner"><span>${isEn ? 'All of today\'s resident offers have been bought! Check back tomorrow at 00:00.' : '今天游历旅人的货架已经被你全部抢光啦，明天 0 点会更新新货！'}</span></div>`;
+
+        bodyEl.innerHTML = realSectionHtml + simSectionHtml;
       } else if (activeExchangeSub === 'sell') {
         const equippedVals = new Set(Object.values(st.equipped || {}).filter(Boolean));
         const sellableGear = [];
@@ -369,53 +501,87 @@
             </div>
           `);
         }
-        bodyEl.innerHTML = `<div class="bz-grid">${cards.join('')}</div>`;
+        bodyEl.innerHTML = `
+          <div class="bz-banner">
+            <span>💡 ${isEn
+              ? 'Rules: 50%–60% listings auto-sell to the Bazaar (~25s). 65%–95% listings go to the live player shelf for peer-to-peer trading (no auto-sale).'
+              : '挂牌规则：定价 50%–60% 由集市自动收购（约 25 秒成交）；定价 65%–95% 将上架真实玩家货架，由同服玩家自主交易，不会自动售出。'}</span>
+          </div>
+          <div class="bz-grid">${cards.join('')}</div>
+        `;
       } else {
         // My stall
+        const isOffline = !isOnlineBazaar;
         if (!myListings.length) {
-          bodyEl.innerHTML = `<div class="bz-banner">${isEn ? 'You have no active or sold listings right now.' : '你的摊位空空如也，快去「挂牌我的装备/渔具」试试吧！'}</div>`;
-          return;
-        }
-        const isOffline = typeof location !== 'undefined' && (
-          location.protocol === 'file:' ||
-          location.hostname === 'localhost' ||
-          location.hostname === '127.0.0.1' ||
-          (Store.getCloudStatus && Store.getCloudStatus() === 'offline-local')
-        );
-        bodyEl.innerHTML = `<div class="bz-grid">${myListings.map((l) => {
-          const isRod = l.kind === 'rod';
-          const def = isRod ? BD.getRodDef(l.rodId) : (EQUIP && EQUIP.getItem ? EQUIP.getItem(l.itemId) : null);
-          const nm = def ? (isEn ? def.nameEn : def.name) : (l.rodId || l.itemId);
-          const ico = def ? def.icon : '🏷️';
-          const isSold = l.status === 'sold';
-          const leftSec = Math.max(0, Math.ceil((Number(l.expectedSaleAt || 0) - Date.now()) / 1000));
-          return `
-            <div class="ui-card bz-card" style="${isSold ? 'border-color:var(--ui-gold);background:var(--ui-gold-soft);' : ''}">
-              <div class="bz-head-row">
-                <div class="ui-icon bz-ico">${ico}</div>
-                <div>
-                  <div class="bz-name">${esc(nm)}</div>
-                  <div class="bz-sub">${isRod ? (isEn ? 'Fishing Rod' : '进阶渔具') : ((l.refine && Number(l.refine.level) >= 1) ? `✨ +${l.refine.level} (+${l.refine.bonusPct}%)` : (isEn ? '👑 Unrefined Relic' : '👑 原生神器'))}</div>
-                </div>
-              </div>
-              <div class="bz-tags">
-                <span class="ui-chip ${isSold ? 'is-good' : 'is-gold'}">${isSold ? (isEn ? '✅ Sold!' : '✅ 已售出！') : (isEn ? `⏳ Selling (~${leftSec}s)` : `⏳ 展售中（约 ${leftSec}s）`)}</span>
-                <span class="ui-chip">${l.discountPct}%</span>
-              </div>
-              <div class="bz-price-row">
-                <span class="bz-price">💰 ${l.askPrice}</span>
-                <span class="bz-strike">${l.marketPrice}G</span>
-              </div>
-              <div class="bz-actions">
-                ${isSold
-                  ? `<button type="button" class="ui-btn is-primary" data-bz-claim="${l.listingId}">${isEn ? `Claim +${l.askPrice}G` : `💰 领取 +${l.askPrice}G`}</button>`
-                  : `<button type="button" class="ui-btn" data-bz-cancel="${l.listingId}">${isEn ? 'Take Back' : '下架取回'}</button>
-                     ${isOffline ? `<button type="button" class="ui-btn is-warm" data-bz-simbuy="${l.listingId}">${isEn ? '⚡ Sim Buy' : '⚡ 模拟成交'}</button>` : ''}`
-                }
-              </div>
+          bodyEl.innerHTML = `
+            <div class="bz-banner">
+              <span>${isEn ? 'You have no active or sold listings right now.' : '你的摊位空空如也，快去「挂牌我的装备/渔具」试试吧！'}</span>
+              ${isOnlineBazaar ? `<button type="button" class="ui-btn is-sm" data-bz-refresh>${isEn ? '🔄 Refresh' : '🔄 刷新状态'}</button>` : ''}
             </div>
           `;
-        }).join('')}</div>`;
+        } else {
+          bodyEl.innerHTML = `
+            ${isOnlineBazaar ? `
+              <div class="bz-banner">
+                <span>📦 ${isEn ? '50%–60% items auto-sell (~25s). 65%–95% items wait on the live shelf until another player buys them.' : '定价 ≤60% 由集市自动收购；定价 >60% 在真实玩家货架展示，等待同服玩家购买。'}</span>
+                <button type="button" class="ui-btn is-sm" data-bz-refresh>${cloudLoading ? '⏳' : (isEn ? '🔄 Refresh' : '🔄 刷新状态')}</button>
+              </div>
+            ` : ''}
+            <div class="bz-grid">${myListings.map((l) => {
+              const isRod = l.kind === 'rod';
+              const def = isRod ? BD.getRodDef(l.rodId) : (EQUIP && EQUIP.getItem ? EQUIP.getItem(l.itemId) : null);
+              const nm = def ? (isEn ? def.nameEn : def.name) : (l.rodId || l.itemId);
+              const ico = def ? def.icon : '🏷️';
+              const isSold = l.status === 'sold';
+              const isAutoTier = Number(l.discountPct) <= 60;
+              const leftSec = Math.max(0, Math.ceil((Number(l.expectedSaleAt || 0) - Date.now()) / 1000));
+              let statusLabel = '';
+              if (isSold) {
+                if (l.autoSell || isAutoTier) {
+                  statusLabel = isEn ? '✅ Auto-Sold!' : '✅ 集市已收购！';
+                } else {
+                  statusLabel = isEn
+                    ? `✅ Sold${l.buyerNickname ? ' to ' + esc(l.buyerNickname) : ''}!`
+                    : `✅ 已售出${l.buyerNickname ? '（买家：' + esc(l.buyerNickname) + '）' : ''}！`;
+                }
+              } else if (isAutoTier) {
+                statusLabel = isEn ? `⚡ Auto-buyout (~${leftSec}s)` : `⚡ 自动收购中（约 ${leftSec}s）`;
+              } else if (l.isServerListing) {
+                statusLabel = isEn ? '🤝 Listed for Players' : '🤝 玩家自主交易中（等待买家）';
+              } else if (isOnlineBazaar) {
+                statusLabel = isEn ? '⚠️ Legacy Local Listing' : '⚠️ 旧版本地挂牌（请下架重挂）';
+              } else {
+                statusLabel = isEn ? '🧪 Offline Preview' : '🧪 单机预览中';
+              }
+              return `
+                <div class="ui-card bz-card" style="${isSold ? 'border-color:var(--ui-gold);background:var(--ui-gold-soft);' : ''}">
+                  <div class="bz-head-row">
+                    <div class="ui-icon bz-ico">${ico}</div>
+                    <div>
+                      <div class="bz-name">${esc(nm)}</div>
+                      <div class="bz-sub">${isRod ? (isEn ? 'Fishing Rod' : '进阶渔具') : ((l.refine && Number(l.refine.level) >= 1) ? `✨ +${l.refine.level} (+${l.refine.bonusPct}%)` : (isEn ? '👑 Unrefined Relic' : '👑 原生神器'))}</div>
+                    </div>
+                  </div>
+                  <div class="bz-tags">
+                    <span class="ui-chip ${isSold ? 'is-good' : 'is-gold'}">${statusLabel}</span>
+                    <span class="ui-chip">${l.discountPct}%</span>
+                  </div>
+                  <div class="bz-price-row">
+                    <span class="bz-price">💰 ${l.askPrice}</span>
+                    <span class="bz-strike">${l.marketPrice}G</span>
+                  </div>
+                  <div class="bz-actions">
+                    ${isSold
+                      ? `<button type="button" class="ui-btn is-primary" data-bz-claim="${esc(l.listingId)}" ${actionInFlight ? 'disabled' : ''}>${isEn ? `Claim +${l.askPrice}G` : `💰 领取 +${l.askPrice}G`}</button>`
+                      : `<button type="button" class="ui-btn" data-bz-cancel="${esc(l.listingId)}" ${actionInFlight ? 'disabled' : ''}>${isEn ? 'Take Back' : '下架取回'}</button>
+                         ${(isOffline && !l.isServerListing) ? `<button type="button" class="ui-btn is-warm" data-bz-simbuy="${esc(l.listingId)}">${isEn ? '⚡ Sim Buy' : '⚡ 模拟成交'}</button>` : ''}`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join('')}</div>
+          `;
+        }
       }
     } else if (activeTab === 'rods') {
       subEl.style.display = 'none';
@@ -642,27 +808,80 @@
       });
     });
 
+    bodyEl.querySelectorAll('[data-bz-refresh]').forEach((b) => {
+      b.onclick = () => { refreshCloudBazaar(false); };
+    });
+
     bodyEl.querySelectorAll('[data-bz-list-eq]').forEach((b) => {
-      b.onclick = () => {
+      b.onclick = async () => {
+        if (actionInFlight) return;
         const pct = sliderDrafts[b.dataset.bzDkey] || 75;
-        const res = Store.listEquipOnBazaar(b.dataset.bzListEq, pct);
-        if (res.ok) {
-          flashToast(isEn ? `Listed for ${res.listing.askPrice}G!` : `✓ 已按 ${pct}% 市场价 (${res.listing.askPrice}G) 成功挂牌！`);
-          activeExchangeSub = 'mine';
-        } else flashToast(res.reason);
-        render();
+        actionInFlight = true;
+        b.disabled = true;
+        try {
+          const fn = Store.listEquipOnBazaarAsync || Store.listEquipOnBazaar;
+          const res = await fn(b.dataset.bzListEq, pct);
+          if (res.ok) {
+            if (pct <= 60) {
+              flashToast(isEn ? `Listed for auto-buyout at ${res.listing.askPrice}G!` : `✓ 已按 ${pct}% (${res.listing.askPrice}G) 挂牌，约 25 秒自动收购！`);
+            } else {
+              flashToast(isEn ? `Listed on player shelf for ${res.listing.askPrice}G!` : `✓ 已按 ${pct}% (${res.listing.askPrice}G) 上架玩家货架，等待玩家购买！`);
+            }
+            activeExchangeSub = 'mine';
+            if (pct > 60) refreshCloudBazaar(true);
+          } else flashToast(res.reason);
+        } finally {
+          actionInFlight = false;
+          render();
+        }
       };
     });
 
     bodyEl.querySelectorAll('[data-bz-list-rod]').forEach((b) => {
-      b.onclick = () => {
+      b.onclick = async () => {
+        if (actionInFlight) return;
         const pct = sliderDrafts[b.dataset.bzDkey] || 75;
-        const res = Store.listRodOnBazaar(b.dataset.bzListRod, pct);
-        if (res.ok) {
-          flashToast(isEn ? `Rod listed for ${res.listing.askPrice}G!` : `✓ 渔具已按 ${pct}% (${res.listing.askPrice}G) 成功挂牌！`);
-          activeExchangeSub = 'mine';
-        } else flashToast(res.reason);
-        render();
+        actionInFlight = true;
+        b.disabled = true;
+        try {
+          const fn = Store.listRodOnBazaarAsync || Store.listRodOnBazaar;
+          const res = await fn(b.dataset.bzListRod, pct);
+          if (res.ok) {
+            if (pct <= 60) {
+              flashToast(isEn ? `Rod listed for auto-buyout at ${res.listing.askPrice}G!` : `✓ 渔具已按 ${pct}% (${res.listing.askPrice}G) 挂牌，约 25 秒自动收购！`);
+            } else {
+              flashToast(isEn ? `Rod listed on player shelf for ${res.listing.askPrice}G!` : `✓ 渔具已按 ${pct}% (${res.listing.askPrice}G) 上架玩家货架！`);
+            }
+            activeExchangeSub = 'mine';
+            if (pct > 60) refreshCloudBazaar(true);
+          } else flashToast(res.reason);
+        } finally {
+          actionInFlight = false;
+          render();
+        }
+      };
+    });
+
+    bodyEl.querySelectorAll('[data-bz-buycloud]').forEach((b) => {
+      b.onclick = async () => {
+        if (actionInFlight) return;
+        const lid = b.dataset.bzBuycloud;
+        const offer = cloudShelf.find((x) => x && x.listingId === lid);
+        if (!offer) {
+          flashToast(isEn ? 'Offer no longer available' : '该商品已被买走或下架');
+          refreshCloudBazaar(true);
+          return;
+        }
+        actionInFlight = true;
+        b.disabled = true;
+        try {
+          const res = await Store.buyCloudBazaarOfferAsync(offer);
+          flashToast(res.ok ? (isEn ? `Purchased for ${res.offer.askPrice}G!` : `✓ 购买成功！花费 ${res.offer.askPrice} 金币`) : res.reason);
+          await refreshCloudBazaar(true);
+        } finally {
+          actionInFlight = false;
+          render();
+        }
       };
     });
 
@@ -675,10 +894,19 @@
     });
 
     bodyEl.querySelectorAll('[data-bz-cancel]').forEach((b) => {
-      b.onclick = () => {
-        const res = Store.cancelBazaarListing(b.dataset.bzCancel);
-        flashToast(res.ok ? (isEn ? 'Returned to your inventory!' : '✓ 已下架并取回物品') : res.reason);
-        render();
+      b.onclick = async () => {
+        if (actionInFlight) return;
+        actionInFlight = true;
+        b.disabled = true;
+        try {
+          const fn = Store.cancelBazaarListingAsync || Store.cancelBazaarListing;
+          const res = await fn(b.dataset.bzCancel);
+          flashToast(res.ok ? (isEn ? 'Returned to your inventory!' : '✓ 已下架并取回物品') : res.reason);
+          if (res.soldJustNow || res.ok) refreshCloudBazaar(true);
+        } finally {
+          actionInFlight = false;
+          render();
+        }
       };
     });
 
@@ -691,10 +919,18 @@
     });
 
     bodyEl.querySelectorAll('[data-bz-claim]').forEach((b) => {
-      b.onclick = () => {
-        const res = Store.claimBazaarSale(b.dataset.bzClaim);
-        flashToast(res.ok ? (isEn ? `Claimed +${res.gained}G!` : `💰 到账 +${res.gained} 金币！`) : res.reason);
-        render();
+      b.onclick = async () => {
+        if (actionInFlight) return;
+        actionInFlight = true;
+        b.disabled = true;
+        try {
+          const fn = Store.claimBazaarSaleAsync || Store.claimBazaarSale;
+          const res = await fn(b.dataset.bzClaim);
+          flashToast(res.ok ? (isEn ? `Claimed +${res.gained}G!` : `💰 到账 +${res.gained} 金币！`) : res.reason);
+        } finally {
+          actionInFlight = false;
+          render();
+        }
       };
     });
 
@@ -781,9 +1017,22 @@
     tickTimer = setInterval(() => {
       if (!isOpen()) return;
       if (Store) Store.tickSimBazaarSales();
-      if (activeTab === 'exchange' && activeExchangeSub === 'mine') render();
+      if (activeTab === 'exchange' && !actionInFlight) {
+        if (activeExchangeSub === 'mine') {
+          const stNow = Store && Store.getState ? Store.getState() : null;
+          const hasAutoActive = Boolean(
+            stNow && stNow.bazaar && Array.isArray(stNow.bazaar.myListings) &&
+            stNow.bazaar.myListings.some((l) => l && l.status === 'active' && Number(l.discountPct) <= 60)
+          );
+          if (hasAutoActive) render();
+        }
+        if ((Date.now() - lastCloudRefreshAt) >= 8000) {
+          refreshCloudBazaar(true);
+        }
+      }
     }, 1500);
     render();
+    refreshCloudBazaar(true);
   }
 
   function close() {

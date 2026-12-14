@@ -170,13 +170,38 @@
       emitSynced(room);
     }
 
+    const onEviction = () => {
+      disposed = true;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('emi:tab-superseded', onEviction);
+      global.addEventListener('emi:session-replaced', onEviction);
+    }
+
     async function apiCall(payload) {
       const res = await fetch('/api/battle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
+        if (res.status === 401) {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.error === 'SESSION_REPLACED') {
+            onEviction();
+            const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+            if (PS && typeof PS.handleSessionReplacedRedirect === 'function') {
+              PS.handleSessionReplacedRedirect('kicked');
+            } else if (global.location) {
+              global.location.href = '/?auth=kicked';
+            }
+          }
+        }
         throw new Error(`HTTP_${res.status}`);
       }
       return res.json();
@@ -297,6 +322,10 @@
 
     async function leave() {
       disposed = true;
+      if (typeof global.removeEventListener === 'function') {
+        global.removeEventListener('emi:tab-superseded', onEviction);
+        global.removeEventListener('emi:session-replaced', onEviction);
+      }
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;

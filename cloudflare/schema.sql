@@ -86,8 +86,10 @@ CREATE TABLE IF NOT EXISTS bazaar_listings (
   ask_price INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'active',
   buyer_player_id TEXT,
+  buyer_nickname TEXT,
   created_at INTEGER NOT NULL,
-  sold_at INTEGER
+  sold_at INTEGER,
+  claimed_at INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_bazaar_status_created ON bazaar_listings (status, created_at DESC);
@@ -154,6 +156,7 @@ CREATE TABLE IF NOT EXISTS player_accounts (
   anti_addiction_last_active_at INTEGER NOT NULL DEFAULT 0,
   anti_addiction_cooldown_until INTEGER NOT NULL DEFAULT 0,
   anti_addiction_cycle_id INTEGER NOT NULL DEFAULT 0,
+  active_session_id TEXT,
   created_at INTEGER NOT NULL,
   last_login_at INTEGER NOT NULL
 );

@@ -1,6 +1,7 @@
 import {
   RECOVERY_LOCK_MS,
   RECOVERY_MAX_FAILS,
+  ensureSessionSchema,
   genTempPassword,
   getQuestionById,
   hashSecret,
@@ -131,9 +132,10 @@ export async function onRequestPost(context) {
 
   const tempPassword = genTempPassword();
   const tempHash = await hashSecret(tempPassword);
+  await ensureSessionSchema(env.DB);
   await env.DB.prepare(`
     UPDATE player_accounts
-    SET password_hash = ?, must_change_password = 1, failed_recovery_count = 0, recovery_locked_until = 0
+    SET password_hash = ?, must_change_password = 1, active_session_id = NULL, failed_recovery_count = 0, recovery_locked_until = 0
     WHERE player_id = ?
   `).bind(tempHash, row.player_id).run();
 

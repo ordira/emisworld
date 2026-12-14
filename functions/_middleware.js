@@ -1,6 +1,10 @@
 import {
   PLAYER_COOKIE,
+  SESSION_EXPIRED_MSG,
+  SESSION_REPLACED_MSG,
+  checkActiveSession,
   clearCookieHeader,
+  ensureSessionSchema,
   getPlayerSession,
   isSecureRequest,
   jsonResponse,
@@ -57,8 +61,9 @@ export async function onRequest(context) {
   let account = null;
   if (session && accountId && env && env.DB) {
     await ensureAntiAddictionSchema(env.DB);
+    await ensureSessionSchema(env.DB);
     account = await env.DB.prepare(
-      'SELECT player_id, nickname, status, must_change_password, anti_addiction_cooldown_until FROM player_accounts WHERE player_id = ? LIMIT 1'
+      'SELECT player_id, nickname, status, must_change_password, anti_addiction_cooldown_until, active_session_id FROM player_accounts WHERE player_id = ? LIMIT 1'
     ).bind(accountId).first();
   }
 
@@ -100,6 +105,26 @@ export async function onRequest(context) {
       );
     }
     const target = new URL('/?auth=suspended', url.origin);
+    return new Response(null, {
+      status: 302,
+      headers: { Location: target.toString(), 'Set-Cookie': clearCookie }
+    });
+  }
+
+  const sessCheck = checkActiveSession(session, account);
+  if (!sessCheck.ok) {
+    const isReplaced = sessCheck.reason === 'SESSION_REPLACED';
+    if (isApi) {
+      return jsonResponse(
+        {
+          error: sessCheck.reason,
+          message: isReplaced ? SESSION_REPLACED_MSG : SESSION_EXPIRED_MSG
+        },
+        401,
+        { 'Set-Cookie': clearCookie }
+      );
+    }
+    const target = new URL(isReplaced ? '/?auth=kicked' : '/?auth=expired', url.origin);
     return new Response(null, {
       status: 302,
       headers: { Location: target.toString(), 'Set-Cookie': clearCookie }

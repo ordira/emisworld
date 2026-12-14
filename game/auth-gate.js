@@ -454,7 +454,15 @@
             if (!res.ok || !data.ok) {
               if (res.status === 401) {
                 closeModal();
-                triggerExpiredLogout();
+                if (data && data.error === 'SESSION_REPLACED') {
+                  const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+                  if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
+                    PS.clearLocalSessionForLogout();
+                  }
+                  showKickedNotice();
+                } else {
+                  triggerExpiredLogout();
+                }
                 return;
               }
               msgBox.className = 'emi-auth-msg err';
@@ -667,6 +675,15 @@
           })
         });
         if (!res.ok || !data.ok) {
+          if (res.status === 401 && data && data.error === 'SESSION_REPLACED') {
+            closeModal();
+            const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+            if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
+              PS.clearLocalSessionForLogout();
+            }
+            showKickedNotice();
+            return;
+          }
           msgBox.className = 'emi-auth-msg err';
           msgBox.textContent = data.message || txt('修改失败', 'Failed to update password');
           return;
@@ -763,6 +780,12 @@
     } else if (noticeCode === 'expired') {
       globalMsg.className = 'emi-auth-msg warn';
       globalMsg.textContent = txt('登录已超过 24 小时并自动退出，请重新登录。', 'Your 24-hour session has expired and signed you out. Please sign in again.');
+    } else if (noticeCode === 'kicked') {
+      globalMsg.className = 'emi-auth-msg err';
+      globalMsg.textContent = txt(
+        '你的账号已在另一台设备登录，当前终端已自动下线。如非本人操作，请尽快修改密码。',
+        'Your account was signed in on another device, so this session was automatically signed out. If this was not you, please change your password.'
+      );
     } else if (noticeCode === 'anti_addiction') {
       const qsUntil = Number((extraArgs && extraArgs.cooldownUntil) || new URLSearchParams(location.search).get('cooldownUntil') || 0);
       if (qsUntil > Date.now()) {
@@ -808,6 +831,9 @@
       openModalType = null;
       openModalArgs = null;
       const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+      if (PS && typeof PS.claimTabLeadership === 'function') {
+        PS.claimTabLeadership();
+      }
       if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
         PS.applyAuthenticatedAccount(account);
       }
@@ -1139,10 +1165,24 @@
     showAuthModal(currentQuestions, 'anti_addiction', currentRooms, 'login', { cooldownUntil });
   }
 
+  function showKickedNotice() {
+    injectStyles();
+    const pill = document.getElementById('emi-account-pill');
+    if (pill) pill.remove();
+    currentAccount = null;
+    currentSessionExpiresAt = 0;
+    if (autoLogoutTimer) {
+      clearTimeout(autoLogoutTimer);
+      autoLogoutTimer = null;
+    }
+    showAuthModal(currentQuestions, 'kicked', currentRooms, 'login');
+  }
+
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
   global.GHIBLI_RPG.AuthGate = {
     refreshLanguage,
-    showCooldownNotice
+    showCooldownNotice,
+    showKickedNotice
   };
   if (global.GHIBLI_RPG.I18N && typeof global.GHIBLI_RPG.I18N.subscribe === 'function') {
     global.GHIBLI_RPG.I18N.subscribe((nextLang) => refreshLanguage(nextLang));
@@ -1199,7 +1239,7 @@
         return;
       }
 
-      if (data.expired || data.antiAddictionCooldown) {
+      if (data.expired || data.replaced || data.antiAddictionCooldown) {
         const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
         if (PS && typeof PS.clearLocalSessionForLogout === 'function') {
           PS.clearLocalSessionForLogout();
@@ -1208,7 +1248,9 @@
 
       const notice = data.suspended
         ? 'suspended'
-        : (data.antiAddictionCooldown ? 'anti_addiction' : (data.expired ? 'expired' : authNotice));
+        : (data.antiAddictionCooldown
+          ? 'anti_addiction'
+          : (data.replaced ? 'kicked' : (data.expired ? 'expired' : authNotice)));
       showAuthModal(currentQuestions, notice, currentRooms, 'login', data.antiAddictionCooldown ? { cooldownUntil: data.cooldownUntil } : null);
     } catch (_) {
       // Network unreachable -> allow offline local fallback

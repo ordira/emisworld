@@ -1,6 +1,10 @@
 import {
   PLAYER_COOKIE,
+  SESSION_EXPIRED_MSG,
+  SESSION_REPLACED_MSG,
+  checkActiveSession,
   clearCookieHeader,
+  ensureSessionSchema,
   getPlayerSession,
   isSecureRequest,
   jsonResponse
@@ -24,14 +28,46 @@ async function handleHeartbeat(context) {
     return jsonResponse({ ok: false, error: 'AUTH_REQUIRED', message: '请先登录 / Please sign in first.' }, 401);
   }
 
+  await ensureSessionSchema(env.DB);
   const accountId = String(session.accountId || session.playerId || '').trim();
+  const clearCookie = clearCookieHeader(PLAYER_COOKIE, {
+    secure: isSecureRequest(request),
+    sameSite: 'Lax'
+  });
+
+  const accRow = await env.DB.prepare(
+    'SELECT player_id, status, active_session_id FROM player_accounts WHERE player_id = ? LIMIT 1'
+  ).bind(accountId).first();
+
+  if (!accRow) {
+    return jsonResponse({ ok: false, error: 'AUTH_REQUIRED', message: '账号不存在 / Account not found.' }, 401, { 'Set-Cookie': clearCookie });
+  }
+
+  if (accRow.status !== 'active') {
+    return jsonResponse({ ok: false, error: 'ACCOUNT_SUSPENDED', message: '该账号已被暂停使用 / Account suspended.' }, 403, { 'Set-Cookie': clearCookie });
+  }
+
+  const sessCheck = checkActiveSession(session, accRow);
+  if (!sessCheck.ok) {
+    const isReplaced = sessCheck.reason === 'SESSION_REPLACED';
+    return jsonResponse(
+      {
+        ok: false,
+        error: sessCheck.reason,
+        message: isReplaced ? SESSION_REPLACED_MSG : SESSION_EXPIRED_MSG
+      },
+      401,
+      { 'Set-Cookie': clearCookie }
+    );
+  }
+
   const aa = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
     mode: 'heartbeat',
     forcePersist: true
   });
 
   if (aa.notFound) {
-    return jsonResponse({ ok: false, error: 'AUTH_REQUIRED', message: '账号不存在 / Account not found.' }, 401);
+    return jsonResponse({ ok: false, error: 'AUTH_REQUIRED', message: '账号不存在 / Account not found.' }, 401, { 'Set-Cookie': clearCookie });
   }
 
   if (aa.blocked) {
@@ -45,12 +81,7 @@ async function handleHeartbeat(context) {
         message: buildCooldownMessage(aa.remainingCooldownMs)
       },
       403,
-      {
-        'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, {
-          secure: isSecureRequest(request),
-          sameSite: 'Lax'
-        })
-      }
+      { 'Set-Cookie': clearCookie }
     );
   }
 

@@ -16,6 +16,7 @@ import {
   normalizeAge,
   normalizeGender
 } from '../../cloudflare/anti-addiction-lib.js';
+import { ensureBazaarSchema } from './bazaar.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -53,6 +54,7 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
+  await ensureBazaarSchema(env.DB);
   const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
   const playerId = sessionPlayerId || (url.searchParams.get('id') || '').trim();
   if (!playerId) return jsonResponse({ error: 'Missing player id' }, 400);
@@ -151,7 +153,7 @@ function validateInventory(nextInvRaw, prevInvRaw, isNew) {
   return null;
 }
 
-function validateAndSanitizePlayerWrite(body, existing, now) {
+function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   const levelRaw = body.level === undefined ? 1 : Number(body.level);
   const xpRaw = body.xp === undefined ? 0 : Number(body.xp);
   const goldRaw = body.gold === undefined ? 0 : Number(body.gold);
@@ -216,6 +218,9 @@ function validateAndSanitizePlayerWrite(body, existing, now) {
   const prevRefines = asPlainObject(prevStats.equipRefines);
   const prevSkills = asPlainObject(prevStats.skillLevels);
 
+  const claimedBonus = Math.max(0, Number(bazaarCtx && bazaarCtx.bazaarClaimedGold) || 0);
+  const boughtRefines = asPlainObject(bazaarCtx && bazaarCtx.bazaarBoughtRefines);
+
   if (level < prevLevel || (level - prevLevel) > 5) {
     return { error: 'Level delta exceeds limit' };
   }
@@ -225,10 +230,10 @@ function validateAndSanitizePlayerWrite(body, existing, now) {
   if (level === prevLevel && (xp - prevXp) > 22000) {
     return { error: 'Single sync XP gain exceeds limit' };
   }
-  if ((gold - prevGold) > 3500) {
+  if ((gold - prevGold) > (4500 + claimedBonus)) {
     return { error: 'Single sync gold gain exceeds limit' };
   }
-  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > 1800 || (level - prevLevel) > 2)) {
+  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > (1800 + claimedBonus) || (level - prevLevel) > 2)) {
     return { error: 'Burst state change rejected' };
   }
 
@@ -268,7 +273,8 @@ function validateAndSanitizePlayerWrite(body, existing, now) {
     }
     const prevObj = prevRefines[eqId];
     const prevLv = Math.max(0, Math.floor(Number(prevObj && typeof prevObj === 'object' ? prevObj.level : prevObj) || 0));
-    if ((lv - prevLv) > 3) return { error: `Refine delta exceeds limit for ${eqId}` };
+    const boughtLv = Math.max(0, Math.floor(Number(boughtRefines[eqId]) || 0));
+    if (lv > Math.max(prevLv + 3, boughtLv)) return { error: `Refine delta exceeds limit for ${eqId}` };
   }
 
   for (const [skId, skVal] of Object.entries(skillLevels)) {
@@ -298,6 +304,7 @@ export async function onRequestPost(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
+  await ensureBazaarSchema(env.DB);
   const session = context.data && context.data.session;
   const sessionPlayerId = session && session.playerId;
   const playerId = sessionPlayerId || String(body.playerId || '').trim().slice(0, 64);
@@ -340,7 +347,30 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'NICKNAME_TAKEN', message: '这个昵称已被其他玩家使用，请换一个！' }, 409);
   }
 
-  const checked = validateAndSanitizePlayerWrite(body, existing, now);
+  let bazaarClaimedGold = 0;
+  const bazaarBoughtRefines = {};
+  if (existing) {
+    const recentCutoff = now - 10 * 60 * 1000;
+    try {
+      const claimRow = await env.DB.prepare(
+        "SELECT COALESCE(SUM(ask_price), 0) AS totalClaimed FROM bazaar_listings WHERE seller_player_id = ? AND status = 'claimed' AND claimed_at >= ?"
+      ).bind(playerId, recentCutoff).first();
+      bazaarClaimedGold = Math.max(0, Number(claimRow && claimRow.totalClaimed) || 0);
+    } catch (_) {}
+    try {
+      const boughtRes = await env.DB.prepare(
+        "SELECT item_id, refine_json FROM bazaar_listings WHERE buyer_player_id = ? AND status = 'sold' AND sold_at >= ? AND kind = 'equip'"
+      ).bind(playerId, recentCutoff).all();
+      for (const r of (boughtRes && boughtRes.results) || []) {
+        if (!r || !r.item_id) continue;
+        const parsedRef = safeParseJson(r.refine_json, {});
+        const refLv = Math.max(0, Math.floor(Number(parsedRef.level) || 0));
+        bazaarBoughtRefines[r.item_id] = Math.max(bazaarBoughtRefines[r.item_id] || 0, refLv);
+      }
+    } catch (_) {}
+  }
+
+  const checked = validateAndSanitizePlayerWrite(body, existing, now, { bazaarClaimedGold, bazaarBoughtRefines });
   if (checked.error) {
     return jsonResponse({ ok: false, error: 'INVALID_STATE_DELTA', reason: checked.error }, 422);
   }

@@ -2,6 +2,8 @@ import {
   PLAYER_COOKIE,
   PLAYER_SESSION_TTL_SEC,
   buildCookieHeader,
+  ensureSessionSchema,
+  genSessionId,
   isSecureRequest,
   jsonResponse,
   signToken,
@@ -46,6 +48,7 @@ export async function onRequestPost(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSessionSchema(env.DB);
 
   const hasRoomParam = body.roomCode !== undefined && body.roomCode !== null && String(body.roomCode).trim() !== '';
   const requestedRoom = hasRoomParam ? sanitizeRoomCode(body.roomCode) : DEFAULT_ROOM_CODE;
@@ -100,11 +103,13 @@ export async function onRequestPost(context) {
   }
 
   const expiresAt = now + PLAYER_SESSION_TTL_SEC * 1000;
-  await env.DB.prepare('UPDATE player_accounts SET last_login_at = ? WHERE player_id = ?').bind(now, row.player_id).run();
+  const sid = genSessionId();
+  await env.DB.prepare('UPDATE player_accounts SET last_login_at = ?, active_session_id = ? WHERE player_id = ?').bind(now, sid, row.player_id).run();
 
   const token = await signToken(
     {
       role: 'player',
+      sid,
       accountId: row.player_id,
       playerId: resolved.player.playerId,
       roomCode: resolved.room.roomCode,

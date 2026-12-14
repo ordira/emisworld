@@ -588,7 +588,7 @@
       border-color: transparent;
     }
 
-    /* In-scene bag styles now come from ui-themes/ui-base.css (game/backpack-ui.js). */
+    /* In-scene bag styles now come from ui-themes/ui-base.css (game/backpack-ui.js?v=20261213-single1). */
 
     #battle-transition {
       position: fixed;
@@ -742,14 +742,14 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261212-advboy2"></script>
-  <script src="game/player-store.js?v=20261212-opt1"></script>
+  <script src="game/player-store.js?v=20261213-bazaar2"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
-  <script src="game/multiplayer-sync.js?v=20261211-mp2"></script>
-  <script src="game/coop-battle-sync.js"></script>
+  <script src="game/multiplayer-sync.js?v=20261213-single1"></script>
+  <script src="game/coop-battle-sync.js?v=20261213-single1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261212-miniprogram2"></script>
+  <script src="game/backpack-ui.js?v=20261213-single1"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
@@ -9130,7 +9130,7 @@
 
       // 键盘 WASD / 方向键自由漫游 + RPG 快捷键 (B 背包 / F 采药或对话 / Esc 关闭)
       const npcModal = document.getElementById('npc-modal');
-      const BagUI = () => window.GHIBLI_RPG.BackpackUI; // shared in-scene bag (game/backpack-ui.js)
+      const BagUI = () => window.GHIBLI_RPG.BackpackUI; // shared in-scene bag (game/backpack-ui.js?v=20261213-single1)
       function isRpgModalOpen() {
         return npcModal.classList.contains('active')
           || Boolean(window.GHIBLI_RPG.NpcManager && window.GHIBLI_RPG.NpcManager.isOpen())
@@ -9153,7 +9153,7 @@
           window.speechSynthesis?.cancel();
           return;
         }
-        if (k === 'b') return; // B toggles the bag in game/backpack-ui.js
+        if (k === 'b') return; // B toggles the bag in game/backpack-ui.js?v=20261213-single1
         if (k === 'f' && !isRpgModalOpen()) {
           interactNearby();
           return;
@@ -9226,7 +9226,7 @@
         if (thirdPerson) thirdPerson.applyEquipped(RPG_STORE.getState().equipped);
       });
 
-      // In-scene bag = shared, themed module (game/backpack-ui.js).
+      // In-scene bag = shared, themed module (game/backpack-ui.js?v=20261213-single1).
       function navigateModalToCompartment(compId) {
         destroyNpcMiniGame();
         npcModal.classList.remove('active');

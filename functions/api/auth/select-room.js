@@ -1,8 +1,12 @@
 import {
   PLAYER_COOKIE,
   PLAYER_SESSION_TTL_SEC,
+  SESSION_EXPIRED_MSG,
+  SESSION_REPLACED_MSG,
   buildCookieHeader,
+  checkActiveSession,
   clearCookieHeader,
+  ensureSessionSchema,
   getPlayerSession,
   isSecureRequest,
   jsonResponse,
@@ -50,12 +54,27 @@ export async function onRequestPost(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSessionSchema(env.DB);
   const acc = await env.DB.prepare(
-    'SELECT player_id, nickname, status, must_change_password, player_gender FROM player_accounts WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, nickname, status, must_change_password, player_gender, active_session_id FROM player_accounts WHERE player_id = ? LIMIT 1'
   ).bind(accountId).first();
 
   if (!acc || acc.status !== 'active') {
     return jsonResponse({ ok: false, error: 'ACCOUNT_UNAVAILABLE', message: '账号不可用 / Account unavailable.' }, 403);
+  }
+
+  const sessCheck = checkActiveSession(session, acc);
+  if (!sessCheck.ok) {
+    const isReplaced = sessCheck.reason === 'SESSION_REPLACED';
+    return jsonResponse(
+      {
+        ok: false,
+        error: sessCheck.reason,
+        message: isReplaced ? SESSION_REPLACED_MSG : SESSION_EXPIRED_MSG
+      },
+      401,
+      { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+    );
   }
 
   const aa = await evaluateAndAdvanceAntiAddiction(env.DB, acc.player_id, { mode: 'heartbeat' });
@@ -104,6 +123,7 @@ export async function onRequestPost(context) {
   const token = await signToken(
     {
       role: 'player',
+      sid: session.sid,
       accountId: acc.player_id,
       playerId: resolved.player.playerId,
       roomCode: resolved.room.roomCode,

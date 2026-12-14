@@ -929,6 +929,14 @@
               });
               const d = await r.json().catch(() => ({}));
               if (!r.ok || !d.ok) {
+                if (r.status === 401 && d && d.error === 'SESSION_REPLACED') {
+                  if (typeof Store.handleSessionReplacedRedirect === 'function') {
+                    Store.handleSessionReplacedRedirect('kicked');
+                  } else if (global.location) {
+                    global.location.href = '/?auth=kicked';
+                  }
+                  return;
+                }
                 ctx.toast(d.message || (isEn ? 'Switch failed' : '切换失败'));
                 b.disabled = false;
                 return;

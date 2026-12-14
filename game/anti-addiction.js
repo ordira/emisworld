@@ -229,9 +229,21 @@
   let tickTimer = null;
   let heartbeatTimer = null;
   let logoutInFlight = false;
+  let suspendedByEviction = false;
   let offlineDetected = (typeof location !== 'undefined' && location.protocol === 'file:');
   let onlineAuthKnown = false;
   let serverProbeStarted = false;
+
+  function stopTimers() {
+    if (tickTimer) {
+      global.clearInterval(tickTimer);
+      tickTimer = null;
+    }
+    if (heartbeatTimer) {
+      global.clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+  }
 
   function getRefs() {
     const R = global.GHIBLI_RPG || {};
@@ -1039,8 +1051,13 @@
   }
 
   async function sendOnlineHeartbeat(opts = {}) {
-    if (offlineDetected || isAdminPage() || typeof fetch !== 'function') return null;
-    const { Store } = getRefs();
+    if (suspendedByEviction || offlineDetected || isAdminPage() || typeof fetch !== 'function') return null;
+    const { Store, AuthGate } = getRefs();
+    if (Store && typeof Store.isTabSuperseded === 'function' && Store.isTabSuperseded()) {
+      suspendedByEviction = true;
+      stopTimers();
+      return null;
+    }
     const snap = Store && Store.getAntiAddictionSnapshot ? Store.getAntiAddictionSnapshot() : null;
     if (!snap || snap.mode !== 'online') return null;
 
@@ -1060,6 +1077,26 @@
         return null;
       }
       if (res.status === 401) {
+        if (data && data.error === 'SESSION_REPLACED') {
+          suspendedByEviction = true;
+          stopTimers();
+          if (Store && typeof Store.handleSessionReplacedRedirect === 'function') {
+            Store.handleSessionReplacedRedirect('kicked');
+          } else if (isIndexPage() && AuthGate && typeof AuthGate.showKickedNotice === 'function') {
+            AuthGate.showKickedNotice();
+          } else if (global.location) {
+            global.location.href = '/?auth=kicked';
+          }
+          return null;
+        }
+        if (data && data.error === 'SESSION_EXPIRED') {
+          suspendedByEviction = true;
+          stopTimers();
+          if (Store && typeof Store.handleSessionExpiredRedirect === 'function') {
+            Store.handleSessionExpiredRedirect();
+          }
+          return null;
+        }
         return null;
       }
       if (res.ok && data && data.antiAddiction && Store && typeof Store.applyAntiAddictionSnapshot === 'function') {
@@ -1088,6 +1125,14 @@
       }
       onlineAuthKnown = true;
       const { Store } = getRefs();
+      if (data.replaced) {
+        suspendedByEviction = true;
+        stopTimers();
+        if (Store && typeof Store.handleSessionReplacedRedirect === 'function') {
+          Store.handleSessionReplacedRedirect('kicked');
+        }
+        return;
+      }
       if (data.antiAddictionCooldown && Store && typeof Store.handleAntiAddictionRedirect === 'function') {
         Store.handleAntiAddictionRedirect(data.cooldownUntil);
         return;
@@ -1104,7 +1149,13 @@
   }
 
   function tick() {
-    if (isAdminPage()) return;
+    if (isAdminPage() || suspendedByEviction) return;
+    const { Store } = getRefs();
+    if (Store && typeof Store.isTabSuperseded === 'function' && Store.isTabSuperseded()) {
+      suspendedByEviction = true;
+      stopTimers();
+      return;
+    }
     const status = getStatus();
     if (!status.authenticated) {
       updateWarnPill(status);
@@ -1179,6 +1230,13 @@
   }
 
   if (typeof global.addEventListener === 'function') {
+    const onEviction = () => {
+      suspendedByEviction = true;
+      stopTimers();
+    };
+    global.addEventListener('emi:tab-superseded', onEviction);
+    global.addEventListener('emi:session-replaced', onEviction);
+
     global.addEventListener('emi:anti-addiction-update', () => {
       onlineAuthKnown = true;
       tick();

@@ -1,6 +1,7 @@
 import {
   PLAYER_COOKIE,
   clearCookieHeader,
+  ensureSessionSchema,
   getPlayerSession,
   isSecureRequest,
   jsonResponse
@@ -14,13 +15,24 @@ export async function onRequestPost(context) {
   let antiAddiction = null;
   try {
     if (env && env.DB && env.SESSION_SECRET) {
+      await ensureSessionSchema(env.DB);
       const session = await getPlayerSession(request, env);
       const accountId = session ? String(session.accountId || session.playerId || '').trim() : '';
-      if (accountId) {
-        antiAddiction = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
-          mode: 'logout',
-          forcePersist: true
-        });
+      const sid = session ? String(session.sid || '').trim() : '';
+      if (accountId && sid) {
+        const res = await env.DB.prepare(
+          'UPDATE player_accounts SET active_session_id = NULL WHERE player_id = ? AND active_session_id = ?'
+        ).bind(accountId, sid).run();
+        if (res && res.meta && res.meta.changes > 0) {
+          antiAddiction = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
+            mode: 'logout',
+            forcePersist: true
+          });
+          if (session.playerId) {
+            await env.DB.prepare('DELETE FROM room_presence WHERE player_id = ?')
+              .bind(String(session.playerId)).run().catch(() => {});
+          }
+        }
       }
     }
   } catch (_) {}

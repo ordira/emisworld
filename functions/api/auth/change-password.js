@@ -1,7 +1,18 @@
 import {
+  PLAYER_COOKIE,
+  PLAYER_SESSION_TTL_SEC,
+  SESSION_EXPIRED_MSG,
+  SESSION_REPLACED_MSG,
+  buildCookieHeader,
+  checkActiveSession,
+  clearCookieHeader,
+  ensureSessionSchema,
+  genSessionId,
   getPlayerSession,
   hashSecret,
+  isSecureRequest,
   jsonResponse,
+  signToken,
   verifySecret
 } from '../../../cloudflare/auth-lib.js';
 
@@ -27,13 +38,28 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'INVALID_PASSWORD', message: '新密码需为 6-64 个字符 / New password must be 6-64 characters.' }, 400);
   }
 
+  await ensureSessionSchema(env.DB);
   const accountId = String(session.accountId || session.playerId || '').trim();
   const row = await env.DB.prepare(
-    'SELECT player_id, password_hash, status, must_change_password FROM player_accounts WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, password_hash, status, must_change_password, active_session_id FROM player_accounts WHERE player_id = ? LIMIT 1'
   ).bind(accountId).first();
 
   if (!row || row.status !== 'active') {
     return jsonResponse({ ok: false, error: 'ACCOUNT_UNAVAILABLE', message: '账号不可用 / Account unavailable.' }, 403);
+  }
+
+  const sessCheck = checkActiveSession(session, row);
+  if (!sessCheck.ok) {
+    const isReplaced = sessCheck.reason === 'SESSION_REPLACED';
+    return jsonResponse(
+      {
+        ok: false,
+        error: sessCheck.reason,
+        message: isReplaced ? SESSION_REPLACED_MSG : SESSION_EXPIRED_MSG
+      },
+      401,
+      { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
+    );
   }
 
   if (!row.must_change_password) {
@@ -44,9 +70,36 @@ export async function onRequestPost(context) {
   }
 
   const nextHash = await hashSecret(newPassword);
+  const nextSid = genSessionId();
   await env.DB.prepare(
-    'UPDATE player_accounts SET password_hash = ?, must_change_password = 0 WHERE player_id = ?'
-  ).bind(nextHash, accountId).run();
+    'UPDATE player_accounts SET password_hash = ?, must_change_password = 0, active_session_id = ? WHERE player_id = ?'
+  ).bind(nextHash, nextSid, accountId).run();
 
-  return jsonResponse({ ok: true });
+  const extraHeaders = {};
+  if (env.SESSION_SECRET) {
+    const now = Date.now();
+    const loginAt = Number(session.loginAt || session.iat || now);
+    const expiresAt = Number(session.exp || (loginAt + PLAYER_SESSION_TTL_SEC * 1000));
+    const remainingSec = Math.max(1, Math.floor((expiresAt - now) / 1000));
+    const token = await signToken(
+      {
+        role: 'player',
+        sid: nextSid,
+        accountId,
+        playerId: session.playerId,
+        roomCode: session.roomCode,
+        nickname: session.nickname,
+        loginAt,
+        exp: expiresAt
+      },
+      env.SESSION_SECRET
+    );
+    extraHeaders['Set-Cookie'] = buildCookieHeader(PLAYER_COOKIE, token, {
+      maxAge: remainingSec,
+      secure: isSecureRequest(request),
+      sameSite: 'Lax'
+    });
+  }
+
+  return jsonResponse({ ok: true }, 200, extraHeaders);
 }

@@ -1,4 +1,5 @@
 import {
+  ensureSessionSchema,
   genTempPassword,
   getQuestionById,
   hashSecret,
@@ -135,6 +136,7 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSessionSchema(env.DB);
 
   let body;
   try {
@@ -158,8 +160,13 @@ export async function onRequestPost(context) {
 
   if (action === 'set_status') {
     const nextStatus = body.status === 'suspended' ? 'suspended' : 'active';
-    await env.DB.prepare('UPDATE player_accounts SET status = ? WHERE player_id = ?')
-      .bind(nextStatus, playerId).run();
+    if (nextStatus === 'suspended') {
+      await env.DB.prepare('UPDATE player_accounts SET status = ?, active_session_id = NULL WHERE player_id = ?')
+        .bind(nextStatus, playerId).run();
+    } else {
+      await env.DB.prepare('UPDATE player_accounts SET status = ? WHERE player_id = ?')
+        .bind(nextStatus, playerId).run();
+    }
     return jsonResponse({ ok: true, playerId, status: nextStatus });
   }
 
@@ -168,7 +175,7 @@ export async function onRequestPost(context) {
     const passwordHash = await hashSecret(tempPassword);
     await env.DB.prepare(`
       UPDATE player_accounts
-      SET password_hash = ?, must_change_password = 1, failed_recovery_count = 0, recovery_locked_until = 0
+      SET password_hash = ?, must_change_password = 1, active_session_id = NULL, failed_recovery_count = 0, recovery_locked_until = 0
       WHERE player_id = ?
     `).bind(passwordHash, playerId).run();
 

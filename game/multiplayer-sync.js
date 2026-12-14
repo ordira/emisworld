@@ -418,6 +418,10 @@
 
     async function poll() {
       if (disposed || status === 'offline-local' || status === 'offline-file' || inFlight) return;
+      if (store && typeof store.isTabSuperseded === 'function' && store.isTabSuperseded()) {
+        stop();
+        return;
+      }
       const snapshot = readMetaAndPose();
       if (!snapshot) {
         scheduleNext(MOVING_POLL_MS);
@@ -455,6 +459,32 @@
         if (disposed) return;
 
         if (res.status === 401 || res.status === 403) {
+          const errData = await res.json().catch(() => null);
+          if (res.status === 401 && errData && errData.error === 'SESSION_REPLACED') {
+            stop();
+            if (store && typeof store.handleSessionReplacedRedirect === 'function') {
+              store.handleSessionReplacedRedirect('kicked');
+            } else if (global.location) {
+              global.location.href = '/?auth=kicked';
+            }
+            return;
+          }
+          if (res.status === 401 && errData && errData.error === 'SESSION_EXPIRED') {
+            stop();
+            if (store && typeof store.handleSessionExpiredRedirect === 'function') {
+              store.handleSessionExpiredRedirect();
+            } else if (global.location) {
+              global.location.href = '/?auth=expired';
+            }
+            return;
+          }
+          if (res.status === 403 && errData && errData.error === 'ANTI_ADDICTION_COOLDOWN') {
+            stop();
+            if (store && typeof store.handleAntiAddictionRedirect === 'function') {
+              store.handleAntiAddictionRedirect(errData.cooldownUntil);
+            }
+            return;
+          }
           status = 'auth-required';
           onPeersUpdate?.([], status);
           onBattlesUpdate?.([], status);
@@ -706,9 +736,21 @@
       }
     }
 
+    const onEviction = () => {
+      stop();
+    };
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('emi:tab-superseded', onEviction);
+      global.addEventListener('emi:session-replaced', onEviction);
+    }
+
     function dispose() {
       disposed = true;
       stop();
+      if (typeof global.removeEventListener === 'function') {
+        global.removeEventListener('emi:tab-superseded', onEviction);
+        global.removeEventListener('emi:session-replaced', onEviction);
+      }
       if (unsubscribeStore) {
         try { unsubscribeStore(); } catch (_) {}
         unsubscribeStore = null;

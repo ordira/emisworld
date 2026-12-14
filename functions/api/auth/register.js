@@ -2,7 +2,9 @@ import {
   PLAYER_COOKIE,
   PLAYER_SESSION_TTL_SEC,
   buildCookieHeader,
+  ensureSessionSchema,
   genPlayerId,
+  genSessionId,
   hashSecret,
   isSecureRequest,
   isValidQuestionId,
@@ -76,6 +78,7 @@ export async function onRequestPost(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSessionSchema(env.DB);
   const playerAge = normalizeAge(body.playerAge) ?? DEFAULT_AGE;
   const playerGender = normalizeGender(body.playerGender) || 'girl';
 
@@ -129,14 +132,15 @@ export async function onRequestPost(context) {
       hashSecret(secA2)
     ]);
 
+    const sid = genSessionId();
     await env.DB.prepare(`
       INSERT INTO player_accounts (
         player_id, nickname, nickname_lower, password_hash, status, must_change_password,
         sec_q1, sec_a1_hash, sec_q2, sec_a2_hash,
         failed_recovery_count, recovery_locked_until, invite_code_used,
         player_age, player_gender, anti_addiction_online_ms, anti_addiction_last_active_at, anti_addiction_cooldown_until, anti_addiction_cycle_id,
-        created_at, last_login_at
-      ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, ?, 0, ?, 0, ?, ?, ?)
+        active_session_id, created_at, last_login_at
+      ) VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, 0, 0, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)
     `).bind(
       accountId,
       nickname,
@@ -151,6 +155,7 @@ export async function onRequestPost(context) {
       playerGender,
       now,
       now,
+      sid,
       now,
       now
     ).run();
@@ -175,6 +180,7 @@ export async function onRequestPost(context) {
     const token = await signToken(
       {
         role: 'player',
+        sid,
         accountId,
         playerId: resolved.player.playerId,
         roomCode: activeRoom.roomCode,
