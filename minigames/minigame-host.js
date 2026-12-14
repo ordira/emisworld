@@ -14,7 +14,7 @@
     'pipe-network': 'minigames/pipe-network.js',
     'bridge-architect': 'minigames/bridge-architect.js?v=20261213-bridge1',
     'rule-weaver': 'minigames/rule-weaver.js?v=20261213-rw1',
-    'illusion-spire': 'minigames/illusion-spire.js?v=20261213-is1'
+    'illusion-spire': 'minigames/illusion-spire.js?v=20261213-is2'
   };
 
   /**
