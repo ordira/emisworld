@@ -154,6 +154,53 @@
     return list.filter((p) => p.dur > 0);
   }
 
+  function computePhaseState(phases, cycleCount, elapsed, allSevenMode, selectedIdx, chakraCount = 7) {
+    const safeCount = Math.max(1, Number(chakraCount) || 7);
+    const safeCycles = Math.max(1, Number(cycleCount) || 1);
+    const cycleDur = phases.reduce((s, p) => s + p.dur, 0);
+    const perChakraSec = safeCycles * cycleDur;
+    const totalSec = allSevenMode ? safeCount * perChakraSec : perChakraSec;
+    const clamped = Math.max(0, Math.min(Number(elapsed) || 0, totalSec));
+    const chakraIdx = allSevenMode
+      ? Math.min(safeCount - 1, Math.floor(clamped / Math.max(1, perChakraSec)))
+      : (Number(selectedIdx) || 0);
+
+    if (clamped >= totalSec) {
+      const lastP = phases[phases.length - 1];
+      return {
+        chakraIdx,
+        phase: lastP,
+        phaseElapsed: lastP ? lastP.dur : 0,
+        phaseRem: 1,
+        cycleNum: safeCycles,
+        totalSec,
+        perChakraSec
+      };
+    }
+
+    const localElapsed = allSevenMode ? (clamped % Math.max(1, perChakraSec)) : clamped;
+    const inCycle = localElapsed % Math.max(1, cycleDur);
+    let acc = 0;
+    for (let i = 0; i < phases.length; i++) {
+      const p = phases[i];
+      if (inCycle < acc + p.dur) {
+        const phaseElapsed = inCycle - acc;
+        return {
+          chakraIdx,
+          phase: p,
+          phaseElapsed,
+          phaseRem: Math.max(1, p.dur - phaseElapsed),
+          cycleNum: Math.min(safeCycles, Math.floor(localElapsed / Math.max(1, cycleDur)) + 1),
+          totalSec,
+          perChakraSec
+        };
+      }
+      acc += p.dur;
+    }
+    const lastP = phases[phases.length - 1];
+    return { chakraIdx, phase: lastP, phaseElapsed: 0, phaseRem: 1, cycleNum: safeCycles, totalSec, perChakraSec };
+  }
+
   function getChakras() {
     const cc = RPG.CrystalChakra;
     if (cc && Array.isArray(cc.CHAKRAS) && cc.CHAKRAS.length === 7) return cc.CHAKRAS;
@@ -192,6 +239,11 @@
         border-color: var(--ck-col);
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--ck-col) 35%, transparent);
         background: color-mix(in srgb, var(--ck-col) 16%, var(--mg-surface));
+      }
+      .mg-ck-pill.is-done {
+        border-color: color-mix(in srgb, var(--ck-col) 65%, var(--mg-border));
+        background: color-mix(in srgb, var(--ck-col) 12%, var(--mg-surface));
+        opacity: 0.92;
       }
       .mg-ck-dot {
         display: inline-block;
@@ -419,6 +471,7 @@
       }
     })();
     let cycleCount = 3;
+    let allSevenMode = false;
     const savedTimbreRaw = (() => {
       try {
         return global.localStorage && global.localStorage.getItem(TIMBRE_STORAGE_KEY);
@@ -447,31 +500,11 @@
     }
 
     function getTotalSeconds() {
-      const phases = getActivePhases();
-      return cycleCount * phases.reduce((s, p) => s + p.dur, 0);
+      return computePhaseState(getActivePhases(), cycleCount, 0, allSevenMode, selectedIdx, chakras.length).totalSec;
     }
 
     function getPhaseState(elapsed) {
-      const phases = getActivePhases();
-      const cycleDur = phases.reduce((s, p) => s + p.dur, 0);
-      const clamped = Math.max(0, Math.min(elapsed, cycleCount * cycleDur));
-      const inCycle = clamped % cycleDur;
-      let acc = 0;
-      for (let i = 0; i < phases.length; i++) {
-        const p = phases[i];
-        if (inCycle < acc + p.dur) {
-          const phaseElapsed = inCycle - acc;
-          return {
-            phase: p,
-            phaseElapsed,
-            phaseRem: Math.max(1, p.dur - phaseElapsed),
-            cycleNum: Math.min(cycleCount, Math.floor(clamped / cycleDur) + 1)
-          };
-        }
-        acc += p.dur;
-      }
-      const lastP = phases[phases.length - 1];
-      return { phase: lastP, phaseElapsed: 0, phaseRem: 1, cycleNum: cycleCount };
+      return computePhaseState(getActivePhases(), cycleCount, elapsed, allSevenMode, selectedIdx, chakras.length);
     }
 
     function computeOrbScaleAt(elapsed) {
@@ -774,18 +807,35 @@
         return;
       }
 
-      const slot = `${ps.cycleNum}:${ps.phase.key}`;
+      const chakraChanged = allSevenMode && ps.chakraIdx !== selectedIdx;
+      if (chakraChanged) {
+        selectedIdx = ps.chakraIdx;
+      }
+
+      const slot = `${ps.chakraIdx}:${ps.cycleNum}:${ps.phase.key}`;
       if (isRunning && slot !== lastPhaseSlot) {
         lastPhaseSlot = slot;
         startPhaseVoice(ps.phase.key, ps.phase.dur, false);
-        triggerOrbPhaseMotion(orb, ps, ps.phase.dur);
+        if (!chakraChanged) {
+          triggerOrbPhaseMotion(orb, ps, ps.phase.dur);
+        }
+      }
+
+      if (chakraChanged) {
+        render();
+        return;
       }
 
       if (timerEl) timerEl.textContent = isRunning ? `${ps.phaseRem}s` : `${mm}:${ss}`;
       if (totalBadge) totalBadge.textContent = `${mm}:${ss}`;
-      cyc.textContent = `${isEn ? `Cycle ${ps.cycleNum}/${cycleCount}` : `第 ${ps.cycleNum}/${cycleCount} 轮`} · ${mm}:${ss}`;
+      const cyclePrefix = allSevenMode
+        ? (isEn ? `All 7 (${ps.chakraIdx + 1}/${chakras.length}) · ` : `全七轮 ${ps.chakraIdx + 1}/${chakras.length} · `)
+        : '';
+      cyc.textContent = `${cyclePrefix}${isEn ? `Cycle ${ps.cycleNum}/${cycleCount}` : `第 ${ps.cycleNum}/${cycleCount} 轮`} · ${mm}:${ss}`;
       phaseEl.textContent = completed
-        ? (isEn ? '✨ Session Complete · Rest in Calm Awareness' : '✨ 脉轮呼吸圆满完成 · 静享清明与安稳')
+        ? (allSevenMode
+          ? (isEn ? '✨ All Seven Chakras Complete · Balanced & Radiant' : '✨ 全七脉轮呼吸圆满完成 · 七色贯通、清明安稳')
+          : (isEn ? '✨ Session Complete · Rest in Calm Awareness' : '✨ 脉轮呼吸圆满完成 · 静享清明与安稳'))
         : (isEn ? ps.phase.en : ps.phase.zh);
       fill.style.width = `${pct}%`;
     }
@@ -800,14 +850,19 @@
           elapsedSec = total;
           isRunning = false;
           completed = true;
+          if (allSevenMode) selectedIdx = chakras.length - 1;
           stopTimer();
           stopActiveVoice(0.4);
           render();
           if (!ctx.freePlay) {
             ctx.onWin({
               gameId: 'chakra-breathing',
-              summaryZh: `完成「${chakras[selectedIdx].shortZh}」${cycleCount} 轮静心呼吸！`,
-              summaryEn: `Completed ${cycleCount} cycles of ${chakras[selectedIdx].shortEn} Chakra Breathing!`
+              summaryZh: allSevenMode
+                ? `完成「全七脉轮」顺序静心呼吸（每轮 ${cycleCount} 组）！`
+                : `完成「${chakras[selectedIdx].shortZh}」${cycleCount} 轮静心呼吸！`,
+              summaryEn: allSevenMode
+                ? `Completed All Seven Chakras sequentially (${cycleCount} cycles each)!`
+                : `Completed ${cycleCount} cycles of ${chakras[selectedIdx].shortEn} Chakra Breathing!`
             });
           }
           return;
@@ -823,6 +878,7 @@
       completed = false;
       elapsedSec = 0;
       lastPhaseSlot = null;
+      if (allSevenMode) selectedIdx = 0;
       render();
     }
 
@@ -835,24 +891,36 @@
       const mm = String(Math.floor(rem / 60)).padStart(2, '0');
       const ss = String(rem % 60).padStart(2, '0');
 
-      const pillsHtml = chakras.map((c) => `
-        <button type="button" class="mg-ck-pill ${c.idx === selectedIdx ? 'is-active' : ''}" style="--ck-col:${c.color}" data-ck-idx="${c.idx}">
-          <div><span class="mg-ck-dot" style="--ck-col:${c.color}"></span></div>
-          <div>${isEn ? c.shortEn : c.shortZh}</div>
-        </button>
-      `).join('');
+      const pillsHtml = chakras.map((c) => {
+        const isDone = allSevenMode && (completed || c.idx < selectedIdx);
+        const isCur = c.idx === selectedIdx && !(allSevenMode && completed);
+        return `
+          <button type="button" class="mg-ck-pill ${isCur ? 'is-active' : ''} ${isDone ? 'is-done' : ''}" style="--ck-col:${c.color}" data-ck-idx="${c.idx}">
+            <div><span class="mg-ck-dot" style="--ck-col:${c.color}"></span></div>
+            <div>${isEn ? c.shortEn : c.shortZh}${isDone ? ' ✓' : ''}</div>
+          </button>
+        `;
+      }).join('');
 
       const phaseHeading = completed
-        ? (isEn ? '✨ Session Complete · Rest in Calm Awareness' : '✨ 脉轮呼吸圆满完成 · 静享清明与安稳')
+        ? (allSevenMode
+          ? (isEn ? '✨ All Seven Chakras Complete · Balanced & Radiant' : '✨ 全七脉轮呼吸圆满完成 · 七色贯通、清明安稳')
+          : (isEn ? '✨ Session Complete · Rest in Calm Awareness' : '✨ 脉轮呼吸圆满完成 · 静享清明与安稳'))
         : (isRunning
           ? (isEn ? ps.phase.en : ps.phase.zh)
-          : (isEn ? 'Focus on the glowing point & press Start' : '把注意力放在身体发光位置，点击下方开始呼吸'));
+          : (allSevenMode
+            ? (isEn ? 'All Seven mode: Root → Crown sequentially. Press Start' : '全七轮模式：将按海底轮至顶轮顺序完整引导，点击开始')
+            : (isEn ? 'Focus on the glowing point & press Start' : '把注意力放在身体发光位置，点击下方开始呼吸')));
+
+      const cyclePrefix = allSevenMode
+        ? (isEn ? `All 7 (${ps.chakraIdx + 1}/${chakras.length}) · ` : `全七轮 ${ps.chakraIdx + 1}/${chakras.length} · `)
+        : '';
 
       root.innerHTML = `
         <div class="mg-header">
           <div class="mg-title">🧘 ${isEn ? 'Seven Chakras · Mindful Breathing' : '七脉轮 · 正念呼吸静观'}</div>
           <div class="mg-badges">
-            <span class="mg-badge">${isEn ? ch.nameEn : ch.nameZh}</span>
+            <span class="mg-badge">${allSevenMode ? `🌈 ${selectedIdx + 1}/${chakras.length} · ` : ''}${isEn ? ch.nameEn : ch.nameZh}</span>
             <span class="mg-badge ${completed ? 'success' : ''}" id="mg-ck-total-badge">${mm}:${ss}</span>
           </div>
         </div>
@@ -869,7 +937,7 @@
               <div class="mg-ck-timer-pill" id="mg-ck-timer">${isRunning ? `${ps.phaseRem}s` : `${mm}:${ss}`}</div>
             </div>
             <div id="mg-ck-cycle" style="font-size:12px;font-weight:700;color:rgba(226,240,255,0.9);margin-top:8px;">
-              ${isEn ? `Cycle ${ps.cycleNum}/${cycleCount}` : `第 ${ps.cycleNum}/${cycleCount} 轮`} · ${mm}:${ss}
+              ${cyclePrefix}${isEn ? `Cycle ${ps.cycleNum}/${cycleCount}` : `第 ${ps.cycleNum}/${cycleCount} 轮`} · ${mm}:${ss}
             </div>
           </div>
           <div style="flex:1;min-width:210px;">
@@ -900,6 +968,7 @@
             `).join('')}
             <option value="mute" ${!soundOn ? 'selected' : ''}>🔇 ${isEn ? 'Mute' : '静音'}</option>
           </select>
+          <button type="button" class="mg-btn ${allSevenMode ? 'active' : ''}" id="mg-ck-all-seven" aria-pressed="${allSevenMode ? 'true' : 'false'}">🌈 ${isEn ? 'All Seven' : '全七轮'}</button>
         </div>
         ${rhythmKey === 'custom' ? `
           <div class="mg-ck-custom-bar">
@@ -930,9 +999,16 @@
 
       root.querySelectorAll('[data-ck-idx]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          allSevenMode = false;
           selectedIdx = Number(btn.dataset.ckIdx) || 0;
           resetSession();
         });
+      });
+
+      root.querySelector('#mg-ck-all-seven')?.addEventListener('click', () => {
+        allSevenMode = !allSevenMode;
+        if (allSevenMode) selectedIdx = 0;
+        resetSession();
       });
 
       root.querySelectorAll('[data-ck-rhythm]').forEach((btn) => {
@@ -991,7 +1067,7 @@
         } catch (_) {}
         if (isRunning) {
           const ps = getPhaseState(elapsedSec);
-          lastPhaseSlot = `${ps.cycleNum}:${ps.phase.key}`;
+          lastPhaseSlot = `${ps.chakraIdx}:${ps.cycleNum}:${ps.phase.key}`;
           startPhaseVoice(ps.phase.key, ps.phaseRem, true);
         }
         render();
@@ -1008,10 +1084,11 @@
           if (completed || elapsedSec >= getTotalSeconds()) {
             elapsedSec = 0;
             completed = false;
+            if (allSevenMode) selectedIdx = 0;
           }
           isRunning = true;
           const ps = getPhaseState(elapsedSec);
-          lastPhaseSlot = `${ps.cycleNum}:${ps.phase.key}`;
+          lastPhaseSlot = `${ps.chakraIdx}:${ps.cycleNum}:${ps.phase.key}`;
           startPhaseVoice(ps.phase.key, ps.phaseRem, wasResume);
           render();
           startTimer();
@@ -1052,7 +1129,7 @@
       title: '七脉轮 · 正念呼吸',
       titleEn: 'Seven Chakras · Mindful Breathing',
       mount,
-      _engine: { FALLBACK_CHAKRAS, ORB_MIN_SCALE, ORB_MAX_SCALE, CHAKRA_FREQS, PHASE_PITCH_RATIOS, RHYTHMS, clampCustomDurs, buildCustomPhases }
+      _engine: { FALLBACK_CHAKRAS, ORB_MIN_SCALE, ORB_MAX_SCALE, CHAKRA_FREQS, PHASE_PITCH_RATIOS, RHYTHMS, clampCustomDurs, buildCustomPhases, computePhaseState }
     });
   }
 })(window);
