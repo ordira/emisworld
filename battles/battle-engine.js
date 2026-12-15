@@ -27,8 +27,8 @@
   let turnCountdownText = null;
   let turnCountdownFill = null;
 
-  const MANUAL_TURN_SEC = 8.0;
-  const MANUAL_COUNTDOWN_SHOW_SEC = 4.0;
+  const MANUAL_TURN_SEC = 6.0;
+  const MANUAL_COUNTDOWN_SHOW_SEC = 3.0;
   const TARGET_SWITCH_MIN_SEC = 3.0;
   const AUTO_TURN_SEC = 1.0;
   const AUTO_HEAL_ENTER_PCT = 0.40;

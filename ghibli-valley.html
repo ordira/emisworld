@@ -733,7 +733,7 @@
 
   <div id="rpg-radar" class="hud-layer">🧭 Radar loading...</div>
 
-  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261214-turn3"></script>
   <script src="game/world-rpg-data.js"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
@@ -8100,7 +8100,7 @@
           const bz = inst.spawn.z + Math.sin(inst.angle) * inst.spawn.patrolRadius;
           const by = WorldMath.getTerrainHeight(bx, bz);
           inst.mesh.position.set(bx, by, bz);
-          inst.mesh.rotation.y = -inst.angle + Math.PI * 0.5;
+          inst.mesh.rotation.y = -inst.angle - Math.PI * 0.5;
           inst.dangerRing.material.opacity = (inst.isMidBoss ? 0.55 : 0.42) + Math.sin(elapsed * 4) * 0.18;
 
           if (inst.wingL && inst.wingR) {

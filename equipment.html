@@ -267,7 +267,7 @@
 
   <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="game/ghibli-rpg-data.js?v=20261214-turn1"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261214-turn3"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -330,7 +330,8 @@
         tRefine: (r) => `${r.isCrit ? '💥 Crit! ' : '⭐ '}+${r.level}  (+${r.rollPct}%, total +${r.totalBonusPct}%)`,
         tSkill: (lv) => `✨ Level ${lv}!`, tAvatar: (n) => `Now playing as ${n}`, tGlb: (n) => `Loaded ${n}`,
         alchemyTip: '🧪 Combine lower-tier herbs, monster materials & Gold to brew higher-tier healing & cleansing herbs!',
-        owned: (n) => `Owned: ${n}`, brewBtn: '🧪 Brew Herb', tBrew: (n) => `🧪 Brewed ${n}!`,
+        owned: (n) => `Owned: ${n}`, brewBtn: '🧪 Brew Herb', brewBtnQty: (q) => `🧪 Brew ×${q}`, tBrew: (n) => `🧪 Brewed ${n}!`, tBrewQty: (n, q) => `🧪 Brewed ${n} ×${q}!`,
+        shopVal: (p, q) => `🏷️ Market ${p}G${q > 1 ? '/ea' : ''}`,
         cleanseAll: '✨ Cure All', cleanseList: (s) => `✨ Cure ${s}`, speedBoost: (p) => `⚡ SPD +${p}%`,
         immortalLock: '🔒 Defeat Celestial Guardian in Celestial Palace & complete the enlightenment dialogue to unlock Supreme Alchemy.',
         immortalLockBtn: '🔒 Enlightenment Required',
@@ -362,7 +363,8 @@
         tRefine: (r) => `${r.isCrit ? '💥 暴击！' : '⭐ '}+${r.level}（本次 +${r.rollPct}%，累计 +${r.totalBonusPct}%）`,
         tSkill: (lv) => `✨ 升到 Lv.${lv}！`, tAvatar: (n) => `已切换：${n}`, tGlb: (n) => `已加载 ${n}`,
         alchemyTip: '🧪 使用低阶草药 + 怪物战利品 + 金币，即可炼制更高阶的治愈/解控灵草！',
-        owned: (n) => `背包已有 ${n}`, brewBtn: '🧪 开始炼制', tBrew: (n) => `🧪 成功炼出「${n}」！`,
+        owned: (n) => `背包已有 ${n}`, brewBtn: '🧪 开始炼制', brewBtnQty: (q) => `🧪 开始炼制 ×${q}`, tBrew: (n) => `🧪 成功炼出「${n}」！`, tBrewQty: (n, q) => `🧪 成功炼出「${n} ×${q}」！`,
+        shopVal: (p, q) => `🏷️ 集市 ${p}G${q > 1 ? '/个' : ''}`,
         cleanseAll: '✨ 解全法术特效', cleanseList: (s) => `✨ 解${s}`, speedBoost: (p) => `⚡ 加速+${p}%`,
         immortalLock: '🔒 需在九霄天宫击败「穹霄神使」并完成启迪对话，习得最高炼药心法后解锁',
         immortalLockBtn: '🔒 未习得最高炼药心法',
@@ -1164,9 +1166,11 @@
               if (!outItem) return '';
               const isLocked = rec.requiresUnlock === 'immortalHerb' && !(Store.isImmortalHerbUnlocked && Store.isImmortalHerbUnlocked());
               const ownedQty = inv[rec.outputId] || 0;
+              const outQty = Math.max(1, Number(rec.outputQty) || 1);
               const hpPart = outItem.hpRestore > 0 ? `<span class="ui-chip is-good">❤️ +${outItem.hpRestore}</span>` : '';
               const mpPart = outItem.mpRestore > 0 ? `<span class="ui-chip is-relic">💧 +${outItem.mpRestore}</span>` : '';
               const bossPart = outItem.bossLevel ? `<span class="ui-chip">👑 Lv.${outItem.bossLevel}</span>` : '';
+              const shopPart = outItem.buyPrice > 0 ? `<span class="ui-chip is-gold">${T.shopVal(outItem.buyPrice, outQty)}</span>` : '';
               let cleansePart = '';
               if (outItem.cleanseAll) {
                 cleansePart = `<span class="ui-chip is-good">${T.cleanseAll}</span>`;
@@ -1192,19 +1196,20 @@
                   <div class="eq-card-top">
                     <div class="ui-icon">${outItem.icon || '🌿'}</div>
                     <div class="eq-card-info">
-                      <div class="eq-name">${esc(I18N.pick(outItem, 'name', lang))}</div>
+                      <div class="eq-name">${esc(I18N.pick(outItem, 'name', lang))}${outQty > 1 ? ` ×${outQty}` : ''}</div>
                       <div class="ui-chips">
                         ${hpPart}
                         ${mpPart}
                         ${cleansePart}
                         ${speedPart}
                         ${bossPart}
+                        ${shopPart}
                         <span class="ui-chip">${T.owned(ownedQty)}</span>
                       </div>
                     </div>
                   </div>
                   ${isLocked ? `<div class="eq-lock-line">${T.immortalLock}</div>` : `<div class="ui-chips">${ingChips}</div>`}
-                  <button type="button" class="ui-btn is-primary is-block" data-brew="${rec.id}" ${canBrew ? '' : 'disabled'}>${isLocked ? T.immortalLockBtn : T.brewBtn}</button>
+                  <button type="button" class="ui-btn is-primary is-block" data-brew="${rec.id}" ${canBrew ? '' : 'disabled'}>${isLocked ? T.immortalLockBtn : (outQty > 1 ? T.brewBtnQty(outQty) : T.brewBtn)}</button>
                 </div>
               `;
             }).join('')}
@@ -1215,7 +1220,7 @@
         btn.onclick = () => {
           const res = Store.craftHerb(btn.dataset.brew);
           const outName = res.outputItem ? I18N.pick(res.outputItem, 'name', lang) : '';
-          showToast(res.ok ? T.tBrew(outName) : res.reason);
+          showToast(res.ok ? (res.qty > 1 ? T.tBrewQty(outName, res.qty) : T.tBrew(outName)) : res.reason);
           renderUI();
         };
       });

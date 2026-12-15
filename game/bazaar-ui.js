@@ -266,9 +266,6 @@
           const sellerBadge = !isCloud
             ? `<span class="ui-chip">${isEn ? '🧳 Resident' : '🧳 游历旅人'}</span>`
             : '';
-          const levelUpChip = (!isCloud && o.leveledUpToday)
-            ? `<span class="ui-chip is-good">${isEn ? '⬆ Leveled Up' : '⬆ 今日升级'}</span>`
-            : '';
           const cardStyle = isMine
             ? 'border-color:var(--ui-gold);'
             : (isSimSold ? 'opacity:0.72;' : '');
@@ -302,7 +299,7 @@
                   </div>
                 </div>
                 <div class="bz-tags">
-                  ${sellerBadge}${levelUpChip}
+                  ${sellerBadge}
                   <span class="ui-chip is-good">25m → ${rod ? rod.fishCount : 1}${isEn ? ' ess' : '精魄'}</span>
                   <span class="ui-chip ${lvLocked ? '' : 'is-good'}">${lvLocked ? '🔒 ' : ''}Lv.${reqLv}+</span>
                   <span class="ui-chip is-gold">${o.discountPct}%</span>
@@ -342,7 +339,7 @@
                 </div>
               </div>
               <div class="bz-tags">
-                ${sellerBadge}${levelUpChip}
+                ${sellerBadge}
                 <span class="ui-chip is-relic">${refLv >= 1 ? `✨ +${refLv} (+${refPct}%)` : (isEn ? '👑 Unrefined Relic' : '👑 原生神器')}</span>
                 <span class="ui-chip is-gold">${o.discountPct}% ${isEn ? 'Market' : '市场价'}</span>
               </div>
@@ -381,13 +378,10 @@
 
         const offers = Store.getSimBazaarOffers();
         const digest = typeof Store.getDailySimBazaarDigest === 'function' ? Store.getDailySimBazaarDigest() : null;
-        const lvSummary = digest && Array.isArray(digest.residents) && digest.residents.length
-          ? digest.residents.map((r) => `${esc(r.nickname)} Lv.${r.currentLevel}`).join(' · ')
-          : '';
         const dailyHighlight = digest
           ? (isEn
-            ? `📅 <b>Daily Resident Stalls (${esc(digest.dateKey)})</b> · Refreshes daily at 00:00 · ${digest.soldTodayCount} traded today${digest.leveledNames && digest.leveledNames.length ? ` · ⬆ ${esc(digest.leveledNames.join(', '))}` : ''}${lvSummary ? `<br/><span class="ui-faint">${lvSummary}</span>` : ''}`
-            : `📅 <b>每日游历旅人货架（${esc(digest.dateKey)}）</b> · 每日 0 点更新进度与商品 · 今日已成交 ${digest.soldTodayCount} 件${digest.leveledNames && digest.leveledNames.length ? ` · ⬆ 今日升级：${esc(digest.leveledNames.join('、'))}` : ''}${lvSummary ? `<br/><span class="ui-faint">${lvSummary}</span>` : ''}`)
+            ? `📅 <b>Daily Resident Stalls (${esc(digest.dateKey)})</b> · Refreshes daily at 00:00 · ${digest.soldTodayCount} traded today`
+            : `📅 <b>每日游历旅人货架（${esc(digest.dateKey)}）</b> · 每日 0 点更新商品 · 今日已成交 ${digest.soldTodayCount} 件`)
           : (isEn ? '🧳 Daily Resident Stalls' : '🧳 每日游历旅人货架');
 
         const simSectionHtml = offers.length

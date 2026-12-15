@@ -1115,7 +1115,7 @@
       category: 'loot',
       worldId: 'ghibli-valley',
       usable: false,
-      buyPrice: 62,
+      buyPrice: 32,
       rarity: 'rare',
       desc: '苍风巨狼的银灰厚毛，可用于强化「旋风乱舞」或半价出售换金币。',
       descEn: 'Thick silver-gray fur from a Gale Wolf, used to upgrade Gale Storm or sell for gold.'
@@ -4769,23 +4769,11 @@
 
   const HERB_ALCHEMY_RECIPES = [
     {
-      id: 'alchemy_t1_bell',
-      tier: 1,
-      outputId: 'herb_bell',
-      outputQty: 1,
-      goldCost: 12,
-      inputs: [
-        { itemId: 'herb_heal', qty: 1 },
-        { itemId: 'herb_mint', qty: 1 },
-        { itemId: 'stag_antler', qty: 1 }
-      ]
-    },
-    {
       id: 'alchemy_t2_peach',
       tier: 2,
       outputId: 'herb_peach_dew',
-      outputQty: 1,
-      goldCost: 18,
+      outputQty: 2,
+      goldCost: 16,
       inputs: [
         { itemId: 'herb_heal', qty: 2 },
         { itemId: 'wolf_pelt', qty: 1 }
@@ -4795,10 +4783,10 @@
       id: 'alchemy_t3_dragon',
       tier: 3,
       outputId: 'herb_dragon_grass',
-      outputQty: 1,
-      goldCost: 28,
+      outputQty: 2,
+      goldCost: 10,
       inputs: [
-        { itemId: 'herb_peach_dew', qty: 2 },
+        { itemId: 'herb_peach_dew', qty: 1 },
         { itemId: 'petal_essence', qty: 1 }
       ]
     },
@@ -4806,10 +4794,10 @@
       id: 'alchemy_t4_star',
       tier: 4,
       outputId: 'herb_star_sunflower',
-      outputQty: 1,
-      goldCost: 40,
+      outputQty: 2,
+      goldCost: 15,
       inputs: [
-        { itemId: 'herb_dragon_grass', qty: 2 },
+        { itemId: 'herb_dragon_grass', qty: 1 },
         { itemId: 'drake_scale', qty: 1 }
       ]
     },
@@ -4817,10 +4805,10 @@
       id: 'alchemy_t5_bianhe',
       tier: 5,
       outputId: 'herb_bianhe_tea',
-      outputQty: 1,
-      goldCost: 55,
+      outputQty: 2,
+      goldCost: 25,
       inputs: [
-        { itemId: 'herb_star_sunflower', qty: 2 },
+        { itemId: 'herb_star_sunflower', qty: 1 },
         { itemId: 'bear_amber', qty: 1 }
       ]
     },
@@ -4828,10 +4816,10 @@
       id: 'alchemy_t6_cyber',
       tier: 6,
       outputId: 'herb_cyber_cell',
-      outputQty: 1,
-      goldCost: 75,
+      outputQty: 2,
+      goldCost: 45,
       inputs: [
-        { itemId: 'herb_bianhe_tea', qty: 2 },
+        { itemId: 'herb_bianhe_tea', qty: 1 },
         { itemId: 'cyber_chip', qty: 1 }
       ]
     },
@@ -4839,10 +4827,10 @@
       id: 'alchemy_t7_giza',
       tier: 7,
       outputId: 'herb_giza_lotus',
-      outputQty: 1,
-      goldCost: 95,
+      outputQty: 2,
+      goldCost: 110,
       inputs: [
-        { itemId: 'herb_cyber_cell', qty: 2 },
+        { itemId: 'herb_cyber_cell', qty: 1 },
         { itemId: 'beast_crystal', qty: 1 }
       ]
     },
@@ -4850,10 +4838,10 @@
       id: 'alchemy_t8_magma',
       tier: 8,
       outputId: 'herb_magma_flower',
-      outputQty: 1,
+      outputQty: 2,
       goldCost: 120,
       inputs: [
-        { itemId: 'herb_giza_lotus', qty: 2 },
+        { itemId: 'herb_giza_lotus', qty: 1 },
         { itemId: 'mars_shard', qty: 1 }
       ]
     },
@@ -4861,10 +4849,10 @@
       id: 'alchemy_t9_prism',
       tier: 9,
       outputId: 'herb_prism_dew',
-      outputQty: 1,
-      goldCost: 150,
+      outputQty: 2,
+      goldCost: 160,
       inputs: [
-        { itemId: 'herb_magma_flower', qty: 2 },
+        { itemId: 'herb_magma_flower', qty: 1 },
         { itemId: 'crystal_prism_core', qty: 1 }
       ]
     },
@@ -4872,10 +4860,10 @@
       id: 'alchemy_t10_cloud',
       tier: 10,
       outputId: 'herb_cloud_lotus',
-      outputQty: 1,
-      goldCost: 190,
+      outputQty: 2,
+      goldCost: 245,
       inputs: [
-        { itemId: 'herb_prism_dew', qty: 2 },
+        { itemId: 'herb_prism_dew', qty: 1 },
         { itemId: 'cloud_feather', qty: 1 }
       ]
     },
@@ -4884,10 +4872,10 @@
       tier: 11,
       outputId: 'herb_immortal_blossom',
       outputQty: 1,
-      goldCost: 260,
+      goldCost: 18,
       requiresUnlock: 'immortalHerb',
       inputs: [
-        { itemId: 'herb_cloud_lotus', qty: 2 },
+        { itemId: 'herb_cloud_lotus', qty: 1 },
         { itemId: 'cloud_feather', qty: 1 }
       ]
     }
