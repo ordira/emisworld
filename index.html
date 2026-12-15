@@ -246,93 +246,6 @@
       display: inline-flex;
     }
 
-    /* ================= 选中世界浮窗卡片 ================= */
-    #world-card {
-      position: fixed;
-      right: 18px;
-      bottom: 84px;
-      z-index: 22;
-      width: min(325px, 86vw);
-      padding: 14px 16px;
-      border-radius: 16px;
-      display: none;
-    }
-    #world-card.visible {
-      display: block;
-    }
-    .wc-top-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      flex-wrap: wrap;
-    }
-    .wc-kicker {
-      font-size: 11px;
-      font-weight: 700;
-      color: #ffd084;
-      letter-spacing: 0.7px;
-    }
-    .wc-stratum {
-      font-size: 10.8px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(122, 218, 255, 0.16);
-      border: 1px solid rgba(138, 224, 255, 0.45);
-      color: #bceeff;
-      white-space: nowrap;
-    }
-    .wc-title {
-      font-size: 16px;
-      font-weight: 700;
-      color: #fff7e8;
-      margin-bottom: 5px;
-    }
-    .wc-desc {
-      font-size: 12px;
-      line-height: 1.48;
-      color: rgba(255, 240, 214, 0.85);
-      margin-bottom: 11px;
-    }
-    .wc-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .wc-enter {
-      flex: 1;
-      border: none;
-      border-radius: 999px;
-      padding: 7.5px 14px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #26160b;
-      background: linear-gradient(135deg, #ffdf9a, #f3a65e);
-      cursor: pointer;
-      transition: transform 0.16s ease, filter 0.16s ease;
-    }
-    .wc-enter:hover:not(:disabled) {
-      transform: translateY(-1px);
-      filter: brightness(1.06);
-    }
-    .wc-enter:disabled {
-      cursor: default;
-      background: rgba(118, 178, 198, 0.24);
-      color: #c2eefc;
-      border: 1px solid rgba(146, 224, 255, 0.35);
-    }
-    .wc-close {
-      border: 1px solid rgba(255, 218, 154, 0.38);
-      background: transparent;
-      color: rgba(255, 236, 206, 0.82);
-      border-radius: 999px;
-      padding: 6.5px 11px;
-      font-size: 11.5px;
-      cursor: pointer;
-    }
-
     /* ================= 底部十三界顺序探索路线导航条 ================= */
     .hud-route-bar {
       position: fixed;
@@ -574,20 +487,6 @@
     </div>
   </div>
   <button class="hud-btn" id="hud-restore-btn">显示界面 (H)</button>
-
-  <!-- 选中世界预览卡片 -->
-  <div id="world-card" class="parchment-glass hud-layer">
-    <div class="wc-top-meta">
-      <div class="wc-kicker" id="wc-kicker"></div>
-      <div class="wc-stratum" id="wc-stratum"></div>
-    </div>
-    <div class="wc-title" id="wc-title"></div>
-    <div class="wc-desc" id="wc-desc"></div>
-    <div class="wc-actions">
-      <button class="wc-enter" id="wc-enter-btn">穿越时光隧道进入 ✦</button>
-      <button class="wc-close" id="wc-close-btn">关闭</button>
-    </div>
-  </div>
 
   <!-- 底部十三界顺序探索路线栏 -->
   <div class="hud-route-bar parchment-glass hud-layer" id="route-bar"></div>
@@ -1173,7 +1072,7 @@
         loaderSubtitle: '先读一段开篇故事，再展开古董羊皮卷轴，从风之河谷出发跨越十三重奇幻时空',
         hudTitle: '{heroWorldZh} · 3D 立体卷轴',
         hudBadge: '13 界时空卷轴',
-        hudSubtitle: '按故事主线从第一站「风之河谷」启程；点击任意世界时空隧道直接穿越，或点击岛屿放大鉴赏',
+        hudSubtitle: '按故事主线从第一站「风之河谷」启程；点击任意已开放世界或时空隧道即可直接穿越进入',
         entranceCta: '❀ 穿越入口时空隧道 · 进入风之河谷',
         entranceRouteShort: '❀ 入口隧道',
         entranceTitle: '地图入口 · 时空隧道传送门',
@@ -1193,8 +1092,8 @@
         wcFuture: '未来秘境 · 敬请期待',
         wcClose: '关闭',
         hintPortal: '✦ 单击时空隧道 · 立即穿越进入 →',
-        hintIsland: '🔍 单击放大鉴赏细节（再次点击进入）',
-        hintFuture: '🌌 垂域未来空间锚点 · 单击拉近查看',
+        hintIsland: '✦ 单击直接穿越进入世界 →',
+        hintFuture: '🌌 垂域未来空间锚点 · 敬请期待',
         warpTitle: '❀ 正在穿越时空隧道 ❀',
         warpSubTpl: (title) => `即将抵达 · ${title}`,
         lockedBanner: '🔒 ？？？',
@@ -1214,7 +1113,7 @@
         loaderSubtitle: 'Read the opening story, unroll the scroll, and set off from Stop 01 Valley of the Wind',
         hudTitle: '{heroWorldEn} · 3D Relief Atlas',
         hudBadge: '13-Realm Scroll',
-        hudSubtitle: 'Start at Stop 01 Valley of the Wind along the story route; click any Time Tunnel to warp in',
+        hudSubtitle: 'Start at Stop 01 Valley of the Wind along the story route; click any unlocked realm or Time Tunnel to warp right in',
         entranceCta: '❀ Enter Time Portal · Wind Valley',
         entranceRouteShort: '❀ Entrance',
         entranceTitle: 'Map Entrance · Time-Space Portal',
@@ -1234,8 +1133,8 @@
         wcFuture: 'Future Stratum · Coming Soon',
         wcClose: 'Close',
         hintPortal: '✦ Click Time Tunnel · Warp inside now →',
-        hintIsland: '🔍 Click to zoom & inspect (click again to enter)',
-        hintFuture: '🌌 Future vertical stratum anchor · Click to inspect',
+        hintIsland: '✦ Click to enter this realm directly →',
+        hintFuture: '🌌 Future vertical stratum anchor · Coming soon',
         warpTitle: '❀ Entering Time-Space Portal ❀',
         warpSubTpl: (title) => `Arriving at · ${title}`,
         lockedBanner: '🔒 ???',
@@ -3835,7 +3734,6 @@
         worldIslands.resetPop();
         selectedStopId = null;
         worldIslands.setSelected(null);
-        document.getElementById('world-card').classList.remove('visible');
         updateRouteActive();
         setActiveStrataBtn('panorama');
         flyTo(STRATA_VIEWS.panorama.pos, STRATA_VIEWS.panorama.target, 0.75);
@@ -3871,7 +3769,6 @@
           const stop = WORLD_STOPS.find(s => s.id === stopId);
           if (!stop) return;
           if (!isStopUnlocked(stop.id)) {
-            selectAndFocusWorld(stop);
             return;
           }
           destObj = stop;
@@ -3922,12 +3819,11 @@
           btn.dataset.id = stop.id;
           btn.dataset.unlocked = unlocked ? '1' : '0';
           btn.textContent = unlocked ? stop[lang].short : `🔒 ${stop.order} ${maskedLabel}`;
+          btn.title = unlocked ? stop[lang].title : getLockedHint(stop, lang, unlockState.openingDone);
           btn.addEventListener('click', () => {
-            if (unlocked && selectedStopId === stop.id) {
+            if (unlocked) {
               enterWorld(stop.id);
-              return;
             }
-            selectAndFocusWorld(stop);
           });
           routeBar.appendChild(btn);
         });
@@ -3940,73 +3836,11 @@
         });
       }
 
-      function selectAndFocusWorld(stop) {
-        selectedStopId = stop.id;
-        worldIslands.setSelected(stop.id);
-        flyTo(stop.camPos, stop.camTarget);
-        showWorldCard(stop, false);
-        updateRouteActive();
-        const activeBtn = routeBar.querySelector(`.route-step[data-id="${stop.id}"]`);
-        if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
-
-      function selectAndFocusFuture(anchor) {
-        selectedStopId = anchor.id;
-        worldIslands.setSelected(null);
-        flyTo(anchor.camPos, anchor.camTarget);
-        showWorldCard(anchor, true);
-        updateRouteActive();
-      }
-
       function fmtHeroAtlas(txt, targetLang = lang) {
         const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
         if (PS && typeof PS.formatHeroText === 'function') return PS.formatHeroText(txt, targetLang);
         return txt;
       }
-
-      function showWorldCard(item, isFuture) {
-        const t = ATLAS_I18N[lang];
-        const card = document.getElementById('world-card');
-        const enterBtn = document.getElementById('wc-enter-btn');
-        if (isFuture) {
-          document.getElementById('wc-kicker').textContent = item[lang].kicker;
-          document.getElementById('wc-stratum').textContent = fmtHeroAtlas(item[lang].stratumLabel);
-          document.getElementById('wc-title').textContent = item[lang].title;
-          document.getElementById('wc-desc').textContent = item[lang].desc;
-          enterBtn.textContent = t.wcFuture;
-          enterBtn.disabled = true;
-        } else if (!isStopUnlocked(item.id)) {
-          document.getElementById('wc-kicker').textContent = `#${item.order} · ${t.lockedKicker}`;
-          document.getElementById('wc-stratum').textContent = `${t.lockedTag} · #${item.order}`;
-          document.getElementById('wc-title').textContent = t.lockedTitle;
-          document.getElementById('wc-desc').textContent = getLockedHint(item, lang, unlockState.openingDone);
-          enterBtn.textContent = t.lockedEnterBtn;
-          enterBtn.disabled = true;
-        } else {
-          document.getElementById('wc-kicker').textContent = `#${item.order} · ${item.url}`;
-          document.getElementById('wc-stratum').textContent = fmtHeroAtlas(item[lang].stratumLabel);
-          document.getElementById('wc-title').textContent = item[lang].title;
-          document.getElementById('wc-desc').textContent = item[lang].desc;
-          enterBtn.textContent = t.wcEnter;
-          enterBtn.disabled = false;
-        }
-        document.getElementById('wc-close-btn').textContent = t.wcClose;
-        card.classList.add('visible');
-      }
-
-      document.getElementById('wc-enter-btn').addEventListener('click', () => {
-        if (selectedStopId && !FUTURE_ANCHORS.some(f => f.id === selectedStopId) && isStopUnlocked(selectedStopId)) {
-          enterWorld(selectedStopId);
-        }
-      });
-      document.getElementById('wc-close-btn').addEventListener('click', () => {
-        selectedStopId = null;
-        worldIslands.setSelected(null);
-        document.getElementById('world-card').classList.remove('visible');
-        updateRouteActive();
-        setActiveStrataBtn('panorama');
-        flyTo(STRATA_VIEWS.panorama.pos, STRATA_VIEWS.panorama.target, 1.05);
-      });
 
       function setActiveStrataBtn(viewName) {
         currentViewMode = viewName;
@@ -4056,14 +3890,6 @@
           _i18n.setLang(lang);
         }
         window.GHIBLI_RPG?.AuthGate?.refreshLanguage?.(lang);
-        if (selectedStopId) {
-          const future = FUTURE_ANCHORS.find(f => f.id === selectedStopId);
-          if (future) showWorldCard(future, true);
-          else {
-            const s = WORLD_STOPS.find(w => w.id === selectedStopId);
-            if (s) showWorldCard(s, false);
-          }
-        }
       }
 
       function refreshUnlockState(openingDoneOverride) {
@@ -4073,14 +3899,6 @@
         worldIslands.applyUnlockState(unlockState.unlockedIds, lang, showCandy);
         routePaths.applyUnlockState(unlockState.highestUnlockedIdx, unlockState.unlockedIds, showCandy);
         rebuildRouteBar();
-        if (selectedStopId) {
-          const future = FUTURE_ANCHORS.find(f => f.id === selectedStopId);
-          if (future) showWorldCard(future, true);
-          else {
-            const s = WORLD_STOPS.find(w => w.id === selectedStopId);
-            if (s) showWorldCard(s, false);
-          }
-        }
         window.__ATLAS_UNLOCK_STATE__ = {
           openingDone: unlockState.openingDone,
           highestUnlockedIdx: unlockState.highestUnlockedIdx,
@@ -4242,13 +4060,11 @@
             }
           } else if (hit.hitType === 'future') {
             const f = FUTURE_ANCHORS.find(a => a.id === hit.stopId);
-            if (f) selectAndFocusFuture(f);
+            if (f) flyTo(f.camPos, f.camTarget);
           } else if (hit.hitType === 'island') {
             const s = WORLD_STOPS.find(w => w.id === hit.stopId);
-            if (selectedStopId === hit.stopId && s && isStopUnlocked(s.id)) {
+            if (s && isStopUnlocked(s.id)) {
               enterWorld(hit.stopId);
-            } else if (s) {
-              selectAndFocusWorld(s);
             }
           }
         }

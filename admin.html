@@ -699,8 +699,19 @@
             ]));
           }
 
+          const mapOrder = acc.highestMapOrder || '01';
+          const mapName = acc.highestMapName || 'Wind Valley';
+          const mapNameZh = acc.highestMapNameZh || '风之河谷';
           const progCell = el('td', null, [
             el('div', { text: `Lv.${acc.level} · 💰${acc.gold}` }),
+            el('div', { style: 'margin:4px 0;' }, [
+              el('span', {
+                className: 'pill pill-ok',
+                style: 'background:rgba(56, 189, 248, 0.16); border:1px solid rgba(56, 189, 248, 0.4); color:#7dd3fc;',
+                title: `Map ${mapOrder} · ${mapNameZh} (${mapName})`,
+                text: `🗺️ Map ${mapOrder} · ${mapName}`
+              })
+            ]),
             el('div', { text: `Clues ${acc.clueCount} · NPCs ${acc.npcCount} · Bosses ${acc.beastCount}`, className: 'sub' })
           ]);
 

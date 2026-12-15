@@ -37,8 +37,8 @@
       icon: '🎣',
       title: '第三段 · 鱼塘与渔具规则',
       titleEn: 'Rule 3 · Fish Pond & Rods',
-      text: '在桥边的【鱼塘】挂机钓鱼不需要任何种子或鱼饵！每次下竿只需25分钟（超过50分钟大鱼会拽断鱼线逃跑），每个钓鱼位每天最多钓 4 次（每钓位共 100 分钟，次日零点重置）。你自带的简易竹钓竿每次25分钟固定钓1条鱼、必出1个五行精魄（零概率稳稳拿）。去糖巧集市还能购买2–9阶高级渔具（50级可直接买2阶，之后每增加10级解锁1阶直至120级9阶；价格按1.5倍递增：400G到6,836G），25分钟固定钓2–9条鱼出2–9个精魄，闲置渔具也能挂牌交易！达到 Lv.40 听完这段规则，我立刻把第一块晶地、第一块药地和第一个钓鱼位一起送给你！',
-      textEn: 'Fishing at the pond needs zero seeds! Cast for 25 minutes (spoils after 50m), up to 4 casts (100 min) per fishing spot per day (resets at midnight). Your starter rod guarantees 1 fish = 1 random Five-Element Essence every 25m; Tier 2–9 rods unlock from Lv.50 (T2) and every +10 levels up to Lv.120 (T9), scaling 1.5× in price (400G–6,836G) for 2–9 guaranteed essences (and can be resold!). Finish reading at Lv.40 to claim all 3 starter plots FREE!'
+      text: '在桥边的【鱼塘】挂机钓鱼不需要任何种子或鱼饵！每次下竿只需25分钟（成熟后保留1小时，超过1小时25分钟大鱼会拽断鱼线逃跑），每个钓鱼位每天最多钓 4 次（每钓位共 100 分钟，次日零点重置）。你自带的简易竹钓竿每次25分钟固定钓1条鱼、必出1个五行精魄（零概率稳稳拿）。去糖巧集市还能购买2–9阶高级渔具（50级可直接买2阶，之后每增加10级解锁1阶直至120级9阶；价格按1.5倍递增：400G到6,836G），25分钟固定钓2–9条鱼出2–9个精魄，闲置渔具也能挂牌交易！达到 Lv.40 听完这段规则，我立刻把第一块晶地、第一块药地和第一个钓鱼位一起送给你！',
+      textEn: 'Fishing at the pond needs zero seeds! Cast for 25 minutes (1h grace after ready, spoils at 1h 25m), up to 4 casts (100 min) per fishing spot per day (resets at midnight). Your starter rod guarantees 1 fish = 1 random Five-Element Essence every 25m; Tier 2–9 rods unlock from Lv.50 (T2) and every +10 levels up to Lv.120 (T9), scaling 1.5× in price (400G–6,836G) for 2–9 guaranteed essences (and can be resold!). Finish reading at Lv.40 to claim all 3 starter plots FREE!'
     }
   ];
 
@@ -153,6 +153,7 @@
   ];
 
   const POND_DURATION_MS = 25 * MIN_MS;
+  const POND_SPOIL_GRACE_MS = 60 * MIN_MS;
   const POND_DAILY_LIMIT = 4;
   const POND_DAILY_MAX_MIN = 100;
   const ESSENCE_IDS = ['essence_metal', 'essence_wood', 'essence_water', 'essence_fire', 'essence_earth'];
@@ -1030,6 +1031,7 @@
     HERB_MAX_QTY,
     HERB_CROPS,
     POND_DURATION_MS,
+    POND_SPOIL_GRACE_MS,
     POND_DAILY_LIMIT,
     POND_DAILY_MAX_MIN,
     ESSENCE_IDS,

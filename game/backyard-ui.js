@@ -193,8 +193,8 @@
 
     modal.querySelector('#by-title').textContent = isEn ? 'Sweet Backyard · Farms & Pond' : '糖巧后花园 · 种植与垂钓';
     modal.querySelector('#by-sub').textContent = isEn
-      ? 'Shared across Candy & Chocolate Worlds · Spoils if left overdue > 1× grow time!'
-      : '糖果 & 巧克力两界共享存档 · 成熟后超过本身时长 1 倍未收将会作废哦！';
+      ? 'Shared across Candy & Chocolate Worlds · Crops keep 1× grow time after mature; Pond keeps 1h!'
+      : '糖果 & 巧克力两界共享存档 · 晶石/草药成熟后保留 1 倍时长，鱼塘收成后保留 1 小时！';
     modal.querySelector('#by-gold').textContent = `💰 ${st.gold}`;
     modal.querySelector('#by-level').textContent = `⭐ Lv.${st.level}`;
     const langBtn = modal.querySelector('#by-lang-btn');
@@ -288,7 +288,7 @@
           <span style="font-size:13px;font-weight:800;">${activeRod.icon} ${esc(isEn ? activeRod.nameEn : activeRod.name)}</span>
           <span class="ui-chip is-good">${isEn ? `25m → ${activeRod.fishCount} Fish = ${activeRod.fishCount} Essences (100% Guaranteed)` : `25分钟必钓 ${activeRod.fishCount} 条鱼 = ${activeRod.fishCount} 个五行精魄（零概率 · 无需种子）`}</span>
           <span class="ui-chip ${pondDaily.remaining > 0 ? 'is-gold' : 'is-bad'}">${isEn ? `⏱️ Today: ${pondDaily.used}/${pondDaily.limit} (${perLim}/spot)` : `⏱️ 今日钓鱼：${pondDaily.used}/${pondDaily.limit} 次（每钓位 ${perLim} 次/日）`}</span>
-          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? `Max ${perLim} casts (${perLim * 25}m) per spot per day; spoils if left > 50m.` : `每个钓鱼位每天最多 ${perLim} 次（每钓位 ${perLim * 25} 分钟）；单次超过 50 分钟未收鱼儿会逃走。`}</span>
+          <span style="font-size:12px;color:var(--ui-text-soft);">${isEn ? `Max ${perLim} casts (${perLim * 25}m) per spot per day; 1h grace after ready (spoils if left > 1h 25m).` : `每个钓鱼位每天最多 ${perLim} 次（每钓位 ${perLim * 25} 分钟）；收成后保留 1 小时，超过 1 小时 25 分钟未收鱼儿会逃走。`}</span>
         </div>
       `;
     }

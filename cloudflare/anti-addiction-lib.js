@@ -7,6 +7,40 @@ export const WARN_BEFORE_MS = 5 * 60 * 1000;
 export const COOLDOWN_MS = 6 * 60 * 60 * 1000;
 export const MAX_HEARTBEAT_GAP_MS = 180 * 1000;
 export const WRITE_THROTTLE_MS = 15 * 1000;
+export const ANTI_ADDICTION_TIMEZONE = 'America/New_York';
+
+let estDateFormatter = null;
+
+/**
+ * Returns the YYYY-MM-DD calendar date in Eastern Time (America/New_York),
+ * falling back to fixed UTC-5 if Intl timeZone formatting is unavailable.
+ */
+export function getEstDayKey(tsMs = Date.now()) {
+  const ts = Number(tsMs);
+  const safeTs = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
+  try {
+    if (!estDateFormatter && typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      estDateFormatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: ANTI_ADDICTION_TIMEZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      });
+    }
+    if (estDateFormatter) {
+      const parts = estDateFormatter.formatToParts(new Date(safeTs));
+      const y = parts.find((p) => p.type === 'year')?.value;
+      const m = parts.find((p) => p.type === 'month')?.value;
+      const d = parts.find((p) => p.type === 'day')?.value;
+      if (y && m && d) return `${y}-${m}-${d}`;
+    }
+  } catch (_) {}
+  const fallbackDate = new Date(safeTs - (5 * 60 * 60 * 1000));
+  const y = fallbackDate.getUTCFullYear();
+  const m = String(fallbackDate.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(fallbackDate.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 let schemaPromise = null;
 let schemaDb = null;
@@ -182,6 +216,7 @@ export async function evaluateAndAdvanceAntiAddiction(db, accountId, opts = {}) 
   }
 
   const limitMs = getLimitMsForAge(age);
+  const currentEstDayKey = getEstDayKey(now);
 
   if (cooldownUntil > now) {
     return {
@@ -196,6 +231,7 @@ export async function evaluateAndAdvanceAntiAddiction(db, accountId, opts = {}) 
       cooldownUntil,
       remainingCooldownMs: Math.max(0, cooldownUntil - now),
       cycleId,
+      estDayKey: currentEstDayKey,
       warnBeforeMs: WARN_BEFORE_MS,
       cooldownMs: COOLDOWN_MS,
       serverNow: now
@@ -211,8 +247,9 @@ export async function evaluateAndAdvanceAntiAddiction(db, accountId, opts = {}) 
   }
 
   const gap = lastActiveAt > 0 ? Math.max(0, now - lastActiveAt) : 0;
+  const crossedEstMidnight = lastActiveAt > 0 && getEstDayKey(lastActiveAt) !== currentEstDayKey;
 
-  if (lastActiveAt > 0 && gap >= COOLDOWN_MS) {
+  if (crossedEstMidnight || (lastActiveAt > 0 && gap >= COOLDOWN_MS)) {
     onlineMs = 0;
     cycleId = now;
     lastActiveAt = now;
@@ -255,6 +292,7 @@ export async function evaluateAndAdvanceAntiAddiction(db, accountId, opts = {}) 
       cooldownUntil,
       remainingCooldownMs: COOLDOWN_MS,
       cycleId,
+      estDayKey: currentEstDayKey,
       warnBeforeMs: WARN_BEFORE_MS,
       cooldownMs: COOLDOWN_MS,
       serverNow: now
@@ -284,6 +322,7 @@ export async function evaluateAndAdvanceAntiAddiction(db, accountId, opts = {}) 
     cooldownUntil: 0,
     remainingCooldownMs: 0,
     cycleId,
+    estDayKey: currentEstDayKey,
     warnBeforeMs: WARN_BEFORE_MS,
     cooldownMs: COOLDOWN_MS,
     serverNow: now

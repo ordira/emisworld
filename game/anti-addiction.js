@@ -14,6 +14,36 @@
   const COOLDOWN_MS = 6 * 60 * 60 * 1000;
   const MAX_LOCAL_GAP_MS = 180 * 1000;
   const HEARTBEAT_INTERVAL_MS = 30 * 1000;
+  const ANTI_ADDICTION_TIMEZONE = 'America/New_York';
+
+  let estDateFormatter = null;
+
+  function getEstDayKey(tsMs = Date.now()) {
+    const ts = Number(tsMs);
+    const safeTs = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
+    try {
+      if (!estDateFormatter && typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        estDateFormatter = new Intl.DateTimeFormat('en-US', {
+          timeZone: ANTI_ADDICTION_TIMEZONE,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        });
+      }
+      if (estDateFormatter) {
+        const parts = estDateFormatter.formatToParts(new Date(safeTs));
+        const y = parts.find((p) => p.type === 'year')?.value;
+        const m = parts.find((p) => p.type === 'month')?.value;
+        const d = parts.find((p) => p.type === 'day')?.value;
+        if (y && m && d) return `${y}-${m}-${d}`;
+      }
+    } catch (_) {}
+    const fallbackDate = new Date(safeTs - (5 * 60 * 60 * 1000));
+    const y = fallbackDate.getUTCFullYear();
+    const m = String(fallbackDate.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(fallbackDate.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
 
   const MAP_TO_NPC = {
     'ghibli-valley': { worldId: 'ghibli-valley', npcId: 'npc_guide' },
@@ -233,6 +263,7 @@
   let offlineDetected = (typeof location !== 'undefined' && location.protocol === 'file:');
   let onlineAuthKnown = false;
   let serverProbeStarted = false;
+  let lastMidnightSyncDayKey = '';
 
   function stopTimers() {
     if (tickTimer) {
@@ -471,6 +502,7 @@
     let lastActiveAt = Math.max(0, Math.floor(Number(rec.lastActiveAt) || 0));
     let cooldownUntil = Math.max(0, Math.floor(Number(rec.cooldownUntil) || 0));
     let cycleId = Math.max(0, Math.floor(Number(rec.cycleId) || 0)) || now;
+    const currentEstDayKey = getEstDayKey(now);
 
     if (cooldownUntil > 0 && cooldownUntil <= now) {
       cooldownUntil = 0;
@@ -479,7 +511,8 @@
       lastActiveAt = now;
     } else if (cooldownUntil <= 0 && lastActiveAt > 0) {
       const gap = Math.max(0, now - lastActiveAt);
-      if (gap >= COOLDOWN_MS) {
+      const crossedEstMidnight = getEstDayKey(lastActiveAt) !== currentEstDayKey;
+      if (crossedEstMidnight || gap >= COOLDOWN_MS) {
         onlineMs = 0;
         cycleId = now;
         lastActiveAt = now;
@@ -499,7 +532,7 @@
       lastActiveAt = now;
     }
 
-    const next = { onlineMs, lastActiveAt, cooldownUntil, cycleId };
+    const next = { onlineMs, lastActiveAt, cooldownUntil, cycleId, estDayKey: currentEstDayKey };
     try {
       if (global.localStorage) global.localStorage.setItem(LOCAL_AA_KEY, JSON.stringify(next));
     } catch (_) {}
@@ -515,6 +548,7 @@
       remainingCooldownMs: cooldownUntil > now ? (cooldownUntil - now) : 0,
       blocked: cooldownUntil > now,
       cycleId,
+      estDayKey: currentEstDayKey,
       warnBeforeMs: WARN_BEFORE_MS,
       cooldownMs: COOLDOWN_MS
     };
@@ -544,6 +578,26 @@
           cooldownMs: COOLDOWN_MS
         };
       }
+      const nowEstDayKey = getEstDayKey(now);
+      const snapDayKey = snap.estDayKey || getEstDayKey(Number(snap.syncedAtLocalMs || snap.serverNow || now));
+      if (snapDayKey !== nowEstDayKey) {
+        return {
+          mode: 'online',
+          authenticated: true,
+          age,
+          limitMs,
+          onlineMs: 0,
+          remainingMs: limitMs,
+          cooldownUntil: 0,
+          remainingCooldownMs: 0,
+          blocked: false,
+          cycleId: now,
+          estDayKey: nowEstDayKey,
+          needsMidnightSync: true,
+          warnBeforeMs: WARN_BEFORE_MS,
+          cooldownMs: COOLDOWN_MS
+        };
+      }
       const elapsedSinceSync = Math.max(0, now - Number(snap.syncedAtLocalMs || now));
       const onlineMs = Math.min(limitMs, Math.max(0, Number(snap.onlineMs || 0) + elapsedSinceSync));
       const remainingMs = Math.max(0, limitMs - onlineMs);
@@ -558,6 +612,7 @@
         remainingCooldownMs: 0,
         blocked: false,
         cycleId: Number(snap.cycleId) || 0,
+        estDayKey: snapDayKey,
         warnBeforeMs: WARN_BEFORE_MS,
         cooldownMs: COOLDOWN_MS
       };
@@ -1162,6 +1217,14 @@
       return;
     }
 
+    if (status.needsMidnightSync && !offlineDetected) {
+      const todayKey = status.estDayKey || getEstDayKey();
+      if (lastMidnightSyncDayKey !== todayKey) {
+        lastMidnightSyncDayKey = todayKey;
+        sendOnlineHeartbeat();
+      }
+    }
+
     if (status.blocked) {
       if (offlineDetected) {
         renderOfflineLockOverlay(status.cooldownUntil);
@@ -1307,6 +1370,7 @@
   global.GHIBLI_RPG.AntiAddiction = {
     WARN_BEFORE_MS,
     COOLDOWN_MS,
+    getEstDayKey,
     getLimitMsForAge,
     getStatus,
     resolveCurrentMapNpc,

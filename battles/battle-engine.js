@@ -575,10 +575,16 @@
     const def = DATA.BEASTS[mId] || (DATA.MINIONS && DATA.MINIONS[mId]) || leadDef;
     const posArr = slots[idx % slots.length];
     const basePos = new THREE.Vector3(posArr[0], posArr[1], posArr[2]);
-    const BeastVisuals = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
-    const customBuilt = (BeastVisuals && BeastVisuals.hasCustomBeast && BeastVisuals.hasCustomBeast(def.id))
-      ? BeastVisuals.buildBeastVisual(THREE, def, Boolean(def.isBoss))
+    const MonsterModels = (window.GHIBLI_RPG && window.GHIBLI_RPG.MonsterModels) || window.GHIBLI_MONSTER_MODELS;
+    const monsterBuilt = (MonsterModels && typeof MonsterModels.hasMonster === 'function' && MonsterModels.hasMonster(def.id))
+      ? MonsterModels.buildMonster(THREE, def, { isBoss: Boolean(def.isBoss) })
       : null;
+    const BeastVisuals = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
+    const customBuilt = monsterBuilt || (
+      (BeastVisuals && BeastVisuals.hasCustomBeast && BeastVisuals.hasCustomBeast(def.id))
+        ? BeastVisuals.buildBeastVisual(THREE, def, Boolean(def.isBoss))
+        : null
+    );
     const meshGroup = customBuilt
       ? customBuilt.group
       : (def.meshKind === 'portal_boss'
@@ -587,8 +593,7 @@
           ? buildAircraftMesh(def)
           : (def.meshKind === 'imp' ? buildImpMesh(def) : buildBeastMesh(def))));
     meshGroup.position.copy(basePos);
-    // BeastVisuals custom beasts (e.g. peach_mountain_ape, petal_fox, stream_water_spirit, lotus_koi_fiend, sylvan_guardian)
-    // are built facing +Z -> rotate -PI/2 so they face -X (toward player).
+    // MonsterModels & BeastVisuals custom beasts are built facing +Z -> rotate -PI/2 so they face -X (toward player).
     // buildAircraftMesh has cockpit at -X and thruster at +X -> rotate 0 to face -X.
     // Default beast/imp/portal_boss builders face +X -> rotate PI to face -X.
     meshGroup.rotation.y = customBuilt
@@ -1831,6 +1836,7 @@
         if (en && en.alive) {
           en.hitFlash = Math.max(en.hitFlash, 0.28);
           en.glbCtrl?.playAction?.('hit');
+          en.visualCtrl?.playAction?.('hit');
           shakeTime = Math.max(shakeTime, 0.22);
         }
       }
@@ -1908,8 +1914,10 @@
           en.alive = false;
           en.atb = 0;
           en.glbCtrl?.playAction?.('death');
+          en.visualCtrl?.playAction?.('death');
         } else {
           en.glbCtrl?.playAction?.('hit');
+          en.visualCtrl?.playAction?.('hit');
           if (h.inflictStatus) applyEnemyStatus(en, h.inflictStatus, h.statusTurns || 2);
         }
         showFloatNumber(en.basePos, h.isCrit ? `💥 -${finalDmg}` : `-${finalDmg}`, h.isCrit ? '#ff62c8' : '#ffd95a');
@@ -1928,8 +1936,10 @@
         targetEnemy.alive = false;
         targetEnemy.atb = 0;
         targetEnemy.glbCtrl?.playAction?.('death');
+        targetEnemy.visualCtrl?.playAction?.('death');
       } else {
         targetEnemy.glbCtrl?.playAction?.('hit');
+        targetEnemy.visualCtrl?.playAction?.('hit');
         if (result.inflictStatus) applyEnemyStatus(targetEnemy, result.inflictStatus, result.statusTurns || 2);
       }
       shakeTime = result.isCrit ? 0.36 : 0.25;
@@ -2032,8 +2042,10 @@
             target.alive = false;
             target.atb = 0;
             target.glbCtrl?.playAction?.('death');
+            target.visualCtrl?.playAction?.('death');
           } else {
             target.glbCtrl?.playAction?.('hit');
+            target.visualCtrl?.playAction?.('hit');
           }
           shakeTime = 0.25;
           showFloatNumber(target.basePos, `-${dmg}`, '#ff6f6f');
@@ -2064,6 +2076,7 @@
         : (isEn ? `🔥 ${eName} goes FRENZIED!` : `🔥 ${eName} 陷入「疯魔」！`);
       updateDynamicBarsAndCooldowns();
       enemy.glbCtrl?.playAction?.('attack');
+      enemy.visualCtrl?.playAction?.('attack');
       strikeRandomEnemyAlly(
         0.95,
         (enNm, tgNm, self, d) => (self
@@ -2154,6 +2167,7 @@
         : (isEn ? `🐾 ${eName} strikes!` : `🐾 ${eName} 发动攻击！`));
     updateDynamicBarsAndCooldowns();
     enemy.glbCtrl?.playAction?.('attack');
+    enemy.visualCtrl?.playAction?.('attack');
 
     let t = 0;
     const origX = enemy.basePos.x;
@@ -2593,6 +2607,9 @@
         if (target.hp <= 0) {
           target.alive = false;
           target.atb = 0;
+          target.visualCtrl?.playAction?.('death');
+        } else {
+          target.visualCtrl?.playAction?.('hit');
         }
         broadcastHits.push({ uid: target.uid, dmg });
         spawnBurst(target.basePos.clone().add(new THREE.Vector3(0, 1.4, 0)), ally.fxColor, 10);
@@ -2613,6 +2630,9 @@
       if (target.hp <= 0) {
         target.alive = false;
         target.atb = 0;
+        target.visualCtrl?.playAction?.('death');
+      } else {
+        target.visualCtrl?.playAction?.('hit');
       }
       broadcastHits.push({ uid: target.uid, dmg });
       spawnBurst(target.basePos.clone().add(new THREE.Vector3(0, 1.4, 0)), ally.fxColor, isBurst ? 16 : 10);

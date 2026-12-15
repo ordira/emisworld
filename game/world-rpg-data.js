@@ -731,7 +731,7 @@
         { instanceId: 'cel_guard_west_rim', beastId: 'cloud_guard', x: -53.0, z: -1.5, patrolRadius: 1.5, speed: 0.52, aggroRadius: 7.5 },
         { instanceId: 'cel_guard_cloudpath', beastId: 'cloud_guard', x: -44.0, z: -21.0, patrolRadius: 2.5, speed: 0.52, aggroRadius: 7.5 },
         { instanceId: 'cel_guard_ling', beastId: 'cloud_guard', x: -54.7, z: -38.4, patrolRadius: 1.0, speed: 0.54, aggroRadius: 7.5 },
-        { instanceId: 'cel_crane_shangqing_s', beastId: 'jade_crane', x: -6.5, z: 15.2, patrolRadius: 1.6, speed: 0.62, aggroRadius: 6.5 },
+        { instanceId: 'cel_crane_shangqing_s', beastId: 'jade_crane', x: 50.0, z: 4.0, patrolRadius: 1.6, speed: 0.62, aggroRadius: 6.5 },
         { instanceId: 'cel_crane_mideast', beastId: 'jade_crane', x: 32.0, z: 6.0, patrolRadius: 2.4, speed: 0.60, aggroRadius: 7.5 },
         { instanceId: 'cel_crane_east', beastId: 'jade_crane', x: 60.0, z: 25.8, patrolRadius: 1.8, speed: 0.62, aggroRadius: 8.0 },
         { instanceId: 'cel_crane_east_rim', beastId: 'jade_crane', x: 73.8, z: 12.0, patrolRadius: 1.8, speed: 0.60, aggroRadius: 7.5 },
@@ -1217,8 +1217,8 @@
           instanceId: 'thg_hill_ape',
           beastId: 'peach_mountain_ape',
           placement: 'ground',
-          x: 92,
-          z: 44,
+          x: 104,
+          z: 34,
           patrolRadius: 6.5,
           speed: 0.56,
           aggroRadius: 8.5,
@@ -1269,8 +1269,8 @@
           instanceId: 'thg_hill_ape2',
           beastId: 'peach_mountain_ape',
           placement: 'ground',
-          x: 84,
-          z: 54,
+          x: 98,
+          z: 66,
           patrolRadius: 6.5,
           speed: 0.54,
           aggroRadius: 8.2,
@@ -1295,8 +1295,8 @@
           instanceId: 'thg_grove_fox1',
           beastId: 'petal_fox',
           placement: 'ground',
-          x: 72,
-          z: 60,
+          x: 76,
+          z: 80,
           patrolRadius: 5.5,
           speed: 0.62,
           aggroRadius: 8.2,
@@ -1347,8 +1347,8 @@
           instanceId: 'thg_grove_ape3',
           beastId: 'peach_mountain_ape',
           placement: 'ground',
-          x: 34,
-          z: 46,
+          x: 32,
+          z: 54,
           patrolRadius: 5.2,
           speed: 0.56,
           aggroRadius: 8.2,
@@ -1375,8 +1375,8 @@
           beastId: 'stream_water_spirit',
           placement: 'water',
           waterY: 0.15,
-          x: -16,
-          z: 16,
+          x: -22,
+          z: 24,
           patrolRadius: 7.5,
           speed: 0.58,
           aggroRadius: 8.5,
@@ -1805,7 +1805,7 @@
         { instanceId: 'drg_frost_n', beastId: 'plain_drake', placement: 'ground', x: -12, z: -64, patrolRadius: 8.5, speed: 0.57, aggroRadius: 9 },
         { instanceId: 'drg_moon_ne', beastId: 'wyvern_stalker', placement: 'ground', x: 44, z: -52, patrolRadius: 9.0, speed: 0.63, aggroRadius: 9.2 },
         { instanceId: 'drg_altar_se', beastId: 'plain_drake', placement: 'ground', x: 28, z: 60, patrolRadius: 8.5, speed: 0.57, aggroRadius: 9 },
-        { instanceId: 'drg_altar_sw', beastId: 'wyvern_stalker', placement: 'ground', x: -20, z: 60, patrolRadius: 9.0, speed: 0.6, aggroRadius: 9.2 }
+        { instanceId: 'drg_altar_sw', beastId: 'wyvern_stalker', placement: 'ground', x: -24, z: 66, patrolRadius: 9.0, speed: 0.6, aggroRadius: 9.2 }
       ]
     },
 
@@ -3302,15 +3302,12 @@
         { id: 'qm_h4', itemId: 'herb_mint', x: -18, z: 22 }
       ],
       beasts: [
-        { instanceId: 'qm_river_w', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0.0, x: -46, z: 0, patrolRadius: 6.5, speed: 0.54, aggroRadius: 8.5 },
-        { instanceId: 'qm_river_e', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0.0, x: 46, z: 4, patrolRadius: 6.5, speed: 0.56, aggroRadius: 8.5 },
+        // 1 只靠南岸水面巡逻的水怪（西段货运码头西侧靠岸水面，步行至河边即可撞到开战，无需飞行）
+        { instanceId: 'qm_river_w', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0.0, x: -49, z: 6.5, patrolRadius: 5.0, patrolRadiusX: 5.0, patrolRadiusZ: 0.8, speed: 0.52, aggroRadius: 7.5 },
+        // 3 只地面怪（西南郊、南郊草野、东南郊）
         { instanceId: 'qm_suburb_sw', beastId: 'suburb_ink_fox', placement: 'ground', x: -55, z: 46, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
-        { instanceId: 'qm_suburb_se', beastId: 'suburb_ink_fox', placement: 'ground', x: 56, z: 48, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
-        // 外围补充：汴河上下游两端、南郊田野两处（每图至少 8 只）
-        { instanceId: 'qm_river_far_w', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0, x: -74, z: -10, patrolRadius: 6.5, speed: 0.55, aggroRadius: 8.5 },
-        { instanceId: 'qm_river_far_e', beastId: 'bianhe_water_spirit', placement: 'water', waterY: 0, x: 74, z: 8, patrolRadius: 6.5, speed: 0.55, aggroRadius: 8.5 },
         { instanceId: 'qm_field_s', beastId: 'suburb_ink_fox', placement: 'ground', x: -4, z: 50, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 },
-        { instanceId: 'qm_field_se', beastId: 'suburb_ink_fox', placement: 'ground', x: 32, z: 62, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 }
+        { instanceId: 'qm_suburb_se', beastId: 'suburb_ink_fox', placement: 'ground', x: 56, z: 48, patrolRadius: 7.5, speed: 0.58, aggroRadius: 8.5 }
       ]
     },
 

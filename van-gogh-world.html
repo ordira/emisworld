@@ -1659,7 +1659,7 @@
       return lerpVal(yStart, yEnd, Math.max(0, Math.min(1, t)));
     }
 
-    function getGroundY(x, z) {
+    function getTerrainY(x, z) {
       // 1. 罗纳河河床与星光长堤
       if (z > 38.2) {
         return -2.75 - Math.min(1.6, (z - 38.2) * 0.05);
@@ -1765,6 +1765,11 @@
       }
 
       return baseY + hillMask * Math.max(-1.0, hillWave);
+    }
+
+    function getGroundY(x, z) {
+      // 将罗纳河/海面作为可行走地面，防止人物沉到水下，且不阻挡玩家踏入水面
+      return Math.max(TOWN_LAYOUT.waterY + 0.02, getTerrainY(x, z));
     }
 
     /* ============================================================================
@@ -2727,7 +2732,7 @@
         for (let i = 0; i < pos.count; i++) {
           const x = pos.getX(i);
           const z = pos.getZ(i);
-          const y = getGroundY(x, z);
+          const y = getTerrainY(x, z);
           pos.setY(i, y);
 
           // 油画地形染色：麦田暖金、草坡橄榄绿、高地普鲁士蓝灰
@@ -5667,7 +5672,7 @@
           spawnPos: [0.5, getGroundY(0.5, 16.5) + 1.9, 16.5],
           spawnLookAt: [-3.5, 4.8, -6.0],
           eyeHeight: 1.9,
-          bounds: { minX: -82, maxX: 82, minZ: -78, maxZ: 88, minY: 2.0, maxY: 65 },
+          bounds: { minX: -82, maxX: 82, minZ: -78, maxZ: 88, minY: TOWN_LAYOUT.waterY + 1.5, maxY: 65 },
           getGroundY: (x, z) => getGroundY(x, z),
           onUserMove: () => { this.camLerp = null; },
           getLang: () => this.lang

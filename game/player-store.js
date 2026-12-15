@@ -190,8 +190,37 @@
   const DEFAULT_PLAYER_GENDER = 'girl';
   const ANTI_ADDICTION_WARN_MS = 5 * 60 * 1000;
   const ANTI_ADDICTION_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  const ANTI_ADDICTION_TIMEZONE = 'America/New_York';
   const subscribers = new Set();
   let antiAddictionSnapshot = null;
+  let estDateFormatter = null;
+
+  function getEstDayKey(tsMs = Date.now()) {
+    const ts = Number(tsMs);
+    const safeTs = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
+    try {
+      if (!estDateFormatter && typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        estDateFormatter = new Intl.DateTimeFormat('en-US', {
+          timeZone: ANTI_ADDICTION_TIMEZONE,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        });
+      }
+      if (estDateFormatter) {
+        const parts = estDateFormatter.formatToParts(new Date(safeTs));
+        const y = parts.find((p) => p.type === 'year')?.value;
+        const m = parts.find((p) => p.type === 'month')?.value;
+        const d = parts.find((p) => p.type === 'day')?.value;
+        if (y && m && d) return `${y}-${m}-${d}`;
+      }
+    } catch (_) {}
+    const fallbackDate = new Date(safeTs - (5 * 60 * 60 * 1000));
+    const y = fallbackDate.getUTCFullYear();
+    const m = String(fallbackDate.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(fallbackDate.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
 
   function getAntiAddictionLimitMs(age) {
     const clean = normalizePlayerAge(age);
@@ -205,7 +234,11 @@
     if (!snap || typeof snap !== 'object') {
       antiAddictionSnapshot = null;
     } else {
-      antiAddictionSnapshot = Object.assign({ mode: 'online', syncedAtLocalMs: Date.now() }, snap);
+      antiAddictionSnapshot = Object.assign({
+        mode: 'online',
+        syncedAtLocalMs: Date.now(),
+        estDayKey: snap.estDayKey || getEstDayKey(Number(snap.serverNow || Date.now()))
+      }, snap);
       const snapAge = normalizePlayerAge(snap.age);
       if (opts.allowAgeOverwrite !== false && !hasPendingCloudSync && snapAge !== null && state.playerAge !== snapAge) {
         state.playerAge = snapAge;
@@ -250,6 +283,26 @@
           cooldownMs: ANTI_ADDICTION_COOLDOWN_MS
         };
       }
+      const nowEstDayKey = getEstDayKey(now);
+      const snapDayKey = antiAddictionSnapshot.estDayKey || getEstDayKey(Number(antiAddictionSnapshot.syncedAtLocalMs || antiAddictionSnapshot.serverNow || now));
+      if (snapDayKey !== nowEstDayKey) {
+        return {
+          mode: 'online',
+          authenticated: true,
+          age,
+          limitMs,
+          onlineMs: 0,
+          remainingMs: limitMs,
+          cooldownUntil: 0,
+          remainingCooldownMs: 0,
+          blocked: false,
+          cycleId: now,
+          estDayKey: nowEstDayKey,
+          needsMidnightSync: true,
+          warnBeforeMs: ANTI_ADDICTION_WARN_MS,
+          cooldownMs: ANTI_ADDICTION_COOLDOWN_MS
+        };
+      }
       const elapsed = Math.max(0, now - Number(antiAddictionSnapshot.syncedAtLocalMs || now));
       const onlineMs = Math.min(limitMs, Math.max(0, Number(antiAddictionSnapshot.onlineMs || 0) + elapsed));
       return {
@@ -263,6 +316,7 @@
         remainingCooldownMs: 0,
         blocked: false,
         cycleId: Number(antiAddictionSnapshot.cycleId) || 0,
+        estDayKey: snapDayKey,
         warnBeforeMs: ANTI_ADDICTION_WARN_MS,
         cooldownMs: ANTI_ADDICTION_COOLDOWN_MS
       };
@@ -4310,7 +4364,9 @@
     const startTs = zone === 'pond' ? Number(rec.startedAt) : Number(rec.plantedAt);
     const dur = Math.max(60000, Number(rec.durationMs) || 25 * 60000);
     const elapsed = Math.max(0, nowMs - startTs);
-    const spoilAt = dur * 2;
+    const bd = getByData();
+    const pondGraceMs = (bd && Number(bd.POND_SPOIL_GRACE_MS)) || (60 * 60000);
+    const spoilAt = zone === 'pond' ? (dur + pondGraceMs) : (dur * 2);
     if (elapsed > spoilAt) {
       return {
         status: 'spoiled',
@@ -7119,7 +7175,7 @@
       const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
       const sc = doc.createElement('script');
       sc.id = 'emi-anti-addiction-js';
-      sc.src = root + 'game/anti-addiction.js?v=20261213-single1';
+      sc.src = root + 'game/anti-addiction.js?v=20261215-est1';
       (doc.head || doc.documentElement).appendChild(sc);
     }
   } catch (_) {}

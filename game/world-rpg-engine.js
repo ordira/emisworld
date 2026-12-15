@@ -288,8 +288,9 @@
     const urlParams = new URLSearchParams(global.location ? global.location.search : '');
     const fromParam = urlParams.get('from') || '';
     const fromBattle = fromParam === 'battle';
+    const fromDefeatOrFlee = fromParam === 'defeat' || fromParam === 'flee';
     const curPageFile = (NAV && NAV.getCurrentWorldFile && NAV.getCurrentWorldFile()) || cfg.pageFile;
-    if (fromParam === 'flee' || fromParam === 'defeat') {
+    if (fromDefeatOrFlee) {
       NAV?.clearWorldPosition?.(curPageFile);
     } else if (NAV && NAV.shouldSkipLoadingScreen && NAV.shouldSkipLoadingScreen(curPageFile)) {
       const savedPos = NAV.consumeWorldPosition(curPageFile);
@@ -299,7 +300,11 @@
         RPG.WorldResumePos = { x: savedPos.x, y: savedPos.y, z: savedPos.z, at: Date.now() };
       }
     }
-    let battleGraceUntil = Date.now() + (fromBattle ? 5500 : 2500);
+    const spawnSafePos = (cfg.spawnPos && Number.isFinite(cfg.spawnPos.x) && Number.isFinite(cfg.spawnPos.z))
+      ? cfg.spawnPos
+      : null;
+    const SPAWN_SAFE_RADIUS = Number.isFinite(Number(cfg.spawnSafeRadius)) ? Number(cfg.spawnSafeRadius) : 16;
+    let battleGraceUntil = Date.now() + (fromDefeatOrFlee ? 9000 : (fromBattle ? 5500 : 3500));
     let isEnteringBattle = false;
     let npcCooldownTimer = null;
 
@@ -1809,7 +1814,11 @@
       const vanGoghStoryOpen = Boolean(global.GHIBLI_RPG?.VanGoghStory?.isOpen?.());
       const crystalChakraOpen = Boolean(global.GHIBLI_RPG?.CrystalChakra?.isOpen?.());
       // RPG.EncounterGraceUntil: set by game/world-view-options.js after a camera-preset jump.
-      const aggroReady = !isEnteringBattle && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !crystalChakraOpen;
+      const inSpawnSafeZone = Boolean(
+        spawnSafePos &&
+        Math.hypot(pPos.x - spawnSafePos.x, pPos.z - spawnSafePos.z) < SPAWN_SAFE_RADIUS
+      );
+      const aggroReady = !isEnteringBattle && !inSpawnSafeZone && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !crystalChakraOpen;
       const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: 3, allCollected: false };
 
       // 1) Herb respawn & gentle hover
@@ -1837,8 +1846,24 @@
         b.group.visible = !onCd;
         if (onCd) continue;
         b.angle += dt * (b.spawn.speed || 0.5);
-        let bx = b.spawn.x + Math.cos(b.angle) * (b.spawn.patrolRadius || 6);
-        let bz = b.spawn.z + Math.sin(b.angle) * (b.spawn.patrolRadius || 6);
+        const rx = Number.isFinite(b.spawn.patrolRadiusX) ? b.spawn.patrolRadiusX : (b.spawn.patrolRadius || 6);
+        const rz = Number.isFinite(b.spawn.patrolRadiusZ) ? b.spawn.patrolRadiusZ : (b.spawn.patrolRadius || 6);
+        let bx = b.spawn.x + Math.cos(b.angle) * rx;
+        let bz = b.spawn.z + Math.sin(b.angle) * rz;
+        if (spawnSafePos) {
+          const minSafeDist = SPAWN_SAFE_RADIUS + (b.spawn.aggroRadius || 8.5);
+          const sdx = bx - spawnSafePos.x;
+          const sdz = bz - spawnSafePos.z;
+          const sDist = Math.hypot(sdx, sdz);
+          if (sDist < minSafeDist) {
+            if (sDist > 1e-4) {
+              bx = spawnSafePos.x + (sdx / sDist) * minSafeDist;
+              bz = spawnSafePos.z + (sdz / sDist) * minSafeDist;
+            } else {
+              bx = spawnSafePos.x + minSafeDist;
+            }
+          }
+        }
         let by = b.spawn.placement === 'water'
           ? ((b.spawn.waterY !== undefined ? b.spawn.waterY : 0.15) + Math.sin(elapsed * 2.2 + b.angle) * 0.12)
           : getGroundY(bx, bz);
@@ -1851,7 +1876,7 @@
           }
         }
         b.group.position.set(bx, by, bz);
-        b.group.rotation.y = -b.angle + Math.PI * 0.5;
+        b.group.rotation.y = Math.atan2(Math.cos(b.angle) * rz, Math.sin(b.angle) * rx);
         if (b.glbCtrl) b.glbCtrl.update(dt, elapsed);
         else if (b.visualCtrl && typeof b.visualCtrl.animate === 'function') b.visualCtrl.animate(dt, elapsed);
         if (aggroReady) {

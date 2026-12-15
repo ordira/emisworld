@@ -6,9 +6,11 @@ import {
   jsonResponse
 } from '../../../cloudflare/auth-lib.js';
 import {
+  COOLDOWN_MS,
   DEFAULT_AGE,
   clearAccountCooldown,
   ensureAntiAddictionSchema,
+  getEstDayKey,
   getLimitMsForAge,
   normalizeAge
 } from '../../../cloudflare/anti-addiction-lib.js';
@@ -20,6 +22,256 @@ function safeJsonCount(jsonText, fallbackType = 'obj') {
     if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
   } catch {}
   return 0;
+}
+
+function safeJsonParse(jsonText, fallback) {
+  if (typeof jsonText !== 'string' || !jsonText) return fallback;
+  try {
+    const parsed = JSON.parse(jsonText);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const HOMEPAGE_MAPS = [
+  { index: 1, order: '01', id: 'ghibli-valley', name: 'Wind Valley', nameZh: '风之河谷' },
+  { index: 2, order: '02', id: 'taohuagu', name: 'Peach Valley', nameZh: '十里桃花谷' },
+  { index: 3, order: '03', id: 'dragon-masters-world', name: 'Dragon Masters', nameZh: '驯龙大师' },
+  { index: 4, order: '04', id: 'van-gogh-world', name: 'Van Gogh', nameZh: '梵高星夜' },
+  { index: 5, order: '05', id: 'qingming-shanghe-tu', name: 'Qingming', nameZh: '清明上河图' },
+  { index: 6, order: '06', id: 'candy-clay-world', name: 'Candy Clay', nameZh: '彩泥糖果' },
+  { index: 7, order: '07', id: 'chocolate-world', name: 'Chocolate', nameZh: '巧克力世界' },
+  { index: 8, order: '08', id: 'oriental-cyberpunk-world', name: 'Cyber Orient', nameZh: '东方赛博' },
+  { index: 9, order: '09', id: 'hongyadong', name: 'Hongyadong', nameZh: '洪崖洞' },
+  { index: 10, order: '10', id: 'egypt-giza-world', name: 'Egypt Giza', nameZh: '埃及吉萨' },
+  { index: 11, order: '11', id: 'mars-world', name: 'Mars World', nameZh: '火星秘境' },
+  { index: 12, order: '12', id: 'rainbow-crystal-world', name: 'Rainbow Crystal', nameZh: '七彩水晶' },
+  { index: 13, order: '13', id: 'celestial-palace', name: 'Celestial', nameZh: '九霄天宫' }
+];
+
+const WORLD_KEY_TO_ORDER = {
+  ghibli: 1,
+  'ghibli-valley': 1,
+  'ghibli-valley-en': 1,
+  taohuagu: 2,
+  dragon: 3,
+  'dragon-masters-world': 3,
+  vangogh: 4,
+  'van-gogh-world': 4,
+  qingming: 5,
+  'qingming-shanghe-tu': 5,
+  candyclay: 6,
+  'candy-clay-world': 6,
+  chocolate: 7,
+  'chocolate-world': 7,
+  cyberpunk: 8,
+  'oriental-cyberpunk-world': 8,
+  'oriental-cyberpunk-underground-library': 8,
+  'oriental-cyberpunk-underground-bunker': 8,
+  hongyadong: 9,
+  egypt: 10,
+  'egypt-giza-world': 10,
+  mars: 11,
+  'mars-world': 11,
+  'fairy-cloud-castle': 11,
+  'forest-magic-cottage': 11,
+  crystal: 12,
+  'rainbow-crystal-world': 12,
+  celestial: 13,
+  'celestial-palace': 13
+};
+
+const BOSS_TO_ORDER = {
+  boss_portal_warden: 1,
+  boss_sylvan_guardian: 2,
+  boss_dragon_master: 3,
+  boss_vangogh_spirit: 4,
+  boss_qingming_qilin: 5,
+  boss_cyber_overlord: 8,
+  boss_egypt_guardian: 10,
+  boss_pyro_overlord: 11,
+  boss_crystal_guardian: 12,
+  boss_celestial_guardian: 13
+};
+
+const WORLD_CLEAR_REQUIREMENTS = {
+  'ghibli-valley': {
+    clues: ['clue_portal', 'clue_herbs', 'clue_beasts', 'clue_windmill'],
+    npcs: ['npc_guide', 'npc_herbalist', 'npc_scholar', 'npc_engineer'],
+    bossId: 'boss_portal_warden'
+  },
+  taohuagu: {
+    clues: ['clue_thg_1', 'clue_thg_2', 'clue_thg_3', 'clue_thg_4', 'clue_thg_5'],
+    npcs: ['npc_thg_fairy', 'npc_thg_herbalist', 'npc_thg_angler', 'npc_thg_bard', 'npc_thg_fox_envoy'],
+    bossId: 'boss_sylvan_guardian'
+  },
+  'dragon-masters-world': {
+    clues: ['clue_drg_1', 'clue_drg_2', 'clue_drg_3', 'clue_drg_4'],
+    npcs: ['npc_drg_trainer', 'npc_drg_keeper', 'npc_drg_scholar', 'npc_drg_flute'],
+    bossId: 'boss_dragon_master'
+  },
+  'van-gogh-world': {
+    clues: ['clue_vg_1', 'clue_vg_2', 'clue_vg_3', 'clue_vg_4'],
+    npcs: ['npc_vg_vincent', 'npc_vg_gleaner', 'npc_vg_colorist', 'npc_vg_postman'],
+    bossId: 'boss_vangogh_spirit'
+  },
+  'qingming-shanghe-tu': {
+    clues: ['clue_qm_1', 'clue_qm_2', 'clue_qm_3', 'clue_qm_4'],
+    npcs: ['npc_qm_teamaster', 'npc_qm_boatman', 'npc_qm_painter', 'npc_qm_apothecary'],
+    bossId: 'boss_qingming_qilin'
+  },
+  'oriental-cyberpunk-world': {
+    clues: ['clue_cyb_1', 'clue_cyb_2', 'clue_cyb_3', 'clue_cyb_4'],
+    npcs: ['npc_cyb_youth_duo', 'npc_cyb_xuanweizi', 'npc_cyb_roboshop', 'npc_hyd_mo'],
+    bossId: 'boss_cyber_overlord'
+  },
+  'egypt-giza-world': {
+    clues: ['clue_egy_1', 'clue_egy_2', 'clue_egy_3', 'clue_egy_4'],
+    npcs: ['npc_egy_archaeologist', 'npc_egy_astronomer', 'npc_egy_mason', 'npc_egy_cipher'],
+    bossId: 'boss_egypt_guardian'
+  },
+  'mars-world': {
+    clues: ['clue_mrs_1', 'clue_mrs_2', 'clue_mrs_3', 'clue_mrs_4'],
+    npcs: ['npc_mrs_captain', 'npc_mrs_botanist', 'npc_mrs_observer', 'npc_mrs_elder'],
+    bossId: 'boss_pyro_overlord'
+  },
+  'rainbow-crystal-world': {
+    clues: ['clue_rc_1', 'clue_rc_2', 'clue_rc_3', 'clue_rc_4'],
+    npcs: ['npc_rc_root', 'npc_rc_heart', 'npc_rc_focus', 'npc_rc_crown'],
+    bossId: 'boss_crystal_guardian'
+  }
+};
+
+function orderFromNpcId(npcId) {
+  const id = String(npcId || '').trim();
+  if (!id) return 0;
+  if (id.startsWith('npc_thg_')) return 2;
+  if (id.startsWith('npc_drg_')) return 3;
+  if (id.startsWith('npc_vg_') || id.startsWith('npc_vangogh_')) return 4;
+  if (id.startsWith('npc_qm_') || id.startsWith('npc_qingming_')) return 5;
+  if (id.startsWith('npc_candy_')) return 6;
+  if (id.startsWith('npc_choco_')) return 7;
+  if (id.startsWith('npc_cyb_')) return 8;
+  if (id.startsWith('npc_hyd_')) return 9;
+  if (id.startsWith('npc_egy_') || id.startsWith('npc_egypt_')) return 10;
+  if (id.startsWith('npc_mrs_')) return 11;
+  if (id.startsWith('npc_rc_') || id.startsWith('npc_cry_') || id.startsWith('npc_crystal_')) return 12;
+  if (id.startsWith('npc_cel_')) return 13;
+  return 0;
+}
+
+function orderFromClueId(clueId) {
+  const id = String(clueId || '').trim();
+  if (!id) return 0;
+  if (id.startsWith('clue_thg_')) return 2;
+  if (id.startsWith('clue_drg_')) return 3;
+  if (id.startsWith('clue_vg_')) return 4;
+  if (id.startsWith('clue_qm_')) return 5;
+  if (id.startsWith('clue_cyb_')) return 8;
+  if (id.startsWith('clue_egy_')) return 10;
+  if (id.startsWith('clue_mrs_')) return 11;
+  if (id.startsWith('clue_rc_')) return 12;
+  if (id.startsWith('clue_cel_')) return 13;
+  return 0;
+}
+
+function computeHighestMap(row) {
+  const cluesArr = safeJsonParse(row.clues_json, []);
+  const completedNpcs = safeJsonParse(row.completed_npcs_json, {});
+  const battleStats = safeJsonParse(row.battle_stats_json, {});
+  const backyard = safeJsonParse(row.backyard_json, {});
+  const level = Math.max(1, Number(row.level) || 1);
+
+  const visitedWorlds = (battleStats.visitedWorlds && typeof battleStats.visitedWorlds === 'object') ? battleStats.visitedWorlds : {};
+  const seenOpenings = (battleStats.seenOpenings && typeof battleStats.seenOpenings === 'object') ? battleStats.seenOpenings : {};
+  const npcStages = (battleStats.npcStages && typeof battleStats.npcStages === 'object') ? battleStats.npcStages : {};
+  const bossClears = (battleStats.bossClears && typeof battleStats.bossClears === 'object') ? battleStats.bossClears : {};
+  const cyberStory = (battleStats.cyberStory && typeof battleStats.cyberStory === 'object') ? battleStats.cyberStory : {};
+  const marsStory = (battleStats.marsStory && typeof battleStats.marsStory === 'object') ? battleStats.marsStory : {};
+  const vanGoghStory = (battleStats.vanGoghStory && typeof battleStats.vanGoghStory === 'object') ? battleStats.vanGoghStory : {};
+  const crystalStory = (battleStats.crystalStory && typeof battleStats.crystalStory === 'object') ? battleStats.crystalStory : {};
+
+  let highestOrder = 1;
+
+  for (const [k, v] of Object.entries(visitedWorlds)) {
+    if (v && WORLD_KEY_TO_ORDER[k]) highestOrder = Math.max(highestOrder, WORLD_KEY_TO_ORDER[k]);
+  }
+  for (const [k, v] of Object.entries(seenOpenings)) {
+    if (v && WORLD_KEY_TO_ORDER[k]) highestOrder = Math.max(highestOrder, WORLD_KEY_TO_ORDER[k]);
+  }
+
+  const clueIdSet = new Set();
+  if (Array.isArray(cluesArr)) {
+    for (const c of cluesArr) {
+      const cid = typeof c === 'string' ? c : (c && c.id);
+      if (cid) {
+        clueIdSet.add(String(cid));
+        highestOrder = Math.max(highestOrder, orderFromClueId(cid));
+      }
+    }
+  }
+
+  let hasChocoActivity = Boolean(visitedWorlds['chocolate-world'] || seenOpenings['chocolate-world']);
+  for (const [npcId, v] of Object.entries(completedNpcs)) {
+    if (!v) continue;
+    const ord = orderFromNpcId(npcId);
+    if (ord === 7) hasChocoActivity = true;
+    highestOrder = Math.max(highestOrder, ord);
+  }
+  for (const [npcId, rec] of Object.entries(npcStages)) {
+    if (!rec || Number(rec.stage) < 1) continue;
+    const ord = orderFromNpcId(npcId);
+    if (ord === 7) hasChocoActivity = true;
+    highestOrder = Math.max(highestOrder, ord);
+  }
+
+  for (const [bossId, rec] of Object.entries(bossClears)) {
+    if (rec && Number(rec.count) >= 1 && BOSS_TO_ORDER[bossId]) {
+      highestOrder = Math.max(highestOrder, BOSS_TO_ORDER[bossId]);
+    }
+  }
+
+  const isNpcDone = (npcId) => Boolean(
+    (completedNpcs && completedNpcs[npcId]) ||
+    (npcStages[npcId] && Number(npcStages[npcId].stage) >= 3)
+  );
+  const hasTalkedCandy = Boolean(backyard.npcTalked || backyard.rulesLearned || backyard.starterPlotsClaimed);
+
+  const isWorldCleared = (worldId) => {
+    const req = WORLD_CLEAR_REQUIREMENTS[worldId];
+    if (!req) return false;
+    const cluesReady = req.clues.every((cid) => clueIdSet.has(cid));
+    const npcsReady = req.npcs.every((nid) => isNpcDone(nid));
+    const bossRec = bossClears[req.bossId];
+    const bossCleared = Boolean(bossRec && Number(bossRec.count) >= 1);
+    const crystalChakrasReady = worldId !== 'rainbow-crystal-world' || (Math.floor(Number(crystalStory.litChakras) || 0) >= 7);
+    const marsStoryReady = worldId !== 'mars-world' || Boolean(marsStory.crystalPortalOpened);
+    const vanGoghCandyReady = worldId !== 'van-gogh-world' || hasTalkedCandy;
+    return Boolean(cluesReady && npcsReady && bossCleared && crystalChakrasReady && marsStoryReady && vanGoghCandyReady);
+  };
+
+  if (isWorldCleared('ghibli-valley')) highestOrder = Math.max(highestOrder, 2);
+  if (isWorldCleared('taohuagu')) highestOrder = Math.max(highestOrder, 3);
+  if (isWorldCleared('dragon-masters-world')) highestOrder = Math.max(highestOrder, 4);
+  if (isWorldCleared('van-gogh-world')) highestOrder = Math.max(highestOrder, 5);
+  if (
+    (level >= 40 && hasTalkedCandy) ||
+    Boolean(vanGoghStory.candyPortalOpened) ||
+    Boolean(bossClears.boss_vangogh_spirit && Number(bossClears.boss_vangogh_spirit.count) >= 1)
+  ) {
+    highestOrder = Math.max(highestOrder, hasChocoActivity ? 7 : 6);
+  }
+  if (isWorldCleared('qingming-shanghe-tu')) highestOrder = Math.max(highestOrder, 8);
+  if (isWorldCleared('qingming-shanghe-tu') && (cyberStory.hongyadongUnlocked || isNpcDone('npc_cyb_xuanweizi'))) {
+    highestOrder = Math.max(highestOrder, 9);
+  }
+  if (isWorldCleared('oriental-cyberpunk-world')) highestOrder = Math.max(highestOrder, 10);
+  if (isWorldCleared('egypt-giza-world')) highestOrder = Math.max(highestOrder, 11);
+  if (isWorldCleared('mars-world')) highestOrder = Math.max(highestOrder, 12);
+  if (isWorldCleared('rainbow-crystal-world')) highestOrder = Math.max(highestOrder, 13);
+
+  return HOMEPAGE_MAPS[Math.max(0, Math.min(HOMEPAGE_MAPS.length - 1, highestOrder - 1))];
 }
 
 export async function onRequestGet(context) {
@@ -78,6 +330,8 @@ export async function onRequestGet(context) {
       p.clues_json,
       p.completed_npcs_json,
       p.defeated_beasts_json,
+      p.battle_stats_json,
+      p.backyard_json,
       p.updated_at
     FROM player_accounts a
     LEFT JOIN players p ON p.player_id = a.player_id
@@ -87,6 +341,7 @@ export async function onRequestGet(context) {
   `;
 
   const res = await env.DB.prepare(sql).bind(...params).all();
+  const nowEstDayKey = getEstDayKey(now);
   const accounts = (res.results || []).map((r) => {
     const q1 = getQuestionById(r.sec_q1);
     const q2 = getQuestionById(r.sec_q2);
@@ -94,6 +349,13 @@ export async function onRequestGet(context) {
     const antiAddictionLimitMs = getLimitMsForAge(playerAge);
     const antiAddictionCooldownUntil = Math.max(0, Number(r.anti_addiction_cooldown_until || 0));
     const antiAddictionLocked = antiAddictionCooldownUntil > now;
+    const rawOnlineMs = Math.max(0, Number(r.anti_addiction_online_ms || 0));
+    const lastActiveAt = Math.max(0, Number(r.anti_addiction_last_active_at || 0));
+    const shouldDailyOrCooldownReset = !antiAddictionLocked && lastActiveAt > 0 && (
+      (now - lastActiveAt >= COOLDOWN_MS) ||
+      getEstDayKey(lastActiveAt) !== nowEstDayKey
+    );
+    const highestMap = computeHighestMap(r);
     return {
       playerId: r.player_id,
       nickname: r.nickname,
@@ -103,8 +365,8 @@ export async function onRequestGet(context) {
       status: r.status,
       mustChangePassword: Boolean(r.must_change_password),
       playerAge,
-      antiAddictionOnlineMs: Math.max(0, Number(r.anti_addiction_online_ms || 0)),
-      antiAddictionLastActiveAt: Math.max(0, Number(r.anti_addiction_last_active_at || 0)),
+      antiAddictionOnlineMs: (antiAddictionLocked || shouldDailyOrCooldownReset) ? 0 : rawOnlineMs,
+      antiAddictionLastActiveAt: lastActiveAt,
       antiAddictionLimitMs,
       antiAddictionCooldownUntil,
       antiAddictionRemainingCooldownMs: antiAddictionLocked ? Math.max(0, antiAddictionCooldownUntil - now) : 0,
@@ -121,6 +383,11 @@ export async function onRequestGet(context) {
       clueCount: safeJsonCount(r.clues_json, 'arr'),
       npcCount: safeJsonCount(r.completed_npcs_json, 'obj'),
       beastCount: safeJsonCount(r.defeated_beasts_json, 'obj'),
+      highestMapIndex: highestMap.index,
+      highestMapOrder: highestMap.order,
+      highestMapId: highestMap.id,
+      highestMapName: highestMap.name,
+      highestMapNameZh: highestMap.nameZh,
       createdAt: Number(r.created_at || 0),
       lastLoginAt: Number(r.last_login_at || 0),
       updatedAt: Number(r.updated_at || 0)
