@@ -830,6 +830,9 @@
       clearCooldownDisplayTimer();
       openModalType = null;
       openModalArgs = null;
+      try {
+        if (global.sessionStorage) global.sessionStorage.removeItem('emi_vo_collapsed_session_v1');
+      } catch (_) {}
       const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
       if (PS && typeof PS.claimTabLeadership === 'function') {
         PS.claimTabLeadership();

@@ -550,8 +550,11 @@
       @media (max-width: 780px) {
         #vo-checklist {
           left: 10px;
-          top: 96px;
+          top: 148px;
           width: 204px;
+        }
+        #vo-checklist .vo-cl-body {
+          max-height: min(260px, calc(100vh - 340px));
         }
         #vo-tip-card {
           right: 10px;
@@ -617,20 +620,64 @@
 
     doc.body.append(checklistEl, tipEl, popEl, lvEl, warnEl, retroEl);
 
-    // Position checklist cleanly below .hud-header if header is taller
+    const isMobileViewport = () => (Number(global.innerWidth) || 0) > 0 && global.innerWidth <= 780;
+
+    // Position checklist cleanly below header & mobile top action rows so it never covers Bag/Equip/Map buttons
     const alignChecklistTop = () => {
+      const mobile = isMobileViewport();
+      let minTop = mobile ? 148 : 108;
       const hdr = doc.querySelector('.hud-header');
-      if (!hdr) return;
-      const r = hdr.getBoundingClientRect();
-      if (r && r.bottom > 20) {
-        checklistEl.style.top = `${Math.round(r.bottom + 8)}px`;
+      if (hdr && hdr.getBoundingClientRect) {
+        const r = hdr.getBoundingClientRect();
+        if (r && r.height > 0 && r.bottom > 20) {
+          minTop = Math.max(minTop, Math.round(r.bottom + 8));
+        }
       }
+      const checklistLeft = mobile ? 10 : 16;
+      const checklistW = isCollapsed ? 150 : (mobile ? 204 : 222);
+      const checklistRight = checklistLeft + checklistW;
+      const checkRect = (el) => {
+        if (!el || !el.getBoundingClientRect) return;
+        const r = el.getBoundingClientRect();
+        if (!r || r.height <= 0 || r.bottom <= 20) return;
+        if ((Number(global.innerWidth) || 0) <= 960 || r.left < checklistRight + 16) {
+          minTop = Math.max(minTop, Math.round(r.bottom + 10));
+        }
+      };
+      checkRect(doc.querySelector('.hud-top-actions'));
+      ['rpg-stats-pill', 'avatar-mode-select', 'btn-equip', 'btn-merchant', 'btn-backpack', 'btn-map', 'btn-story', 'btn-lang', 'btn-hud-toggle'].forEach((id) => {
+        checkRect(doc.getElementById(id));
+      });
+      checklistEl.style.top = `${minTop}px`;
     };
     setTimeout(alignChecklistTop, 120);
+    setTimeout(alignChecklistTop, 500);
     global.addEventListener('resize', alignChecklistTop);
+    global.addEventListener('orientationchange', alignChecklistTop);
 
-    const obState = store.getOnboardingState ? store.getOnboardingState() : { claimed: {}, checklistCollapsed: false };
-    let isCollapsed = Boolean(obState.checklistCollapsed || global.innerWidth <= 760);
+    const VO_COLLAPSED_SESSION_KEY = 'emi_vo_collapsed_session_v1';
+    const readSessionCollapsed = () => {
+      try {
+        const v = global.sessionStorage ? global.sessionStorage.getItem(VO_COLLAPSED_SESSION_KEY) : null;
+        return (v === '1' || v === '0') ? v : null;
+      } catch (_) {
+        return null;
+      }
+    };
+    const writeSessionCollapsed = (collapsed) => {
+      try {
+        if (global.sessionStorage) global.sessionStorage.setItem(VO_COLLAPSED_SESSION_KEY, collapsed ? '1' : '0');
+      } catch (_) {}
+    };
+
+    const getClaimedSafe = () => {
+      const ob = store.getOnboardingState ? store.getOnboardingState() : null;
+      return (ob && ob.claimed) || {};
+    };
+    let userToggledInSession = readSessionCollapsed() !== null;
+    let isCollapsed = userToggledInSession
+      ? (readSessionCollapsed() === '1')
+      : (countRemainingMilestones(getClaimedSafe()) === 0);
 
     function clearButtonPulse() {
       if (activePulseBtnId) {
@@ -640,7 +687,10 @@
       }
       ['btn-backpack', 'btn-equip', 'btn-merchant', 'btn-map'].forEach((id) => {
         const el = doc.getElementById(id);
-        if (el) el.classList.remove('vo-btn-pulse');
+        if (el) {
+          el.classList.remove('vo-btn-pulse');
+          if (id === 'btn-backpack' && el.dataset) delete el.dataset.voBagTab;
+        }
       });
     }
 
@@ -680,7 +730,7 @@
         const r = topActions.getBoundingClientRect();
         if (r && r.bottom > 20) maxBottom = Math.max(maxBottom, r.bottom);
       }
-      ['btn-equip', 'btn-merchant', 'btn-backpack', 'btn-map', 'btn-lang', 'btn-toggle-hud'].forEach((id) => {
+      ['rpg-stats-pill', 'avatar-mode-select', 'btn-equip', 'btn-merchant', 'btn-backpack', 'btn-map', 'btn-story', 'btn-lang', 'btn-hud-toggle'].forEach((id) => {
         const el = doc.getElementById(id);
         if (!el) return;
         const r = el.getBoundingClientRect();
@@ -716,6 +766,13 @@
       if (hasHudBtn) {
         alignTipTop();
         setButtonPulse(spec.btnId);
+        if (spec.btnId === 'btn-backpack') {
+          const bagEl = doc.getElementById('btn-backpack');
+          if (bagEl && bagEl.dataset) {
+            if (spec.bagTab) bagEl.dataset.voBagTab = spec.bagTab;
+            else delete bagEl.dataset.voBagTab;
+          }
+        }
       } else {
         tipEl.style.top = '';
       }
@@ -771,10 +828,11 @@
           return {
             icon: 'potion',
             btnId: 'btn-backpack',
+            bagTab: 'herbs',
             titleZh: '试试使用草药！',
             titleEn: 'Try Using a Herb!',
-            subZh: '打开背包后，点草药的「使用」按钮',
-            subEn: 'Open Bag & tap "Use" on a herb',
+            subZh: '点上方背包将自动打开草药栏，点击「使用」即可',
+            subEn: 'Open Bag (opens Herbs tab) & tap "Use"',
             rewardText: '+100✨ +50💰'
           };
         }
@@ -837,10 +895,11 @@
         return {
           icon: 'potion',
           btnId: 'btn-backpack',
+          bagTab: 'herbs',
           titleZh: '试试使用草药！',
           titleEn: 'Try Using a Herb!',
-          subZh: '打开背包后，点草药「使用」按钮',
-          subEn: 'Open Bag & tap "Use" on a herb',
+          subZh: '点上方背包将自动打开草药栏，点击「使用」即可',
+          subEn: 'Open Bag (opens Herbs tab) & tap "Use"',
           rewardText: '+100✨ +50💰'
         };
       }
@@ -940,8 +999,9 @@
       activeRetroSummary = null;
       store.clearPendingOnboardingRetro?.();
       store.markOnboardingWelcomeShown?.();
-      if (global.innerWidth > 760) {
+      if (countRemainingMilestones(getClaimedMap()) > 0) {
         isCollapsed = false;
+        writeSessionCollapsed(false);
         store.setOnboardingChecklistCollapsed?.(false);
       }
       renderChecklist();
@@ -1042,6 +1102,7 @@
           onClick: () => showTipCard({
             icon: 'bag',
             btnId: 'btn-backpack',
+            bagTab: 'items',
             titleZh: '点右上角「🎒 背包」',
             titleEn: 'Click「🎒 Bag」Top-Right',
             subZh: '查看初始草药与冒险用品～',
@@ -1058,10 +1119,11 @@
           onClick: () => showTipCard({
             icon: 'potion',
             btnId: 'btn-backpack',
+            bagTab: 'herbs',
             titleZh: '点「🎒 背包」使用草药',
             titleEn: 'Open「🎒 Bag」& Use Herb',
-            subZh: '在背包里点草药的「使用」按钮',
-            subEn: 'Open Bag & tap "Use" on a herb!',
+            subZh: '点上方背包将自动打开草药栏，点击「使用」即可',
+            subEn: 'Open Bag (opens Herbs tab) & tap "Use"!',
             rewardText: '+100✨ +50💰'
           })
         },
@@ -1174,6 +1236,8 @@
 
       checklistEl.querySelector('.vo-cl-head').onclick = () => {
         isCollapsed = !isCollapsed;
+        userToggledInSession = true;
+        writeSessionCollapsed(isCollapsed);
         store.setOnboardingChecklistCollapsed?.(isCollapsed);
         renderChecklist();
       };
@@ -1181,6 +1245,7 @@
         const btn = checklistEl.querySelector(`[data-vo-row="${r.id}"]`);
         if (btn) btn.onclick = r.onClick;
       });
+      alignChecklistTop();
     }
 
     function rewardMetaForKey(key) {
@@ -1229,6 +1294,7 @@
         el.addEventListener('click', () => clearPulseIfMatches(btnId));
       }
     });
+    global.addEventListener('emi:bag-opened', () => clearPulseIfMatches('btn-backpack'));
 
     const onRetroEvent = (ev) => {
       const summary = ev && ev.detail;
@@ -1311,6 +1377,9 @@
         showLevelUp(curLv);
       } else {
         prevTrackedLevel = curLv;
+      }
+      if (!userToggledInSession) {
+        isCollapsed = (countRemainingMilestones(getClaimedMap()) === 0);
       }
       renderChecklist();
       checkRetroAndWelcomePrompt();

@@ -1815,7 +1815,11 @@
     const full = m.querySelector('[data-bl="full"]');
     full.textContent = t.full;
     full.title = t.fullTip;
-    full.href = NAV && w.file ? NAV.withReturn('backpack.html', w.file, lang) : (I18N ? I18N.withLang('backpack.html', lang) : 'backpack.html');
+    let fullHref = NAV && w.file ? NAV.withReturn('backpack.html', w.file, lang) : (I18N ? I18N.withLang('backpack.html', lang) : 'backpack.html');
+    if (lite.tab && lite.tab !== 'items') {
+      fullHref += (fullHref.includes('?') ? '&' : '?') + 'tab=' + encodeURIComponent(lite.tab);
+    }
+    full.href = fullHref;
     const langBtn = m.querySelector('[data-bl="lang"]');
     langBtn.textContent = lang === 'en' ? '中' : 'EN';
     langBtn.title = lang === 'en' ? '中文' : 'English';
@@ -1854,6 +1858,11 @@
       I18N?.subscribe?.(() => renderLite());
     }
     lite.el.classList.add('is-open');
+    try {
+      if (typeof global.CustomEvent === 'function' && typeof global.dispatchEvent === 'function') {
+        global.dispatchEvent(new global.CustomEvent('emi:bag-opened', { detail: { tab: lite.tab } }));
+      }
+    } catch (_) {}
     renderLite();
     ensureDeps().then(() => renderLite());
     lite.el.querySelector('.bl-card').focus({ preventScroll: true });
@@ -2010,7 +2019,9 @@
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // allow "open in new tab"
       e.preventDefault();
       e.stopPropagation();
-      openLite({ source: el });
+      const requestedTab = el.dataset && el.dataset.voBagTab ? el.dataset.voBagTab : undefined;
+      if (requestedTab) delete el.dataset.voBagTab;
+      openLite({ source: el, ...(requestedTab ? { tab: requestedTab } : {}) });
     }, true);
 
     // 2) B toggles the bag anywhere in the world.

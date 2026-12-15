@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'ghibli_valley_rpg_v1';
   const ACTIVE_ROOM_KEY = 'emi_active_room_v1';
   const DISPLAY_SID_KEY = 'emi_display_sid_v1';
+  const VO_COLLAPSED_SESSION_KEY = 'emi_vo_collapsed_session_v1';
   const LAST_GENDER_KEY = 'emi_last_gender_v1';
   const SELF_SCRIPT_SRC = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
 
@@ -6219,6 +6220,9 @@
       hasPendingCloudSync = false;
       clearTimeout(syncTimer);
       syncTimer = null;
+      try {
+        if (global.sessionStorage) global.sessionStorage.removeItem(VO_COLLAPSED_SESSION_KEY);
+      } catch (_) {}
       let restored = null;
       try {
         const txt = localStorage.getItem(activeStorageKey);
@@ -6280,6 +6284,7 @@
       if (global.sessionStorage) {
         global.sessionStorage.removeItem(DISPLAY_SID_KEY);
         global.sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+        global.sessionStorage.removeItem(VO_COLLAPSED_SESSION_KEY);
       }
     } catch (_) {}
     setActiveRoomKey('wind-valley');
