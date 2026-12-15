@@ -2347,6 +2347,7 @@
       isBoss: true,
       isMidBoss: true,
       requiresClues: false,
+      unlocksSkillId: 'dragon-mend',
       meshKind: 'portal_boss',
       bodyColor: 0x3b2c68,
       accentColor: 0xffd56b,
@@ -4001,6 +4002,19 @@
       cdReducePerLv: 0,
       baseCd: 0,
       minCd: 0
+    },
+    'dragon-mend': {
+      id: 'dragon-mend',
+      name: '龙息愈合',
+      nameEn: 'Dragonbreath Mend',
+      icon: '💚',
+      maxLevel: 5,
+      baseGold: 85,
+      materialIds: ['rift_core', 'essence_wood'],
+      healPctPerLv: 16,
+      cdReducePerLv: 0.8,
+      baseCd: 8,
+      minCd: 4
     },
     'artistic-heart': {
       id: 'artistic-heart',

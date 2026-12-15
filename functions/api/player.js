@@ -282,8 +282,8 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
     if (!Number.isFinite(lv) || !Number.isInteger(lv) || lv < 0 || lv > 20) {
       return { error: `Invalid skill level for ${skId}` };
     }
-    const prevLv = Math.max(0, Math.floor(Number(prevSkills[skId]) || 0));
-    if ((lv - prevLv) > 3) return { error: `Skill level delta exceeds limit for ${skId}` };
+    const prevLv = Math.max(1, Math.floor(Number(prevSkills[skId]) || 1));
+    if ((lv - prevLv) > 6) return { error: `Skill level delta exceeds limit for ${skId}` };
   }
 
   return { level, xp, hp, maxHp, mp, maxMp, gold, inventory, clues, completedNpcs, defeatedBeasts, battleStats, backyard, cottage };

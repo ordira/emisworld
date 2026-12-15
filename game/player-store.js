@@ -1190,6 +1190,9 @@
       ? raw.unlockedSkills
       : (Array.isArray(cloudMirror.unlockedSkills) ? cloudMirror.unlockedSkills : []);
     const skillUnlockSet = new Set(rawUnlockedSkills.map(String).filter(Boolean));
+    if (base.bossClears.boss_dragon_master && base.bossClears.boss_dragon_master.count >= 1) {
+      skillUnlockSet.add('dragon-mend');
+    }
     if (base.bossClears.boss_vangogh_spirit && base.bossClears.boss_vangogh_spirit.count >= 1) {
       skillUnlockSet.add('artistic-heart');
     }
@@ -3671,7 +3674,13 @@
     state.skillLevels = Object.assign({}, state.skillLevels || {});
     const nextLv = cost.level + 1;
     state.skillLevels[skillId] = nextLv;
-    commit(true);
+    if (!cloudDisabled) {
+      commit(false);
+      clearTimeout(syncTimer);
+      syncToCloud();
+    } else {
+      commit(true);
+    }
     return { ok: true, level: nextLv, gold: state.gold };
   }
 

@@ -22,6 +22,22 @@
   let isCompactTouchUi = Boolean(compactMq && compactMq.matches);
   let coopDrawerOpen = false;
   let coopToggleBtn = null;
+  let autoBattleBtn = null;
+  let turnCountdownBar = null;
+  let turnCountdownText = null;
+  let turnCountdownFill = null;
+
+  const MANUAL_TURN_SEC = 8.0;
+  const MANUAL_COUNTDOWN_SHOW_SEC = 4.0;
+  const TARGET_SWITCH_MIN_SEC = 3.0;
+  const AUTO_TURN_SEC = 1.0;
+  const AUTO_HEAL_ENTER_PCT = 0.40;
+  const AUTO_HEAL_EXIT_PCT = 0.65;
+  let autoBattleEnabled = false;
+  let autoHealLatched = false;
+  let playerTurnWaiting = false;
+  let turnWaitTotalSec = MANUAL_TURN_SEC;
+  let turnWaitRemainingSec = MANUAL_TURN_SEC;
 
   function syncBgmButtonPlacement() {
     const bgmBtn = document.getElementById('btn-bgm-toggle');
@@ -57,6 +73,25 @@
   (function setupMobileCoopDrawerControls() {
     const topCenter = document.querySelector('.top-center');
     const langBtn = document.getElementById('btn-lang');
+    if (topCenter && !document.getElementById('btn-auto-battle')) {
+      autoBattleBtn = document.createElement('button');
+      autoBattleBtn.type = 'button';
+      autoBattleBtn.id = 'btn-auto-battle';
+      autoBattleBtn.className = 'lang-pill-btn auto-battle-btn';
+      autoBattleBtn.textContent = '🤖 Auto: OFF';
+      autoBattleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setAutoBattleEnabled(!autoBattleEnabled);
+      });
+      if (langBtn && langBtn.parentNode === topCenter) {
+        topCenter.insertBefore(autoBattleBtn, langBtn);
+      } else {
+        topCenter.appendChild(autoBattleBtn);
+      }
+    } else {
+      autoBattleBtn = document.getElementById('btn-auto-battle');
+    }
+
     if (topCenter && !document.getElementById('btn-coop-toggle')) {
       coopToggleBtn = document.createElement('button');
       coopToggleBtn.type = 'button';
@@ -74,6 +109,29 @@
       }
     } else {
       coopToggleBtn = document.getElementById('btn-coop-toggle');
+    }
+
+    const combatBottom = document.querySelector('.combat-bottom');
+    const skillBarEl = document.getElementById('skill-bar');
+    if (combatBottom && !document.getElementById('turn-countdown-bar')) {
+      turnCountdownBar = document.createElement('div');
+      turnCountdownBar.id = 'turn-countdown-bar';
+      turnCountdownBar.className = 'turn-countdown-bar';
+      turnCountdownBar.innerHTML = `
+        <span class="turn-countdown-text"></span>
+        <div class="turn-countdown-track"><div class="turn-countdown-fill"></div></div>
+      `;
+      if (skillBarEl && skillBarEl.parentNode === combatBottom) {
+        combatBottom.insertBefore(turnCountdownBar, skillBarEl);
+      } else {
+        combatBottom.appendChild(turnCountdownBar);
+      }
+    } else {
+      turnCountdownBar = document.getElementById('turn-countdown-bar');
+    }
+    if (turnCountdownBar) {
+      turnCountdownText = turnCountdownBar.querySelector('.turn-countdown-text');
+      turnCountdownFill = turnCountdownBar.querySelector('.turn-countdown-fill');
     }
 
     const coopHead = document.querySelector('#coop-panel .coop-head');
@@ -97,6 +155,7 @@
       return check.badge || '';
     }
     const isEn = lang === 'en';
+    if (sk.id === 'dragon-mend') return isEn ? 'MP Heal' : '蓝回血';
     if (sk.targetMode === 'all') return isEn ? 'AoE' : '群攻';
     if (sk.targetMode === 'single') return isEn ? 'Single' : '单体';
     return check.badge || '';
@@ -604,6 +663,9 @@
   function selectEnemy(idx) {
     if (!enemies[idx] || !enemies[idx].alive) return;
     selectedEnemyIdx = idx;
+    if (playerTurnWaiting && !autoBattleEnabled && turnWaitRemainingSec > 0 && turnWaitRemainingSec < TARGET_SWITCH_MIN_SEC) {
+      turnWaitRemainingSec = TARGET_SWITCH_MIN_SEC;
+    }
     renderEnemyCards();
   }
 
@@ -1350,6 +1412,137 @@
     rosterEl.innerHTML = nextHtml;
   }
 
+  function syncAutoHealLatch(pState) {
+    const st = pState || Store.getState();
+    const eqStats = EQUIP ? EQUIP.computeStats(st) : { effectiveMaxHp: st.maxHp || 100 };
+    const maxHp = Math.max(1, Number(eqStats.effectiveMaxHp) || Number(st.maxHp) || 100);
+    const ratio = (Number(st.hp) || 0) / maxHp;
+    if (ratio <= AUTO_HEAL_ENTER_PCT) {
+      autoHealLatched = true;
+    } else if (ratio >= AUTO_HEAL_EXIT_PCT) {
+      autoHealLatched = false;
+    }
+    return autoHealLatched;
+  }
+
+  function isSkillCurrentlyCastable(sk, pState, lang) {
+    if (!sk || !skillBtnRefs.has(sk.id)) return false;
+    if ((skillCooldowns[sk.id] || 0) > 0) return false;
+    if (getSkillSealReason(sk.id)) return false;
+    const check = sk.canUse({ playerState: pState, lang, activeDebuffs: playerDebuffs });
+    return Boolean(check && check.ok);
+  }
+
+  function canHerbCleanseAnyActiveDebuff(herbSk, pState) {
+    if (!herbSk || typeof herbSk.canCleanseDebuff !== 'function') return false;
+    const inv = (pState && pState.inventory) || {};
+    for (const [dId, rem] of Object.entries(playerDebuffs)) {
+      if (rem > 0 && herbSk.canCleanseDebuff(inv, dId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function pickFallbackAttackSkill(pState, lang) {
+    const windSlash = SKILLS.find((s) => s && s.id === 'wind-slash');
+    if (isSkillCurrentlyCastable(windSlash, pState, lang)) {
+      return windSlash;
+    }
+    const attackCandidates = SKILLS
+      .filter((s) => s && s.type === 'attack' && isSkillCurrentlyCastable(s, pState, lang))
+      .sort((a, b) => ((a.mpCost || 0) - (b.mpCost || 0)) || ((a.order || 99) - (b.order || 99)));
+    if (attackCandidates.length > 0) {
+      return attackCandidates[0];
+    }
+    const herbSk = SKILLS.find((s) => s && s.id === 'herb-heal');
+    if (isSkillCurrentlyCastable(herbSk, pState, lang) && canHerbCleanseAnyActiveDebuff(herbSk, pState)) {
+      return herbSk;
+    }
+    return null;
+  }
+
+  function pickAutoSkill() {
+    const lang = I18N.getLang();
+    const pState = Store.getState();
+    syncAutoHealLatch(pState);
+    if (autoHealLatched) {
+      const herbSk = SKILLS.find((s) => s && s.id === 'herb-heal');
+      if (isSkillCurrentlyCastable(herbSk, pState, lang) && canHerbCleanseAnyActiveDebuff(herbSk, pState)) {
+        return herbSk;
+      }
+      const dragonMend = SKILLS.find((s) => s && s.id === 'dragon-mend');
+      if (isSkillCurrentlyCastable(dragonMend, pState, lang)) {
+        return dragonMend;
+      }
+      const canRestoreHpByHerb = Boolean(herbSk && (typeof herbSk.hasHpRestoreHerb !== 'function' || herbSk.hasHpRestoreHerb(pState.inventory)));
+      if (canRestoreHpByHerb && isSkillCurrentlyCastable(herbSk, pState, lang)) {
+        return herbSk;
+      }
+    }
+    return pickFallbackAttackSkill(pState, lang);
+  }
+
+  function enterPlayerTurnWait() {
+    if (playerTurnWaiting || battleEnded) return;
+    playerTurnWaiting = true;
+    turnWaitTotalSec = autoBattleEnabled ? AUTO_TURN_SEC : MANUAL_TURN_SEC;
+    turnWaitRemainingSec = turnWaitTotalSec;
+    syncAutoHealLatch();
+    updateDynamicBarsAndCooldowns();
+  }
+
+  function exitPlayerTurnWait() {
+    playerTurnWaiting = false;
+    turnWaitRemainingSec = 0;
+  }
+
+  function setAutoBattleEnabled(nextEnabled) {
+    autoBattleEnabled = Boolean(nextEnabled);
+    if (playerTurnWaiting) {
+      if (autoBattleEnabled) {
+        turnWaitTotalSec = AUTO_TURN_SEC;
+        turnWaitRemainingSec = Math.min(turnWaitRemainingSec, AUTO_TURN_SEC);
+      } else {
+        turnWaitTotalSec = MANUAL_TURN_SEC;
+        turnWaitRemainingSec = Math.max(turnWaitRemainingSec, MANUAL_TURN_SEC);
+      }
+    }
+    updateStaticHud();
+    updateDynamicBarsAndCooldowns();
+  }
+
+  function triggerAutoTurnAction() {
+    if (!playerTurnWaiting || actionBusy || battleEnded) return;
+    const chosen = pickAutoSkill();
+    exitPlayerTurnWait();
+    if (chosen) {
+      handleCastSkill(chosen);
+    } else {
+      playerAtb = 0;
+      const isEn = I18N.getLang() === 'en';
+      showFloatNumber(
+        playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)),
+        isEn ? '⏳ Turn Skipped' : '⏳ 跳过本回合',
+        '#ffe066'
+      );
+      updateStaticHud();
+      updateDynamicBarsAndCooldowns();
+    }
+  }
+
+  function updateAutoBattleButton(lang) {
+    if (!autoBattleBtn) return;
+    const isEn = lang === 'en';
+    autoBattleBtn.classList.toggle('active', autoBattleEnabled);
+    autoBattleBtn.textContent = isCompactTouchUi
+      ? (autoBattleEnabled ? (isEn ? '🤖 ON' : '🤖 自动') : (isEn ? '🤖 OFF' : '🤖 手动'))
+      : (autoBattleEnabled ? (isEn ? '🤖 Auto: ON' : '🤖 自动: 开') : (isEn ? '🤖 Auto: OFF' : '🤖 自动: 关'));
+    autoBattleBtn.title = isEn
+      ? 'Toggle Auto-Battle (1s override window when turn triggers)'
+      : '切换自动战斗（行动条满后留1秒可随时手点覆盖）';
+  }
+
   function updateStaticHud() {
     const lang = I18N.getLang();
     const isEn = lang === 'en';
@@ -1388,6 +1581,7 @@
     renderOutcomeModal();
     renderCoopPanel();
     rebuildAllyVisuals();
+    updateAutoBattleButton(lang);
 
     skillBtnRefs.forEach((ref) => {
       const sk = ref.skill;
@@ -1441,6 +1635,7 @@
     }
 
     const turnPill = document.getElementById('turn-pill');
+    const secWait = Math.max(1, Math.ceil(turnWaitRemainingSec));
     if (isCompactTouchUi) {
       if (battleEnded) {
         if (outcome === 'locked') {
@@ -1456,8 +1651,12 @@
           : `💫 眩晕 ${Math.ceil(playerDebuffs.stun)}s`;
       } else if (actionBusy && activeTurnBanner) {
         turnPill.textContent = activeTurnBanner;
-      } else if (playerAtb >= 100) {
-        turnPill.textContent = isEn ? '⚡ Ready' : '⚡ 就绪';
+      } else if (playerTurnWaiting && autoBattleEnabled) {
+        turnPill.textContent = isEn ? '🤖 Auto...' : '🤖 自动...';
+      } else if (playerTurnWaiting && turnWaitRemainingSec <= MANUAL_COUNTDOWN_SHOW_SEC) {
+        turnPill.textContent = isEn ? `⚡ Pick (${secWait}s)` : `⚡ 选技 ${secWait}s`;
+      } else if (playerTurnWaiting || playerAtb >= 100) {
+        turnPill.textContent = isEn ? '⚡ Pick Skill' : '⚡ 选技能';
       } else {
         const shortSpd = playerDebuffs.slow > 0
           ? (isEn ? ' Slow' : ' 减速')
@@ -1479,8 +1678,16 @@
         : `💫 眩晕中 (${Math.ceil(playerDebuffs.stun)}秒)${hasStunHerb ? ' · 可点草药解控！' : '！'}`;
     } else if (actionBusy && activeTurnBanner) {
       turnPill.textContent = activeTurnBanner;
-    } else if (playerAtb >= 100) {
-      turnPill.textContent = isEn ? '⚡ Ready! Choose a Skill' : '⚡ 行动就绪 · 请选择技能';
+    } else if (playerTurnWaiting && autoBattleEnabled) {
+      turnPill.textContent = isEn ? '🤖 Auto-acting...' : '🤖 自动出手中...';
+    } else if (playerTurnWaiting && turnWaitRemainingSec <= MANUAL_COUNTDOWN_SHOW_SEC) {
+      turnPill.textContent = isEn
+        ? `⚡ Pick a Skill (${secWait}s)`
+        : `⚡ 请选择技能 (${secWait}s)`;
+    } else if (playerTurnWaiting || playerAtb >= 100) {
+      turnPill.textContent = isEn
+        ? '⚡ Your Turn · Pick a Skill'
+        : '⚡ 轮到你了 · 请选择技能';
     } else {
       const spdTag = playerDebuffs.slow > 0
         ? (isEn ? ' · Slowed' : ' · 减速')
@@ -1488,6 +1695,43 @@
       turnPill.textContent = isEn
         ? `⏳ Charging ATB (${pAtbPct}%)${spdTag}...`
         : `⏳ 行动条充能中 (${pAtbPct}%)${spdTag}...`;
+    }
+
+    const plannedAuto = (!battleEnded && playerTurnWaiting) ? pickAutoSkill() : null;
+    const showCountdown = !battleEnded && playerTurnWaiting && (autoBattleEnabled || turnWaitRemainingSec <= MANUAL_COUNTDOWN_SHOW_SEC);
+
+    const skillBarEl = document.getElementById('skill-bar');
+    if (skillBarEl) {
+      skillBarEl.classList.toggle('turn-ready', Boolean(!battleEnded && !actionBusy && playerTurnWaiting));
+    }
+
+    if (turnCountdownBar) {
+      if (showCountdown) {
+        const plannedText = plannedAuto
+          ? `${plannedAuto.icon} ${I18N.pick(plannedAuto, 'name', lang)}`
+          : (isEn ? 'Skip Turn' : '跳过回合');
+        turnCountdownBar.classList.add('visible');
+        turnCountdownBar.classList.toggle('is-auto', autoBattleEnabled);
+        if (autoBattleEnabled) {
+          const pct = Math.max(0, Math.min(100, (turnWaitRemainingSec / AUTO_TURN_SEC) * 100));
+          if (turnCountdownFill) turnCountdownFill.style.width = `${pct.toFixed(1)}%`;
+          if (turnCountdownText) {
+            turnCountdownText.textContent = isEn
+              ? `🤖 Auto-casting ${plannedText} (tap any skill to override)`
+              : `🤖 即将自动施放：${plannedText}（可点击任意技能覆盖）`;
+          }
+        } else {
+          const pct = Math.max(0, Math.min(100, (turnWaitRemainingSec / MANUAL_COUNTDOWN_SHOW_SEC) * 100));
+          if (turnCountdownFill) turnCountdownFill.style.width = `${pct.toFixed(1)}%`;
+          if (turnCountdownText) {
+            turnCountdownText.textContent = isEn
+              ? `✨ Auto-casting ${plannedText} in ${secWait}s`
+              : `✨ ${secWait}秒后自动施放：${plannedText}`;
+          }
+        }
+      } else {
+        turnCountdownBar.classList.remove('visible', 'is-auto');
+      }
     }
 
     skillBtnRefs.forEach((ref) => {
@@ -1500,6 +1744,8 @@
       const readyToClick = !actionBusy && !battleEnded && (playerAtb >= 100 || stunBreakHerb) && rem <= 0 && check.ok && !sealDef;
       ref.btn.disabled = !readyToClick;
       ref.btn.classList.toggle('sealed', Boolean(sealDef));
+      ref.btn.classList.toggle('is-ready', Boolean(readyToClick));
+      ref.btn.classList.toggle('auto-planned', Boolean(showCountdown && plannedAuto && plannedAuto.id === sk.id));
       let nextMeta = '';
       if (sealDef) {
         nextMeta = `${sealDef.icon} ${I18N.pick(sealDef, 'name', lang)}`;
@@ -1552,6 +1798,7 @@
     if (!livingEnemies.length) return;
     const targetEnemy = getSelectedEnemy();
 
+    exitPlayerTurnWait();
     actionBusy = true;
     const skName = I18N.pick(skill, 'name', lang);
     activeTurnBanner = isCompactTouchUi
@@ -1985,6 +2232,7 @@
 
   function finishVictory() {
     if (battleEnded) return;
+    exitPlayerTurnWait();
     battleEnded = true;
     actionBusy = false;
     outcome = 'victory';
@@ -2110,6 +2358,7 @@
 
   function finishDefeat() {
     if (battleEnded) return;
+    exitPlayerTurnWait();
     battleEnded = true;
     actionBusy = false;
     outcome = 'defeat';
@@ -2128,6 +2377,7 @@
 
   function handleFlee() {
     if (actionBusy || battleEnded || playerDebuffs.root > 0 || playerDebuffs.stun > 0) return;
+    exitPlayerTurnWait();
     battleEnded = true;
     coopSync?.leave();
     window.location.href = buildBattleReturnUrl('flee');
@@ -2271,7 +2521,15 @@
       speedBoostSec: playerSpeedBuff.remaining
     }),
     getCooldowns: () => Object.assign({}, skillCooldowns),
-    getParty: () => ({ mode: coopMode, syncedParty, aiAlliesEnabled, aiAllies })
+    getParty: () => ({ mode: coopMode, syncedParty, aiAlliesEnabled, aiAllies }),
+    getTurnState: () => ({
+      playerTurnWaiting,
+      autoBattleEnabled,
+      autoHealLatched,
+      turnWaitTotalSec,
+      turnWaitRemainingSec
+    }),
+    setAutoBattle: setAutoBattleEnabled
   };
 
   document.getElementById('combat-log')?.remove();
@@ -2284,6 +2542,22 @@
   }
   updateStaticHud();
   updateDynamicBarsAndCooldowns();
+  let isRefreshingFromStore = false;
+  const unsubscribeStore = (typeof Store.subscribe === 'function')
+    ? Store.subscribe(() => {
+        if (isRefreshingFromStore || battleEnded) return;
+        isRefreshingFromStore = true;
+        try {
+          updateStaticHud();
+          updateDynamicBarsAndCooldowns();
+        } finally {
+          isRefreshingFromStore = false;
+        }
+      })
+    : null;
+  if (unsubscribeStore) {
+    window.addEventListener('beforeunload', unsubscribeStore);
+  }
   if (leadDef.isMidBoss && !battleEnded && StoryOpenings && StoryOpenings.getCgUrl(battleSceneId, 'battle')) {
     cgPlaying = true;
     const started = StoryOpenings.playCg(battleSceneId, 'battle', {
@@ -2385,50 +2659,61 @@
     arenaCtrl?.update?.(dt, elapsed);
 
     if (!battleEnded && !cgPlaying) {
-      for (const id of Object.keys(skillCooldowns)) {
-        if (skillCooldowns[id] > 0) {
-          skillCooldowns[id] = Math.max(0, skillCooldowns[id] - dt);
+      if (playerTurnWaiting) {
+        turnWaitRemainingSec = Math.max(0, turnWaitRemainingSec - dt);
+        if (turnWaitRemainingSec <= 0) {
+          triggerAutoTurnAction();
         }
-      }
-      for (const dId of Object.keys(playerDebuffs)) {
-        if (playerDebuffs[dId] > 0) {
-          playerDebuffs[dId] = Math.max(0, playerDebuffs[dId] - dt);
-        }
-      }
-      if (playerSpeedBuff.remaining > 0) {
-        playerSpeedBuff.remaining = Math.max(0, playerSpeedBuff.remaining - dt);
-        if (playerSpeedBuff.remaining <= 0) {
-          playerSpeedBuff.pct = 0;
-        }
-      }
-
-      if (!actionBusy) {
-        const pStats = EQUIP.computeStats(Store.getState());
-        const hasteMult = playerSpeedBuff.remaining > 0 ? (1 + (playerSpeedBuff.pct || 20) / 100) : 1.0;
-        const pSpd = Math.max(0.6, (pStats.speedMult || 1.0) * hasteMult);
-        const debuffMult = computeDebuffAtbMult();
-        if (playerAtb < 100 && debuffMult > 0) {
-          playerAtb = Math.min(100, playerAtb + (100 / (3.2 / pSpd)) * debuffMult * dt);
-        }
-
-        let readyEnemy = null;
-        for (const en of enemies) {
-          if (!en.alive) continue;
-          en.atb = Math.min(100, en.atb + (100 / (4.6 / en.speed)) * dt);
-          if (en.atb >= 100 && !readyEnemy) {
-            readyEnemy = en;
+      } else {
+        for (const id of Object.keys(skillCooldowns)) {
+          if (skillCooldowns[id] > 0) {
+            skillCooldowns[id] = Math.max(0, skillCooldowns[id] - dt);
           }
         }
-        if (readyEnemy) {
-          runEnemyTurn(readyEnemy);
+        for (const dId of Object.keys(playerDebuffs)) {
+          if (playerDebuffs[dId] > 0) {
+            playerDebuffs[dId] = Math.max(0, playerDebuffs[dId] - dt);
+          }
         }
-      }
+        if (playerSpeedBuff.remaining > 0) {
+          playerSpeedBuff.remaining = Math.max(0, playerSpeedBuff.remaining - dt);
+          if (playerSpeedBuff.remaining <= 0) {
+            playerSpeedBuff.pct = 0;
+          }
+        }
 
-      if (aiAlliesEnabled) {
-        for (const ally of aiAllies) {
-          ally.atb = Math.min(100, ally.atb + (100 / (3.8 / ally.speed)) * dt);
-          if (ally.atb >= 100 && !battleEnded) {
-            fireAiAllyAttack(ally);
+        if (!actionBusy) {
+          const pStats = EQUIP.computeStats(Store.getState());
+          const hasteMult = playerSpeedBuff.remaining > 0 ? (1 + (playerSpeedBuff.pct || 20) / 100) : 1.0;
+          const pSpd = Math.max(0.6, (pStats.speedMult || 1.0) * hasteMult);
+          const debuffMult = computeDebuffAtbMult();
+          if (playerAtb < 100 && debuffMult > 0) {
+            playerAtb = Math.min(100, playerAtb + (100 / (3.2 / pSpd)) * debuffMult * dt);
+          }
+
+          if (playerAtb >= 100 && playerDebuffs.stun <= 0) {
+            enterPlayerTurnWait();
+          } else {
+            let readyEnemy = null;
+            for (const en of enemies) {
+              if (!en.alive) continue;
+              en.atb = Math.min(100, en.atb + (100 / (4.6 / en.speed)) * dt);
+              if (en.atb >= 100 && !readyEnemy) {
+                readyEnemy = en;
+              }
+            }
+            if (readyEnemy) {
+              runEnemyTurn(readyEnemy);
+            }
+          }
+        }
+
+        if (aiAlliesEnabled && !playerTurnWaiting) {
+          for (const ally of aiAllies) {
+            ally.atb = Math.min(100, ally.atb + (100 / (3.8 / ally.speed)) * dt);
+            if (ally.atb >= 100 && !battleEnded) {
+              fireAiAllyAttack(ally);
+            }
           }
         }
       }

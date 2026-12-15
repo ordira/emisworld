@@ -319,6 +319,11 @@
     return getAllHerbItems().some((it) => (inv[it.id] || 0) > 0 && herbCanCleanse(it, debuffId));
   }
 
+  function hasHpRestoreHerb(inv) {
+    if (!inv) return false;
+    return getAllHerbItems().some((it) => (inv[it.id] || 0) > 0 && (Number(it.hpRestore) || 0) > 0);
+  }
+
   /**
    * Smart battle herb selector:
    * 1) If player has active debuffs, scan owned herbs from highest tier down for one that cleanses ALL active debuffs.
@@ -371,6 +376,7 @@
     pickBestHerb,
     getTotalHerbs,
     canCleanseDebuff,
+    hasHpRestoreHerb,
 
     canUse(ctx) {
       const isEn = (ctx.lang || 'en') === 'en';
