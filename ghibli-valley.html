@@ -742,16 +742,17 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261213-bazaar2"></script>
+  <script src="game/player-store.js?v=20261215-onboard2"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
   <script src="game/multiplayer-sync.js?v=20261213-single1"></script>
   <script src="game/coop-battle-sync.js?v=20261213-single1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261213-single1"></script>
+  <script src="game/backpack-ui.js?v=20261215-onboard1"></script>
   <script src="game/story-openings.js"></script>
-  <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
+  <script src="game/npc-manager.js?v=20261215-onboard1"></script>
+  <script src="game/valley-onboarding.js?v=20261215-onboard3"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
@@ -9252,6 +9253,35 @@
         }
       });
 
+      const valleyOnboarding = window.GHIBLI_RPG?.ValleyOnboarding?.mount({
+        store: RPG_STORE,
+        getLang: () => currentLang,
+        npcs: RPG_DATA.NPCS || [],
+        onOpenBag: (opts) => openBackpackModal(opts),
+        onOpenMarket: () => {
+          valleyOnboarding?.onAction('first_click_market');
+          window.GHIBLI_RPG.MarketMerchant?.open('ghibli-valley');
+        },
+        onFocusPos: (tx, tz) => {
+          const p = getPlayerWorldPos();
+          const gy = getValleyGroundY(tx, tz);
+          const dx = tx - p.x;
+          const dz = tz - p.z;
+          const len = Math.max(1e-4, Math.hypot(dx, dz));
+          const ux = dx / len;
+          const uz = dz / len;
+          flyAnim = {
+            startPos: camera.position.clone(),
+            endPos: new THREE.Vector3(p.x - ux * 5.2, Math.max(p.y + 3.2, gy + 2.6), p.z - uz * 5.2),
+            startTarget: controls.target.clone(),
+            endTarget: new THREE.Vector3(tx, gy + 1.6, tz),
+            t: 0,
+            duration: 0.75
+          };
+        },
+        onShowToast: showRpgToast
+      });
+
       let npcCooldownTimer = null;
       let activeNpcMiniGame = null;
 
@@ -9736,6 +9766,7 @@
         const npc = RPG_DATA.NPCS.find((n) => n.id === npcId);
         if (!npc) return;
         BagUI()?.closeLite();
+        valleyOnboarding?.onNpcTalkOpen(npcId);
         const NPCM = window.GHIBLI_RPG && window.GHIBLI_RPG.NpcManager;
         if (NPCM && typeof NPCM.openWorldNpcDialogue === 'function' && NPCM.isWorldEnabled && NPCM.isWorldEnabled('ghibli-valley')) {
           const bossSpawn = (RPG_DATA.BEAST_SPAWNS || []).find((s) => s.instanceId === 'boss_portal_warden') || null;
@@ -9753,6 +9784,7 @@
             showToast: showRpgToast,
             launchBattle: launchGhibliBossBattle,
             onNavigateCompartment: navigateModalToCompartment,
+            onClose: ({ npc: closedNpc }) => valleyOnboarding?.onNpcTalkClose(closedNpc && closedNpc.id),
             onMoodSelect: (mk) => {
               const idx = moodOrder.indexOf(mk);
               if (idx >= 0) moodIndex = idx;
@@ -9767,6 +9799,7 @@
       }
 
       document.getElementById('npc-close-btn').addEventListener('click', () => {
+        const closedNpcId = activeNpcSession?.npc?.id || null;
         const pendingBossUnlock = Boolean(activeNpcSession && activeNpcSession.pendingBossUnlock);
         destroyNpcMiniGame();
         npcModal.classList.remove('active');
@@ -9779,6 +9812,8 @@
             lang: currentLang,
             launchBattle: launchGhibliBossBattle
           });
+        } else if (closedNpcId) {
+          valleyOnboarding?.onNpcTalkClose(closedNpcId);
         }
       });
 
@@ -9786,6 +9821,7 @@
         const harvested = components.herbs.harvest(spotId);
         if (!harvested) return false;
         RPG_STORE.addItem(harvested.spot.itemId, 1);
+        valleyOnboarding?.onAction('first_click_herb');
         const hName = I18N.pick(harvested.itemDef, 'name', currentLang);
         const refRes = RPG_STORE.recordReflectionProgress
           ? RPG_STORE.recordReflectionProgress((RPG_DATA.NPCS || []).map((n) => n.id), 'herb', 1)
@@ -9824,6 +9860,7 @@
           }
         }
         if (components.merchant && Math.hypot(px - components.merchant.pos.x, pz - components.merchant.pos.z) <= 10.5) {
+          valleyOnboarding?.onAction('first_click_market');
           window.GHIBLI_RPG.MarketMerchant?.open('ghibli-valley');
           return;
         }
@@ -10060,6 +10097,7 @@
         if (res.kind === 'npc') {
           openNpcModal(res.npcId);
         } else if (res.kind === 'merchant') {
+          valleyOnboarding?.onAction('first_click_market');
           window.GHIBLI_RPG.MarketMerchant?.open('ghibli-valley');
         } else if (res.kind === 'herb') {
           const pPos = getPlayerWorldPos();
@@ -10162,7 +10200,10 @@
         onFlyBlocked: () => showRpgToast(currentLang === 'en'
           ? 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with Q/E!'
           : '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按 Q/E 升空飞行！'),
-        onFlyStart: () => showRpgToast(currentLang === 'en' ? '🪽 Taking flight! Use Q/E & WASD' : '🪽 振翼起飞！按 Q/E 升降、WASD 飞行'),
+        onFlyStart: () => {
+          valleyOnboarding?.onAction('first_fly');
+          showRpgToast(currentLang === 'en' ? '🪽 Taking flight! Use Q/E & WASD' : '🪽 振翼起飞！按 Q/E 升降、WASD 飞行');
+        },
         onUserMove: () => { flyAnim = null; }
       });
       components.thirdPerson = thirdPerson;
@@ -10418,6 +10459,7 @@
           renderActiveNpcModal();
         }
         window.GHIBLI_RPG.NpcManager?.setLang?.(currentLang);
+        valleyOnboarding?.setLang?.(currentLang);
       }
 
       document.getElementById('btn-lang').addEventListener('click', () => {
@@ -10425,6 +10467,7 @@
         applyLanguage(next);
       });
       document.getElementById('btn-merchant')?.addEventListener('click', () => {
+        valleyOnboarding?.onAction('first_click_market');
         window.GHIBLI_RPG.MarketMerchant?.open('ghibli-valley');
       });
       document.getElementById('btn-story')?.addEventListener('click', () => {
@@ -10444,8 +10487,14 @@
           graceMs
         });
       }
-      document.getElementById('btn-equip')?.addEventListener('click', () => saveCurrentWorldPos(0));
-      document.getElementById('btn-map')?.addEventListener('click', () => saveCurrentWorldPos(0));
+      document.getElementById('btn-equip')?.addEventListener('click', () => {
+        valleyOnboarding?.onAction('first_click_equip');
+        saveCurrentWorldPos(0);
+      });
+      document.getElementById('btn-map')?.addEventListener('click', () => {
+        valleyOnboarding?.onAction('first_click_map');
+        saveCurrentWorldPos(0);
+      });
 
       // 从装备/背包/战斗胜利返回且非撤退战败时，跳过加载页并原地恢复位置与朝向
       const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
@@ -10456,6 +10505,7 @@
       if (fromParam === 'flee' || fromParam === 'defeat') {
         NAV?.clearWorldPosition?.('ghibli-valley.html');
         RPG_STORE.consumeReturnState();
+        beastGraceUntil = Math.max(beastGraceUntil, Date.now() + 9000);
       } else if (shouldResume || fromParam === 'battle') {
         const ret = (NAV && NAV.consumeWorldPosition('ghibli-valley.html')) || RPG_STORE.consumeReturnState();
         if (ret && Number.isFinite(ret.x) && Number.isFinite(ret.z)) {
@@ -10661,7 +10711,11 @@
         components.herbs.update(dt, elapsed);
         components.multiplayer.update(dt, elapsed);
 
-        const aggroOk = !isRpgModalOpen() && !isEnteringBattle && !isWarping && !flyAnim && (Date.now() > beastGraceUntil);
+        const inSpawnSafeZone = Math.hypot(pWorldPos.x - RPG_DATA.SPAWN_POS.x, pWorldPos.z - RPG_DATA.SPAWN_POS.z) < 16;
+        const aggroOk = !isRpgModalOpen() && !isEnteringBattle && !isWarping && !flyAnim && !inSpawnSafeZone && (Date.now() > beastGraceUntil);
+        if (!isRpgModalOpen() && !isEnteringBattle && !isWarping && !flyAnim) {
+          valleyOnboarding?.checkBeastWarning(pWorldPos, components.beasts.instances);
+        }
         const triggeredBeast = components.beasts.update(dt, elapsed, pWorldPos, aggroOk);
         if (triggeredBeast) {
           enterBattleWithBeast(triggeredBeast);

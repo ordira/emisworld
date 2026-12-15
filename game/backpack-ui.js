@@ -374,7 +374,13 @@
       btn.addEventListener('click', () => {
         const res = Store.useItem(btn.dataset.use);
         const t = T(curLang());
-        ctx.toast(res.ok ? t.tUsed(I18N.pick(res.item, 'name'), res.hpGain, res.mpGain) : res.reason);
+        let msg = res.ok ? t.tUsed(I18N.pick(res.item, 'name'), res.hpGain, res.mpGain) : res.reason;
+        if (res.ok && res.onboardingReward && res.onboardingReward.claimed) {
+          const r = res.onboardingReward;
+          const lvPart = r.leveledUp ? ` · 🎉 Lv.${r.level}!` : '';
+          msg += ` · ✨+${r.xp} 💰+${r.gold}${lvPart}`;
+        }
+        ctx.toast(msg);
       });
     });
   }
@@ -1841,6 +1847,7 @@
     if (opts.tab && TAB_IDS.includes(opts.tab)) lite.tab = opts.tab;
     if (opts.source) lite.source = opts.source;
     Store.reloadFromLocal?.();
+    Store.claimOnboarding?.('first_click_bag', { xp: 50, gold: 50 });
     if (!lite.subscribed) {
       lite.subscribed = true;
       Store.subscribe(() => { if (isLiteOpen() && lite.tab !== 'profile') renderLite(); else if (isLiteOpen()) renderView('stats', lite.el.querySelector('[data-bl="hero"]'), makeCtx({ host: lite.host })); });

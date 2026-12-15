@@ -106,6 +106,42 @@
     if (req && req.bossId) BOSS_TO_WORLD_ID[req.bossId] = wId;
   }
 
+  const POST_VALLEY_WORLDS = [
+    'taohuagu',
+    'dragon-masters-world',
+    'van-gogh-world',
+    'candy-clay-world',
+    'chocolate-world',
+    'qingming-shanghe-tu',
+    'oriental-cyberpunk-world',
+    'hongyadong',
+    'egypt-giza-world',
+    'mars-world',
+    'rainbow-crystal-world',
+    'celestial-palace',
+    'oriental-cyberpunk-finale'
+  ];
+
+  const VALLEY_NPC_CLUE_MAP = {
+    npc_guide: 'clue_portal',
+    npc_herbalist: 'clue_herbs',
+    npc_scholar: 'clue_beasts',
+    npc_engineer: 'clue_windmill'
+  };
+
+  const STARTER_OWNED_EQUIP_SET = new Set([
+    'wp_wood_sword',
+    'wp_wind_saber',
+    'top_linen_vest',
+    'pants_traveler',
+    'boot_leather',
+    'fly_glider',
+    'acc_wind_cloak',
+    'acc_jade_ring'
+  ]);
+
+  const HERB_INV_KEYS = new Set(['herb_heal', 'herb_mint', 'herb_bell']);
+
   function getReflectionTargetsForWorld(worldId) {
     const idx = WORLD_PROGRESSION_ORDER.indexOf(String(worldId || '').trim());
     const bonus = idx >= 0 ? Math.floor(idx / 2) : 0;
@@ -767,6 +803,16 @@
     return clean;
   }
 
+  function createDefaultOnboarding() {
+    return {
+      claimed: {},
+      checklistCollapsed: false,
+      retroV1Applied: 0,
+      welcomePromptShown: false,
+      pendingRetroSummary: null
+    };
+  }
+
   function createDefaultState(existingId, existingUniqueId, existingHandle) {
     return {
       version: 1,
@@ -831,6 +877,7 @@
       unlockedSkills: [],
       equipRefines: {},
       bossClears: {},
+      onboarding: createDefaultOnboarding(),
       backyard: createDefaultBackyard(),
       cottage: createDefaultCottage(),
       bazaar: createDefaultBazaar(),
@@ -1110,6 +1157,31 @@
     } else {
       base.avatarId = genderDefault;
     }
+
+    const rawOnboarding = (raw.onboarding && typeof raw.onboarding === 'object')
+      ? raw.onboarding
+      : (cloudMirror.onboarding && typeof cloudMirror.onboarding === 'object' ? cloudMirror.onboarding : {});
+    const rawPendingRetro = (rawOnboarding.pendingRetroSummary && typeof rawOnboarding.pendingRetroSummary === 'object')
+      ? rawOnboarding.pendingRetroSummary
+      : null;
+    const retroXp = rawPendingRetro ? Math.max(0, Math.floor(Number(rawPendingRetro.xp) || 0)) : 0;
+    const retroGold = rawPendingRetro ? Math.max(0, Math.floor(Number(rawPendingRetro.gold) || 0)) : 0;
+    base.onboarding = {
+      claimed: Object.assign({}, rawOnboarding.claimed && typeof rawOnboarding.claimed === 'object' ? rawOnboarding.claimed : {}),
+      checklistCollapsed: Boolean(rawOnboarding.checklistCollapsed),
+      retroV1Applied: Math.max(0, Math.floor(Number(rawOnboarding.retroV1Applied) || 0)),
+      welcomePromptShown: Boolean(rawOnboarding.welcomePromptShown),
+      pendingRetroSummary: (rawPendingRetro && (retroXp > 0 || retroGold > 0))
+        ? {
+            xp: retroXp,
+            gold: retroGold,
+            prevLevel: Math.max(1, Math.floor(Number(rawPendingRetro.prevLevel) || 1)),
+            newLevel: Math.max(1, Math.floor(Number(rawPendingRetro.newLevel) || base.level || 1)),
+            items: Array.isArray(rawPendingRetro.items) ? rawPendingRetro.items.slice(0, 16).map(String) : [],
+            createdAt: Math.max(0, Math.floor(Number(rawPendingRetro.createdAt) || Date.now()))
+          }
+        : null
+    };
 
     const rawOwned = Array.isArray(raw.ownedEquip)
       ? raw.ownedEquip
@@ -1876,11 +1948,17 @@
     if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
     commit(true);
 
+    const isHerb = (def.category === 'herb') || String(itemId || '').startsWith('herb_');
+    const onboardingReward = isHerb
+      ? claimOnboarding('first_use_herb', { xp: 100, gold: 50, meta: { itemId } })
+      : null;
+
     return {
       ok: true,
       item: def,
       hpGain: state.hp - prevHp,
-      mpGain: state.mp - prevMp
+      mpGain: state.mp - prevMp,
+      onboardingReward
     };
   }
 
@@ -1927,6 +2005,258 @@
       commit(true);
     }
     return { leveledUp, level: state.level, gold: state.gold, xp: state.xp };
+  }
+
+  function getOnboardingState() {
+    const ob = (state.onboarding && typeof state.onboarding === 'object') ? state.onboarding : createDefaultOnboarding();
+    return {
+      claimed: Object.assign({}, ob.claimed || {}),
+      checklistCollapsed: Boolean(ob.checklistCollapsed),
+      retroV1Applied: Math.max(0, Math.floor(Number(ob.retroV1Applied) || 0)),
+      welcomePromptShown: Boolean(ob.welcomePromptShown),
+      pendingRetroSummary: ob.pendingRetroSummary ? Object.assign({}, ob.pendingRetroSummary, {
+        items: Array.isArray(ob.pendingRetroSummary.items) ? ob.pendingRetroSummary.items.slice() : []
+      }) : null
+    };
+  }
+
+  function hasClaimedOnboarding(key) {
+    if (!key) return false;
+    return Boolean(state.onboarding && state.onboarding.claimed && state.onboarding.claimed[key]);
+  }
+
+  function setOnboardingChecklistCollapsed(collapsed) {
+    if (!state.onboarding || typeof state.onboarding !== 'object') {
+      state.onboarding = createDefaultOnboarding();
+    }
+    state.onboarding.checklistCollapsed = Boolean(collapsed);
+    commit(true);
+    return state.onboarding.checklistCollapsed;
+  }
+
+  function clearPendingOnboardingRetro() {
+    if (!state.onboarding || typeof state.onboarding !== 'object') {
+      state.onboarding = createDefaultOnboarding();
+    }
+    if (!state.onboarding.pendingRetroSummary) return false;
+    state.onboarding.pendingRetroSummary = null;
+    commit(true);
+    return true;
+  }
+
+  function markOnboardingWelcomeShown() {
+    if (!state.onboarding || typeof state.onboarding !== 'object') {
+      state.onboarding = createDefaultOnboarding();
+    }
+    if (state.onboarding.welcomePromptShown) return true;
+    state.onboarding.welcomePromptShown = true;
+    commit(true);
+    return true;
+  }
+
+  function claimOnboarding(key, reward = {}) {
+    if (!key || typeof key !== 'string') {
+      return { claimed: false, alreadyClaimed: false, key: '', gold: 0, xp: 0, leveledUp: false, level: state.level, prevLevel: state.level };
+    }
+    if (!isHighestWorldValley()) {
+      return {
+        claimed: false,
+        alreadyClaimed: false,
+        skippedPastValley: true,
+        key,
+        gold: 0,
+        xp: 0,
+        leveledUp: false,
+        level: state.level,
+        prevLevel: state.level
+      };
+    }
+    if (!state.onboarding || typeof state.onboarding !== 'object') {
+      state.onboarding = createDefaultOnboarding();
+    }
+    if (!state.onboarding.claimed || typeof state.onboarding.claimed !== 'object') {
+      state.onboarding.claimed = {};
+    }
+    if (state.onboarding.claimed[key]) {
+      return {
+        claimed: false,
+        alreadyClaimed: true,
+        key,
+        gold: 0,
+        xp: 0,
+        leveledUp: false,
+        level: state.level,
+        prevLevel: state.level
+      };
+    }
+
+    const goldAmt = Math.max(0, Math.floor(Number(reward.gold) || 0));
+    const xpAmt = Math.max(0, Math.floor(Number(reward.xp) || 0));
+    const prevLevel = state.level;
+    state.onboarding.claimed[key] = Date.now();
+
+    let res = { leveledUp: false, level: state.level, gold: state.gold, xp: state.xp };
+    if (goldAmt > 0 || xpAmt > 0) {
+      res = addGoldXp(goldAmt, xpAmt);
+    } else {
+      commit(true);
+    }
+
+    const result = {
+      claimed: true,
+      alreadyClaimed: false,
+      key,
+      gold: goldAmt,
+      xp: xpAmt,
+      leveledUp: Boolean(res.leveledUp),
+      level: res.level,
+      prevLevel,
+      meta: (reward && reward.meta) || null
+    };
+    if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+      try {
+        global.dispatchEvent(new global.CustomEvent('emi:onboarding-reward', { detail: result }));
+      } catch (_) {}
+    }
+    return result;
+  }
+
+  function reconcileValleyOnboardingRetroactive(opts = {}) {
+    if (!opts.fromCloudSync && cloudStatus === 'syncing') {
+      return { applied: false, deferred: true, xp: 0, gold: 0, items: [] };
+    }
+    if (!state.onboarding || typeof state.onboarding !== 'object') {
+      state.onboarding = createDefaultOnboarding();
+    }
+    if (!state.onboarding.claimed || typeof state.onboarding.claimed !== 'object') {
+      state.onboarding.claimed = {};
+    }
+    if (!isHighestWorldValley()) {
+      return { applied: false, reason: 'past-valley', xp: 0, gold: 0, items: [] };
+    }
+    if (state.onboarding.retroV1Applied) {
+      return { applied: false, reason: 'already-applied', xp: 0, gold: 0, items: [] };
+    }
+
+    const claimed = state.onboarding.claimed;
+    const retroItems = [];
+    const clueIds = new Set(Array.isArray(state.clues) ? state.clues.map((c) => c && c.id).filter(Boolean) : []);
+    let anyValleyNpcDetected = false;
+
+    for (const [npcId, clueId] of Object.entries(VALLEY_NPC_CLUE_MAP)) {
+      const stg = state.npcStages && state.npcStages[npcId];
+      const hasStageActivity = Boolean(
+        stg && (
+          Number(stg.stage) > 0 ||
+          Number(stg.mistakes) > 0 ||
+          Number(stg.cooldownUntil) > 0 ||
+          (stg.habitDoneStages && Object.keys(stg.habitDoneStages).length > 0)
+        )
+      );
+      const detected = Boolean(
+        (state.completedNpcs && state.completedNpcs[npcId]) ||
+        hasStageActivity ||
+        clueIds.has(clueId)
+      );
+      if (detected) {
+        anyValleyNpcDetected = true;
+        const k = 'npc_talk:' + npcId;
+        if (!claimed[k]) retroItems.push({ key: k, xp: 100, gold: 50 });
+      }
+    }
+
+    const inv = state.inventory || {};
+    const totalHerbs = Number(state.battleStats && state.battleStats.totalHerbs) || 0;
+    const herbPicked = Boolean(
+      totalHerbs > 0 ||
+      Object.keys(state.herbRespawns || {}).length > 0 ||
+      Number(inv.herb_heal || 0) > 1 ||
+      Number(inv.herb_mint || 0) > 0 ||
+      Number(inv.herb_bell || 0) > 0
+    );
+    if (herbPicked && !claimed.first_click_herb) {
+      retroItems.push({ key: 'first_click_herb', xp: 50, gold: 50 });
+    }
+
+    const hasPriorActivity = Boolean(
+      state.level > 1 ||
+      state.xp > 0 ||
+      Number(state.battleStats && state.battleStats.wins) > 0 ||
+      totalHerbs > 0 ||
+      anyValleyNpcDetected
+    );
+    const herbUsed = Boolean(Number(inv.herb_heal || 0) < 1 && hasPriorActivity);
+    if (herbUsed && !claimed.first_use_herb) {
+      retroItems.push({ key: 'first_use_herb', xp: 100, gold: 50 });
+    }
+
+    const bagChecked = Boolean(
+      (state.habitState && (state.habitState.bagOrganized || (state.habitState.dailyClaimed && state.habitState.dailyClaimed.backpack))) ||
+      herbUsed ||
+      claimed.first_use_herb
+    );
+    if (bagChecked && !claimed.first_click_bag) {
+      retroItems.push({ key: 'first_click_bag', xp: 50, gold: 50 });
+    }
+
+    const hasExtraOwned = (Array.isArray(state.ownedEquip) ? state.ownedEquip : []).some((id) => !STARTER_OWNED_EQUIP_SET.has(id));
+    const eq = state.equipped || {};
+    const hasChangedLoadout = Boolean(
+      eq.weapon !== 'wp_wind_saber' ||
+      eq.top !== 'top_linen_vest' ||
+      Boolean(eq.pants) ||
+      eq.boots !== 'boot_leather' ||
+      Boolean(eq.flyer) ||
+      eq.accessory !== 'acc_wind_cloak'
+    );
+    if ((hasExtraOwned || hasChangedLoadout) && !claimed.first_click_equip) {
+      retroItems.push({ key: 'first_click_equip', xp: 50, gold: 50 });
+    }
+    if (hasChangedLoadout && !claimed.first_equip_item) {
+      retroItems.push({ key: 'first_equip_item', xp: 100, gold: 50 });
+    }
+
+    const marketVisited = Object.entries(inv).some(([itemId, cnt]) => Number(cnt) > 0 && !HERB_INV_KEYS.has(itemId));
+    if (marketVisited && !claimed.first_click_market) {
+      retroItems.push({ key: 'first_click_market', xp: 50, gold: 50 });
+    }
+
+    if (retroItems.length === 0) {
+      return { applied: false, reason: 'nothing-to-credit', xp: 0, gold: 0, items: [] };
+    }
+
+    const totalXp = retroItems.reduce((acc, it) => acc + it.xp, 0);
+    const totalGold = retroItems.reduce((acc, it) => acc + it.gold, 0);
+    const prevLevel = state.level;
+    const now = Date.now();
+    state.onboarding.retroV1Applied = now;
+    for (const it of retroItems) {
+      claimed[it.key] = now;
+    }
+
+    const summary = {
+      xp: totalXp,
+      gold: totalGold,
+      prevLevel,
+      newLevel: prevLevel,
+      items: retroItems.map((it) => it.key),
+      createdAt: now
+    };
+    state.onboarding.pendingRetroSummary = summary;
+    addGoldXp(totalGold, totalXp);
+    summary.newLevel = state.level;
+    commit(true);
+    if (!cloudDisabled && typeof fetch === 'function') {
+      clearTimeout(syncTimer);
+      syncToCloud();
+    }
+
+    if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+      try {
+        global.dispatchEvent(new global.CustomEvent('emi:onboarding-retro', { detail: summary }));
+      } catch (_) {}
+    }
+    return { applied: true, summary };
   }
 
   function setHpMp(hp, mp) {
@@ -2322,6 +2652,21 @@
 
   function isWorldCleared(worldId) {
     return getWorldPrereqStatus(worldId).worldCleared;
+  }
+
+  function isHighestWorldValley() {
+    if (isWorldCleared('ghibli-valley')) return false;
+    const visited = (state.visitedWorlds && typeof state.visitedWorlds === 'object') ? state.visitedWorlds : {};
+    for (const wId of POST_VALLEY_WORLDS) {
+      if (visited[wId]) return false;
+    }
+    const bossClears = (state.bossClears && typeof state.bossClears === 'object') ? state.bossClears : {};
+    for (const [bossId, worldId] of Object.entries(BOSS_TO_WORLD_ID)) {
+      if (worldId !== 'ghibli-valley' && bossClears[bossId] && Number(bossClears[bossId].count) >= 1) {
+        return false;
+      }
+    }
+    return true;
   }
 
   function isWorldUnlocked(worldId, activeMapId) {
@@ -3498,6 +3843,7 @@
     state.equipped = Object.assign({}, state.equipped || {});
     state.equipped[slot] = itemId;
     commit(true);
+    claimOnboarding('first_equip_item', { xp: 100, gold: 50, meta: { slot, itemId } });
     return true;
   }
 
@@ -5907,6 +6253,7 @@
         unlockedSkills: state.unlockedSkills,
         equipRefines: state.equipRefines,
         bossClears: state.bossClears,
+        onboarding: state.onboarding,
         npcStages: state.npcStages,
         seenOpenings: state.seenOpenings,
         visitedWorlds: state.visitedWorlds,
@@ -6103,6 +6450,8 @@
         saveToLocal(state);
         syncDisplayUrlParams();
         hasPendingCloudSync = false;
+        cloudStatus = 'synced';
+        reconcileValleyOnboardingRetroactive({ fromCloudSync: true });
       } else {
         await syncToCloud();
         return { ok: true, status: cloudStatus };
@@ -6606,6 +6955,14 @@
     addClue,
     getClueProgress,
     addGoldXp,
+    getOnboardingState,
+    hasClaimedOnboarding,
+    claimOnboarding,
+    setOnboardingChecklistCollapsed,
+    reconcileValleyOnboardingRetroactive,
+    clearPendingOnboardingRetro,
+    markOnboardingWelcomeShown,
+    isHighestWorldValley,
     setHpMp,
     markNpcDone,
     isNpcDone,

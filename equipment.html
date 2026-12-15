@@ -275,7 +275,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261214-turn2"></script>
+  <script src="game/player-store.js?v=20261215-onboard2"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="skills/wind-slash.js"></script>
@@ -873,8 +873,9 @@
 
       document.querySelectorAll('[data-equip]').forEach((btn) => {
         btn.onclick = () => {
+          const alreadyEquippedOnce = Boolean(Store.hasClaimedOnboarding?.('first_equip_item'));
           Store.equipItem(btn.dataset.slot, btn.dataset.equip);
-          showToast(T.tEquipped);
+          if (alreadyEquippedOnce) showToast(T.tEquipped);
         };
       });
       document.querySelectorAll('[data-remove]').forEach((btn) => {
@@ -884,9 +885,10 @@
         btn.onclick = () => {
           const res = Store.buyEquip(btn.dataset.buy, Number(btn.dataset.price));
           if (res.ok) {
+            const alreadyEquippedOnce = Boolean(Store.hasClaimedOnboarding?.('first_equip_item'));
             const it = EQUIP.getItem(btn.dataset.buy);
             if (it) Store.equipItem(it.slot, it.id);
-            showToast(T.tBought);
+            if (alreadyEquippedOnce) showToast(T.tBought);
           } else {
             showToast(res.reason);
           }
@@ -1296,6 +1298,18 @@
 
     Loader.initManifest?.().then(() => { renderUI(); }).catch(() => {});
     Store.subscribe(renderUI);
+    window.addEventListener('emi:onboarding-reward', (ev) => {
+      const d = ev && ev.detail;
+      if (!d || !d.claimed) return;
+      const isEn = I18N.getLang() === 'en';
+      const lvPart = d.leveledUp ? ` 🎉 Lv.${d.level}!` : '';
+      if (d.key === 'first_equip_item') {
+        showToast((isEn ? '⚔️ Geared up!' : '⚔️ 首次穿装！') + ` +${d.xp}✨ +${d.gold}💰${lvPart}`);
+      } else if (d.key === 'first_click_equip') {
+        showToast((isEn ? '🛡️ Checked Equip!' : '🛡️ 首次查看装备！') + ` +${d.xp}✨ +${d.gold}💰${lvPart}`);
+      }
+    });
+    Store.claimOnboarding?.('first_click_equip', { xp: 50, gold: 50 });
     renderUI();
 
     const clock = new THREE.Clock();

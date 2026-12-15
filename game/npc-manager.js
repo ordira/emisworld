@@ -3157,6 +3157,7 @@
   }
 
   function close(closeOpts) {
+    const closedSession = activeSession;
     const pendingUnlock = (!closeOpts || !closeOpts.suppressBossUnlock) && activeSession
       ? activeSession.pendingBossUnlock
       : null;
@@ -3170,6 +3171,11 @@
         lang: pendingUnlock.lang,
         launchBattle: pendingUnlock.launchBattle
       });
+    }
+    if ((!closeOpts || !closeOpts.silent) && closedSession && typeof closedSession.onClose === 'function') {
+      try {
+        closedSession.onClose({ npc: closedSession.npc, mapId: closedSession.mapId });
+      } catch (_) {}
     }
   }
 
@@ -3303,6 +3309,7 @@
       onNavigateCompartment: ctx.onNavigateCompartment || null,
       onMoodSelect: ctx.onMoodSelect || null,
       onOpenBackpack: ctx.onOpenBackpack || null,
+      onClose: typeof ctx.onClose === 'function' ? ctx.onClose : null,
       practiceMode: Boolean(ctx.practiceMode),
       reviewIdx: Math.max(0, Math.min(totalStages - 1, Number(ctx.reviewIdx) || 0)),
       mode: startMode, // 'beats' | 'hub' | 'trial' | 'cooldown' | 'guide'
