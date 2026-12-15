@@ -742,7 +742,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261215-onboard4"></script>
+  <script src="game/player-store.js?v=20261215-onboard5"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
@@ -752,7 +752,7 @@
   <script src="game/backpack-ui.js?v=20261215-onboard4"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/npc-manager.js?v=20261215-onboard1"></script>
-  <script src="game/valley-onboarding.js?v=20261215-onboard4"></script>
+  <script src="game/valley-onboarding.js?v=20261215-onboard5"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
@@ -954,6 +954,8 @@
         bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY = null,
         resolveCollision = null,
+        getEquipStats = null,
+        onFlyStart = null,
         onUserMove = null,
         isSuspended = null,
         lang = 'zh',
@@ -974,6 +976,7 @@
       let jumpVel = 0;
       let isJumping = false;
       let isFlying = false;
+      let flyStartNotified = false;
 
       function sampleGroundY(x, z, footY) {
         if (typeof getGroundY === 'function') {
@@ -1261,10 +1264,18 @@
           isJumping = false;
           jumpVel = 0;
           targetVel.y = elevIn * vertSpeed * boost;
-        } else if (elevIn < 0) {
-          isJumping = false;
-          jumpVel = 0;
-          targetVel.y = elevIn * vertSpeed * boost;
+          const eqStats = typeof getEquipStats === 'function' ? getEquipStats() : null;
+          if (!flyStartNotified && eqStats && eqStats.canFly) {
+            flyStartNotified = true;
+            onFlyStart?.();
+          }
+        } else {
+          if (!isFlying) flyStartNotified = false;
+          if (elevIn < 0) {
+            isJumping = false;
+            jumpVel = 0;
+            targetVel.y = elevIn * vertSpeed * boost;
+          }
         }
 
         const damp = 1.0 - Math.exp(-dt * 12.0);
@@ -10168,6 +10179,30 @@
         });
       });
 
+      const isTouchControlUi = () => {
+        try {
+          if (document.body?.classList?.contains('mobile-touch-active')) return true;
+          if (window.matchMedia?.('(pointer: coarse), (hover: none)')?.matches) return true;
+          const ua = (navigator && navigator.userAgent) || '';
+          if (/iPad|iPhone|iPod|Android|Tablet|Mobile/i.test(ua)) return true;
+          if (/Macintosh/i.test(ua) && Number(navigator && navigator.maxTouchPoints) > 1) return true;
+        } catch (_) {}
+        return window.innerWidth > 0 && window.innerWidth <= 820;
+      };
+      const handleFlyBlocked = () => {
+        const touch = isTouchControlUi();
+        showRpgToast(currentLang === 'en'
+          ? (touch ? 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with ↑/↓!' : 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with Q/E!')
+          : (touch ? '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按上下键(↑/↓)升空飞行！' : '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按 Q/E 升空飞行！'));
+      };
+      const handleFlyStart = () => {
+        valleyOnboarding?.onAction('first_fly');
+        const touch = isTouchControlUi();
+        showRpgToast(currentLang === 'en'
+          ? (touch ? '🪽 Taking flight! Use ↑/↓ & joystick' : '🪽 Taking flight! Use Q/E & WASD')
+          : (touch ? '🪽 振翼起飞！按上下键(↑/↓)升降、摇杆飞行' : '🪽 振翼起飞！按 Q/E 升降、WASD 飞行'));
+      };
+
       const fpExplorer = installFirstPersonExplorer({
         camera,
         controls,
@@ -10176,6 +10211,8 @@
         eyeHeight: 2.0,
         bounds: { minX: -115, maxX: 115, minZ: -115, maxZ: 115, minY: 2.0, maxY: 115 },
         getGroundY: getValleyGroundY,
+        getEquipStats: () => RPG_EQUIP.computeStats(RPG_STORE.getState()),
+        onFlyStart: handleFlyStart,
         onUserMove: () => { flyAnim = null; },
         isSuspended: () => Boolean(thirdPerson && thirdPerson.isActive()) || isRpgModalOpen(),
         lang: currentLang,
@@ -10197,13 +10234,8 @@
         getGroundY: getValleyGroundY,
         getEquipStats: () => RPG_EQUIP.computeStats(RPG_STORE.getState()),
         getMaxAnisotropy: () => maxHardwareAniso,
-        onFlyBlocked: () => showRpgToast(currentLang === 'en'
-          ? 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with Q/E!'
-          : '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按 Q/E 升空飞行！'),
-        onFlyStart: () => {
-          valleyOnboarding?.onAction('first_fly');
-          showRpgToast(currentLang === 'en' ? '🪽 Taking flight! Use Q/E & WASD' : '🪽 振翼起飞！按 Q/E 升降、WASD 飞行');
-        },
+        onFlyBlocked: handleFlyBlocked,
+        onFlyStart: handleFlyStart,
         onUserMove: () => { flyAnim = null; }
       });
       components.thirdPerson = thirdPerson;
@@ -10431,13 +10463,16 @@
         const NAV = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
         const eqLink = document.getElementById('btn-equip');
         eqLink.textContent = isEn ? '🛡️ Equip' : '🛡️ 装备';
-        eqLink.href = NAV ? NAV.withReturn('equipment.html', 'ghibli-valley.html', currentLang) : I18N.withLang('equipment.html', currentLang);
+        const targetEquipBase = (eqLink.dataset && eqLink.dataset.voEquipSlot)
+          ? `equipment.html?slot=${encodeURIComponent(eqLink.dataset.voEquipSlot)}`
+          : 'equipment.html';
+        eqLink.href = NAV ? NAV.withReturn(targetEquipBase, 'ghibli-valley.html', currentLang) : I18N.withLang(targetEquipBase, currentLang);
         const merBtn = document.getElementById('btn-merchant');
         if (merBtn) merBtn.textContent = isEn ? '🏮 Market' : '🏮 集市贩子';
         const mapLink = document.getElementById('btn-map');
         if (mapLink) {
           mapLink.textContent = isEn ? '🌍 Map' : '🌍 地图';
-          mapLink.href = I18N.withLang('index.html', currentLang);
+          mapLink.href = I18N.withLang('index.html?from=valley-map', currentLang);
         }
         const storyBtn = document.getElementById('btn-story');
         if (storyBtn) storyBtn.textContent = isEn ? '📖 Story' : '📖 故事';
@@ -10487,10 +10522,18 @@
           graceMs
         });
       }
-      document.getElementById('btn-equip')?.addEventListener('click', () => {
+      function buildEquipHref(slot) {
+        const NAV_REF = window.GHIBLI_RPG && window.GHIBLI_RPG.NAV;
+        const base = slot ? `equipment.html?slot=${encodeURIComponent(slot)}` : 'equipment.html';
+        return NAV_REF ? NAV_REF.withReturn(base, 'ghibli-valley.html', currentLang) : I18N.withLang(base, currentLang);
+      }
+      const eqNavBtn = document.getElementById('btn-equip');
+      eqNavBtn?.addEventListener('click', () => {
+        const targetSlot = (eqNavBtn.dataset && eqNavBtn.dataset.voEquipSlot) || '';
+        eqNavBtn.href = buildEquipHref(targetSlot);
         valleyOnboarding?.onAction('first_click_equip');
         saveCurrentWorldPos(0);
-      });
+      }, { capture: true });
       document.getElementById('btn-map')?.addEventListener('click', () => {
         valleyOnboarding?.onAction('first_click_map');
         saveCurrentWorldPos(0);

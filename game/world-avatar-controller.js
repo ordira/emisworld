@@ -1228,10 +1228,36 @@
       sprintSpeed,
       getEquipStats: () => (EQUIP && Store ? EQUIP.computeStats(Store.getState()) : { speedMult: 1.0, canFly: false }),
       getMaxAnisotropy: () => maxAniso,
-      onFlyBlocked: () => toast(isEn()
-        ? 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with Q/E!'
-        : '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按 Q/E 升空飞行！'),
-      onFlyStart: () => toast(isEn() ? '🪽 Taking flight! Use Q/E & WASD' : '🪽 振翼起飞！按 Q/E 升降、WASD 飞行'),
+      onFlyBlocked: () => {
+        const touch = (() => {
+          try {
+            if (doc.body?.classList?.contains('mobile-touch-active')) return true;
+            if (global.matchMedia?.('(pointer: coarse), (hover: none)')?.matches) return true;
+            const ua = (global.navigator && global.navigator.userAgent) || '';
+            if (/iPad|iPhone|iPod|Android|Tablet|Mobile/i.test(ua)) return true;
+            if (/Macintosh/i.test(ua) && Number(global.navigator && global.navigator.maxTouchPoints) > 1) return true;
+          } catch (_) {}
+          return (Number(global.innerWidth) || 0) > 0 && global.innerWidth <= 820;
+        })();
+        toast(isEn()
+          ? (touch ? 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with ↑/↓!' : 'Equip a Flyer (e.g. Valley Wind Glider) in 🛡️ Equip to fly with Q/E!')
+          : (touch ? '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按上下键(↑/↓)升空飞行！' : '请先点击右上角「🛡️ 装备」穿戴飞行器，即可按 Q/E 升空飞行！'));
+      },
+      onFlyStart: () => {
+        const touch = (() => {
+          try {
+            if (doc.body?.classList?.contains('mobile-touch-active')) return true;
+            if (global.matchMedia?.('(pointer: coarse), (hover: none)')?.matches) return true;
+            const ua = (global.navigator && global.navigator.userAgent) || '';
+            if (/iPad|iPhone|iPod|Android|Tablet|Mobile/i.test(ua)) return true;
+            if (/Macintosh/i.test(ua) && Number(global.navigator && global.navigator.maxTouchPoints) > 1) return true;
+          } catch (_) {}
+          return (Number(global.innerWidth) || 0) > 0 && global.innerWidth <= 820;
+        })();
+        toast(isEn()
+          ? (touch ? '🪽 Taking flight! Use ↑/↓ & joystick' : '🪽 Taking flight! Use Q/E & WASD')
+          : (touch ? '🪽 振翼起飞！按上下键(↑/↓)升降、摇杆飞行' : '🪽 振翼起飞！按 Q/E 升降、WASD 飞行'));
+      },
       onUserMove: () => {
         if (typeof onUserMove === 'function') onUserMove(); // world's own stop first, then any toggle still on
         stopTours();

@@ -2256,18 +2256,17 @@
 
     const hasExtraOwned = (Array.isArray(state.ownedEquip) ? state.ownedEquip : []).some((id) => !STARTER_OWNED_EQUIP_SET.has(id));
     const eq = state.equipped || {};
-    const hasChangedLoadout = Boolean(
+    const hasChangedNonFlyerLoadout = Boolean(
       eq.weapon !== 'wp_wind_saber' ||
       eq.top !== 'top_linen_vest' ||
       Boolean(eq.pants) ||
       eq.boots !== 'boot_leather' ||
-      Boolean(eq.flyer) ||
       eq.accessory !== 'acc_wind_cloak'
     );
-    if ((hasExtraOwned || hasChangedLoadout) && !claimed.first_click_equip) {
+    if ((hasExtraOwned || hasChangedNonFlyerLoadout) && !claimed.first_click_equip) {
       retroItems.push({ key: 'first_click_equip', xp: 50, gold: 50 });
     }
-    if (hasChangedLoadout && !claimed.first_equip_item) {
+    if (hasChangedNonFlyerLoadout && !claimed.first_equip_item) {
       retroItems.push({ key: 'first_equip_item', xp: 100, gold: 50 });
     }
 
@@ -3898,7 +3897,9 @@
     state.equipped = Object.assign({}, state.equipped || {});
     state.equipped[slot] = itemId;
     commit(true);
-    claimOnboarding('first_equip_item', { xp: 100, gold: 50, meta: { slot, itemId } });
+    if (slot !== 'flyer') {
+      claimOnboarding('first_equip_item', { xp: 100, gold: 50, meta: { slot, itemId } });
+    }
     return true;
   }
 

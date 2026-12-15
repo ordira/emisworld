@@ -554,7 +554,9 @@
           width: 204px;
         }
         #vo-checklist .vo-cl-body {
-          max-height: min(260px, calc(100vh - 340px));
+          max-height: calc(100vh - 280px);
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
         }
         #vo-tip-card {
           right: 10px;
@@ -621,6 +623,19 @@
     doc.body.append(checklistEl, tipEl, popEl, lvEl, warnEl, retroEl);
 
     const isMobileViewport = () => (Number(global.innerWidth) || 0) > 0 && global.innerWidth <= 780;
+    const isTouchControlDevice = () => {
+      try {
+        if (doc.body && doc.body.classList && doc.body.classList.contains('mobile-touch-active')) return true;
+        if (global.matchMedia && global.matchMedia('(pointer: coarse), (hover: none)').matches) return true;
+        const ua = (global.navigator && global.navigator.userAgent) || '';
+        if (/iPad|iPhone|iPod|Android|Tablet|Mobile/i.test(ua)) return true;
+        if (/Macintosh/i.test(ua) && Number(global.navigator && global.navigator.maxTouchPoints) > 1) return true;
+      } catch (_) {}
+      return (Number(global.innerWidth) || 0) > 0 && global.innerWidth <= 820;
+    };
+    const hasFlyerEquipped = () => Boolean(
+      RPG.EQUIP && typeof RPG.EQUIP.computeStats === 'function' && store.getState && RPG.EQUIP.computeStats(store.getState()).canFly
+    );
 
     // Position checklist cleanly below header & mobile top action rows so it never covers Bag/Equip/Map buttons
     const alignChecklistTop = () => {
@@ -652,8 +667,12 @@
     };
     setTimeout(alignChecklistTop, 120);
     setTimeout(alignChecklistTop, 500);
-    global.addEventListener('resize', alignChecklistTop);
-    global.addEventListener('orientationchange', alignChecklistTop);
+    const onViewportResize = () => {
+      renderChecklist();
+      if (activeTipSpec) showTipCard(activeTipSpec);
+    };
+    global.addEventListener('resize', onViewportResize);
+    global.addEventListener('orientationchange', onViewportResize);
 
     const VO_COLLAPSED_SESSION_KEY = 'emi_vo_collapsed_session_v1';
     const readSessionCollapsed = () => {
@@ -690,6 +709,7 @@
         if (el) {
           el.classList.remove('vo-btn-pulse');
           if (id === 'btn-backpack' && el.dataset) delete el.dataset.voBagTab;
+          if (id === 'btn-equip' && el.dataset) delete el.dataset.voEquipSlot;
         }
       });
     }
@@ -771,6 +791,13 @@
           if (bagEl && bagEl.dataset) {
             if (spec.bagTab) bagEl.dataset.voBagTab = spec.bagTab;
             else delete bagEl.dataset.voBagTab;
+          }
+        }
+        if (spec.btnId === 'btn-equip') {
+          const eqEl = doc.getElementById('btn-equip');
+          if (eqEl && eqEl.dataset) {
+            if (spec.equipSlot) eqEl.dataset.voEquipSlot = spec.equipSlot;
+            else delete eqEl.dataset.voEquipSlot;
           }
         }
       } else {
@@ -864,14 +891,15 @@
         }
       }
       if (npcId === 'npc_engineer') {
+        const touch = isTouchControlDevice();
         if (!claimed.first_click_equip || !claimed.first_equip_item) {
           return {
             icon: 'equip',
             btnId: 'btn-equip',
-            titleZh: '点「🛡️ 装备」换装起飞',
-            titleEn: 'Open「🛡️ Equip」& Fly!',
-            subZh: '可买中级装备，装上滑翔翼按 Q 飞！',
-            subEn: 'Buy gear & equip glider (Q to fly)!',
+            titleZh: '点「🛡️ 装备」换装变强',
+            titleEn: 'Open「🛡️ Equip」& Gear Up!',
+            subZh: touch ? '可买中级装备，装飞翼后按上下键(↑/↓)起飞！' : '可买中级装备，装上滑翔翼按 Q 飞！',
+            subEn: touch ? 'Buy gear & equip glider (↑/↓ to fly)!' : 'Buy gear & equip glider (Q to fly)!',
             rewardText: claimed.first_click_equip ? '+100✨ +50💰' : '+50✨ +50💰'
           };
         }
@@ -885,12 +913,47 @@
       return null;
     }
 
+    function buildFlyTipSpec() {
+      const touch = isTouchControlDevice();
+      if (!hasFlyerEquipped()) {
+        return {
+          icon: 'fly',
+          btnId: 'btn-equip',
+          equipSlot: 'flyer',
+          titleZh: '点右上角「🛡️ 装备」穿戴飞翼',
+          titleEn: 'Click「🛡️ Equip」& Wear Glider',
+          subZh: touch
+            ? '点上方装备将自动打开飞翼栏，穿戴后返回按 ↑ 向上键起飞领经验'
+            : '点上方装备将自动打开飞翼栏，穿戴后返回按 Q 键起飞领经验',
+          subEn: touch
+            ? 'Opens Flyers tab directly — wear Glider, then tap ↑ Up to earn XP!'
+            : 'Opens Flyers tab directly — wear Glider, then press Q to earn XP!',
+          rewardText: '+30✨ +20💰'
+        };
+      }
+      return {
+        icon: 'fly',
+        titleZh: touch ? '已装飞翼！按 ↑ 向上键起飞' : '已装飞翼！按 Q 键起飞',
+        titleEn: touch ? 'Glider Ready! Tap ↑ Up Button' : 'Glider Ready! Press Q to Fly',
+        subZh: touch
+          ? '按左下角上下键（↑ 上升 / ↓ 下降），起飞后即可领取经验！'
+          : '按 Q 上升、E 下降，起飞后即可领取经验！',
+        subEn: touch
+          ? 'Tap bottom-left ↑/↓ buttons (↑ rise / ↓ descend) to earn flight XP!'
+          : 'Press Q to rise & E to descend to earn flight XP!',
+        goZh: '知道了',
+        goEn: 'Got it',
+        rewardText: '+30✨ +20💰'
+      };
+    }
+
     function buildNextUnclaimedTipSpec() {
       const claimed = getClaimedMap();
       if (!claimed.first_click_bag) return buildNpcTipSpec('npc_guide');
       if (!claimed.first_click_market) return buildNpcTipSpec('npc_herbalist');
       if (!claimed.first_click_equip || !claimed.first_equip_item) return buildNpcTipSpec('npc_engineer');
       if (!claimed.first_click_map) return buildNpcTipSpec('npc_scholar');
+      if (!claimed.first_fly) return buildFlyTipSpec();
       if (!claimed.first_use_herb) {
         return {
           icon: 'potion',
@@ -957,7 +1020,7 @@
     function countRemainingMilestones(claimed) {
       let rem = 0;
       VALLEY_NPC_IDS.forEach((id) => { if (!claimed['npc_talk:' + id]) rem += 1; });
-      ['first_click_bag', 'first_use_herb', 'first_click_herb', 'first_click_market', 'first_click_equip', 'first_equip_item', 'first_click_map'].forEach((k) => {
+      ['first_click_bag', 'first_use_herb', 'first_click_herb', 'first_click_market', 'first_click_equip', 'first_equip_item', 'first_click_map', 'first_fly'].forEach((k) => {
         if (!claimed[k]) rem += 1;
       });
       return rem;
@@ -1076,12 +1139,15 @@
       const claimed = getClaimedMap();
       const npcDone = getVisitedNpcCount(claimed);
 
+      const mobile = isMobileViewport();
       const rows = [
         {
           id: 'npcs',
           done: npcDone >= VALLEY_NPC_IDS.length,
           icon: 'npc',
-          label: en ? `Talk Mentors (${npcDone}/4)` : `拜访导师 (${npcDone}/4)`,
+          label: en
+            ? (mobile ? `Mentors (${npcDone}/4)` : `Talk Mentors (${npcDone}/4)`)
+            : `拜访导师 (${npcDone}/4)`,
           rew: '+100✨',
           onClick: () => {
             const nxt = findNextUnvisitedNpc(claimed);
@@ -1184,8 +1250,8 @@
             btnId: 'btn-equip',
             titleZh: '在「🛡️ 装备」穿戴装备',
             titleEn: 'Put on Gear in「🛡️ Equip」',
-            subZh: '试穿武器/防具/滑翔翼变强～',
-            subEn: 'Equip gear or a glider!',
+            subZh: '试穿武器/防具/鞋饰变强～',
+            subEn: 'Equip weapons, armor or accessories!',
             rewardText: '+100✨ +50💰'
           })
         },
@@ -1193,7 +1259,7 @@
           id: 'first_click_map',
           done: Boolean(claimed.first_click_map),
           icon: 'map',
-          label: en ? 'Check Map' : '看看地图',
+          label: en ? 'Check Map' : '点击地图',
           rew: '+50✨',
           onClick: () => showTipCard({
             icon: 'map',
@@ -1204,6 +1270,16 @@
             subEn: 'View the whole World Atlas!',
             rewardText: '+50✨ +50💰'
           })
+        },
+        {
+          id: 'first_fly',
+          done: Boolean(claimed.first_fly),
+          icon: 'fly',
+          label: isTouchControlDevice()
+            ? (en ? (mobile ? 'Glider + ↑' : 'Glider + ↑ to Fly') : (mobile ? '飞翼按↑起飞' : '装飞翼按向上键起飞'))
+            : (en ? 'Glider + Q to Fly' : '装飞翼按 Q 起飞'),
+          rew: '+30✨',
+          onClick: () => showTipCard(buildFlyTipSpec())
         }
       ];
 
@@ -1226,12 +1302,6 @@
             </button>
           `).join('')}
         </div>
-        ${claimed.first_fly ? '' : `
-          <div class="vo-cl-bonus">
-            <span style="width:18px;height:18px;flex:0 0 18px;">${ICONS.fly}</span>
-            <span>${en ? 'Equip Glider + Q to fly (+30✨)' : '装滑翔翼按 Q 起飞 (+30✨)'}</span>
-          </div>
-        `}
       `;
 
       checklistEl.querySelector('.vo-cl-head').onclick = () => {
@@ -1291,7 +1361,11 @@
     ['btn-backpack', 'btn-equip', 'btn-merchant', 'btn-map'].forEach((btnId) => {
       const el = doc.getElementById(btnId);
       if (el) {
-        el.addEventListener('click', () => clearPulseIfMatches(btnId));
+        el.addEventListener('click', () => {
+          el.classList.remove('vo-btn-pulse');
+          if (activePulseBtnId === btnId) activePulseBtnId = null;
+          setTimeout(() => clearPulseIfMatches(btnId), 0);
+        });
       }
     });
     global.addEventListener('emi:bag-opened', () => clearPulseIfMatches('btn-backpack'));

@@ -275,7 +275,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261215-onboard2"></script>
+  <script src="game/player-store.js?v=20261215-onboard5"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="skills/wind-slash.js"></script>
@@ -450,11 +450,14 @@
 
     let activeAvatar = null;
     let activeEquipCtrl = null;
-    let activeCat = 'weapon';
-    let setsExpanded = false;
     const eqParams = new URLSearchParams(window.location.search);
+    const validSlots = new Set((EQUIP.CATEGORIES || []).map((c) => c.id));
+    const reqSlot = eqParams.get('slot') || eqParams.get('cat');
+    let activeCat = (reqSlot && validSlots.has(reqSlot)) ? reqSlot : 'weapon';
+    let setsExpanded = false;
     const reqTab = eqParams.get('tab');
     let activeMainTab = (reqTab === 'refine' || reqTab === 'skills' || reqTab === 'alchemy') ? reqTab : 'wardrobe';
+    const shouldScrollToReqSlot = Boolean(reqSlot && validSlots.has(reqSlot) && activeMainTab === 'wardrobe');
     let selectedRefineItemId = null;
     let selectedCrystalId = null;
     let selectedForgeClanId = 'dragon';
@@ -463,6 +466,16 @@
     let previewPose = 'idle';
     let loadingSeq = 0;
     let localGlbPreviewId = null;
+
+    function isTouchUi() {
+      try {
+        if (window.matchMedia?.('(pointer: coarse), (hover: none)')?.matches) return true;
+        const ua = (navigator && navigator.userAgent) || '';
+        if (/iPad|iPhone|iPod|Android|Tablet|Mobile/i.test(ua)) return true;
+        if (/Macintosh/i.test(ua) && Number(navigator && navigator.maxTouchPoints) > 1) return true;
+      } catch (_) {}
+      return window.innerWidth > 0 && window.innerWidth <= 820;
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -871,11 +884,29 @@
         `;
       }).join('');
 
+      function flyEquipToastText(fallbackText) {
+        if (Store.hasClaimedOnboarding?.('first_fly')) return fallbackText;
+        const touch = isTouchUi();
+        if (I18N.getLang() === 'en') {
+          return touch
+            ? '🪽 Flyer equipped! Return & tap ↑ Up button to fly for XP'
+            : '🪽 Flyer equipped! Return & press Q to fly for XP';
+        }
+        return touch
+          ? '🪽 已穿戴飞翼！返回地图按 ↑ 向上键起飞即可获得经验'
+          : '🪽 已穿戴飞翼！返回地图按 Q 键起飞即可获得经验';
+      }
+
       document.querySelectorAll('[data-equip]').forEach((btn) => {
         btn.onclick = () => {
+          const slot = btn.dataset.slot;
           const alreadyEquippedOnce = Boolean(Store.hasClaimedOnboarding?.('first_equip_item'));
-          Store.equipItem(btn.dataset.slot, btn.dataset.equip);
-          if (alreadyEquippedOnce) showToast(T.tEquipped);
+          Store.equipItem(slot, btn.dataset.equip);
+          if (slot === 'flyer') {
+            showToast(flyEquipToastText(T.tEquipped));
+          } else if (alreadyEquippedOnce) {
+            showToast(T.tEquipped);
+          }
         };
       });
       document.querySelectorAll('[data-remove]').forEach((btn) => {
@@ -888,7 +919,11 @@
             const alreadyEquippedOnce = Boolean(Store.hasClaimedOnboarding?.('first_equip_item'));
             const it = EQUIP.getItem(btn.dataset.buy);
             if (it) Store.equipItem(it.slot, it.id);
-            if (alreadyEquippedOnce) showToast(T.tBought);
+            if (it && it.slot === 'flyer') {
+              showToast(flyEquipToastText(T.tBought));
+            } else if (alreadyEquippedOnce) {
+              showToast(T.tBought);
+            }
           } else {
             showToast(res.reason);
           }
@@ -1311,6 +1346,11 @@
     });
     Store.claimOnboarding?.('first_click_equip', { xp: 50, gold: 50 });
     renderUI();
+    if (shouldScrollToReqSlot && window.innerWidth <= 900) {
+      setTimeout(() => {
+        document.getElementById('cat-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 140);
+    }
 
     const clock = new THREE.Clock();
     function animate() {

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>艾米的奇幻世界 · 3D 立体羊皮卷轴地图 | Emi’s World 3D Parchment Atlas</title>
   <style>
     * {
@@ -413,14 +413,84 @@
 
     @media (max-width: 900px) {
       .hud-header {
-        top: 10px;
-        left: 10px;
-        padding: 9px 12px;
-        max-width: 56vw;
+        top: max(8px, env(safe-area-inset-top));
+        left: 8px;
+        right: 8px;
+        max-width: none;
+        padding: 6px 10px;
+        border-radius: 13px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px 8px;
       }
+      .hud-header h1 {
+        font-size: 13px;
+        letter-spacing: 0.4px;
+        line-height: 1.2;
+      }
+      .hud-badge { display: none; }
       .hud-header p { display: none; }
-      .hud-top-right { top: 10px; right: 10px; max-width: 40vw; }
+      .entrance-cta {
+        margin-top: 0;
+        padding: 4px 9px;
+        font-size: 10.5px;
+        line-height: 1.2;
+      }
+      .hud-top-right {
+        top: 62px;
+        left: 8px;
+        right: 8px;
+        max-width: none;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 4px;
+      }
+      .hud-btn-row {
+        display: contents;
+      }
+      .hud-btn,
+      #btn-bgm-toggle.pos-atlas.in-hud-flow {
+        font-size: 10.5px;
+        padding: 4px 8px;
+      }
+      #emi-account-pill {
+        order: 10;
+        flex: 1 1 100%;
+        max-width: 100%;
+        align-self: stretch !important;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        padding: 4px 8px;
+        font-size: 10.5px;
+        border-radius: 12px;
+      }
+      #emi-account-pill button {
+        padding: 2px 7px;
+        font-size: 10px;
+      }
+      #hud-restore-btn {
+        top: max(8px, env(safe-area-inset-top));
+        right: 8px;
+      }
       .strata-bar { display: none; }
+      .hud-route-bar {
+        bottom: max(18px, calc(12px + env(safe-area-inset-bottom)));
+        max-width: calc(100vw - 16px);
+        padding: 5px 8px;
+        gap: 4px;
+        border-radius: 18px;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x;
+      }
+      .route-step {
+        font-size: 10.5px;
+        padding: 4px 8px;
+      }
       .route-arrow { display: none; }
     }
   </style>
@@ -499,7 +569,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261215-onboard4"></script>
+  <script src="game/player-store.js?v=20261215-onboard5"></script>
   <script src="game/auth-gate.js?v=20261215-onboard4"></script>
   <script src="game/story-openings.js?v=20261212-genderlock1"></script>
   <script src="game/bgm-manager.js?v=20261211-auth3"></script>
@@ -3585,6 +3655,63 @@
       const isStopUnlocked = (stopId) => Boolean(unlockState.openingDone && unlockState.unlockedIds.has(stopId));
       window.GHIBLI_RPG?.BgmManager?.init?.('atlas', { getLang: () => lang, position: 'atlas' });
 
+      const isCandyWorldVisible = () => {
+        const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        return Boolean(PS && typeof PS.isCandyChocoButtonUnlocked === 'function' && PS.isCandyChocoButtonUnlocked());
+      };
+
+      const isPortraitMobile = () => window.innerWidth <= 900 && window.innerHeight > window.innerWidth;
+      const isTouchDevice = () => Boolean(
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        ('ontouchstart' in window) ||
+        ((navigator && navigator.maxTouchPoints) || 0) > 0
+      );
+
+      function getLatestUnlockedStop() {
+        const showCandy = isCandyWorldVisible();
+        const maxIdx = Math.min(WORLD_STOPS.length - 1, Math.max(0, Number(unlockState.highestUnlockedIdx) || 0));
+        for (let i = maxIdx; i >= 0; i--) {
+          const s = WORLD_STOPS[i];
+          if ((s.id === 'candyclay' || s.id === 'chocolate') && !showCandy) continue;
+          if (unlockState.unlockedIds.has(s.id)) return s;
+        }
+        return WORLD_STOPS[0];
+      }
+
+      function getPortraitPanoramaView() {
+        return { pos: [-106, 108, 0], target: [0, 4, 0] };
+      }
+
+      function getPortraitStopView(stop) {
+        const s = stop || WORLD_STOPS[0];
+        const alt = Number(s.altitude) || 0;
+        return {
+          pos: [s.x - 36, alt + 46, s.z + 4],
+          target: [s.x, alt + 2.5, s.z]
+        };
+      }
+
+      function getDefaultAtlasView() {
+        if (isPortraitMobile()) {
+          return getPortraitStopView(getLatestUnlockedStop());
+        }
+        return STRATA_VIEWS.panorama;
+      }
+
+      function syncMobileHudTop() {
+        const topRight = document.querySelector('.hud-top-right');
+        const hdr = document.querySelector('.hud-header');
+        if (!topRight || !hdr) return;
+        if (window.innerWidth <= 900) {
+          const r = hdr.getBoundingClientRect();
+          if (r && r.bottom > 10) {
+            topRight.style.top = `${Math.round(r.bottom + 5)}px`;
+          }
+        } else {
+          topRight.style.top = '';
+        }
+      }
+
       setProgress(12, lang === 'en' ? 'Unrolling the antique nautical parchment scroll...' : '展开古董航海羊皮卷轴...');
       await nextFrame();
 
@@ -3593,8 +3720,9 @@
       scene.background = new THREE.Color(0x1a110b);
       scene.fog = new THREE.FogExp2(0x281a11, 0.0021);
 
+      const initView = getDefaultAtlasView();
       const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 480);
-      camera.position.set(...STRATA_VIEWS.panorama.pos);
+      camera.position.set(...initView.pos);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -3608,7 +3736,7 @@
       container.appendChild(renderer.domElement);
 
       const controls = new OrbitControls(camera, renderer.domElement);
-      controls.target.set(...STRATA_VIEWS.panorama.target);
+      controls.target.set(...initView.target);
       controls.enableDamping = true;
       controls.dampingFactor = 0.065;
       controls.minDistance = 8.5;
@@ -3616,7 +3744,28 @@
       controls.maxPolarAngle = Math.PI * 0.64; // 允许向下低视角仰望高空界与深海地心层
       controls.minPolarAngle = 0.16;
       controls.autoRotateSpeed = 0.32;
+
+      function syncTouchControls() {
+        if (isTouchDevice()) {
+          controls.touches = {
+            ONE: THREE.TOUCH.PAN,
+            TWO: THREE.TOUCH.DOLLY_ROTATE
+          };
+          controls.screenSpacePanning = false;
+          controls.panSpeed = 1.15;
+        } else {
+          controls.touches = {
+            ONE: THREE.TOUCH.ROTATE,
+            TWO: THREE.TOUCH.DOLLY_PAN
+          };
+          controls.screenSpacePanning = true;
+          controls.panSpeed = 1.0;
+        }
+      }
+      syncTouchControls();
       controls.update();
+      syncMobileHudTop();
+      setTimeout(syncMobileHudTop, 150);
 
       // 暖金色主光 + 天穹背光 + 地心海沟微补光
       const hemiLight = new THREE.HemisphereLight(0xffe9c9, 0x2c4a64, 1.08);
@@ -3724,11 +3873,28 @@
       let unfurlStartAt = -1;
       let unfurlProgress = 0;
       let entrancePop = 0;
+      let hasUserMovedCamera = false;
+      let lastPortraitMode = isPortraitMobile();
+      let lastFocusedStopKey = lastPortraitMode ? `${getLatestUnlockedStop().id}:${unlockState.highestUnlockedIdx}` : null;
+      let unfurlStopFocused = false;
+
+      function focusPortraitLatestStop(duration = 0.95) {
+        if (!isPortraitMobile()) return;
+        const stop = getLatestUnlockedStop();
+        const view = getPortraitStopView(stop);
+        lastFocusedStopKey = `${stop.id}:${unlockState.highestUnlockedIdx}`;
+        flyTo(view.pos, view.target, duration);
+        const btn = routeBar && routeBar.querySelector(`.route-step[data-id="${stop.id}"]`);
+        if (btn && typeof btn.scrollIntoView === 'function') {
+          try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
+        }
+      }
 
       function triggerReplayUnfurl() {
         unfurlReady = true;
         unfurlProgress = 0;
         unfurlStartAt = -1;
+        unfurlStopFocused = false;
         entrancePop = 0;
         entranceRoot.scale.setScalar(0.001);
         worldIslands.resetPop();
@@ -3736,7 +3902,8 @@
         worldIslands.setSelected(null);
         updateRouteActive();
         setActiveStrataBtn('panorama');
-        flyTo(STRATA_VIEWS.panorama.pos, STRATA_VIEWS.panorama.target, 0.75);
+        const view = isPortraitMobile() ? getPortraitPanoramaView() : STRATA_VIEWS.panorama;
+        flyTo(view.pos, view.target, 0.75);
       }
 
       // 相机飞行动画
@@ -3751,7 +3918,10 @@
           duration
         };
       }
-      controls.addEventListener('start', () => { camAnim = null; });
+      controls.addEventListener('start', () => {
+        camAnim = null;
+        hasUserMovedCamera = true;
+      });
 
       function getTargetUrl(stopOrEntrance) {
         return lang === 'en' ? (stopOrEntrance.urlEn || stopOrEntrance.url) : stopOrEntrance.url;
@@ -3785,11 +3955,6 @@
           window.location.href = getTargetUrl(destObj);
         }, 720);
       }
-
-      const isCandyWorldVisible = () => {
-        const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
-        return Boolean(PS && typeof PS.isCandyChocoButtonUnlocked === 'function' && PS.isCandyChocoButtonUnlocked());
-      };
 
       // 底部十三界顺序探索路线栏
       const routeBar = document.getElementById('route-bar');
@@ -3849,10 +4014,10 @@
         });
       }
 
-      document.querySelectorAll('.strata-btn').forEach(btn => {
+        document.querySelectorAll('.strata-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const v = btn.dataset.view;
-          const preset = STRATA_VIEWS[v];
+          const preset = (v === 'panorama' && isPortraitMobile()) ? getPortraitPanoramaView() : STRATA_VIEWS[v];
           if (!preset) return;
           setActiveStrataBtn(v);
           flyTo(preset.pos, preset.target, 1.15);
@@ -3890,6 +4055,7 @@
           _i18n.setLang(lang);
         }
         window.GHIBLI_RPG?.AuthGate?.refreshLanguage?.(lang);
+        syncMobileHudTop();
       }
 
       function refreshUnlockState(openingDoneOverride) {
@@ -3899,6 +4065,14 @@
         worldIslands.applyUnlockState(unlockState.unlockedIds, lang, showCandy);
         routePaths.applyUnlockState(unlockState.highestUnlockedIdx, unlockState.unlockedIds, showCandy);
         rebuildRouteBar();
+        syncMobileHudTop();
+        if (isPortraitMobile() && !hasUserMovedCamera && unlockState.openingDone) {
+          const latest = getLatestUnlockedStop();
+          const key = `${latest.id}:${unlockState.highestUnlockedIdx}`;
+          if (key !== lastFocusedStopKey) {
+            focusPortraitLatestStop(0.95);
+          }
+        }
         window.__ATLAS_UNLOCK_STATE__ = {
           openingDone: unlockState.openingDone,
           highestUnlockedIdx: unlockState.highestUnlockedIdx,
@@ -3914,11 +4088,23 @@
           }
         });
       }
+      const fromValleyMap = new URLSearchParams(window.location.search).get('from') === 'valley-map';
+      let valleyMapClaimedCheck = false;
+      function claimValleyMapVisitOnce() {
+        if (!fromValleyMap || valleyMapClaimedCheck) return;
+        const PS = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+        if (!PS || typeof PS.claimOnboarding !== 'function') return;
+        if (typeof PS.getCloudStatus === 'function' && PS.getCloudStatus() === 'syncing') return;
+        valleyMapClaimedCheck = true;
+        PS.claimOnboarding('first_click_map', { xp: 50, gold: 50 });
+      }
       refreshUnlockState();
+      claimValleyMapVisitOnce();
       if (window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore && typeof window.GHIBLI_RPG.PlayerStore.subscribe === 'function') {
         window.GHIBLI_RPG.PlayerStore.subscribe(() => {
           applyLanguage(lang);
           refreshUnlockState();
+          claimValleyMapVisitOnce();
         });
       }
       window.addEventListener('pageshow', () => { applyLanguage(lang); refreshUnlockState(); });
@@ -3979,6 +4165,8 @@
       const ttSubEl = tooltipEl.querySelector('.tt-sub');
       const ttHintEl = tooltipEl.querySelector('.tt-hint');
       let pointerDownPos = null;
+      const activeTouchIds = new Set();
+      let multiTouchGesture = false;
 
       function isObjVisibleInTree(obj) {
         let cur = obj;
@@ -4006,6 +4194,10 @@
 
       renderer.domElement.addEventListener('pointermove', (e) => {
         if (isWarping) return;
+        if (e.pointerType === 'touch') {
+          tooltipEl.classList.remove('visible');
+          return;
+        }
         const hit = hitTest(e.clientX, e.clientY);
         const stopId = hit ? hit.stopId : null;
         entrancePortal.setHovered(hit && hit.hitType === 'portal' && stopId === 'entrance');
@@ -4044,14 +4236,33 @@
       });
 
       renderer.domElement.addEventListener('pointerdown', (e) => {
-        if (e.button === 0) pointerDownPos = { x: e.clientX, y: e.clientY };
+        if (e.pointerType === 'touch') {
+          activeTouchIds.add(e.pointerId);
+          if (activeTouchIds.size > 1) multiTouchGesture = true;
+          else multiTouchGesture = false;
+        }
+        if (e.button === 0) pointerDownPos = { x: e.clientX, y: e.clientY, pointerType: e.pointerType };
       });
 
+      const clearTouchPointer = (e) => {
+        if (e.pointerType === 'touch') {
+          activeTouchIds.delete(e.pointerId);
+          if (activeTouchIds.size === 0) multiTouchGesture = false;
+        }
+      };
+      renderer.domElement.addEventListener('pointercancel', clearTouchPointer);
+
       renderer.domElement.addEventListener('pointerup', (e) => {
-        if (e.button !== 0 || !pointerDownPos || isWarping) return;
+        const wasMultiTouch = multiTouchGesture || activeTouchIds.size > 1;
+        clearTouchPointer(e);
+        if (e.button !== 0 || !pointerDownPos || isWarping || wasMultiTouch) {
+          pointerDownPos = null;
+          return;
+        }
         const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        const moveThreshold = (e.pointerType === 'touch' || pointerDownPos.pointerType === 'touch') ? 12 : 6;
         pointerDownPos = null;
-        if (moved < 6) {
+        if (moved < moveThreshold) {
           const hit = hitTest(e.clientX, e.clientY);
           if (!hit) return;
           if (hit.hitType === 'portal') {
@@ -4070,11 +4281,25 @@
         }
       });
 
-      window.addEventListener('resize', () => {
+      const handleAtlasResize = () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
-      });
+        syncMobileHudTop();
+        syncTouchControls();
+        const nextPortrait = isPortraitMobile();
+        if (nextPortrait !== lastPortraitMode) {
+          lastPortraitMode = nextPortrait;
+          if (!hasUserMovedCamera) {
+            const view = getDefaultAtlasView();
+            camera.position.set(...view.pos);
+            controls.target.set(...view.target);
+            controls.update();
+          }
+        }
+      };
+      window.addEventListener('resize', handleAtlasResize);
+      window.addEventListener('orientationchange', () => setTimeout(handleAtlasResize, 120));
 
       setProgress(100, lang === 'en' ? 'All thirteen-realm scroll landmarks ready!' : '十三界卷轴准备完毕！');
       await nextFrame();
@@ -4122,6 +4347,10 @@
         if (unfurlProgress >= 1) {
           clipLeft.constant = 999;
           clipRight.constant = 999;
+          if (!unfurlStopFocused && isPortraitMobile() && !hasUserMovedCamera && unlockState.openingDone) {
+            unfurlStopFocused = true;
+            focusPortraitLatestStop(0.95);
+          }
         } else {
           clipLeft.constant = revealedHalfW;
           clipRight.constant = revealedHalfW;
@@ -4152,6 +4381,16 @@
         routePaths.update(elapsed, unfurlProgress);
 
         controls.update();
+        // Clamp panning target within scroll bounds so single-finger pan never loses the map off-screen
+        const cx = THREE.MathUtils.clamp(controls.target.x, -82, 82);
+        const cy = THREE.MathUtils.clamp(controls.target.y, -22, 42);
+        const cz = THREE.MathUtils.clamp(controls.target.z, -58, 58);
+        if (cx !== controls.target.x || cy !== controls.target.y || cz !== controls.target.z) {
+          camera.position.x += (cx - controls.target.x);
+          camera.position.y += (cy - controls.target.y);
+          camera.position.z += (cz - controls.target.z);
+          controls.target.set(cx, cy, cz);
+        }
         renderer.render(scene, camera);
       }
       animate();
