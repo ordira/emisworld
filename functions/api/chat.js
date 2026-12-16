@@ -4,6 +4,7 @@ import {
   sanitizeRoomCode
 } from '../../cloudflare/room-lib.js';
 import {
+  CHAT_RETENTION_DAYS,
   MAX_GROUP_MEMBERS,
   MAX_GROUP_NAME_LEN,
   MAX_MESSAGE_LEN,
@@ -11,9 +12,11 @@ import {
   ensureSocialChatSchema,
   filterChatText,
   genId,
+  getChatRetentionCutoff,
   getMutualFriendPlayerIds,
   groupChannelKey,
-  isMutualFriend
+  isMutualFriend,
+  purgeExpiredChatMessages
 } from '../../cloudflare/social-chat-lib.js';
 
 const CORS_HEADERS = {
@@ -87,6 +90,7 @@ async function upsertReadCursor(db, playerId, channelKey, msgId) {
 }
 
 async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
+  const cutoff = getChatRetentionCutoff();
   const readRow = await db.prepare(
     'SELECT last_read_msg_id FROM chat_reads WHERE player_id = ? AND channel_key = ? LIMIT 1'
   ).bind(playerId, channelKey).first();
@@ -95,10 +99,10 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
   const lastMsgRow = await db.prepare(`
     SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, created_at
     FROM chat_messages
-    WHERE channel_key = ?
+    WHERE channel_key = ? AND created_at >= ?
     ORDER BY message_id DESC
     LIMIT 1
-  `).bind(channelKey).first();
+  `).bind(channelKey, cutoff).first();
 
   const unreadRow = await db.prepare(`
     SELECT COUNT(*) AS cnt
@@ -107,7 +111,8 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
       AND message_id > ?
       AND sender_player_id != ?
       AND kind != 'system'
-  `).bind(channelKey, lastReadId, playerId).first();
+      AND created_at >= ?
+  `).bind(channelKey, lastReadId, playerId, cutoff).first();
 
   return {
     lastMessage: lastMsgRow ? serializeMessage(lastMsgRow, selfHandle) : null,
@@ -169,6 +174,7 @@ export async function onRequestGet(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureSocialChatSchema(env.DB);
+  await purgeExpiredChatMessages(env.DB);
 
   const caller = await resolveCaller(context);
   if (!caller) return jsonResponse({ ok: false, error: 'Missing player id' }, 400);
@@ -208,24 +214,25 @@ export async function onRequestGet(context) {
       return jsonResponse({ ok: false, error: 'INVALID_CHANNEL_TYPE' }, 400);
     }
 
+    const cutoff = getChatRetentionCutoff();
     let rows;
     if (afterId > 0) {
       const res = await env.DB.prepare(`
         SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, created_at
         FROM chat_messages
-        WHERE channel_key = ? AND message_id > ?
+        WHERE channel_key = ? AND message_id > ? AND created_at >= ?
         ORDER BY message_id ASC
         LIMIT 60
-      `).bind(channelKey, afterId).all();
+      `).bind(channelKey, afterId, cutoff).all();
       rows = (res && res.results) || [];
     } else {
       const res = await env.DB.prepare(`
         SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, created_at
         FROM chat_messages
-        WHERE channel_key = ?
+        WHERE channel_key = ? AND created_at >= ?
         ORDER BY message_id DESC
         LIMIT 60
-      `).bind(channelKey).all();
+      `).bind(channelKey, cutoff).all();
       rows = ((res && res.results) || []).reverse();
     }
 
@@ -305,6 +312,7 @@ export async function onRequestGet(context) {
   return jsonResponse({
     ok: true,
     selfHandle: caller.publicHandle,
+    retentionDays: CHAT_RETENTION_DAYS,
     pendingRequestCount,
     totalUnread,
     dms,
@@ -318,6 +326,7 @@ export async function onRequestPost(context) {
 
   await ensureRoomsSchema(env.DB);
   await ensureSocialChatSchema(env.DB);
+  await purgeExpiredChatMessages(env.DB);
 
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'Invalid JSON' }, 400); }

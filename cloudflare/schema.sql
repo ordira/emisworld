@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS chat_group_members (
 
 CREATE INDEX IF NOT EXISTS idx_cgm_player ON chat_group_members (player_id, joined_at DESC);
 
--- 好友私聊与群聊消息表（绝不存储或暴露 unique_id）
+-- 好友私聊与群聊消息表（保留 90 天，超过自动删除；绝不存储或暴露 unique_id）
 CREATE TABLE IF NOT EXISTS chat_messages (
   message_id INTEGER PRIMARY KEY AUTOINCREMENT,
   room_code TEXT NOT NULL DEFAULT 'wind-valley',
@@ -258,6 +258,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_msg_channel ON chat_messages (channel_key, message_id DESC);
 CREATE INDEX IF NOT EXISTS idx_chat_msg_room_time ON chat_messages (room_code, sender_player_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_msg_created_at ON chat_messages (created_at);
 
 CREATE TABLE IF NOT EXISTS chat_reads (
   player_id TEXT NOT NULL,

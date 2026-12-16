@@ -7,6 +7,8 @@
   if (global.GHIBLI_RPG.ChatUI) return;
 
   const MAX_GROUP_MEMBERS = 20;
+  const CHAT_RETENTION_DAYS = 90;
+  const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   const THREAD_POLL_MS = 2500;
   const SUMMARY_POLL_MS = 10000;
   const OFFLINE_CHAT_PREFIX = 'emi_offline_chat_v1_';
@@ -65,18 +67,47 @@
     return OFFLINE_CHAT_PREFIX + pid;
   }
 
+  function pruneOfflineDb(db, nowMs = Date.now()) {
+    if (!db || typeof db !== 'object') return false;
+    const cutoff = nowMs - CHAT_RETENTION_MS;
+    let pruned = false;
+    if (db.dms && typeof db.dms === 'object') {
+      for (const [k, list] of Object.entries(db.dms)) {
+        if (!Array.isArray(list)) continue;
+        const kept = list.filter((m) => m && Number(m.createdAt || 0) >= cutoff);
+        if (kept.length !== list.length) {
+          db.dms[k] = kept;
+          pruned = true;
+        }
+      }
+    }
+    if (Array.isArray(db.groups)) {
+      for (const g of db.groups) {
+        if (!g || !Array.isArray(g.messages)) continue;
+        const kept = g.messages.filter((m) => m && Number(m.createdAt || 0) >= cutoff);
+        if (kept.length !== g.messages.length) {
+          g.messages = kept;
+          pruned = true;
+        }
+      }
+    }
+    return pruned;
+  }
+
   function loadOfflineDb() {
     try {
       const raw = global.localStorage && global.localStorage.getItem(getOfflineStorageKey());
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          return {
+          const db = {
             nextId: Math.max(100, Number(parsed.nextId) || 100),
             dms: (parsed.dms && typeof parsed.dms === 'object') ? parsed.dms : {},
             groups: Array.isArray(parsed.groups) ? parsed.groups : [],
             reads: (parsed.reads && typeof parsed.reads === 'object') ? parsed.reads : {}
           };
+          if (pruneOfflineDb(db)) saveOfflineDb(db);
+          return db;
         }
       }
     } catch (_) {}
@@ -1623,7 +1654,7 @@
 
     if (ui.subView !== 'thread' || !ui.activeChannel) {
       pane.innerHTML = `
-        <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · Secret codes never displayed · Content filter active' : '仅限互为好友交流 · 严禁显示密令 · 文明过滤保护中'}</div>
+        <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · No secret codes · Filter active · Auto-deleted after 90 days' : '仅限互为好友 · 严禁泄露密令 · 文明过滤保护中 · 记录保留 90 天超期自动删除'}</div>
         <div style="margin:auto;padding:20px;text-align:center;max-width:340px;opacity:0.8;font-size:13px;line-height:1.6;">
           ${en
             ? 'Select a mutual friend or group on the left to start chatting, or click <b>➕ New Group</b> to create a friend group (up to 20 members)!'
@@ -1656,7 +1687,7 @@
         <div style="font-weight:800;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${headTitle}</div>
         <div>${rightActionHtml}</div>
       </div>
-      <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · Never share secret codes · Profanity filter active' : '仅限互为好友 · 严禁泄露密令 · 文明过滤保护中'}</div>
+      <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · No secret codes · Filter active · Auto-deleted after 90 days' : '仅限互为好友 · 严禁泄露密令 · 文明过滤保护中 · 记录保留 90 天超期自动删除'}</div>
       <div class="ec-feed" data-ec="feed"></div>
       ${ui.showEmoji ? `
         <div class="ec-tray" data-ec="emojitray">

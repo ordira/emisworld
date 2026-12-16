@@ -5,6 +5,11 @@ export const MAX_GROUP_MEMBERS = 20;
 export const MAX_MESSAGE_LEN = 160;
 export const MAX_NOTE_LEN = 60;
 export const MAX_GROUP_NAME_LEN = 24;
+export const CHAT_RETENTION_DAYS = 90;
+export const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+const PURGE_THROTTLE_MS = 10 * 60 * 1000;
+const lastPurgeAtByDb = new WeakMap();
 
 let socialSchemaPromise = null;
 let socialSchemaDb = null;
@@ -74,6 +79,7 @@ export async function ensureSocialChatSchema(db) {
     `).run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_channel ON chat_messages (channel_key, message_id DESC)').run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_room_time ON chat_messages (room_code, sender_player_id, created_at DESC)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_created_at ON chat_messages (created_at)').run();
 
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS chat_reads (
@@ -92,6 +98,29 @@ export async function ensureSocialChatSchema(db) {
     throw err;
   });
   return socialSchemaPromise;
+}
+
+export function getChatRetentionCutoff(nowMs = Date.now()) {
+  const ts = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  return ts - CHAT_RETENTION_MS;
+}
+
+export async function purgeExpiredChatMessages(db, nowMs = Date.now(), { force = false } = {}) {
+  if (!db) return { ran: false, deletedMessages: 0, cutoff: getChatRetentionCutoff(nowMs) };
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const cutoff = getChatRetentionCutoff(now);
+  const lastRun = lastPurgeAtByDb.get(db) || 0;
+  if (!force && (now - lastRun) < PURGE_THROTTLE_MS) {
+    return { ran: false, deletedMessages: 0, cutoff };
+  }
+  lastPurgeAtByDb.set(db, now);
+  const msgDel = await db.prepare('DELETE FROM chat_messages WHERE created_at < ?').bind(cutoff).run();
+  await db.prepare('DELETE FROM chat_reads WHERE updated_at < ?').bind(cutoff).run();
+  return {
+    ran: true,
+    deletedMessages: Number(msgDel && msgDel.meta && msgDel.meta.changes) || 0,
+    cutoff
+  };
 }
 
 export function genId(prefix = 'id') {
