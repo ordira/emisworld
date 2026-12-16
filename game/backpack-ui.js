@@ -297,7 +297,8 @@
     const items = buckets
       ? ['unsorted', 'essence', 'crystal', 'relic'].reduce((sum, k) => sum + (buckets[k] || []).reduce((s, [, q]) => s + q, 0), 0)
       : all.filter(([id]) => !isHerb(id)).reduce((s, [, q]) => s + q, 0);
-    const friends = Store.getPendingFriendRequestCount ? Store.getPendingFriendRequestCount() : 0;
+    const friends = (Store.getPendingFriendRequestCount ? Store.getPendingFriendRequestCount() : 0)
+      + (Store.getUnreadMyCottageGuestbookCount ? Store.getUnreadMyCottageGuestbookCount() : 0);
     return { items, herbs, friends };
   }
 
@@ -1598,6 +1599,10 @@
               const myHouseId = st.cottage && st.cottage.activeHouseId;
               const myHDef = BD && BD.getHouseDef && BD.getHouseDef(myHouseId);
               const myLikes = (st.cottage && st.cottage.likes) || 0;
+              const unreadMyGb = Store.getUnreadMyCottageGuestbookCount ? Store.getUnreadMyCottageGuestbookCount() : 0;
+              const redDotHtml = unreadMyGb > 0
+                ? `<span title="${isEn ? `${unreadMyGb} new guestbook message(s)` : `${unreadMyGb} 条新留言`}" style="position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:999px;background:#ef4444;box-shadow:0 0 0 2px rgba(255,255,255,0.92),0 1px 4px rgba(0,0,0,0.35);pointer-events:none;"></span>`
+                : '';
               return `
                 <div class="ui-card" data-fr-self-card style="padding:10px;display:flex;flex-direction:column;gap:6px;border-color:var(--ui-gold);background:var(--ui-gold-soft);">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -1619,7 +1624,7 @@
                     <button type="button" class="ui-btn ${meLocked40 ? '' : 'is-warm'} is-sm" style="flex:1;" data-fr-garden="__self__">${meLocked40 ? '🔒 ' : '🌿 '}${isEn ? 'My Garden' : '我的花园'}${!meLocked40 && ownSummary.totalReady > 0 ? ` (${ownSummary.totalReady})` : ''}</button>
                     ${meLocked40
                       ? `<button type="button" class="ui-btn is-sm" style="flex:1;" data-fr-self-cottage-locked>🔒 ${isEn ? 'My Cottage (Lv.40)' : '我的小屋 (需40级)'}</button>`
-                      : `<a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;" href="${esc(ownCottageHref())}">${isEn ? '🏠 My Cottage' : '🏠 参观小屋'}</a>`
+                      : `<a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;position:relative;" href="${esc(ownCottageHref())}">${isEn ? '🏠 My Cottage' : '🏠 参观小屋'}${redDotHtml}</a>`
                     }
                   </div>
                 </div>
@@ -2052,6 +2057,9 @@
     } catch (_) {}
     renderLite();
     ensureDeps().then(() => renderLite());
+    if (Store.isCloudFriendsActive && Store.isCloudFriendsActive()) {
+      Store.refreshFriendsAsync?.(false).catch(() => {});
+    }
     lite.el.querySelector('.bl-card').focus({ preventScroll: true });
     if (opts.focusZone) flashZone(lite.el.querySelector('[data-bl="view"]'), opts.focusZone);
   }

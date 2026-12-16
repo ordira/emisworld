@@ -179,11 +179,24 @@ export async function onRequestGet(context) {
     createdAt: Number(r.createdAt) || 0
   }));
 
+  let myCottageOtherTimes = [];
+  if (caller.publicHandle) {
+    const { results: gbRows } = await env.DB.prepare(`
+      SELECT created_at AS createdAt
+      FROM cottage_messages
+      WHERE target_handle = ? AND author_handle != ?
+      ORDER BY created_at DESC
+      LIMIT 60
+    `).bind(caller.publicHandle, caller.publicHandle).all();
+    myCottageOtherTimes = (gbRows || []).map((r) => Number(r.createdAt) || 0).filter((t) => t > 0);
+  }
+
   return jsonResponse({
     ok: true,
     friends,
     incomingRequests,
-    outgoingRequests
+    outgoingRequests,
+    myCottageOtherTimes
   });
 }
 

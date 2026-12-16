@@ -193,7 +193,7 @@
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
   <script src="game/backyard-data.js?v=20261213-bazaar2"></script>
-  <script src="game/player-store.js?v=20261215-chat4"></script>
+  <script src="game/player-store.js?v=20261215-chat5"></script>
   <script src="game/bazaar-ui.js?v=20261214-bazaar3"></script>
   <script src="game/cottage-loader.js"></script>
   <script src="game/cottage-3d.js"></script>
@@ -1070,6 +1070,7 @@
         }
 
         const myMessages = Store.getMyCottageGuestbook();
+        const unreadMyGb = Store.getUnreadMyCottageGuestbookCount ? Store.getUnreadMyCottageGuestbookCount() : 0;
         const houseCount = BD.COTTAGE_HOUSES.length;
         const lampCount = BD.COTTAGE_DECOR.filter((d) => d.kind === 'lamp').length;
         const furnCount = BD.COTTAGE_DECOR.filter((d) => d.kind === 'furniture').length;
@@ -1080,10 +1081,10 @@
           { id: 'furniture', label: isEn ? `🛋️ Furniture (${furnCount})` : `🛋️ 家具 (${furnCount})` },
           { id: 'ornament', label: isEn ? `🧸 Ornaments (${ornCount})` : `🧸 摆设 (${ornCount})` },
           { id: 'storage', label: isEn ? `📦 Owned (${totalOwnedCount})` : `📦 已购收纳 (${totalOwnedCount})` },
-          { id: 'guestbook', label: isEn ? `💌 Guestbook (${myMessages.length})` : `💌 留言板 (${myMessages.length})` }
+          { id: 'guestbook', label: isEn ? `💌 Guestbook (${myMessages.length})` : `💌 留言板 (${myMessages.length})`, dot: unreadMyGb > 0 && activeTab !== 'guestbook' }
         ];
         tabsEl.innerHTML = tabs.map((t) => `
-          <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-cttab="${t.id}">${t.label}</button>
+          <button type="button" role="tab" class="ui-tab ${activeTab === t.id ? 'is-active' : ''}" data-cttab="${t.id}" style="position:relative;">${t.label}${t.dot ? `<span title="${isEn ? `${unreadMyGb} new message(s)` : `${unreadMyGb} 条新留言`}" style="position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:999px;background:#ef4444;box-shadow:0 0 0 2px rgba(255,255,255,0.92),0 1px 4px rgba(0,0,0,0.35);pointer-events:none;"></span>` : ''}</button>
         `).join('');
         tabsEl.querySelectorAll('[data-cttab]').forEach((b) => {
           b.onclick = () => {
@@ -1093,6 +1094,9 @@
               previewHouseId = null;
             }
             activeTab = nextTab;
+            if (nextTab === 'guestbook') {
+              Store.markMyCottageGuestbookRead?.();
+            }
             render();
           };
         });
@@ -1679,7 +1683,9 @@
           Store.refreshFriendsAsync?.().catch(() => {});
           Store.fetchFriendCottageAsync?.(visitHandle, true).catch(() => {});
         } else {
-          Store.fetchMyCottageGuestbookAsync?.(true).catch(() => {});
+          Store.fetchMyCottageGuestbookAsync?.(true).then(() => {
+            if (activeTab === 'guestbook') Store.markMyCottageGuestbookRead?.();
+          }).catch(() => {});
         }
       }).catch(() => {});
       render();

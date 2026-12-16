@@ -440,6 +440,7 @@
       guestbook: [],
       friendGuestbooks: {},
       seededGuestbookFriends: [],
+      guestbookSeenAt: 0,
       likesReceived: 0,
       likedToday: {}
     };
@@ -1561,6 +1562,7 @@
       guestbook,
       friendGuestbooks,
       seededGuestbookFriends,
+      guestbookSeenAt: Math.max(0, Number(rawCot.guestbookSeenAt) || 0),
       likesReceived: Math.max(0, Math.floor(Number(rawCot.likesReceived) || 0)),
       likedToday
     };
@@ -4282,6 +4284,7 @@
     if (!Array.isArray(state.cottage.guestbook)) state.cottage.guestbook = [];
     if (!state.cottage.friendGuestbooks || typeof state.cottage.friendGuestbooks !== 'object') state.cottage.friendGuestbooks = {};
     if (!Array.isArray(state.cottage.seededGuestbookFriends)) state.cottage.seededGuestbookFriends = [];
+    if (!Number.isFinite(Number(state.cottage.guestbookSeenAt))) state.cottage.guestbookSeenAt = 0;
     if (!state.bazaar || typeof state.bazaar !== 'object') state.bazaar = createDefaultBazaar();
     if (!Array.isArray(state.friends)) state.friends = [];
     if (!state.friendRequests || typeof state.friendRequests !== 'object') {
@@ -5660,6 +5663,7 @@
     friends: [],
     incoming: [],
     outgoing: [],
+    myCottageOtherTimes: [],
     lastFetchedAt: 0,
     inflight: null
   };
@@ -5831,6 +5835,7 @@
         onlineFriendsCache.friends = Array.isArray(r.data.friends) ? r.data.friends : [];
         onlineFriendsCache.incoming = Array.isArray(r.data.incomingRequests) ? r.data.incomingRequests : [];
         onlineFriendsCache.outgoing = Array.isArray(r.data.outgoingRequests) ? r.data.outgoingRequests : [];
+        onlineFriendsCache.myCottageOtherTimes = Array.isArray(r.data.myCottageOtherTimes) ? r.data.myCottageOtherTimes : [];
         onlineFriendsCache.lastFetchedAt = Date.now();
         notify();
         dispatchFriendsUpdated();
@@ -6333,6 +6338,10 @@
         onlineMyGuestbookCache.loaded = true;
         onlineMyGuestbookCache.messages = msgs;
         onlineMyGuestbookCache.fetchedAt = Date.now();
+        onlineFriendsCache.myCottageOtherTimes = msgs
+          .filter((m) => m && m.authorHandle && m.authorHandle !== state.publicHandle)
+          .map((m) => Number(m.createdAt) || 0)
+          .filter((t) => t > 0);
         if (Number(r.data.visitorView.likes) > (Number(state.cottage.likesReceived) || 0)) {
           state.cottage.likesReceived = Number(r.data.visitorView.likes);
         }
@@ -6342,6 +6351,48 @@
       onlineMyGuestbookCache.loading = false;
     }
     return getMyCottageGuestbook();
+  }
+
+  function getUnreadMyCottageGuestbookCount() {
+    ensureSocialContainers();
+    const seenAt = Math.max(0, Number(state.cottage && state.cottage.guestbookSeenAt) || 0);
+    const selfHandle = String(state.publicHandle || '');
+    if (isCloudFriendsActive()) {
+      if (onlineMyGuestbookCache.loaded) {
+        return onlineMyGuestbookCache.messages.filter(
+          (m) => m && m.authorHandle && m.authorHandle !== selfHandle && (Number(m.createdAt) || 0) > seenAt
+        ).length;
+      }
+      return (onlineFriendsCache.myCottageOtherTimes || []).filter((ts) => (Number(ts) || 0) > seenAt).length;
+    }
+    const localMsgs = getMyCottageGuestbook();
+    return localMsgs.filter(
+      (m) => m && m.authorHandle && m.authorHandle !== selfHandle && (Number(m.createdAt) || 0) > seenAt
+    ).length;
+  }
+
+  function markMyCottageGuestbookRead() {
+    ensureSocialContainers();
+    const selfHandle = String(state.publicHandle || '');
+    let maxTs = Date.now();
+    for (const ts of (onlineFriendsCache.myCottageOtherTimes || [])) {
+      if (Number(ts) > maxTs) maxTs = Number(ts);
+    }
+    for (const m of (onlineMyGuestbookCache.messages || [])) {
+      if (m && m.authorHandle !== selfHandle && Number(m.createdAt) > maxTs) maxTs = Number(m.createdAt);
+    }
+    for (const m of (state.cottage.guestbook || [])) {
+      if (m && m.authorHandle !== selfHandle && Number(m.createdAt) > maxTs) maxTs = Number(m.createdAt);
+    }
+    if ((Number(state.cottage.guestbookSeenAt) || 0) >= maxTs && getUnreadMyCottageGuestbookCount() === 0) {
+      return false;
+    }
+    state.cottage.guestbookSeenAt = maxTs;
+    commit(true);
+    if (isCloudFriendsActive()) {
+      syncToCloud().catch(() => {});
+    }
+    return true;
   }
 
   function resolveGuestbookRootId(list, parentId) {
@@ -8024,6 +8075,8 @@
     likeFriendCottageAsync,
     getMyCottageGuestbook,
     fetchMyCottageGuestbookAsync,
+    getUnreadMyCottageGuestbookCount,
+    markMyCottageGuestbookRead,
     postMyCottageMessage,
     postMyCottageMessageAsync,
     deleteMyCottageMessage,
