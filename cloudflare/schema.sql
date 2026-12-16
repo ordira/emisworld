@@ -200,3 +200,69 @@ CREATE TABLE IF NOT EXISTS account_room_profiles (
 );
 
 CREATE INDEX IF NOT EXISTS idx_account_room_profiles_acc ON account_room_profiles (account_id);
+
+-- 好友验证申请表（双向同意后才写入 friendships，绝不对外暴露 unique_id）
+CREATE TABLE IF NOT EXISTS friend_requests (
+  request_id TEXT PRIMARY KEY,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  from_player_id TEXT NOT NULL,
+  to_player_id TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_fr_to_status ON friend_requests (to_player_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_fr_from_status ON friend_requests (from_player_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_fr_pair ON friend_requests (from_player_id, to_player_id, status);
+
+-- 好友群组表（上限 20 人，仅限邀请互为好友，绝不暴露 unique_id）
+CREATE TABLE IF NOT EXISTS chat_groups (
+  group_id TEXT PRIMARY KEY,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  name TEXT NOT NULL,
+  owner_player_id TEXT NOT NULL,
+  max_members INTEGER NOT NULL DEFAULT 20,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_groups_room ON chat_groups (room_code, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_group_members (
+  group_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'member',
+  invited_by TEXT NOT NULL DEFAULT '',
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (group_id, player_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cgm_player ON chat_group_members (player_id, joined_at DESC);
+
+-- 好友私聊与群聊消息表（绝不存储或暴露 unique_id）
+CREATE TABLE IF NOT EXISTS chat_messages (
+  message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  channel_type TEXT NOT NULL,
+  channel_key TEXT NOT NULL,
+  sender_player_id TEXT NOT NULL,
+  sender_handle TEXT NOT NULL,
+  sender_nickname TEXT NOT NULL,
+  sender_level INTEGER NOT NULL DEFAULT 1,
+  content TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'text',
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_msg_channel ON chat_messages (channel_key, message_id DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_msg_room_time ON chat_messages (room_code, sender_player_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_reads (
+  player_id TEXT NOT NULL,
+  channel_key TEXT NOT NULL,
+  last_read_msg_id INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, channel_key)
+);

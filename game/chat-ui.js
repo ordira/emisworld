@@ -1,0 +1,1898 @@
+(function (global) {
+  'use strict';
+
+  const doc = global.document;
+  if (!doc) return;
+  global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  if (global.GHIBLI_RPG.ChatUI) return;
+
+  const MAX_GROUP_MEMBERS = 20;
+  const THREAD_POLL_MS = 2500;
+  const SUMMARY_POLL_MS = 10000;
+  const OFFLINE_CHAT_PREFIX = 'emi_offline_chat_v1_';
+
+  const getStore = () => global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
+  const getFilter = () => global.GHIBLI_RPG && global.GHIBLI_RPG.ChatFilter;
+  const getI18N = () => global.GHIBLI_RPG && global.GHIBLI_RPG.I18N;
+  const isEnLang = () => {
+    const i = getI18N();
+    return Boolean(i && typeof i.getLang === 'function' && i.getLang() === 'en');
+  };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function isAdminPage() {
+    const pn = String((global.location && global.location.pathname) || '');
+    return /^\/admin(\.html)?\/?$/i.test(pn);
+  }
+
+  function isIndexPage() {
+    const pn = String((global.location && global.location.pathname) || '');
+    return pn === '/' || /^\/index(\.html)?\/?$/i.test(pn);
+  }
+
+  if (isAdminPage()) return;
+
+  let chatCloudUnavailable = false;
+  function isOnlineChatMode() {
+    const Store = getStore();
+    if (!Store) return false;
+    if (typeof location !== 'undefined' && location.protocol === 'file:') return false;
+    if (chatCloudUnavailable) return false;
+    const st = Store.getCloudStatus ? Store.getCloudStatus() : 'offline-local';
+    if (st === 'offline-local' || st === 'kicked' || st === 'expired' || st === 'tab-superseded') return false;
+    if (Store.isCloudFriendsActive && !Store.isCloudFriendsActive()) return false;
+    return typeof fetch === 'function';
+  }
+
+  function canShowOnCurrentPage() {
+    if (isAdminPage()) return false;
+    const Store = getStore();
+    if (!Store) return false;
+    if (isIndexPage()) {
+      const st = Store.getCloudStatus ? Store.getCloudStatus() : 'offline-local';
+      const isFile = typeof location !== 'undefined' && location.protocol === 'file:';
+      return isFile || st === 'synced';
+    }
+    return true;
+  }
+
+  // ---------------- Offline Demo Persistence & Sim Replies ----------------
+
+  function getOfflineStorageKey() {
+    const Store = getStore();
+    const st = Store && Store.getState ? Store.getState() : null;
+    const pid = (st && st.playerId) || 'local';
+    return OFFLINE_CHAT_PREFIX + pid;
+  }
+
+  function loadOfflineDb() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(getOfflineStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            nextId: Math.max(100, Number(parsed.nextId) || 100),
+            dms: (parsed.dms && typeof parsed.dms === 'object') ? parsed.dms : {},
+            groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+            reads: (parsed.reads && typeof parsed.reads === 'object') ? parsed.reads : {}
+          };
+        }
+      }
+    } catch (_) {}
+    return { nextId: 100, dms: {}, groups: [], reads: {} };
+  }
+
+  function saveOfflineDb(db) {
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(getOfflineStorageKey(), JSON.stringify(db));
+      }
+    } catch (_) {}
+  }
+
+  function ensureSimGreetingInOfflineDm(db, friend) {
+    if (!friend || !friend.publicHandle) return;
+    const list = db.dms[friend.publicHandle];
+    if (Array.isArray(list) && list.length > 0) return;
+    const en = isEnLang();
+    const bd = global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA;
+    const sim = bd && Array.isArray(bd.SIM_FRIENDS) ? bd.SIM_FRIENDS.find((s) => s.publicHandle === friend.publicHandle) : null;
+    const text = sim
+      ? (en ? (sim.greetingNoteEn || 'Hi! Glad we are mutual friends!') : (sim.greetingNote || '嗨！很高兴和你互为好友呀，随时找我聊天哦~'))
+      : (en ? 'Hi! Ready to explore together!' : '嗨！我们互为好友啦，一起冒险吧~');
+    const id = db.nextId++;
+    db.dms[friend.publicHandle] = [{
+      id,
+      channelType: 'dm',
+      senderHandle: friend.publicHandle,
+      senderNickname: friend.nickname,
+      senderLevel: friend.level || 1,
+      content: text,
+      kind: 'text',
+      createdAt: Date.now() - 30000,
+      isSelf: false
+    }];
+  }
+
+  function buildOfflineReplyText(senderNickname, userContent, en) {
+    const lower = String(userContent || '').toLowerCase();
+    if (/boss|battle|fight|打怪|组队|战斗/.test(lower)) {
+      return en
+        ? `Count me in! Let’s meet at the portal and defeat the Boss together! ⚔️`
+        : `算我一个！我们在传送门附近集合，一起去打 Boss 吧！⚔️`;
+    }
+    if (/cottage|house|visit|like|小屋|串门|点赞|参观/.test(lower)) {
+      return en
+        ? `Aww thank you! Come visit my cottage anytime — I left snacks by the table! 🏠`
+        : `谢谢你呀！欢迎随时来我小屋串门点赞，桌上留了小点心哦~ 🏠`;
+    }
+    if (/garden|herb|crystal|fish|pond|后花园|晶石|草药|钓鱼|鱼塘/.test(lower)) {
+      return en
+        ? `Ooh good idea! My garden herbs are growing nicely, let’s check the pond too! 🌿🎣`
+        : `好主意呀！我的后花园草药长得正好，一会儿再去桥边钓几条鱼！🌿🎣`;
+    }
+    if (/bazaar|market|shop|集市|商店|装备/.test(lower)) {
+      return en
+        ? `I spotted some awesome discounted gear at the Candy-Choco Bazaar today! 🏮`
+        : `今天糖巧集市有好多折扣装备呢，快去逛逛看有没有合适的！🏮`;
+    }
+    if (/thank|thx|谢谢|感谢/.test(lower)) {
+      return en
+        ? `You’re super welcome! Friends always help each other out! 💖`
+        : `不客气呀！好朋友之间本来就应该互相帮忙嘛~ 💖`;
+    }
+    if (/bye|sleep|rest|拜拜|再见|休息/.test(lower)) {
+      return en
+        ? `See you next time, take a good rest! 🌙✨`
+        : `拜拜啦，注意休息，下次上线再一起玩！🌙✨`;
+    }
+    const pool = en
+      ? [
+        `Haha nice! ${senderNickname} is cheering for your adventure today! ✨`,
+        `Sounds fun! Let me know whenever you want to team up or visit cottages! 😊`,
+        `Totally agree! Have you checked out the Candy & Chocolate Worlds yet? 🍓🍫`
+      ]
+      : [
+        `哈哈收到啦！祝你今天冒险一路顺利呀！✨`,
+        `听起来超棒的！随时喊我组队或者互访小屋哦~ 😊`,
+        `好呀好呀，你去糖果粘土世界和巧克力王国逛过吗？🍓🍫`
+      ];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function getOfflineSummary() {
+    const Store = getStore();
+    const st = Store && Store.getState ? Store.getState() : {};
+    const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
+    const friendMap = new Map(friends.map((f) => [f.publicHandle, f]));
+    const pendingRequestCount = Store && Store.getPendingFriendRequestCount ? Store.getPendingFriendRequestCount() : 0;
+    const db = loadOfflineDb();
+
+    let changed = false;
+    const dms = [];
+    let totalUnread = 0;
+
+    for (const f of friends) {
+      if (!db.dms[f.publicHandle]) {
+        ensureSimGreetingInOfflineDm(db, f);
+        changed = true;
+      }
+      const msgs = db.dms[f.publicHandle] || [];
+      const readKey = 'dm:' + f.publicHandle;
+      const lastRead = Number(db.reads[readKey]) || 0;
+      const unreadCount = msgs.filter((m) => m.id > lastRead && !m.isSelf && m.kind !== 'system').length;
+      totalUnread += unreadCount;
+      dms.push({
+        publicHandle: f.publicHandle,
+        nickname: f.nickname,
+        level: f.level || 1,
+        lastMessage: msgs.length ? msgs[msgs.length - 1] : null,
+        unreadCount
+      });
+    }
+    dms.sort((a, b) => ((b.lastMessage && b.lastMessage.createdAt) || 0) - ((a.lastMessage && a.lastMessage.createdAt) || 0));
+
+    const selfHandle = st.publicHandle || 'me_local';
+    const groups = db.groups.map((g) => {
+      const readKey = 'grp:' + g.groupId;
+      const lastRead = Number(db.reads[readKey]) || 0;
+      const msgs = g.messages || [];
+      const unreadCount = msgs.filter((m) => m.id > lastRead && !m.isSelf && m.kind !== 'system').length;
+      totalUnread += unreadCount;
+      const refreshedMembers = (g.members || []).map((m) => {
+        if (m.publicHandle === selfHandle) {
+          return { publicHandle: selfHandle, nickname: st.nickname || 'Me', level: st.level || 1, role: m.role };
+        }
+        const f = friendMap.get(m.publicHandle);
+        return {
+          publicHandle: m.publicHandle,
+          nickname: f ? f.nickname : m.nickname,
+          level: f ? f.level : (m.level || 1),
+          role: m.role
+        };
+      });
+      return {
+        groupId: g.groupId,
+        name: g.name,
+        ownerHandle: g.ownerHandle,
+        isOwner: g.ownerHandle === selfHandle,
+        memberCount: refreshedMembers.length,
+        maxMembers: MAX_GROUP_MEMBERS,
+        members: refreshedMembers,
+        lastMessage: msgs.length ? msgs[msgs.length - 1] : null,
+        unreadCount,
+        updatedAt: g.updatedAt || g.createdAt || 0
+      };
+    });
+    groups.sort((a, b) => ((b.lastMessage && b.lastMessage.createdAt) || b.updatedAt) - ((a.lastMessage && a.lastMessage.createdAt) || a.updatedAt));
+
+    if (changed) saveOfflineDb(db);
+    return {
+      ok: true,
+      selfHandle,
+      pendingRequestCount,
+      totalUnread,
+      dms,
+      groups
+    };
+  }
+
+  // ---------------- State & Networking ----------------
+
+  const ui = {
+    open: false,
+    railTab: 'dm', // 'dm' | 'group'
+    subView: 'empty', // 'empty' | 'thread' | 'create_group' | 'manage_group'
+    activeChannel: null, // { type: 'dm', targetHandle } | { type: 'group', groupId }
+    summary: { selfHandle: '', pendingRequestCount: 0, totalUnread: 0, dms: [], groups: [] },
+    messages: [],
+    activeGroup: null,
+    showEmoji: false,
+    showQuick: false,
+    selectedCreateHandles: new Set(),
+    selectedInviteHandles: new Set(),
+    toastMsg: '',
+    toastTimer: null,
+    pollTimer: null,
+    mounted: false,
+    launcherEl: null,
+    drawerEl: null,
+    lastSendAt: 0
+  };
+
+  function showToast(msg) {
+    ui.toastMsg = String(msg || '');
+    const el = ui.drawerEl && ui.drawerEl.querySelector('[data-ec="toast"]');
+    if (el) {
+      el.textContent = ui.toastMsg;
+      el.classList.toggle('is-show', Boolean(ui.toastMsg));
+    }
+    clearTimeout(ui.toastTimer);
+    if (ui.toastMsg) {
+      ui.toastTimer = setTimeout(() => {
+        ui.toastMsg = '';
+        const t = ui.drawerEl && ui.drawerEl.querySelector('[data-ec="toast"]');
+        if (t) t.classList.remove('is-show');
+      }, 2800);
+    }
+  }
+
+  function mapChatError(code) {
+    const en = isEnLang();
+    switch (code) {
+      case 'SECRET_CODE_BLOCKED':
+        return en ? '🛡️ Blocked: Never share your Secret Friend Code in chat!' : '🛡️ 安全拦截：严禁在聊天或群名中发送加好友密令！';
+      case 'SEVERE_CONTENT_BLOCKED':
+        return en ? '🛡️ Blocked: Message contains prohibited or unsafe words.' : '🛡️ 文明拦截：消息包含违规或不安全词汇，无法发送。';
+      case 'MUTUAL_FRIENDS_ONLY':
+        return en ? 'Only mutual friends can chat directly.' : '仅限互为好友后才可发起私聊哦。';
+      case 'FRIENDS_ONLY_INVITE':
+        return en ? 'You can only invite your own mutual friends to a group.' : '群聊仅允许邀请你自己互为好友的小伙伴！';
+      case 'GROUP_FULL':
+        return en ? `Group limit reached (${MAX_GROUP_MEMBERS} members max).` : `群聊人数已达上限（最多 ${MAX_GROUP_MEMBERS} 人）！`;
+      case 'GROUP_NAME_TOO_SHORT':
+        return en ? 'Group name must be at least 2 characters.' : '群聊名称至少需要 2 个字哦。';
+      case 'RATE_LIMITED':
+        return en ? 'Slow down a little bit~' : '发送太快啦，休息一秒再发~';
+      case 'OWNER_ONLY':
+        return en ? 'Only the group owner can do that.' : '仅群主可执行此操作。';
+      default:
+        return en ? 'Action failed, please try again.' : '操作失败，请稍后重试。';
+    }
+  }
+
+  async function chatFetchJson(url, opts = {}) {
+    try {
+      const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts));
+      const data = await res.json().catch(() => null);
+      if (res.status === 405 || (res.status === 404 && (!data || typeof data.error !== 'string'))) {
+        chatCloudUnavailable = true;
+        return { ok: false, offline: true, status: res.status, data: null };
+      }
+      if (res.status === 401 || res.status === 403) {
+        if (data && data.error === 'SESSION_REPLACED') {
+          getStore()?.handleSessionReplacedRedirect?.('kicked');
+        }
+        return { ok: false, offline: false, status: res.status, data };
+      }
+      return { ok: res.ok, offline: false, status: res.status, data };
+    } catch (_) {
+      return { ok: false, offline: false, status: 0, data: null };
+    }
+  }
+
+  async function refreshSummary() {
+    if (!canShowOnCurrentPage()) {
+      updateLauncherVisibility();
+      return;
+    }
+    if (!isOnlineChatMode()) {
+      ui.summary = getOfflineSummary();
+      renderLauncher();
+      if (ui.open) renderRailAndHeader();
+      return;
+    }
+    const r = await chatFetchJson('/api/chat?mode=summary', { method: 'GET' });
+    if (r.offline) {
+      ui.summary = getOfflineSummary();
+      renderLauncher();
+      if (ui.open) renderRailAndHeader();
+      return;
+    }
+    if (r.ok && r.data && r.data.ok) {
+      ui.summary = {
+        selfHandle: r.data.selfHandle || '',
+        pendingRequestCount: Number(r.data.pendingRequestCount) || 0,
+        totalUnread: Number(r.data.totalUnread) || 0,
+        dms: Array.isArray(r.data.dms) ? r.data.dms : [],
+        groups: Array.isArray(r.data.groups) ? r.data.groups : []
+      };
+      if (ui.activeChannel && ui.activeChannel.type === 'group') {
+        const refreshedGrp = ui.summary.groups.find((g) => g.groupId === ui.activeChannel.groupId);
+        if (refreshedGrp) ui.activeGroup = refreshedGrp;
+      }
+      renderLauncher();
+      if (ui.open) renderRailAndHeader();
+    } else if (r.status === 401) {
+      stopPolling();
+    }
+  }
+
+  async function loadThreadMessages(incremental = false) {
+    if (!ui.activeChannel) return;
+    const ch = ui.activeChannel;
+    if (!isOnlineChatMode()) {
+      const Store = getStore();
+      const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
+      const db = loadOfflineDb();
+      if (ch.type === 'dm') {
+        if (!friends.some((f) => f.publicHandle === ch.targetHandle)) {
+          ui.messages = [];
+          ui.subView = 'empty';
+          ui.activeChannel = null;
+          renderDrawerBody();
+          return;
+        }
+        const list = db.dms[ch.targetHandle] || [];
+        ui.messages = list.slice(-60);
+        if (ui.messages.length > 0) {
+          db.reads['dm:' + ch.targetHandle] = ui.messages[ui.messages.length - 1].id;
+          saveOfflineDb(db);
+        }
+      } else if (ch.type === 'group') {
+        const g = db.groups.find((x) => x.groupId === ch.groupId);
+        if (!g) {
+          ui.messages = [];
+          ui.subView = 'empty';
+          ui.activeChannel = null;
+          renderDrawerBody();
+          return;
+        }
+        ui.messages = (g.messages || []).slice(-60);
+        if (ui.messages.length > 0) {
+          db.reads['grp:' + g.groupId] = ui.messages[ui.messages.length - 1].id;
+          saveOfflineDb(db);
+        }
+      }
+      ui.summary = getOfflineSummary();
+      if (ch.type === 'group') {
+        ui.activeGroup = ui.summary.groups.find((x) => x.groupId === ch.groupId) || null;
+      }
+      renderLauncher();
+      renderRailAndHeader();
+      renderMessagesList(!incremental);
+      return;
+    }
+
+    const lastId = incremental && ui.messages.length ? ui.messages[ui.messages.length - 1].id : 0;
+    const qs = ch.type === 'dm'
+      ? `mode=messages&channelType=dm&targetHandle=${encodeURIComponent(ch.targetHandle)}&afterId=${lastId}`
+      : `mode=messages&channelType=group&groupId=${encodeURIComponent(ch.groupId)}&afterId=${lastId}`;
+    const r = await chatFetchJson('/api/chat?' + qs, { method: 'GET' });
+    if (r.offline) {
+      return loadThreadMessages(false);
+    }
+    if (!r.ok || !r.data || !r.data.ok) {
+      if (r.data && (r.data.error === 'MUTUAL_FRIENDS_ONLY' || r.data.error === 'NOT_GROUP_MEMBER' || r.data.error === 'GROUP_NOT_FOUND')) {
+        showToast(mapChatError(r.data.error));
+        ui.subView = 'empty';
+        ui.activeChannel = null;
+        await refreshSummary();
+        renderDrawerBody();
+      }
+      return;
+    }
+
+    const incoming = Array.isArray(r.data.messages) ? r.data.messages : [];
+    if (r.data.group) ui.activeGroup = r.data.group;
+    if (incremental && lastId > 0) {
+      if (incoming.length > 0) {
+        const seen = new Set(ui.messages.map((m) => m.id));
+        let added = false;
+        for (const m of incoming) {
+          if (!seen.has(m.id)) {
+            ui.messages.push(m);
+            added = true;
+          }
+        }
+        if (ui.messages.length > 80) ui.messages = ui.messages.slice(-80);
+        if (added) {
+          renderMessagesList(true);
+          refreshSummary();
+        }
+      }
+    } else {
+      ui.messages = incoming;
+      renderMessagesList(true);
+      refreshSummary();
+    }
+  }
+
+  async function sendMessage(rawText, kind = 'text') {
+    if (!ui.activeChannel) return false;
+    const now = Date.now();
+    if (now - ui.lastSendAt < 750) {
+      showToast(mapChatError('RATE_LIMITED'));
+      return false;
+    }
+    const Store = getStore();
+    const Filter = getFilter();
+    const st = Store && Store.getState ? Store.getState() : {};
+    const checked = Filter
+      ? Filter.filterChatText(rawText, { maxLen: 160, ownUniqueId: st.uniqueId || '' })
+      : { ok: Boolean(String(rawText || '').trim()), text: String(rawText || '').trim().slice(0, 160), filtered: false };
+
+    if (!checked.ok) {
+      if (checked.code !== 'EMPTY_TEXT') showToast(mapChatError(checked.code));
+      return false;
+    }
+
+    ui.lastSendAt = now;
+    const ch = ui.activeChannel;
+
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
+      const selfHandle = st.publicHandle || 'me_local';
+      const selfMsg = {
+        id: db.nextId++,
+        channelType: ch.type,
+        senderHandle: selfHandle,
+        senderNickname: st.nickname || (isEnLang() ? 'Me' : '风谷旅人'),
+        senderLevel: st.level || 1,
+        content: checked.text,
+        kind,
+        createdAt: Date.now(),
+        isSelf: true
+      };
+
+      let replyFriend = null;
+      if (ch.type === 'dm') {
+        const fr = friends.find((f) => f.publicHandle === ch.targetHandle);
+        if (!fr) {
+          showToast(mapChatError('MUTUAL_FRIENDS_ONLY'));
+          return false;
+        }
+        db.dms[ch.targetHandle] = db.dms[ch.targetHandle] || [];
+        db.dms[ch.targetHandle].push(selfMsg);
+        db.reads['dm:' + ch.targetHandle] = selfMsg.id;
+        replyFriend = fr;
+      } else {
+        const g = db.groups.find((x) => x.groupId === ch.groupId);
+        if (!g) return false;
+        g.messages = g.messages || [];
+        g.messages.push(selfMsg);
+        g.updatedAt = Date.now();
+        db.reads['grp:' + g.groupId] = selfMsg.id;
+        const peers = (g.members || []).filter((m) => m.publicHandle !== selfHandle);
+        if (peers.length > 0) {
+          const picked = peers[Math.floor(Math.random() * peers.length)];
+          replyFriend = friends.find((f) => f.publicHandle === picked.publicHandle) || picked;
+        }
+      }
+
+      saveOfflineDb(db);
+      if (checked.filtered) {
+        showToast(isEnLang() ? '🛡️ Some words were masked to keep chat friendly.' : '🛡️ 部分词汇已自动和谐为 ***');
+      }
+      await loadThreadMessages(false);
+
+      if (replyFriend) {
+        const targetHandleSnap = ch.type === 'dm' ? ch.targetHandle : '';
+        const groupIdSnap = ch.type === 'group' ? ch.groupId : '';
+        setTimeout(() => {
+          try {
+            const db2 = loadOfflineDb();
+            const en = isEnLang();
+            const replyText = buildOfflineReplyText(replyFriend.nickname, checked.text, en);
+            const rMsg = {
+              id: db2.nextId++,
+              channelType: ch.type,
+              senderHandle: replyFriend.publicHandle,
+              senderNickname: replyFriend.nickname,
+              senderLevel: replyFriend.level || 1,
+              content: replyText,
+              kind: 'text',
+              createdAt: Date.now(),
+              isSelf: false
+            };
+            if (targetHandleSnap) {
+              db2.dms[targetHandleSnap] = db2.dms[targetHandleSnap] || [];
+              db2.dms[targetHandleSnap].push(rMsg);
+              if (ui.open && ui.activeChannel && ui.activeChannel.type === 'dm' && ui.activeChannel.targetHandle === targetHandleSnap) {
+                db2.reads['dm:' + targetHandleSnap] = rMsg.id;
+              }
+            } else if (groupIdSnap) {
+              const g2 = db2.groups.find((x) => x.groupId === groupIdSnap);
+              if (g2) {
+                g2.messages = g2.messages || [];
+                g2.messages.push(rMsg);
+                g2.updatedAt = Date.now();
+                if (ui.open && ui.activeChannel && ui.activeChannel.type === 'group' && ui.activeChannel.groupId === groupIdSnap) {
+                  db2.reads['grp:' + groupIdSnap] = rMsg.id;
+                }
+              }
+            }
+            saveOfflineDb(db2);
+            if (ui.open && ui.subView === 'thread') {
+              loadThreadMessages(false);
+            } else {
+              refreshSummary();
+            }
+          } catch (_) {}
+        }, 900);
+      }
+      return true;
+    }
+
+    const payload = ch.type === 'dm'
+      ? { action: 'send', channelType: 'dm', targetHandle: ch.targetHandle, content: checked.text, kind }
+      : { action: 'send', channelType: 'group', groupId: ch.groupId, content: checked.text, kind };
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (r.offline) return sendMessage(rawText, kind);
+    if (!r.ok || !r.data || !r.data.ok) {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+      return false;
+    }
+    if (r.data.wasFiltered || checked.filtered) {
+      showToast(isEnLang() ? '🛡️ Some words were masked to keep chat friendly.' : '🛡️ 部分词汇已自动和谐为 ***');
+    }
+    if (r.data.message) {
+      const seen = new Set(ui.messages.map((m) => m.id));
+      if (!seen.has(r.data.message.id)) ui.messages.push(r.data.message);
+      renderMessagesList(true);
+      refreshSummary();
+    }
+    return true;
+  }
+
+  async function createGroup(nameRaw, memberHandles) {
+    const Store = getStore();
+    const Filter = getFilter();
+    const st = Store && Store.getState ? Store.getState() : {};
+    const checkedName = Filter
+      ? Filter.filterChatText(nameRaw, { maxLen: 24, ownUniqueId: st.uniqueId || '' })
+      : { ok: Boolean(String(nameRaw || '').trim()), text: String(nameRaw || '').trim().slice(0, 24) };
+
+    if (!checkedName.ok) {
+      showToast(mapChatError(checkedName.code === 'EMPTY_TEXT' ? 'GROUP_NAME_TOO_SHORT' : checkedName.code));
+      return false;
+    }
+    if (checkedName.text.length < 2) {
+      showToast(mapChatError('GROUP_NAME_TOO_SHORT'));
+      return false;
+    }
+    const cleanHandles = Array.from(new Set(memberHandles || []));
+    if (1 + cleanHandles.length > MAX_GROUP_MEMBERS) {
+      showToast(mapChatError('GROUP_FULL'));
+      return false;
+    }
+
+    if (!isOnlineChatMode()) {
+      const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
+      const fMap = new Map(friends.map((f) => [f.publicHandle, f]));
+      for (const h of cleanHandles) {
+        if (!fMap.has(h)) {
+          showToast(mapChatError('FRIENDS_ONLY_INVITE'));
+          return false;
+        }
+      }
+      const db = loadOfflineDb();
+      const selfHandle = st.publicHandle || 'me_local';
+      const now = Date.now();
+      const gid = 'sim_grp_' + now + '_' + Math.random().toString(36).slice(2, 6);
+      const members = [{ publicHandle: selfHandle, nickname: st.nickname || 'Me', level: st.level || 1, role: 'owner' }];
+      for (const h of cleanHandles) {
+        const f = fMap.get(h);
+        members.push({ publicHandle: f.publicHandle, nickname: f.nickname, level: f.level || 1, role: 'member' });
+      }
+      const sysMsg = {
+        id: db.nextId++,
+        channelType: 'group',
+        senderHandle: selfHandle,
+        senderNickname: st.nickname || 'Me',
+        senderLevel: st.level || 1,
+        content: isEnLang() ? `${st.nickname || 'Me'} created group "${checkedName.text}"` : `${st.nickname || '我'} 创建了群聊「${checkedName.text}」`,
+        kind: 'system',
+        createdAt: now,
+        isSelf: false
+      };
+      db.groups.unshift({
+        groupId: gid,
+        name: checkedName.text,
+        ownerHandle: selfHandle,
+        createdAt: now,
+        updatedAt: now,
+        members,
+        messages: [sysMsg]
+      });
+      db.reads['grp:' + gid] = sysMsg.id;
+      saveOfflineDb(db);
+      ui.selectedCreateHandles.clear();
+      await refreshSummary();
+      await openGroup(gid);
+      return true;
+    }
+
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create_group', name: checkedName.text, memberHandles: cleanHandles })
+    });
+    if (r.offline) return createGroup(nameRaw, memberHandles);
+    if (!r.ok || !r.data || !r.data.ok || !r.data.group) {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+      return false;
+    }
+    ui.selectedCreateHandles.clear();
+    await refreshSummary();
+    await openGroup(r.data.group.groupId);
+    return true;
+  }
+
+  async function inviteMembersToActiveGroup(memberHandles) {
+    if (!ui.activeGroup) return false;
+    const gid = ui.activeGroup.groupId;
+    const cleanHandles = Array.from(new Set(memberHandles || []));
+    if (!cleanHandles.length) return false;
+
+    if (!isOnlineChatMode()) {
+      const Store = getStore();
+      const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
+      const fMap = new Map(friends.map((f) => [f.publicHandle, f]));
+      const db = loadOfflineDb();
+      const g = db.groups.find((x) => x.groupId === gid);
+      if (!g) return false;
+      const existing = new Set((g.members || []).map((m) => m.publicHandle));
+      const toAdd = [];
+      for (const h of cleanHandles) {
+        if (!fMap.has(h)) {
+          showToast(mapChatError('FRIENDS_ONLY_INVITE'));
+          return false;
+        }
+        if (!existing.has(h)) toAdd.push(fMap.get(h));
+      }
+      if (g.members.length + toAdd.length > MAX_GROUP_MEMBERS) {
+        showToast(mapChatError('GROUP_FULL'));
+        return false;
+      }
+      for (const f of toAdd) {
+        g.members.push({ publicHandle: f.publicHandle, nickname: f.nickname, level: f.level || 1, role: 'member' });
+      }
+      if (toAdd.length) {
+        const st = Store && Store.getState ? Store.getState() : {};
+        g.updatedAt = Date.now();
+        g.messages.push({
+          id: db.nextId++,
+          channelType: 'group',
+          senderHandle: st.publicHandle || 'me_local',
+          senderNickname: st.nickname || 'Me',
+          senderLevel: st.level || 1,
+          content: isEnLang() ? `Invited ${toAdd.map((x) => x.nickname).join(', ')}` : `邀请了 ${toAdd.map((x) => x.nickname).join('、')} 加入群聊`,
+          kind: 'system',
+          createdAt: Date.now(),
+          isSelf: false
+        });
+      }
+      saveOfflineDb(db);
+      ui.selectedInviteHandles.clear();
+      await loadThreadMessages(false);
+      renderDrawerBody();
+      return true;
+    }
+
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'invite_members', groupId: gid, memberHandles: cleanHandles })
+    });
+    if (r.offline) return inviteMembersToActiveGroup(memberHandles);
+    if (!r.ok || !r.data || !r.data.ok) {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+      return false;
+    }
+    ui.selectedInviteHandles.clear();
+    if (r.data.group) ui.activeGroup = r.data.group;
+    await loadThreadMessages(false);
+    renderDrawerBody();
+    return true;
+  }
+
+  async function renameActiveGroup(newName) {
+    if (!ui.activeGroup) return false;
+    const Store = getStore();
+    const Filter = getFilter();
+    const st = Store && Store.getState ? Store.getState() : {};
+    const checked = Filter
+      ? Filter.filterChatText(newName, { maxLen: 24, ownUniqueId: st.uniqueId || '' })
+      : { ok: Boolean(String(newName || '').trim()), text: String(newName || '').trim().slice(0, 24) };
+    if (!checked.ok || checked.text.length < 2) {
+      showToast(mapChatError(!checked.ok ? checked.code : 'GROUP_NAME_TOO_SHORT'));
+      return false;
+    }
+    const gid = ui.activeGroup.groupId;
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      const g = db.groups.find((x) => x.groupId === gid);
+      if (!g) return false;
+      g.name = checked.text;
+      g.updatedAt = Date.now();
+      saveOfflineDb(db);
+      await loadThreadMessages(false);
+      renderDrawerBody();
+      return true;
+    }
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'rename_group', groupId: gid, name: checked.text })
+    });
+    if (!r.ok || !r.data || !r.data.ok) {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+      return false;
+    }
+    if (r.data.group) ui.activeGroup = r.data.group;
+    await loadThreadMessages(false);
+    renderDrawerBody();
+    return true;
+  }
+
+  async function kickGroupMember(targetHandle) {
+    if (!ui.activeGroup) return;
+    const gid = ui.activeGroup.groupId;
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      const g = db.groups.find((x) => x.groupId === gid);
+      if (!g) return;
+      g.members = (g.members || []).filter((m) => m.publicHandle !== targetHandle);
+      saveOfflineDb(db);
+      await loadThreadMessages(false);
+      renderDrawerBody();
+      return;
+    }
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'kick_member', groupId: gid, targetHandle })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      if (r.data.group) ui.activeGroup = r.data.group;
+      await loadThreadMessages(false);
+      renderDrawerBody();
+    } else {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+    }
+  }
+
+  async function leaveOrDissolveGroup(actionName) {
+    if (!ui.activeGroup) return;
+    const gid = ui.activeGroup.groupId;
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      db.groups = db.groups.filter((x) => x.groupId !== gid);
+      saveOfflineDb(db);
+      ui.activeChannel = null;
+      ui.activeGroup = null;
+      ui.subView = 'empty';
+      await refreshSummary();
+      renderDrawerBody();
+      return;
+    }
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: actionName, groupId: gid })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      ui.activeChannel = null;
+      ui.activeGroup = null;
+      ui.subView = 'empty';
+      await refreshSummary();
+      renderDrawerBody();
+    } else {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+    }
+  }
+
+  // ---------------- Styles & DOM Mounting ----------------
+
+  function injectStyles() {
+    if (doc.getElementById('emi-chat-style')) return;
+    const style = doc.createElement('style');
+    style.id = 'emi-chat-style';
+    style.textContent = `
+      #emi-chat-launcher {
+        position: fixed;
+        left: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 9500;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 224, 150, 0.55);
+        background: linear-gradient(135deg, rgba(35, 26, 46, 0.92), rgba(56, 38, 68, 0.92));
+        color: #fff6df;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+        backdrop-filter: blur(8px);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+      }
+      #emi-chat-launcher:hover {
+        transform: translateY(-50%) scale(1.04);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+      }
+      #emi-chat-launcher .ec-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 900;
+      }
+      #emi-chat-launcher .ec-badge.is-zero { display: none; }
+
+      #emi-chat-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9600;
+        background: rgba(12, 10, 20, 0.54);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+      }
+      #emi-chat-backdrop.is-open { display: flex; }
+
+      #emi-chat-drawer {
+        width: min(720px, calc(100vw - 24px));
+        height: min(540px, calc(100vh - 64px));
+        display: flex;
+        flex-direction: column;
+        border-radius: 18px;
+        overflow: hidden;
+        background: #231b2e;
+        color: #f8f2e6;
+        border: 1px solid rgba(255, 224, 150, 0.38);
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        position: relative;
+      }
+      .ec-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 14px;
+        background: rgba(0, 0, 0, 0.18);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .ec-head-title { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+      .ec-pill {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(255, 214, 107, 0.18);
+        color: #ffd97d;
+        border: 1px solid rgba(255, 214, 107, 0.35);
+      }
+      .ec-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        color: inherit;
+        border-radius: 10px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ec-btn:hover { background: rgba(255, 255, 255, 0.16); }
+      .ec-btn.is-primary {
+        background: linear-gradient(135deg, #f5b942, #e68a2e);
+        color: #261404;
+        border-color: transparent;
+      }
+      .ec-btn.is-danger {
+        background: rgba(239, 68, 68, 0.2);
+        color: #fecaca;
+        border-color: rgba(239, 68, 68, 0.45);
+      }
+      .ec-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      .ec-main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 220px 1fr;
+      }
+      .ec-rail {
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: rgba(0, 0, 0, 0.12);
+      }
+      .ec-rail-tabs {
+        display: flex;
+        gap: 4px;
+        padding: 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .ec-rail-tab {
+        flex: 1;
+        padding: 6px 4px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: inherit;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        opacity: 0.72;
+      }
+      .ec-rail-tab.is-active {
+        opacity: 1;
+        background: rgba(255, 214, 107, 0.18);
+        border-color: rgba(255, 214, 107, 0.35);
+      }
+      .ec-req-banner {
+        margin: 6px 8px 0;
+        padding: 7px 9px;
+        border-radius: 9px;
+        background: rgba(245, 158, 11, 0.2);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: left;
+        color: #fde68a;
+      }
+      .ec-rail-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .ec-channel-item {
+        width: 100%;
+        text-align: left;
+        padding: 8px 9px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .ec-channel-item:hover { background: rgba(255, 255, 255, 0.06); }
+      .ec-channel-item.is-active {
+        background: rgba(255, 214, 107, 0.14);
+        border-color: rgba(255, 214, 107, 0.4);
+      }
+      .ec-channel-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; }
+      .ec-channel-sub { font-size: 11px; opacity: 0.68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ec-unread {
+        min-width: 17px;
+        height: 17px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .ec-pane {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+      }
+      .ec-pane-head {
+        padding: 9px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .ec-safety-bar {
+        padding: 4px 12px;
+        font-size: 11px;
+        background: rgba(255, 214, 107, 0.09);
+        color: #f3dc9c;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .ec-feed {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .ec-msg-row { display: flex; flex-direction: column; max-width: 82%; }
+      .ec-msg-row.is-self { align-self: flex-end; align-items: flex-end; }
+      .ec-msg-row.is-peer { align-self: flex-start; align-items: flex-start; }
+      .ec-msg-row.is-sys { align-self: center; align-items: center; max-width: 95%; }
+      .ec-msg-meta { font-size: 10.5px; opacity: 0.68; margin-bottom: 2px; }
+      .ec-bubble {
+        padding: 8px 11px;
+        border-radius: 13px;
+        font-size: 13px;
+        line-height: 1.45;
+        word-break: break-word;
+      }
+      .ec-msg-row.is-self .ec-bubble {
+        background: linear-gradient(135deg, #f5b942, #e08d35);
+        color: #241202;
+        border-bottom-right-radius: 4px;
+      }
+      .ec-msg-row.is-peer .ec-bubble {
+        background: rgba(255, 255, 255, 0.11);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-bottom-left-radius: 4px;
+      }
+      .ec-msg-row.is-sys .ec-bubble {
+        background: rgba(255, 255, 255, 0.07);
+        font-size: 11.5px;
+        opacity: 0.8;
+        padding: 4px 10px;
+      }
+
+      .ec-tray {
+        padding: 8px 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(0, 0, 0, 0.18);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-height: 120px;
+        overflow-y: auto;
+      }
+      .ec-emoji-btn {
+        border: 0;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        padding: 4px 7px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      .ec-emoji-btn:hover { background: rgba(255, 255, 255, 0.2); }
+      .ec-qp-btn {
+        border: 1px solid rgba(255, 214, 107, 0.3);
+        background: rgba(255, 214, 107, 0.1);
+        color: inherit;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 11.5px;
+        cursor: pointer;
+      }
+      .ec-qp-btn:hover { background: rgba(255, 214, 107, 0.22); }
+
+      .ec-compose {
+        padding: 9px 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(0, 0, 0, 0.14);
+      }
+      .ec-input {
+        flex: 1;
+        min-width: 0;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(0, 0, 0, 0.32);
+        color: #f8f2e6;
+        padding: 7px 10px;
+        font-size: 13px;
+        outline: none;
+      }
+      .ec-input::placeholder { color: rgba(248, 242, 230, 0.52); }
+      .ec-input:focus { border-color: #f5b942; }
+
+      .ec-form-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .ec-check-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 6px;
+      }
+      .ec-check-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 9px;
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.06);
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+      .ec-toast {
+        position: absolute;
+        left: 50%;
+        bottom: 58px;
+        transform: translateX(-50%);
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: rgba(15, 12, 22, 0.94);
+        border: 1px solid rgba(255, 214, 107, 0.5);
+        color: #fff6df;
+        font-size: 12px;
+        font-weight: 700;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.18s ease;
+        z-index: 10;
+      }
+      .ec-toast.is-show { opacity: 1; }
+
+      @media (max-width: 680px) {
+        #emi-chat-launcher {
+          left: auto;
+          right: 12px;
+          top: 72px;
+          transform: none;
+        }
+        #emi-chat-launcher:hover { transform: scale(1.04); }
+        .ec-main { grid-template-columns: 1fr; grid-template-rows: 145px 1fr; }
+        .ec-rail { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+      }
+    `;
+    (doc.head || doc.documentElement).appendChild(style);
+  }
+
+  function ensureMounted() {
+    if (ui.mounted) return;
+    if (!doc.body) return;
+    injectStyles();
+
+    const launcher = doc.createElement('button');
+    launcher.id = 'emi-chat-launcher';
+    launcher.type = 'button';
+    launcher.innerHTML = `<span>💬</span><span data-ec-lbl></span><span class="ec-badge is-zero" data-ec-badge>0</span>`;
+    launcher.onclick = () => toggle();
+    doc.body.appendChild(launcher);
+    ui.launcherEl = launcher;
+
+    const backdrop = doc.createElement('div');
+    backdrop.id = 'emi-chat-backdrop';
+    backdrop.innerHTML = `
+      <div id="emi-chat-drawer" role="dialog" aria-modal="true" tabindex="-1">
+        <div class="ec-head">
+          <div class="ec-head-title">
+            <span data-ec="title"></span>
+            <span class="ec-pill" data-ec="mode"></span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="ec-btn is-primary" data-ec="newgrp"></button>
+            <button type="button" class="ec-btn" data-ec="close">✕</button>
+          </div>
+        </div>
+        <div class="ec-main">
+          <aside class="ec-rail">
+            <div class="ec-rail-tabs">
+              <button type="button" class="ec-rail-tab" data-ec-tab="dm"></button>
+              <button type="button" class="ec-rail-tab" data-ec-tab="group"></button>
+            </div>
+            <button type="button" class="ec-req-banner" data-ec="reqbanner" style="display:none;"></button>
+            <div class="ec-rail-list" data-ec="raillist"></div>
+          </aside>
+          <section class="ec-pane" data-ec="pane"></section>
+        </div>
+        <div class="ec-toast" data-ec="toast"></div>
+      </div>
+    `;
+    doc.body.appendChild(backdrop);
+    ui.drawerEl = backdrop;
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) close();
+    });
+    const drawer = backdrop.querySelector('#emi-chat-drawer');
+    ['keydown', 'keyup', 'keypress'].forEach((evt) => {
+      drawer.addEventListener(evt, (e) => {
+        if (evt === 'keydown' && e.key === 'Escape') {
+          e.preventDefault();
+          close();
+        }
+        e.stopPropagation();
+      });
+    });
+
+    backdrop.querySelector('[data-ec="close"]').onclick = () => close();
+    backdrop.querySelector('[data-ec="newgrp"]').onclick = () => openCreateGroup();
+    backdrop.querySelector('[data-ec="reqbanner"]').onclick = () => openFriendsBackpackTab();
+    backdrop.querySelectorAll('[data-ec-tab]').forEach((b) => {
+      b.onclick = () => {
+        ui.railTab = b.dataset.ecTab;
+        renderRailAndHeader();
+      };
+    });
+
+    ui.mounted = true;
+    updateLauncherVisibility();
+    renderLauncher();
+  }
+
+  function updateLauncherVisibility() {
+    if (!ui.launcherEl) return;
+    ui.launcherEl.style.display = canShowOnCurrentPage() ? 'inline-flex' : 'none';
+  }
+
+  function renderLauncher() {
+    if (!ui.launcherEl) return;
+    updateLauncherVisibility();
+    const en = isEnLang();
+    const lbl = ui.launcherEl.querySelector('[data-ec-lbl]');
+    const badge = ui.launcherEl.querySelector('[data-ec-badge]');
+    if (lbl) lbl.textContent = en ? 'Chat' : '聊天';
+    const total = (Number(ui.summary.totalUnread) || 0) + (Number(ui.summary.pendingRequestCount) || 0);
+    if (badge) {
+      badge.textContent = total > 99 ? '99+' : String(total);
+      badge.classList.toggle('is-zero', total <= 0);
+    }
+  }
+
+  function openFriendsBackpackTab() {
+    close();
+    const BUI = global.GHIBLI_RPG && global.GHIBLI_RPG.BackpackUI;
+    if (BUI && typeof BUI.openLite === 'function' && !/backpack\.html/i.test(String(location.pathname || ''))) {
+      BUI.openLite({ tab: 'friends' });
+      return;
+    }
+    const I18N = getI18N();
+    const href = I18N && I18N.withLang ? I18N.withLang('backpack.html?tab=friends') : 'backpack.html?tab=friends';
+    if (global.location) global.location.href = href;
+  }
+
+  function renderRailAndHeader() {
+    if (!ui.drawerEl) return;
+    const en = isEnLang();
+    const online = isOnlineChatMode();
+    ui.drawerEl.querySelector('[data-ec="title"]').textContent = en ? '💬 Friends & Group Chat' : '💬 好友与群组聊天';
+    ui.drawerEl.querySelector('[data-ec="mode"]').textContent = online ? (en ? '☁️ Online' : '☁️ 在线模式') : (en ? '🧪 Offline Demo' : '🧪 单机演示');
+    ui.drawerEl.querySelector('[data-ec="newgrp"]').textContent = en ? '➕ New Group' : '➕ 建群';
+
+    const dmUnread = (ui.summary.dms || []).reduce((s, d) => s + (d.unreadCount || 0), 0);
+    const grpUnread = (ui.summary.groups || []).reduce((s, g) => s + (g.unreadCount || 0), 0);
+
+    const dmTab = ui.drawerEl.querySelector('[data-ec-tab="dm"]');
+    const grpTab = ui.drawerEl.querySelector('[data-ec-tab="group"]');
+    dmTab.textContent = (en ? '💬 Friends' : '💬 好友') + (dmUnread > 0 ? ` (${dmUnread})` : '');
+    grpTab.textContent = (en ? '👥 Groups' : '👥 群聊') + (grpUnread > 0 ? ` (${grpUnread})` : '');
+    dmTab.classList.toggle('is-active', ui.railTab === 'dm');
+    grpTab.classList.toggle('is-active', ui.railTab === 'group');
+
+    const reqBtn = ui.drawerEl.querySelector('[data-ec="reqbanner"]');
+    const pend = Number(ui.summary.pendingRequestCount) || 0;
+    if (pend > 0) {
+      reqBtn.style.display = 'block';
+      reqBtn.textContent = en ? `📬 ${pend} pending friend request(s) → Verify` : `📬 有 ${pend} 条好友申请待验证 → 点击处理`;
+    } else {
+      reqBtn.style.display = 'none';
+    }
+
+    const listEl = ui.drawerEl.querySelector('[data-ec="raillist"]');
+    if (ui.railTab === 'dm') {
+      const dms = ui.summary.dms || [];
+      if (!dms.length) {
+        listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.7;line-height:1.5;">
+          ${en ? 'No mutual friends yet. Add & verify friends in Backpack → Friends!' : '暂无互为好友的小伙伴，请先在「背包 → 好友」中验证添加好友吧！'}
+          <div style="margin-top:8px;"><button type="button" class="ec-btn is-primary" data-ec-go-friends>${en ? 'Open Friends' : '去好友列表'}</button></div>
+        </div>`;
+        const goBtn = listEl.querySelector('[data-ec-go-friends]');
+        if (goBtn) goBtn.onclick = () => openFriendsBackpackTab();
+        return;
+      }
+      listEl.innerHTML = dms.map((d) => {
+        const active = ui.subView === 'thread' && ui.activeChannel && ui.activeChannel.type === 'dm' && ui.activeChannel.targetHandle === d.publicHandle;
+        const preview = d.lastMessage ? d.lastMessage.content : (en ? 'Say hello!' : '打个招呼吧~');
+        return `
+          <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-dm="${esc(d.publicHandle)}">
+            <div class="ec-channel-top">
+              <span>${esc(d.nickname)} <small style="opacity:0.65;">Lv.${d.level || 1}</small></span>
+              ${d.unreadCount > 0 ? `<span class="ec-unread">${d.unreadCount}</span>` : ''}
+            </div>
+            <div class="ec-channel-sub">${esc(preview)}</div>
+          </button>
+        `;
+      }).join('');
+      listEl.querySelectorAll('[data-ec-dm]').forEach((b) => {
+        b.onclick = () => openDM(b.dataset.ecDm);
+      });
+    } else {
+      const groups = ui.summary.groups || [];
+      if (!groups.length) {
+        listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.7;line-height:1.5;">
+          ${en ? 'No groups yet. Create a friend group (up to 20 mutual friends)!' : '还没有加入任何群聊，快创建一个好友群（最多 20 人）吧！'}
+        </div>`;
+        return;
+      }
+      listEl.innerHTML = groups.map((g) => {
+        const active = (ui.subView === 'thread' || ui.subView === 'manage_group') && ui.activeChannel && ui.activeChannel.type === 'group' && ui.activeChannel.groupId === g.groupId;
+        const preview = g.lastMessage ? `${g.lastMessage.senderNickname}: ${g.lastMessage.content}` : (en ? 'Group created' : '群聊已创建');
+        return `
+          <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-grp="${esc(g.groupId)}">
+            <div class="ec-channel-top">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👥 ${esc(g.name)}</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;">
+                <small style="opacity:0.68;">${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS}</small>
+                ${g.unreadCount > 0 ? `<span class="ec-unread">${g.unreadCount}</span>` : ''}
+              </span>
+            </div>
+            <div class="ec-channel-sub">${esc(preview)}</div>
+          </button>
+        `;
+      }).join('');
+      listEl.querySelectorAll('[data-ec-grp]').forEach((b) => {
+        b.onclick = () => openGroup(b.dataset.ecGrp);
+      });
+    }
+  }
+
+  function formatTime(ts) {
+    if (!ts) return '';
+    try {
+      const d = new Date(Number(ts));
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function renderMessagesList(scrollBottom = false) {
+    if (!ui.drawerEl || ui.subView !== 'thread') return;
+    const feed = ui.drawerEl.querySelector('[data-ec="feed"]');
+    if (!feed) return;
+    const en = isEnLang();
+    if (!ui.messages.length) {
+      feed.innerHTML = `<div style="margin:auto;text-align:center;font-size:12.5px;opacity:0.65;">
+        ${en ? 'No messages yet — send a quick phrase or say hi! 👋' : '还没有消息哦，发句快捷问候或表情开启对话吧！👋'}
+      </div>`;
+      return;
+    }
+    const nearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 80;
+    feed.innerHTML = ui.messages.map((m) => {
+      if (m.kind === 'system') {
+        return `<div class="ec-msg-row is-sys"><div class="ec-bubble">${esc(m.content)}</div></div>`;
+      }
+      const cls = m.isSelf ? 'is-self' : 'is-peer';
+      return `
+        <div class="ec-msg-row ${cls}">
+          <div class="ec-msg-meta">${esc(m.senderNickname)} · Lv.${m.senderLevel || 1} · ${formatTime(m.createdAt)}</div>
+          <div class="ec-bubble">${esc(m.content)}</div>
+        </div>
+      `;
+    }).join('');
+    if (scrollBottom || nearBottom) {
+      feed.scrollTop = feed.scrollHeight;
+    }
+  }
+
+  function renderDrawerBody() {
+    if (!ui.drawerEl) return;
+    renderRailAndHeader();
+    const pane = ui.drawerEl.querySelector('[data-ec="pane"]');
+    const en = isEnLang();
+    const Filter = getFilter();
+
+    if (ui.subView === 'create_group') {
+      const friends = ui.summary.dms || [];
+      const selectedCount = ui.selectedCreateHandles.size;
+      const totalCount = 1 + selectedCount;
+      pane.innerHTML = `
+        <div class="ec-pane-head">
+          <b>👥 ${en ? 'Create Friend Group (Max 20)' : '创建好友群聊（上限 20 人）'}</b>
+          <button type="button" class="ec-btn" data-ec-cg-cancel>${en ? 'Cancel' : '取消'}</button>
+        </div>
+        <div class="ec-safety-bar">🛡️ ${en ? 'Only your mutual friends can be invited. Never put Secret Codes in group names.' : '仅限邀请你自己的互为好友入群，严禁在群名中填入密令。'}</div>
+        <div class="ec-form-body">
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${en ? 'Group Name (2–24 chars)' : '群聊名称（2–24 字）'}</div>
+            <input type="text" class="ec-input" style="width:100%;" data-ec-cg-name maxlength="24" placeholder="${en ? 'e.g. Candy Boss Squad' : '例如：糖果打Boss小分队'}" />
+          </div>
+          <div style="font-size:12px;font-weight:700;">
+            ${en
+              ? `Invite Mutual Friends (${selectedCount} / 19 selected · Total ${totalCount} / ${MAX_GROUP_MEMBERS})`
+              : `邀请互为好友（已选 ${selectedCount} / 19 位 · 连同自己共 ${totalCount} / ${MAX_GROUP_MEMBERS} 人）`}
+          </div>
+          ${friends.length === 0
+            ? `<div style="font-size:12px;opacity:0.7;">${en ? 'No mutual friends available to invite yet.' : '暂无互为好友的小伙伴可邀请。'}</div>`
+            : `<div class="ec-check-list">
+                ${friends.map((f) => {
+                  const checked = ui.selectedCreateHandles.has(f.publicHandle);
+                  const disabled = !checked && totalCount >= MAX_GROUP_MEMBERS;
+                  return `
+                    <label class="ec-check-item">
+                      <input type="checkbox" data-ec-cg-pick="${esc(f.publicHandle)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+                      <span>${esc(f.nickname)} <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>`}
+          <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="ec-btn is-primary" data-ec-cg-submit>${en ? 'Create Group' : '确认创建'}</button>
+          </div>
+        </div>
+      `;
+      pane.querySelector('[data-ec-cg-cancel]').onclick = () => {
+        ui.subView = ui.activeChannel ? 'thread' : 'empty';
+        renderDrawerBody();
+      };
+      pane.querySelectorAll('[data-ec-cg-pick]').forEach((cb) => {
+        cb.onchange = () => {
+          const h = cb.dataset.ecCgPick;
+          if (cb.checked) {
+            if (1 + ui.selectedCreateHandles.size >= MAX_GROUP_MEMBERS) {
+              cb.checked = false;
+              showToast(mapChatError('GROUP_FULL'));
+              return;
+            }
+            ui.selectedCreateHandles.add(h);
+          } else {
+            ui.selectedCreateHandles.delete(h);
+          }
+          const nameVal = pane.querySelector('[data-ec-cg-name]').value;
+          renderDrawerBody();
+          const newInp = pane.querySelector('[data-ec-cg-name]');
+          if (newInp) newInp.value = nameVal;
+        };
+      });
+      pane.querySelector('[data-ec-cg-submit]').onclick = async () => {
+        const nameVal = pane.querySelector('[data-ec-cg-name]').value;
+        await createGroup(nameVal, Array.from(ui.selectedCreateHandles));
+      };
+      return;
+    }
+
+    if (ui.subView === 'manage_group' && ui.activeGroup) {
+      const g = ui.activeGroup;
+      const memberHandles = new Set((g.members || []).map((m) => m.publicHandle));
+      const invitableFriends = (ui.summary.dms || []).filter((f) => !memberHandles.has(f.publicHandle));
+      const remainingSlots = Math.max(0, (g.maxMembers || MAX_GROUP_MEMBERS) - (g.memberCount || 0));
+      pane.innerHTML = `
+        <div class="ec-pane-head">
+          <b>⚙️ ${esc(g.name)} (${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})</b>
+          <button type="button" class="ec-btn" data-ec-mg-back>← ${en ? 'Back to Chat' : '返回聊天'}</button>
+        </div>
+        <div class="ec-safety-bar">🛡️ ${en ? `Only mutual friends can be invited · Cap ${MAX_GROUP_MEMBERS} members.` : `仅可邀请自己的互为好友入群 · 群上限 ${MAX_GROUP_MEMBERS} 人。`}</div>
+        <div class="ec-form-body">
+          ${g.isOwner ? `
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" class="ec-input" data-ec-mg-name maxlength="24" value="${esc(g.name)}" />
+              <button type="button" class="ec-btn is-primary" data-ec-mg-rename>${en ? 'Rename' : '改群名'}</button>
+            </div>
+          ` : ''}
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${en ? `Members (${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})` : `群成员 (${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})`}</div>
+            <div class="ec-check-list">
+              ${(g.members || []).map((m) => `
+                <div class="ec-check-item" style="justify-content:space-between;cursor:default;">
+                  <span>${m.role === 'owner' ? '👑 ' : ''}${esc(m.nickname)} <small style="opacity:0.65;">Lv.${m.level || 1}</small></span>
+                  ${(g.isOwner && m.role !== 'owner')
+                    ? `<button type="button" class="ec-btn is-danger" style="padding:2px 6px;font-size:11px;" data-ec-mg-kick="${esc(m.publicHandle)}">${en ? 'Remove' : '移出'}</button>`
+                    : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+              ${en
+                ? `Invite Mutual Friends (${remainingSlots} slots left)`
+                : `邀请互为好友入群（还可邀请 ${remainingSlots} 人）`}
+            </div>
+            ${remainingSlots <= 0
+              ? `<div style="font-size:12px;opacity:0.7;">${en ? 'Group is full (20/20).' : '群聊已满 20 人，无法继续邀请。'}</div>`
+              : invitableFriends.length === 0
+                ? `<div style="font-size:12px;opacity:0.7;">${en ? 'All your mutual friends are already in this group!' : '你所有的互为好友都已经在群里啦！'}</div>`
+                : `<div class="ec-check-list">
+                    ${invitableFriends.map((f) => {
+                      const checked = ui.selectedInviteHandles.has(f.publicHandle);
+                      const disabled = !checked && ui.selectedInviteHandles.size >= remainingSlots;
+                      return `
+                        <label class="ec-check-item">
+                          <input type="checkbox" data-ec-mg-inv="${esc(f.publicHandle)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+                          <span>${esc(f.nickname)} <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div style="margin-top:8px;">
+                    <button type="button" class="ec-btn is-primary" data-ec-mg-invite-go ${ui.selectedInviteHandles.size === 0 ? 'disabled' : ''}>${en ? 'Invite Selected' : '邀请所选好友'}</button>
+                  </div>`}
+          </div>
+          <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+            <button type="button" class="ec-btn is-danger" data-ec-mg-leave>${en ? 'Leave Group' : '退出群聊'}</button>
+            ${g.isOwner ? `<button type="button" class="ec-btn is-danger" data-ec-mg-dissolve>${en ? 'Dissolve Group' : '解散群聊'}</button>` : ''}
+          </div>
+        </div>
+      `;
+      pane.querySelector('[data-ec-mg-back]').onclick = () => {
+        ui.subView = 'thread';
+        renderDrawerBody();
+        loadThreadMessages(false);
+      };
+      const renameBtn = pane.querySelector('[data-ec-mg-rename]');
+      if (renameBtn) {
+        renameBtn.onclick = () => renameActiveGroup(pane.querySelector('[data-ec-mg-name]').value);
+      }
+      pane.querySelectorAll('[data-ec-mg-kick]').forEach((b) => {
+        b.onclick = () => kickGroupMember(b.dataset.ecMgKick);
+      });
+      pane.querySelectorAll('[data-ec-mg-inv]').forEach((cb) => {
+        cb.onchange = () => {
+          const h = cb.dataset.ecMgInv;
+          if (cb.checked) {
+            if (ui.selectedInviteHandles.size >= remainingSlots) {
+              cb.checked = false;
+              showToast(mapChatError('GROUP_FULL'));
+              return;
+            }
+            ui.selectedInviteHandles.add(h);
+          } else {
+            ui.selectedInviteHandles.delete(h);
+          }
+          renderDrawerBody();
+        };
+      });
+      const invGo = pane.querySelector('[data-ec-mg-invite-go]');
+      if (invGo) {
+        invGo.onclick = () => inviteMembersToActiveGroup(Array.from(ui.selectedInviteHandles));
+      }
+      pane.querySelector('[data-ec-mg-leave]').onclick = () => leaveOrDissolveGroup('leave_group');
+      const disBtn = pane.querySelector('[data-ec-mg-dissolve]');
+      if (disBtn) disBtn.onclick = () => leaveOrDissolveGroup('dissolve_group');
+      return;
+    }
+
+    if (ui.subView !== 'thread' || !ui.activeChannel) {
+      pane.innerHTML = `
+        <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · Secret codes never displayed · Content filter active' : '仅限互为好友交流 · 严禁显示密令 · 文明过滤保护中'}</div>
+        <div style="margin:auto;padding:20px;text-align:center;max-width:340px;opacity:0.8;font-size:13px;line-height:1.6;">
+          ${en
+            ? 'Select a mutual friend or group on the left to start chatting, or click <b>➕ New Group</b> to create a friend group (up to 20 members)!'
+            : '在左侧选择一位互为好友的小伙伴或群聊即可开始聊天，也可以点击右上角 <b>➕ 建群</b> 创建一个最多 20 人的好友群！'}
+        </div>
+      `;
+      return;
+    }
+
+    let headTitle = '';
+    let rightActionHtml = '';
+    if (ui.activeChannel.type === 'dm') {
+      const f = (ui.summary.dms || []).find((x) => x.publicHandle === ui.activeChannel.targetHandle);
+      headTitle = f ? `💬 ${esc(f.nickname)} <small style="opacity:0.65;">Lv.${f.level || 1}</small>` : '💬 Chat';
+    } else {
+      const g = ui.activeGroup || (ui.summary.groups || []).find((x) => x.groupId === ui.activeChannel.groupId);
+      headTitle = g
+        ? `👥 ${esc(g.name)} <small style="opacity:0.68;">(${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})</small>`
+        : '👥 Group';
+      if (g) {
+        rightActionHtml = `<button type="button" class="ec-btn" data-ec="managegrp">⚙️ ${en ? 'Manage' : '群管理'}</button>`;
+      }
+    }
+
+    const emojis = (Filter && Filter.EMOJIS) || ['😊', '👍', '💖', '⚔️', '🏠'];
+    const phrases = (Filter && Filter.QUICK_PHRASES) || [];
+
+    pane.innerHTML = `
+      <div class="ec-pane-head">
+        <div style="font-weight:800;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${headTitle}</div>
+        <div>${rightActionHtml}</div>
+      </div>
+      <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · Never share secret codes · Profanity filter active' : '仅限互为好友 · 严禁泄露密令 · 文明过滤保护中'}</div>
+      <div class="ec-feed" data-ec="feed"></div>
+      ${ui.showEmoji ? `
+        <div class="ec-tray" data-ec="emojitray">
+          ${emojis.map((em) => `<button type="button" class="ec-emoji-btn" data-ec-emoji="${esc(em)}">${em}</button>`).join('')}
+        </div>
+      ` : ''}
+      ${ui.showQuick ? `
+        <div class="ec-tray" data-ec="qptray">
+          ${phrases.map((qp) => `<button type="button" class="ec-qp-btn" data-ec-qp="${esc(en ? qp.en : qp.zh)}">${esc(en ? qp.en : qp.zh)}</button>`).join('')}
+        </div>
+      ` : ''}
+      <div class="ec-compose">
+        <button type="button" class="ec-btn" data-ec="toggleemoji" title="${en ? 'Emojis' : '表情'}">😊</button>
+        <button type="button" class="ec-btn" data-ec="togglequick" title="${en ? 'Quick phrases' : '快捷短语'}">⚡${en ? 'Quick' : '快捷语'}</button>
+        <input type="text" class="ec-input" data-ec="msginput" maxlength="160" placeholder="${en ? 'Type a friendly message (no secret codes)...' : '输入友好聊天内容（严禁发送密令）...'}" />
+        <button type="button" class="ec-btn is-primary" data-ec="send">${en ? 'Send' : '发送'}</button>
+      </div>
+    `;
+
+    const manageBtn = pane.querySelector('[data-ec="managegrp"]');
+    if (manageBtn) {
+      manageBtn.onclick = () => {
+        ui.subView = 'manage_group';
+        ui.selectedInviteHandles.clear();
+        renderDrawerBody();
+      };
+    }
+
+    const inputEl = pane.querySelector('[data-ec="msginput"]');
+    const sendBtn = pane.querySelector('[data-ec="send"]');
+    const doSend = async () => {
+      const val = inputEl.value;
+      if (!val || !val.trim()) return;
+      const ok = await sendMessage(val, 'text');
+      if (ok) {
+        inputEl.value = '';
+        inputEl.focus();
+      }
+    };
+    sendBtn.onclick = doSend;
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        doSend();
+      }
+    });
+
+    pane.querySelector('[data-ec="toggleemoji"]').onclick = () => {
+      const draft = inputEl.value;
+      ui.showEmoji = !ui.showEmoji;
+      if (ui.showEmoji) ui.showQuick = false;
+      renderDrawerBody();
+      const inp = pane.querySelector('[data-ec="msginput"]');
+      if (inp) { inp.value = draft; inp.focus(); }
+    };
+    pane.querySelector('[data-ec="togglequick"]').onclick = () => {
+      const draft = inputEl.value;
+      ui.showQuick = !ui.showQuick;
+      if (ui.showQuick) ui.showEmoji = false;
+      renderDrawerBody();
+      const inp = pane.querySelector('[data-ec="msginput"]');
+      if (inp) { inp.value = draft; inp.focus(); }
+    };
+
+    pane.querySelectorAll('[data-ec-emoji]').forEach((b) => {
+      b.onclick = () => {
+        const em = b.dataset.ecEmoji;
+        const pos = inputEl.selectionStart || inputEl.value.length;
+        inputEl.value = inputEl.value.slice(0, pos) + em + inputEl.value.slice(pos);
+        inputEl.focus();
+      };
+    });
+    pane.querySelectorAll('[data-ec-qp]').forEach((b) => {
+      b.onclick = async () => {
+        ui.showQuick = false;
+        await sendMessage(b.dataset.ecQp, 'quick');
+        renderDrawerBody();
+      };
+    });
+
+    renderMessagesList(true);
+  }
+
+  // ---------------- Polling & Lifecycle ----------------
+
+  function startPolling() {
+    stopPolling();
+    const intervalMs = ui.open ? THREAD_POLL_MS : SUMMARY_POLL_MS;
+    ui.pollTimer = setInterval(() => {
+      if (doc.hidden || !canShowOnCurrentPage()) return;
+      if (ui.open && ui.subView === 'thread' && ui.activeChannel) {
+        loadThreadMessages(true);
+      } else {
+        refreshSummary();
+      }
+    }, intervalMs);
+  }
+
+  function stopPolling() {
+    if (ui.pollTimer) {
+      clearInterval(ui.pollTimer);
+      ui.pollTimer = null;
+    }
+  }
+
+  async function open(opts = {}) {
+    ensureMounted();
+    if (!ui.drawerEl) return;
+    ui.open = true;
+    ui.drawerEl.classList.add('is-open');
+    await refreshSummary();
+
+    if (opts.createGroup) {
+      ui.railTab = 'group';
+      ui.subView = 'create_group';
+      ui.selectedCreateHandles.clear();
+      renderDrawerBody();
+    } else if (opts.dmHandle) {
+      await openDM(opts.dmHandle);
+    } else if (opts.groupId) {
+      await openGroup(opts.groupId);
+    } else {
+      if (ui.subView === 'empty') {
+        if (ui.summary.dms && ui.summary.dms.length > 0) {
+          await openDM(ui.summary.dms[0].publicHandle);
+        } else if (ui.summary.groups && ui.summary.groups.length > 0) {
+          await openGroup(ui.summary.groups[0].groupId);
+        } else {
+          renderDrawerBody();
+        }
+      } else {
+        renderDrawerBody();
+      }
+    }
+    startPolling();
+  }
+
+  function close() {
+    ui.open = false;
+    if (ui.drawerEl) ui.drawerEl.classList.remove('is-open');
+    startPolling();
+  }
+
+  function toggle() {
+    if (ui.open) close(); else open();
+  }
+
+  async function openDM(publicHandle) {
+    ensureMounted();
+    if (!ui.open) {
+      ui.open = true;
+      ui.drawerEl.classList.add('is-open');
+      await refreshSummary();
+    }
+    ui.railTab = 'dm';
+    ui.subView = 'thread';
+    ui.activeChannel = { type: 'dm', targetHandle: publicHandle };
+    ui.activeGroup = null;
+    ui.messages = [];
+    ui.showEmoji = false;
+    ui.showQuick = false;
+    renderDrawerBody();
+    await loadThreadMessages(false);
+    startPolling();
+  }
+
+  async function openGroup(groupId) {
+    ensureMounted();
+    if (!ui.open) {
+      ui.open = true;
+      ui.drawerEl.classList.add('is-open');
+      await refreshSummary();
+    }
+    ui.railTab = 'group';
+    ui.subView = 'thread';
+    ui.activeChannel = { type: 'group', groupId };
+    ui.activeGroup = (ui.summary.groups || []).find((g) => g.groupId === groupId) || null;
+    if (!ui.activeGroup) {
+      await refreshSummary();
+      ui.activeGroup = (ui.summary.groups || []).find((g) => g.groupId === groupId) || null;
+    }
+    ui.messages = [];
+    ui.showEmoji = false;
+    ui.showQuick = false;
+    renderDrawerBody();
+    await loadThreadMessages(false);
+    startPolling();
+  }
+
+  async function openCreateGroup() {
+    return open({ createGroup: true });
+  }
+
+  function boot() {
+    ensureMounted();
+    const Store = getStore();
+    if (Store && typeof Store.subscribe === 'function') {
+      Store.subscribe(() => {
+        updateLauncherVisibility();
+      });
+    }
+    const I18N = getI18N();
+    if (I18N && typeof I18N.subscribe === 'function') {
+      I18N.subscribe(() => {
+        renderLauncher();
+        if (ui.open) renderDrawerBody();
+      });
+    }
+    global.addEventListener('emi:friends-updated', () => {
+      refreshSummary().then(() => {
+        if (ui.open) renderDrawerBody();
+      });
+    });
+    doc.addEventListener('visibilitychange', () => {
+      if (!doc.hidden && canShowOnCurrentPage()) {
+        refreshSummary();
+      }
+    });
+    refreshSummary();
+    startPolling();
+  }
+
+  if (doc.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  global.GHIBLI_RPG.ChatUI = {
+    open,
+    close,
+    toggle,
+    openDM,
+    openGroup,
+    openCreateGroup,
+    refreshSummary,
+    isOpen: () => ui.open
+  };
+})(window);

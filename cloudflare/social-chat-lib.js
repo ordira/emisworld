@@ -1,0 +1,365 @@
+// Shared social verification, group chat, and kid-safe content filtering helpers
+// for Cloudflare Workers / Pages Functions (D1 / SQLite).
+
+export const MAX_GROUP_MEMBERS = 20;
+export const MAX_MESSAGE_LEN = 160;
+export const MAX_NOTE_LEN = 60;
+export const MAX_GROUP_NAME_LEN = 24;
+
+let socialSchemaPromise = null;
+let socialSchemaDb = null;
+
+export async function ensureSocialChatSchema(db) {
+  if (!db) return;
+  if (socialSchemaPromise && socialSchemaDb === db) {
+    return socialSchemaPromise;
+  }
+  socialSchemaDb = db;
+  socialSchemaPromise = (async () => {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS friend_requests (
+        request_id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL DEFAULT 'wind-valley',
+        from_player_id TEXT NOT NULL,
+        to_player_id TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_fr_to_status ON friend_requests (to_player_id, status, created_at DESC)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_fr_from_status ON friend_requests (from_player_id, status, created_at DESC)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_fr_pair ON friend_requests (from_player_id, to_player_id, status)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_groups (
+        group_id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL DEFAULT 'wind-valley',
+        name TEXT NOT NULL,
+        owner_player_id TEXT NOT NULL,
+        max_members INTEGER NOT NULL DEFAULT 20,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_groups_room ON chat_groups (room_code, updated_at DESC)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_group_members (
+        group_id TEXT NOT NULL,
+        player_id TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'member',
+        invited_by TEXT NOT NULL DEFAULT '',
+        joined_at INTEGER NOT NULL,
+        PRIMARY KEY (group_id, player_id)
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_cgm_player ON chat_group_members (player_id, joined_at DESC)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_code TEXT NOT NULL DEFAULT 'wind-valley',
+        channel_type TEXT NOT NULL,
+        channel_key TEXT NOT NULL,
+        sender_player_id TEXT NOT NULL,
+        sender_handle TEXT NOT NULL,
+        sender_nickname TEXT NOT NULL,
+        sender_level INTEGER NOT NULL DEFAULT 1,
+        content TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'text',
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_channel ON chat_messages (channel_key, message_id DESC)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_room_time ON chat_messages (room_code, sender_player_id, created_at DESC)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_reads (
+        player_id TEXT NOT NULL,
+        channel_key TEXT NOT NULL,
+        last_read_msg_id INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (player_id, channel_key)
+      )
+    `).run();
+  })().catch((err) => {
+    if (socialSchemaDb === db) {
+      socialSchemaPromise = null;
+      socialSchemaDb = null;
+    }
+    throw err;
+  });
+  return socialSchemaPromise;
+}
+
+export function genId(prefix = 'id') {
+  const chars = '23456789abcdefghjkmnpqrstuvwxyz';
+  const buf = crypto.getRandomValues(new Uint8Array(12));
+  let out = '';
+  for (let i = 0; i < buf.length; i++) {
+    out += chars[buf[i] % chars.length];
+  }
+  return `${prefix}_${out}`;
+}
+
+export function dmChannelKey(playerIdA, playerIdB) {
+  const a = String(playerIdA || '').trim();
+  const b = String(playerIdB || '').trim();
+  return a < b ? `dm:${a}:${b}` : `dm:${b}:${a}`;
+}
+
+export function groupChannelKey(groupId) {
+  return `grp:${String(groupId || '').trim()}`;
+}
+
+export async function isMutualFriend(db, playerIdA, playerIdB) {
+  if (!db || !playerIdA || !playerIdB || playerIdA === playerIdB) return false;
+  const row = await db.prepare(`
+    SELECT 1
+    FROM friendships f1
+    JOIN friendships f2
+      ON f2.owner_player_id = f1.friend_player_id
+     AND f2.friend_player_id = f1.owner_player_id
+    WHERE f1.owner_player_id = ? AND f1.friend_player_id = ?
+    LIMIT 1
+  `).bind(playerIdA, playerIdB).first();
+  return Boolean(row);
+}
+
+export async function getMutualFriendPlayerIds(db, playerId, roomCode) {
+  if (!db || !playerId) return new Set();
+  const { results } = await db.prepare(`
+    SELECT p.player_id AS playerId
+    FROM friendships f1
+    JOIN friendships f2
+      ON f2.owner_player_id = f1.friend_player_id
+     AND f2.friend_player_id = f1.owner_player_id
+    JOIN players p ON p.player_id = f1.friend_player_id
+    WHERE f1.owner_player_id = ? AND p.room_code = ?
+  `).bind(playerId, roomCode).all();
+  return new Set((results || []).map((r) => r.playerId).filter(Boolean));
+}
+
+// ---------------- Secret code & profanity filtering (EN + ZH) ----------------
+
+const SECRET_WITH_SEP_RE = /\bemi[-_\s.:/\\|]+[a-z0-9]{4}[-_\s.:/\\|]+[a-z0-9]{4}\b/i;
+const SECRET_COMPACT_DIGIT_RE = /emi(?=[a-z0-9]*\d)[a-z0-9]{8}/i;
+const SECRET_TEST_RE = /\bemi[-_\s]?test[-_\s]?[a-z0-9]{4}\b/i;
+
+export function containsSecretCode(text, ownUniqueId = '') {
+  const s = String(text || '');
+  if (!s) return false;
+  if (SECRET_WITH_SEP_RE.test(s) || SECRET_TEST_RE.test(s)) return true;
+
+  const compact = s.replace(/[\s\-_.:/\\|*]+/g, '');
+  if (SECRET_COMPACT_DIGIT_RE.test(compact)) return true;
+
+  const ownNorm = String(ownUniqueId || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+  if (ownNorm.length >= 6 && compact.toUpperCase().includes(ownNorm)) {
+    return true;
+  }
+  return false;
+}
+
+const SEVERE_EN_PHRASES = [
+  /\bkys\b/i,
+  /\bkill\s+(?:your\s*self|urself|ur\s*self)\b/i,
+  /\bgo\s+die\b/i,
+  /\b(?:send\s+)?nudes\b/i,
+  /\bnude\s+pics?\b/i,
+  /\bporn(?:hub|o)?\b/i,
+  /\bhentai\b/i,
+  /\bpedophile\b/i,
+  /\brap(?:e|ist|ing)\b/i,
+  /\bsuicide\b/i
+];
+
+const SEVERE_ZH_TERMS = ['色情', '黄片', '裸照', '约炮', '去死', '自杀'];
+
+const EN_PROFANITY_EXACT = new Set([
+  'fuck', 'fucker', 'fuckers', 'fucking', 'fucked', 'fucks', 'motherfucker', 'motherfucking', 'mofo',
+  'shit', 'shits', 'shitty', 'shitting', 'bullshit', 'dipshit', 'horseshit', 'shithead',
+  'bitch', 'bitches', 'bitching', 'bitchy', 'sonofabitch',
+  'ass', 'asshole', 'assholes', 'dumbass', 'jackass', 'fatass', 'smartass',
+  'bastard', 'bastards', 'cunt', 'cunts',
+  'dick', 'dicks', 'dickhead', 'cock', 'cocks', 'cocksucker',
+  'pussy', 'pussies', 'whore', 'whores', 'slut', 'sluts', 'slutty',
+  'fag', 'fags', 'faggot', 'faggots',
+  'nigger', 'niggers', 'nigga', 'niggas',
+  'retard', 'retards', 'retarded',
+  'wanker', 'wankers', 'twat', 'bollocks', 'prick', 'pricks',
+  'stfu', 'gtfo', 'wtf', 'lmfao', 'omfg',
+  'penis', 'vagina', 'boobs', 'tits', 'titties',
+  'nazi', 'nazis', 'hitler',
+  'idiot', 'idiots', 'moron', 'morons', 'imbecile'
+]);
+
+const EN_PROFANITY_COLLAPSED = new Set([
+  'fuk', 'fuker', 'fuking', 'fuked', 'fuks', 'motherfuker', 'motherfuking', 'mofo',
+  'shit', 'shits', 'shity', 'shiting', 'bulshit', 'dipshit', 'shithead',
+  'bich', 'biches', 'biching', 'bichy', 'bitch', 'bitches',
+  'ashole', 'asholes', 'dumbas', 'jackas',
+  'bastard', 'cunt', 'dik', 'dikhead', 'cok', 'coksucker',
+  'pusy', 'pusies', 'whore', 'slut',
+  'fagot', 'niger', 'niga', 'retard', 'retarded',
+  'wanker', 'twat', 'boloks', 'prik',
+  'stfu', 'gtfo', 'wtf', 'lmfao', 'omfg',
+  'penis', 'vagina', 'bobs', 'tities', 'nazi', 'hitler', 'idiot', 'moron'
+]);
+
+const EN_WILDCARD_PATTERNS = [
+  /^f+[u*@#$!0-9._-]{1,3}c+k+(?:e?r?s?|ing|ed|s)?$/i,
+  /^s+h+[i1!*@#$0-9._-]{1,2}t+(?:s|ty|ting|head)?$/i,
+  /^b+[i1!*@#$0-9._-]{1,2}t+c+h+(?:es|ing|y)?$/i,
+  /^a+[*$s5]{2,}h+[o0*]?l+e+s?$/i,
+  /^d+[i1!*@#$]{1,2}c+k+(?:s|head)?$/i,
+  /^c+[*u@#$]{1,2}n+t+s?$/i,
+  /^p+[*u@#$]{1,2}s+s+y+$/i
+];
+
+const EN_BAD_PHRASES = [
+  /\bshut\s+(?:the\s+f+u*c*k*\s+)?up\b/gi,
+  /\bfuck\s+you\b/gi,
+  /\bfuck\s+off\b/gi,
+  /\bpiece\s+of\s+shit\b/gi,
+  /\bson\s+of\s+a\s+bitch\b/gi
+];
+
+const ZH_BAD_TERMS = [
+  '操你妈', '草泥马', '妈逼', '傻逼', '沙比', '煞笔', '牛逼', '装逼', '滚蛋',
+  '废物', '白痴', '智障', '贱人', '婊子', '畜生', '狗娘', '王八蛋', '混蛋',
+  '杂种', '他妈的', '你妈的', '我操', '卧槽', '妈的', '日你', '干你', '操你'
+];
+
+const LEET_MAP = {
+  '@': 'a',
+  '4': 'a',
+  '3': 'e',
+  '1': 'i',
+  '!': 'i',
+  '|': 'i',
+  '0': 'o',
+  '$': 's',
+  '5': 's',
+  '7': 't',
+  '+': 't',
+  '8': 'b'
+};
+
+function decodeLeet(s) {
+  let out = '';
+  const lower = String(s || '').toLowerCase();
+  for (let i = 0; i < lower.length; i++) {
+    const ch = lower[i];
+    out += LEET_MAP[ch] || ch;
+  }
+  return out;
+}
+
+function isEnglishProfaneToken(rawCore) {
+  if (!rawCore) return false;
+  if (EN_WILDCARD_PATTERNS.some((re) => re.test(rawCore))) return true;
+
+  // Strip internal obfuscation separators like f.u.c.k or f-u-c-k
+  const stripped = rawCore.replace(/[.\-_/*'`~]+/g, '');
+  if (!stripped || stripped.length < 3) return false;
+  // Pure digits like "100" or "50" are never profanity
+  if (/^\d+$/.test(stripped)) return false;
+
+  const decoded = decodeLeet(stripped).replace(/[^a-z]/g, '');
+  if (decoded.length < 3) return false;
+
+  if (EN_PROFANITY_EXACT.has(decoded)) return true;
+
+  const collapsed = decoded.replace(/([a-z])\1+/g, '$1');
+  if (EN_PROFANITY_EXACT.has(collapsed) || EN_PROFANITY_COLLAPSED.has(collapsed)) return true;
+
+  // Also check 3+ repetitions collapsed to 2 (e.g., assshole -> asshole)
+  const collapsed3 = decoded.replace(/([a-z])\1{2,}/g, '$1$1');
+  if (EN_PROFANITY_EXACT.has(collapsed3)) return true;
+
+  return false;
+}
+
+export function filterChatText(rawText, { maxLen = MAX_MESSAGE_LEN, ownUniqueId = '' } = {}) {
+  const cleaned = String(rawText || '')
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+
+  if (!cleaned) {
+    return { ok: false, blocked: true, code: 'EMPTY_TEXT', filtered: false, text: '' };
+  }
+
+  if (containsSecretCode(cleaned, ownUniqueId)) {
+    return { ok: false, blocked: true, code: 'SECRET_CODE_BLOCKED', filtered: false, text: '' };
+  }
+
+  const normalizedForSevere = decodeLeet(cleaned).replace(/[.\-_/*'`~]+/g, ' ');
+  for (const re of SEVERE_EN_PHRASES) {
+    if (re.test(cleaned) || re.test(normalizedForSevere)) {
+      return { ok: false, blocked: true, code: 'SEVERE_CONTENT_BLOCKED', filtered: false, text: '' };
+    }
+  }
+  for (const term of SEVERE_ZH_TERMS) {
+    if (cleaned.includes(term)) {
+      return { ok: false, blocked: true, code: 'SEVERE_CONTENT_BLOCKED', filtered: false, text: '' };
+    }
+  }
+
+  let out = cleaned;
+  let filtered = false;
+
+  // 1) Multi-word English abusive phrases
+  for (const re of EN_BAD_PHRASES) {
+    out = out.replace(re, () => {
+      filtered = true;
+      return '***';
+    });
+  }
+
+  // 2) Spaced-out single-letter obfuscation like "f u c k" or "s h i t"
+  out = out.replace(/\b([a-zA-Z@$!103457])(?:[\s.\-_]+([a-zA-Z@$!103457])){2,10}\b/g, (m) => {
+    const joined = decodeLeet(m).replace(/[^a-z]/g, '');
+    if (EN_PROFANITY_EXACT.has(joined) || EN_PROFANITY_COLLAPSED.has(joined.replace(/([a-z])\1+/g, '$1'))) {
+      filtered = true;
+      return '***';
+    }
+    return m;
+  });
+
+  // 3) Token-by-token English profanity check (word-boundary safe)
+  const parts = out.split(/(\s+)/);
+  for (let i = 0; i < parts.length; i++) {
+    const tok = parts[i];
+    if (!tok || /^\s+$/.test(tok)) continue;
+    const leadMatch = tok.match(/^([("'\[{<]+)?([\s\S]*?)([)"'\]}>,?;:!.~]+)?$/);
+    if (!leadMatch) continue;
+    const lead = leadMatch[1] || '';
+    const core = leadMatch[2] || '';
+    const trail = leadMatch[3] || '';
+    if (isEnglishProfaneToken(core)) {
+      parts[i] = `${lead}***${trail}`;
+      filtered = true;
+    }
+  }
+  out = parts.join('');
+
+  // 4) Chinese bad words
+  for (const term of ZH_BAD_TERMS) {
+    if (out.includes(term)) {
+      out = out.split(term).join('***');
+      filtered = true;
+    }
+  }
+
+  return {
+    ok: true,
+    blocked: false,
+    filtered,
+    text: out.slice(0, maxLen)
+  };
+}

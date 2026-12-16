@@ -937,6 +937,7 @@
       cottage: createDefaultCottage(),
       bazaar: createDefaultBazaar(),
       friends: [],
+      friendRequests: { incoming: [], outgoing: [], _demoSeeded: false },
       returnState: null,
       updatedAt: Date.now()
     };
@@ -1595,6 +1596,37 @@
         addedAt: Number(f.addedAt) || Date.now()
       });
     }
+
+    const rawFr = (raw.friendRequests && typeof raw.friendRequests === 'object')
+      ? raw.friendRequests
+      : (cloudMirror.friendRequests && typeof cloudMirror.friendRequests === 'object' ? cloudMirror.friendRequests : {});
+    const normReqList = (arr) => {
+      const out = [];
+      const seenReq = new Set();
+      if (!Array.isArray(arr)) return out;
+      for (const r of arr) {
+        if (!r || typeof r !== 'object' || !r.requestId || !r.publicHandle) continue;
+        const rid = String(r.requestId).slice(0, 48);
+        const ph = String(r.publicHandle).slice(0, 32);
+        if (seenReq.has(rid)) continue;
+        seenReq.add(rid);
+        out.push({
+          requestId: rid,
+          publicHandle: ph,
+          nickname: (simNickByHandle.get(ph) || String(r.nickname || 'Friend')).slice(0, 24),
+          level: Math.max(1, Math.floor(Number(r.level) || 1)),
+          houseId: r.houseId || null,
+          note: String(r.note || '').slice(0, 60),
+          createdAt: Number(r.createdAt) || Date.now()
+        });
+      }
+      return out.slice(0, 50);
+    };
+    base.friendRequests = {
+      incoming: normReqList(rawFr.incoming),
+      outgoing: normReqList(rawFr.outgoing),
+      _demoSeeded: Boolean(rawFr._demoSeeded)
+    };
 
     base.returnState = raw.returnState && typeof raw.returnState === 'object' ? raw.returnState : null;
     base.updatedAt = Number(raw.updatedAt) || Date.now();
@@ -4252,6 +4284,11 @@
     if (!Array.isArray(state.cottage.seededGuestbookFriends)) state.cottage.seededGuestbookFriends = [];
     if (!state.bazaar || typeof state.bazaar !== 'object') state.bazaar = createDefaultBazaar();
     if (!Array.isArray(state.friends)) state.friends = [];
+    if (!state.friendRequests || typeof state.friendRequests !== 'object') {
+      state.friendRequests = { incoming: [], outgoing: [], _demoSeeded: false };
+    }
+    if (!Array.isArray(state.friendRequests.incoming)) state.friendRequests.incoming = [];
+    if (!Array.isArray(state.friendRequests.outgoing)) state.friendRequests.outgoing = [];
   }
 
   function getMaxPlotCap(levelOpt) {
@@ -5617,6 +5654,104 @@
     return setCottageInstanceTransform(target.instanceId, transform);
   }
 
+  let friendsCloudUnavailable = false;
+  const onlineFriendsCache = {
+    loaded: false,
+    friends: [],
+    incoming: [],
+    outgoing: [],
+    lastFetchedAt: 0,
+    inflight: null
+  };
+
+  function isCloudFriendsActive() {
+    return !IS_OFFLINE_LOCAL && !cloudDisabled && !friendsCloudUnavailable && !isSyncFrozen() && typeof fetch === 'function';
+  }
+
+  function dispatchFriendsUpdated() {
+    try {
+      if (typeof global.CustomEvent === 'function' && typeof global.dispatchEvent === 'function') {
+        global.dispatchEvent(new global.CustomEvent('emi:friends-updated'));
+      }
+    } catch (_) {}
+  }
+
+  async function friendsFetchJson(url, opts = {}) {
+    try {
+      const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts));
+      const data = await res.json().catch(() => null);
+      if (res.status === 405 || (res.status === 404 && (!data || typeof data.error !== 'string'))) {
+        friendsCloudUnavailable = true;
+        return { ok: false, offline: true, status: res.status, data: null };
+      }
+      if (res.status === 401) {
+        if (data && data.error === 'SESSION_REPLACED') {
+          handleSessionReplacedRedirect('kicked');
+        } else if (typeof global.location !== 'undefined') {
+          const pn = String(global.location.pathname || '');
+          if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
+            handleSessionExpiredRedirect();
+          }
+        }
+        return { ok: false, offline: false, status: res.status, data };
+      }
+      if (res.status === 403 && data && data.error === 'ANTI_ADDICTION_COOLDOWN') {
+        handleAntiAddictionRedirect(data.cooldownUntil);
+        return { ok: false, offline: false, status: res.status, data };
+      }
+      return { ok: res.ok, offline: false, status: res.status, data };
+    } catch (_) {
+      return { ok: false, offline: false, status: 0, data: null };
+    }
+  }
+
+  function ensureOfflineDemoRequestSeed() {
+    ensureSocialContainers();
+    if (isCloudFriendsActive()) return false;
+    if (state.friendRequests._demoSeeded) return false;
+    state.friendRequests._demoSeeded = true;
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const firstSim = sims[0];
+    if (
+      firstSim &&
+      !state.friends.some((f) => f.publicHandle === firstSim.publicHandle) &&
+      !state.friendRequests.incoming.some((r) => r.publicHandle === firstSim.publicHandle) &&
+      !state.friendRequests.outgoing.some((r) => r.publicHandle === firstSim.publicHandle)
+    ) {
+      state.friendRequests.incoming.push({
+        requestId: 'sim_fr_in_' + firstSim.publicHandle,
+        publicHandle: firstSim.publicHandle,
+        nickname: firstSim.nickname,
+        level: firstSim.level,
+        houseId: (firstSim.cottage && firstSim.cottage.activeHouseId) || null,
+        note: '嗨！我是云朵棉花糖，想和你互相加好友、一起聊天参观小屋呀~',
+        createdAt: Date.now() - 120000
+      });
+    }
+    commit(false);
+    return true;
+  }
+
+  function mapFriendsError(code, isEn) {
+    switch (code) {
+      case 'NOT_FOUND':
+        return isEn ? 'No player found with that exact secret ID in this room.' : '当前区服未找到该专属密令对应的玩家（请核对完整密令）';
+      case 'CANNOT_ADD_SELF':
+        return isEn ? 'That is your own secret ID!' : '不能添加自己为好友哦！';
+      case 'ALREADY_FRIENDS':
+        return isEn ? 'Already mutual friends!' : '你们已经互为好友啦！';
+      case 'SECRET_CODE_BLOCKED':
+        return isEn ? 'Security alert: never put your Secret Friend Code in a note!' : '🛡️ 安全提示：请勿在验证消息中发送专属密令！';
+      case 'SEVERE_CONTENT_BLOCKED':
+        return isEn ? 'Message contains inappropriate words and was blocked.' : '🛡️ 文明提示：消息包含不友好词汇，已被拦截！';
+      case 'REQUEST_NOT_FOUND':
+        return isEn ? 'Friend request no longer exists.' : '该好友申请已失效或已被处理。';
+      default:
+        return isEn ? 'Action failed, please try again.' : '操作失败，请稍后重试。';
+    }
+  }
+
   function sanitizeFriendMatch(sim) {
     if (!sim) return null;
     // NEVER return testUniqueId or uniqueId!
@@ -5629,6 +5764,7 @@
   }
 
   function lookupFriendByUniqueId(codeInput) {
+    ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const code = String(codeInput || '').trim().toUpperCase();
     if (!code) return { ok: false, reason: isEn ? 'Please enter your friend’s secret ID' : '请输入认识好友的专属密令' };
@@ -5642,7 +5778,308 @@
       return { ok: false, reason: isEn ? 'No player found with that exact secret ID' : '未找到该专属密令对应的玩家（请核对完整密令）' };
     }
     const already = (state.friends || []).some((f) => f.publicHandle === found.publicHandle);
-    return { ok: true, profile: sanitizeFriendMatch(found), alreadyFriend: already };
+    const pendingOutgoing = state.friendRequests.outgoing.some((r) => r.publicHandle === found.publicHandle);
+    const inc = state.friendRequests.incoming.find((r) => r.publicHandle === found.publicHandle);
+    return {
+      ok: true,
+      profile: sanitizeFriendMatch(found),
+      alreadyFriend: already,
+      pendingOutgoing,
+      pendingIncoming: Boolean(inc),
+      incomingRequestId: inc ? inc.requestId : null
+    };
+  }
+
+  async function refreshFriendsAsync(force = false) {
+    ensureSocialContainers();
+    if (!isCloudFriendsActive()) {
+      ensureOfflineDemoRequestSeed();
+      return {
+        ok: true,
+        offline: true,
+        friends: getFriendsList(),
+        incoming: state.friendRequests.incoming.slice(),
+        outgoing: state.friendRequests.outgoing.slice()
+      };
+    }
+    const now = Date.now();
+    if (!force && onlineFriendsCache.loaded && (now - onlineFriendsCache.lastFetchedAt) < 4000) {
+      return {
+        ok: true,
+        offline: false,
+        friends: onlineFriendsCache.friends.slice(),
+        incoming: onlineFriendsCache.incoming.slice(),
+        outgoing: onlineFriendsCache.outgoing.slice()
+      };
+    }
+    if (onlineFriendsCache.inflight) return onlineFriendsCache.inflight;
+
+    onlineFriendsCache.inflight = (async () => {
+      const r = await friendsFetchJson('/api/friends', { method: 'GET' });
+      if (r.offline) {
+        ensureOfflineDemoRequestSeed();
+        return {
+          ok: true,
+          offline: true,
+          friends: getFriendsList(),
+          incoming: state.friendRequests.incoming.slice(),
+          outgoing: state.friendRequests.outgoing.slice()
+        };
+      }
+      if (r.ok && r.data && r.data.ok) {
+        onlineFriendsCache.loaded = true;
+        onlineFriendsCache.friends = Array.isArray(r.data.friends) ? r.data.friends : [];
+        onlineFriendsCache.incoming = Array.isArray(r.data.incomingRequests) ? r.data.incomingRequests : [];
+        onlineFriendsCache.outgoing = Array.isArray(r.data.outgoingRequests) ? r.data.outgoingRequests : [];
+        onlineFriendsCache.lastFetchedAt = Date.now();
+        notify();
+        dispatchFriendsUpdated();
+        return {
+          ok: true,
+          offline: false,
+          friends: onlineFriendsCache.friends.slice(),
+          incoming: onlineFriendsCache.incoming.slice(),
+          outgoing: onlineFriendsCache.outgoing.slice()
+        };
+      }
+      return { ok: false, offline: false, friends: getFriendsList(), incoming: [], outgoing: [] };
+    })();
+
+    try {
+      return await onlineFriendsCache.inflight;
+    } finally {
+      onlineFriendsCache.inflight = null;
+    }
+  }
+
+  async function lookupFriendAsync(codeInput) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const code = String(codeInput || '').trim().toUpperCase();
+    if (!code) return { ok: false, reason: isEn ? 'Please enter your friend’s secret ID' : '请输入认识好友的专属密令' };
+    if (code === String(state.uniqueId || '').toUpperCase()) {
+      return { ok: false, reason: isEn ? 'That is your own secret ID!' : '不能添加自己为好友哦！' };
+    }
+    if (!isCloudFriendsActive()) {
+      return lookupFriendByUniqueId(code);
+    }
+    const r = await friendsFetchJson('/api/friends', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'lookup', uniqueId: code })
+    });
+    if (r.offline) return lookupFriendByUniqueId(code);
+    if (!r.ok || !r.data || !r.data.ok) {
+      const errCode = (r.data && r.data.error) || 'NOT_FOUND';
+      return { ok: false, reason: mapFriendsError(errCode, isEn), error: errCode };
+    }
+    return {
+      ok: true,
+      profile: r.data.profile,
+      alreadyFriend: Boolean(r.data.alreadyFriend),
+      pendingOutgoing: Boolean(r.data.pendingOutgoing),
+      pendingIncoming: Boolean(r.data.pendingIncoming),
+      incomingRequestId: r.data.incomingRequestId || null
+    };
+  }
+
+  async function sendFriendRequestAsync(codeInput, noteInput = '') {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const code = String(codeInput || '').trim().toUpperCase();
+    if (!code) return { ok: false, reason: isEn ? 'Please enter your friend’s secret ID' : '请输入认识好友的专属密令' };
+
+    let cleanNote = String(noteInput || '').trim().slice(0, 60);
+    if (cleanNote && global.GHIBLI_RPG && global.GHIBLI_RPG.ChatFilter) {
+      const checked = global.GHIBLI_RPG.ChatFilter.filterChatText(cleanNote, {
+        maxLen: 60,
+        ownUniqueId: state.uniqueId
+      });
+      if (!checked.ok) {
+        return { ok: false, reason: mapFriendsError(checked.code, isEn), error: checked.code };
+      }
+      cleanNote = checked.text;
+    }
+
+    if (isCloudFriendsActive()) {
+      const r = await friendsFetchJson('/api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'request', uniqueId: code, note: cleanNote })
+      });
+      if (!r.offline) {
+        if (!r.ok || !r.data || !r.data.ok) {
+          const errCode = (r.data && r.data.error) || '';
+          return { ok: false, reason: mapFriendsError(errCode, isEn), error: errCode };
+        }
+        await refreshFriendsAsync(true);
+        return r.data;
+      }
+    }
+
+    // Offline single-player verification demo flow
+    const res = lookupFriendByUniqueId(code);
+    if (!res.ok) return res;
+    if (res.alreadyFriend) {
+      return { ok: false, reason: isEn ? 'Already mutual friends!' : '你们已经互为好友啦！' };
+    }
+    if (res.pendingIncoming && res.incomingRequestId) {
+      return respondFriendRequestAsync(res.incomingRequestId, 'accept');
+    }
+    if (res.pendingOutgoing) {
+      return { ok: true, alreadyPending: true };
+    }
+
+    const reqId = 'sim_fr_out_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const reqEntry = {
+      requestId: reqId,
+      publicHandle: res.profile.publicHandle,
+      nickname: res.profile.nickname,
+      level: res.profile.level,
+      houseId: res.profile.houseId || null,
+      note: cleanNote,
+      createdAt: Date.now()
+    };
+    state.friendRequests.outgoing.unshift(reqEntry);
+    commit(true);
+    dispatchFriendsUpdated();
+
+    // Auto-simulate friend accepting after 2.5s in offline demo mode (if not cancelled)
+    setTimeout(() => {
+      try {
+        simulateAcceptOutgoingRequest(reqId);
+      } catch (_) {}
+    }, 2500);
+
+    return { ok: true, pending: true, request: reqEntry };
+  }
+
+  function simulateAcceptOutgoingRequest(requestId) {
+    ensureSocialContainers();
+    if (isCloudFriendsActive()) return false;
+    const idx = state.friendRequests.outgoing.findIndex((r) => r.requestId === requestId);
+    if (idx < 0) return false;
+    const req = state.friendRequests.outgoing[idx];
+    state.friendRequests.outgoing.splice(idx, 1);
+    if (!state.friends.some((f) => f.publicHandle === req.publicHandle)) {
+      state.friends.push({
+        publicHandle: req.publicHandle,
+        nickname: req.nickname,
+        level: req.level,
+        addedAt: Date.now()
+      });
+      ensureSimFriendGreetingsSeeded();
+    }
+    commit(true);
+    dispatchFriendsUpdated();
+    return true;
+  }
+
+  function simulateIncomingFriendRequest() {
+    ensureSocialContainers();
+    if (isCloudFriendsActive()) return { ok: false };
+    const bd = getByData();
+    const sims = (bd && bd.SIM_FRIENDS) || [];
+    const friendSet = new Set(state.friends.map((f) => f.publicHandle));
+    const incSet = new Set(state.friendRequests.incoming.map((r) => r.publicHandle));
+    const candidate = sims.find((s) => !friendSet.has(s.publicHandle) && !incSet.has(s.publicHandle));
+    if (!candidate) return { ok: false };
+    const reqEntry = {
+      requestId: 'sim_fr_in_' + Date.now() + '_' + candidate.publicHandle,
+      publicHandle: candidate.publicHandle,
+      nickname: candidate.nickname,
+      level: candidate.level,
+      houseId: (candidate.cottage && candidate.cottage.activeHouseId) || null,
+      note: '嗨！我想加你为好友，一起打怪和去小屋做客吧！',
+      createdAt: Date.now()
+    };
+    state.friendRequests.incoming.unshift(reqEntry);
+    commit(true);
+    dispatchFriendsUpdated();
+    return { ok: true, request: reqEntry };
+  }
+
+  async function respondFriendRequestAsync(requestId, decision) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const action = decision === 'reject' ? 'reject' : 'accept';
+    if (isCloudFriendsActive()) {
+      const r = await friendsFetchJson('/api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, requestId })
+      });
+      if (!r.offline) {
+        if (!r.ok || !r.data || !r.data.ok) {
+          const errCode = (r.data && r.data.error) || '';
+          return { ok: false, reason: mapFriendsError(errCode, isEn), error: errCode };
+        }
+        await refreshFriendsAsync(true);
+        return r.data;
+      }
+    }
+    const idx = state.friendRequests.incoming.findIndex((r) => r.requestId === requestId);
+    if (idx < 0) return { ok: false, reason: mapFriendsError('REQUEST_NOT_FOUND', isEn) };
+    const req = state.friendRequests.incoming[idx];
+    state.friendRequests.incoming.splice(idx, 1);
+    let friend = null;
+    if (action === 'accept') {
+      state.friendRequests.outgoing = state.friendRequests.outgoing.filter((r) => r.publicHandle !== req.publicHandle);
+      if (!state.friends.some((f) => f.publicHandle === req.publicHandle)) {
+        friend = {
+          publicHandle: req.publicHandle,
+          nickname: req.nickname,
+          level: req.level,
+          addedAt: Date.now()
+        };
+        state.friends.push(friend);
+        ensureSimFriendGreetingsSeeded();
+      }
+    }
+    commit(true);
+    dispatchFriendsUpdated();
+    return { ok: true, friend };
+  }
+
+  async function cancelFriendRequestAsync(requestId) {
+    ensureSocialContainers();
+    if (isCloudFriendsActive()) {
+      const r = await friendsFetchJson('/api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel', requestId })
+      });
+      if (!r.offline) {
+        await refreshFriendsAsync(true);
+        return Boolean(r.ok && r.data && r.data.ok);
+      }
+    }
+    const before = state.friendRequests.outgoing.length;
+    state.friendRequests.outgoing = state.friendRequests.outgoing.filter((r) => r.requestId !== requestId);
+    if (state.friendRequests.outgoing.length !== before) {
+      commit(true);
+      dispatchFriendsUpdated();
+      return true;
+    }
+    return false;
+  }
+
+  async function removeFriendAsync(publicHandle) {
+    ensureSocialContainers();
+    if (isCloudFriendsActive()) {
+      const r = await friendsFetchJson('/api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'remove', publicHandle })
+      });
+      if (!r.offline) {
+        await refreshFriendsAsync(true);
+        return Boolean(r.ok && r.data && r.data.ok);
+      }
+    }
+    const removed = removeFriend(publicHandle);
+    dispatchFriendsUpdated();
+    return removed;
   }
 
   function addFriendByUniqueId(codeInput) {
@@ -5662,6 +6099,7 @@
     state.friends.push(entry);
     ensureSimFriendGreetingsSeeded();
     commit(true);
+    dispatchFriendsUpdated();
     return { ok: true, friend: entry };
   }
 
@@ -5676,8 +6114,30 @@
     return false;
   }
 
+  function getFriendRequests() {
+    ensureSocialContainers();
+    if (isCloudFriendsActive() && onlineFriendsCache.loaded) {
+      return {
+        incoming: onlineFriendsCache.incoming.slice(),
+        outgoing: onlineFriendsCache.outgoing.slice()
+      };
+    }
+    ensureOfflineDemoRequestSeed();
+    return {
+      incoming: state.friendRequests.incoming.slice(),
+      outgoing: state.friendRequests.outgoing.slice()
+    };
+  }
+
+  function getPendingFriendRequestCount() {
+    return getFriendRequests().incoming.length;
+  }
+
   function getFriendsList() {
     ensureSocialContainers();
+    if (isCloudFriendsActive() && onlineFriendsCache.loaded) {
+      return onlineFriendsCache.friends.slice();
+    }
     const bd = getByData();
     const sims = (bd && bd.SIM_FRIENDS) || [];
     return state.friends.map((f) => {
@@ -7154,6 +7614,17 @@
     findNonOverlappingDecorTransform,
     placeCottageDecor,
     setCottageDecorTransform,
+    isCloudFriendsActive,
+    refreshFriendsAsync,
+    lookupFriendAsync,
+    sendFriendRequestAsync,
+    respondFriendRequestAsync,
+    cancelFriendRequestAsync,
+    removeFriendAsync,
+    getFriendRequests,
+    getPendingFriendRequestCount,
+    simulateIncomingFriendRequest,
+    simulateAcceptOutgoingRequest,
     lookupFriendByUniqueId,
     addFriendByUniqueId,
     removeFriend,
@@ -7172,17 +7643,31 @@
   };
   global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
 
-  // Auto-load client anti-addiction timer & NPC warning runtime on all non-admin pages.
+  // Auto-load client anti-addiction timer, chat filter & chat widget on all non-admin pages.
   try {
     const doc = global.document;
     const pn = String((global.location && global.location.pathname) || '');
     const isAdmin = /^\/admin(\.html)?\/?$/i.test(pn);
-    if (doc && !isAdmin && !global.GHIBLI_RPG.AntiAddiction && !doc.getElementById('emi-anti-addiction-js')) {
+    if (doc && !isAdmin) {
       const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
-      const sc = doc.createElement('script');
-      sc.id = 'emi-anti-addiction-js';
-      sc.src = root + 'game/anti-addiction.js?v=20261215-est1';
-      (doc.head || doc.documentElement).appendChild(sc);
+      if (!global.GHIBLI_RPG.AntiAddiction && !doc.getElementById('emi-anti-addiction-js')) {
+        const sc = doc.createElement('script');
+        sc.id = 'emi-anti-addiction-js';
+        sc.src = root + 'game/anti-addiction.js?v=20261215-est1';
+        (doc.head || doc.documentElement).appendChild(sc);
+      }
+      if (!global.GHIBLI_RPG.ChatFilter && !doc.getElementById('emi-chat-filter-js')) {
+        const cf = doc.createElement('script');
+        cf.id = 'emi-chat-filter-js';
+        cf.src = root + 'game/chat-filter.js?v=20261215-chat1';
+        (doc.head || doc.documentElement).appendChild(cf);
+      }
+      if (!global.GHIBLI_RPG.ChatUI && !doc.getElementById('emi-chat-ui-js')) {
+        const cu = doc.createElement('script');
+        cu.id = 'emi-chat-ui-js';
+        cu.src = root + 'game/chat-ui.js?v=20261215-chat1';
+        (doc.head || doc.documentElement).appendChild(cu);
+      }
     }
   } catch (_) {}
 })(window);

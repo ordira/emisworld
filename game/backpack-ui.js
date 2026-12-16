@@ -297,7 +297,8 @@
     const items = buckets
       ? ['unsorted', 'essence', 'crystal', 'relic'].reduce((sum, k) => sum + (buckets[k] || []).reduce((s, [, q]) => s + q, 0), 0)
       : all.filter(([id]) => !isHerb(id)).reduce((s, [, q]) => s + q, 0);
-    return { items, herbs };
+    const friends = Store.getPendingFriendRequestCount ? Store.getPendingFriendRequestCount() : 0;
+    return { items, herbs, friends };
   }
 
   function tabsHtml(ctx, activeTab, tabIds) {
@@ -1021,20 +1022,29 @@
     return isEn ? `${Math.max(1, m)}m` : `${Math.max(1, m)}分钟`;
   }
 
+  let lastFriendsRefreshAt = 0;
+
   function renderFriends(el, ctx) {
     const { Store, NAV, I18N } = refs();
     const BD = global.GHIBLI_RPG && global.GHIBLI_RPG.BACKYARD_DATA;
     const { st, isEn, lang } = ctx;
-    const friends = Store.getFriendsList ? Store.getFriendsList() : [];
     const now = Date.now();
+    const isOnlineFriends = Boolean(Store.isCloudFriendsActive && Store.isCloudFriendsActive());
+    if (isOnlineFriends && Store.refreshFriendsAsync && (now - lastFriendsRefreshAt) > 6000) {
+      lastFriendsRefreshAt = now;
+      Store.refreshFriendsAsync(false).then((res) => {
+        const active = doc && doc.activeElement;
+        const typing = active && el.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+        if (res && el && el.isConnected && !visitingFriendGardenHandle && !typing) ctx.rerender();
+      }).catch(() => {});
+    }
+    const friends = Store.getFriendsList ? Store.getFriendsList() : [];
+    const reqs = Store.getFriendRequests ? Store.getFriendRequests() : { incoming: [], outgoing: [] };
+    const incomingReqs = reqs.incoming || [];
+    const outgoingReqs = reqs.outgoing || [];
     const isRevealed = now < revealSecretUntil;
     const curFile = (NAV && NAV.getCurrentWorldFile && NAV.getCurrentWorldFile()) || 'backpack.html';
-    const isOffline = typeof location !== 'undefined' && (
-      location.protocol === 'file:' ||
-      location.hostname === 'localhost' ||
-      location.hostname === '127.0.0.1' ||
-      (Store.getCloudStatus && Store.getCloudStatus() === 'offline-local')
-    );
+    const isOffline = !isOnlineFriends;
 
     const candyUnlocked = Boolean(
       Store && typeof Store.isCandyChocoButtonUnlocked === 'function'
@@ -1439,33 +1449,53 @@
     const previewCard = friendSearchPreview ? (() => {
       const p = friendSearchPreview.profile;
       const hDef = BD && BD.getHouseDef && BD.getHouseDef(p.houseId);
+      const isAlready = Boolean(friendSearchPreview.alreadyFriend);
+      const isPendingOut = Boolean(friendSearchPreview.pendingOutgoing);
+      const isPendingIn = Boolean(friendSearchPreview.pendingIncoming);
       return `
-        <div class="ui-card" style="padding:12px;margin-top:8px;border-color:var(--ui-good);background:var(--ui-good-soft);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-          <div>
-            <b>${esc(p.nickname)}</b> · Lv.${p.level}
-            ${hDef ? `<span class="ui-chip">${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}</span>` : ''}
-            <div style="font-size:12px;margin-top:4px;color:var(--ui-text-soft);">
-              🛡️ ${isEn ? 'Confirm: Do you know this friend in real life?' : '安全确认：请确认这位小伙伴是你现实中真正认识的好友！'}
+        <div class="ui-card" style="padding:12px;margin-top:8px;border-color:var(--ui-good);background:var(--ui-good-soft);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <b>${esc(p.nickname)}</b> · Lv.${p.level}
+              ${hDef ? `<span class="ui-chip">${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}</span>` : ''}
+              <div style="font-size:12px;margin-top:4px;color:var(--ui-text-soft);">
+                🛡️ ${isEn ? 'Mutual Verification: Both players must agree before becoming friends.' : '双向验证保护：发送申请并经对方同意后，才会正式互为好友。'}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${isAlready
+                ? `<span class="ui-chip is-good">${isEn ? '✓ Mutual Friends' : '✓ 已互为好友'}</span>`
+                : isPendingOut
+                  ? `<span class="ui-chip is-gold">⏳ ${isEn ? 'Request Pending' : '申请已发送，等待对方验证'}</span>`
+                  : isPendingIn
+                    ? `<button type="button" class="ui-btn is-primary is-sm" data-fr-confirm-accept="${esc(friendSearchPreview.incomingRequestId || '')}">${isEn ? '✓ Accept Request' : '✓ 对方已申请，直接同意'}</button>`
+                    : `<button type="button" class="ui-btn is-primary is-sm" data-fr-confirm>${isEn ? '📨 Send Friend Request' : '📨 发送好友申请'}</button>`
+              }
+              <button type="button" class="ui-btn is-sm" data-fr-clear>${isEn ? 'Cancel' : '取消'}</button>
             </div>
           </div>
-          <div style="display:flex;gap:6px;">
-            ${friendSearchPreview.alreadyFriend
-              ? `<span class="ui-chip is-good">${isEn ? '✓ Already Friends' : '✓ 已是好友'}</span>`
-              : `<button type="button" class="ui-btn is-primary is-sm" data-fr-confirm>${isEn ? '✓ Yes, Add Friend' : '✓ 是认识的好友，添加'}</button>`
-            }
-            <button type="button" class="ui-btn is-sm" data-fr-clear>${isEn ? 'Cancel' : '取消'}</button>
-          </div>
+          ${(!isAlready && !isPendingOut && !isPendingIn) ? `
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <input type="text" class="ui-input" data-fr-note maxlength="60" style="flex:1;min-width:190px;" placeholder="${isEn ? 'Optional verification note (e.g. Hi, it’s me! Never put your secret code!)' : '可选验证留言（如：我是XX，请勿填入秘密密令）'}" />
+            </div>
+          ` : ''}
         </div>
       `;
     })() : '';
 
     el.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px;">
-        <div class="ui-card" style="padding:12px 14px;background:var(--ui-gold-soft);border-color:var(--ui-gold);font-size:13px;line-height:1.5;">
-          🛡️ <b>${isEn ? 'Kid-Safe Friends Rule:' : '小朋友网络安全守护：'}</b>
-          ${isEn
-            ? 'Only add friends you personally know in real life! Your Secret Friend Code is hidden from everyone else — never post it online or share it with strangers. Only your Nickname appears in multiplayer & cottages.'
-            : '只能添加你在现实中认识的好友！你的专属「加好友密令」仅自己可见，全站任何页面与头顶铭牌绝不会显示它，也请千万不要发给陌生人！'}
+        <div class="ui-card" style="padding:12px 14px;background:var(--ui-gold-soft);border-color:var(--ui-gold);font-size:13px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            🛡️ <b>${isEn ? 'Kid-Safe Friends Rule:' : '小朋友网络安全守护：'}</b>
+            ${isEn
+              ? 'Only add friends you know in real life! Adding requires mutual approval. Your Secret Friend Code is private — never share it in chat or public places.'
+              : '只能添加现实中认识的好友，且需对方验证同意才互为好友！专属密令仅本人可见，聊天与任何页面绝不会显示。'}
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span class="ui-chip ${isOffline ? '' : 'is-good'}">${isOffline ? (isEn ? '🧪 Offline Demo' : '🧪 单机演示模式') : (isEn ? '☁️ Online Sync' : '☁️ 在线好友同步')}</span>
+            <button type="button" class="ui-btn is-primary is-sm" data-fr-open-group>${isEn ? '👥 Group Chat' : '👥 好友群聊'}</button>
+          </div>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
@@ -1475,7 +1505,7 @@
               <input type="text" class="ui-input" data-fr-nick maxlength="16" value="${esc(st.nickname || '')}" placeholder="${isEn ? 'Unique nickname...' : '输入独一无二的昵称...'}" />
               <button type="button" class="ui-btn is-primary is-sm" data-fr-savenick>${isEn ? 'Save' : '修改'}</button>
             </div>
-            <div class="ui-faint" style="font-size:12px;">${isEn ? 'Shown above your head in multiplayer & on your cottage sign.' : '多人在线时头顶与小屋门牌仅展示此昵称。'}</div>
+            <div class="ui-faint" style="font-size:12px;">${isEn ? 'Shown above your head in multiplayer, cottages & chat.' : '多人在线、小屋与聊天中仅展示此昵称。'}</div>
           </div>
 
           <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
@@ -1485,15 +1515,15 @@
               <button type="button" class="ui-btn is-sm" data-fr-reveal>${isRevealed ? (isEn ? '🙈 Hide' : '🙈 隐藏') : (isEn ? '👁️ Show 10s' : '👁️ 查看 10秒')}</button>
               <button type="button" class="ui-btn is-sm is-warm" data-fr-copy>${isEn ? '📋 Copy' : '📋 复制给好友'}</button>
             </div>
-            <div class="ui-faint" style="font-size:12px;">${isEn ? 'Tell this code only to friends you trust in real life.' : '只告诉现实中认识的好友，用于搜索添加你。'}</div>
+            <div class="ui-faint" style="font-size:12px;">${isEn ? 'Tell this code only to friends you trust in real life.' : '只告诉现实中认识的好友，用于搜索并向你发送验证申请。'}</div>
           </div>
         </div>
 
         <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:800;">🔍 ${isEn ? 'Add a Friend I Know (Exact Secret Code)' : '添加我认识的好友（输入对方专属密令）'}</div>
+          <div style="font-weight:800;">🔍 ${isEn ? 'Find & Request Friend (Exact Secret Code)' : '查找并申请好友（输入对方专属密令）'}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <input type="text" class="ui-input" data-fr-search style="flex:1;min-width:190px;text-transform:uppercase;" placeholder="${isEn ? 'Enter exact code e.g. EMI-TEST-1001' : '输入好友告知的完整密令（如 EMI-TEST-1001）'}" />
-            <button type="button" class="ui-btn is-primary" data-fr-find>${isEn ? 'Search' : '查找好友'}</button>
+            <button type="button" class="ui-btn is-primary" data-fr-find>${isEn ? 'Search' : '查找'}</button>
           </div>
           ${previewCard}
           ${isOffline && BD && Array.isArray(BD.SIM_FRIENDS) ? `
@@ -1504,8 +1534,45 @@
           ` : ''}
         </div>
 
+        ${(incomingReqs.length > 0 || outgoingReqs.length > 0 || isOffline) ? `
+          <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;${incomingReqs.length > 0 ? 'border-color:var(--ui-gold);' : ''}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div style="font-weight:800;">📬 ${isEn ? `Friend Verification (${incomingReqs.length} incoming · ${outgoingReqs.length} sent)` : `好友验证消息（收到 ${incomingReqs.length} · 已发 ${outgoingReqs.length}）`}</div>
+              ${isOffline ? `<button type="button" class="ui-btn is-sm" data-fr-sim-incoming>🧪 ${isEn ? 'Simulate Incoming Request' : '模拟收到好友申请'}</button>` : ''}
+            </div>
+            ${incomingReqs.map((r) => `
+              <div style="padding:8px 10px;border-radius:10px;background:var(--ui-inset-bg);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <b>${esc(r.nickname)}</b> <span class="ui-chip">Lv.${r.level || 1}</span>
+                  ${r.note ? `<div class="ui-faint" style="font-size:12px;margin-top:3px;">💬 "${esc(r.note)}"</div>` : ''}
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="ui-btn is-primary is-sm" data-fr-accept="${esc(r.requestId)}">${isEn ? '✓ Accept' : '✓ 同意'}</button>
+                  <button type="button" class="ui-btn is-sm is-danger" data-fr-reject="${esc(r.requestId)}">${isEn ? '✕ Decline' : '✕ 拒绝'}</button>
+                </div>
+              </div>
+            `).join('')}
+            ${outgoingReqs.map((r) => `
+              <div style="padding:8px 10px;border-radius:10px;background:var(--ui-inset-bg);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <b>${esc(r.nickname)}</b> <span class="ui-chip">Lv.${r.level || 1}</span>
+                  <span class="ui-chip is-gold">⏳ ${isEn ? 'Waiting for approval…' : '等待对方验证通过…'}</span>
+                  ${r.note ? `<div class="ui-faint" style="font-size:12px;margin-top:3px;">💬 "${esc(r.note)}"</div>` : ''}
+                </div>
+                <div style="display:flex;gap:6px;">
+                  ${isOffline ? `<button type="button" class="ui-btn is-primary is-sm" data-fr-sim-accept-out="${esc(r.requestId)}">🧪 ${isEn ? 'Simulate Accept' : '模拟对方同意'}</button>` : ''}
+                  <button type="button" class="ui-btn is-sm" data-fr-cancel="${esc(r.requestId)}">${isEn ? 'Withdraw' : '撤回'}</button>
+                </div>
+              </div>
+            `).join('')}
+            ${incomingReqs.length === 0 && outgoingReqs.length === 0
+              ? `<div class="ui-faint" style="font-size:12px;">${isEn ? 'No pending verification requests right now.' : '暂无待处理的好友验证申请。'}</div>`
+              : ''}
+          </div>
+        ` : ''}
+
         <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:800;">🏠 ${isEn ? `My Friends (${friends.length})` : `我的好友列表 (${friends.length})`}</div>
+          <div style="font-weight:800;">🏠 ${isEn ? `Mutual Friends (${friends.length})` : `互为好友列表 (${friends.length})`}</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;">
             ${(() => {
               const myHouseId = st.cottage && st.cottage.activeHouseId;
@@ -1550,8 +1617,9 @@
                     ${hDef ? `${hDef.icon} ${esc(isEn ? hDef.nameEn : hDef.name)}` : (isEn ? '🏠 Empty plot' : '🏠 暂未建房')} · 💖 ${f.likes || 0}
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
-                    <button type="button" class="ui-btn is-warm is-sm" style="flex:1;" data-fr-garden="${esc(f.publicHandle)}">${isEn ? '🌿 Garden' : '🌿 串门后花园'}</button>
-                    <a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;" href="${esc(visitHref(f.publicHandle))}">${isEn ? '🏠 Cottage' : '🏠 参观小屋'}</a>
+                    <button type="button" class="ui-btn is-primary is-sm" style="flex:1;" data-fr-chat="${esc(f.publicHandle)}">💬 ${isEn ? 'Chat' : '私聊'}</button>
+                    <button type="button" class="ui-btn is-warm is-sm" style="flex:1;" data-fr-garden="${esc(f.publicHandle)}">${isEn ? '🌿 Garden' : '🌿 后花园'}</button>
+                    <a class="ui-btn is-sm" style="flex:1;text-align:center;" href="${esc(visitHref(f.publicHandle))}">${isEn ? '🏠 Cottage' : '🏠 小屋'}</a>
                     <button type="button" class="ui-btn is-sm is-danger" data-fr-remove="${esc(f.publicHandle)}">${isEn ? 'Remove' : '移除'}</button>
                   </div>
                 </div>
@@ -1559,7 +1627,7 @@
             }).join('')}
           </div>
           ${friends.length === 0
-            ? `<div class="ui-faint" style="font-size:13px;">${isEn ? 'No friends added yet — search a real-life friend’s secret code above to visit their 3D cottage!' : '还没有添加其他好友哦，输入认识好友的密令添加后，就可以去参观 Ta 的 3D 小屋啦！'}</div>`
+            ? `<div class="ui-faint" style="font-size:13px;">${isEn ? 'No mutual friends yet — accept a request or send one using a real-life friend’s secret code!' : '还没有互为好友的小伙伴哦，同意验证申请或输入认识好友的密令发送申请吧！'}</div>`
             : ''}
         </div>
       </div>
@@ -1593,32 +1661,74 @@
         ctx.toast(isEn ? 'Click Show 10s to view & copy.' : '请点击「查看 10秒」后手动复制给认识的好友');
       }
     };
+    const openGroupBtn = el.querySelector('[data-fr-open-group]');
+    if (openGroupBtn) {
+      openGroupBtn.onclick = () => {
+        if (isLiteOpen()) closeLite();
+        const ChatUI = global.GHIBLI_RPG && global.GHIBLI_RPG.ChatUI;
+        if (ChatUI && typeof ChatUI.openCreateGroup === 'function') ChatUI.openCreateGroup();
+      };
+    }
     el.querySelectorAll('[data-fr-simfill]').forEach((b) => {
       b.onclick = () => {
         const inp = el.querySelector('[data-fr-search]');
         if (inp) inp.value = b.dataset.frSimfill;
       };
     });
-    el.querySelector('[data-fr-find]').onclick = () => {
+    const findBtn = el.querySelector('[data-fr-find]');
+    findBtn.onclick = async () => {
       const code = el.querySelector('[data-fr-search]').value;
-      const res = Store.lookupFriendByUniqueId(code);
-      if (!res.ok) {
-        friendSearchPreview = null;
-        ctx.toast(res.reason);
-      } else {
-        friendSearchPreview = res;
+      findBtn.disabled = true;
+      try {
+        const res = Store.lookupFriendAsync
+          ? await Store.lookupFriendAsync(code)
+          : Store.lookupFriendByUniqueId(code);
+        if (!res.ok) {
+          friendSearchPreview = null;
+          ctx.toast(res.reason);
+        } else {
+          friendSearchPreview = Object.assign({}, res, { searchedCode: code });
+        }
+        ctx.rerender();
+      } finally {
+        findBtn.disabled = false;
       }
-      ctx.rerender();
     };
     const confirmBtn = el.querySelector('[data-fr-confirm]');
     if (confirmBtn && friendSearchPreview) {
-      confirmBtn.onclick = () => {
-        const code = el.querySelector('[data-fr-search]').value;
-        // Use matched handle via simulated code or input
-        const sim = BD && BD.SIM_FRIENDS && BD.SIM_FRIENDS.find((s) => s.publicHandle === friendSearchPreview.profile.publicHandle);
-        const r = Store.addFriendByUniqueId(sim ? sim.testUniqueId : code);
+      confirmBtn.onclick = async () => {
+        const code = friendSearchPreview.searchedCode || el.querySelector('[data-fr-search]').value;
+        const noteEl = el.querySelector('[data-fr-note]');
+        const note = noteEl ? noteEl.value : '';
+        confirmBtn.disabled = true;
+        try {
+          const r = Store.sendFriendRequestAsync
+            ? await Store.sendFriendRequestAsync(code, note)
+            : Store.addFriendByUniqueId(code);
+          if (!r || !r.ok) {
+            ctx.toast((r && r.reason) || (isEn ? 'Request failed' : '发送申请失败'));
+            return;
+          }
+          friendSearchPreview = null;
+          if (r.autoAccepted && r.friend) {
+            ctx.toast(isEn ? `✓ Mutual friends with ${r.friend.nickname}!` : `✓ 已与「${r.friend.nickname}」验证通过，互为好友！`);
+          } else {
+            ctx.toast(isEn ? '📨 Friend request sent! Waiting for approval.' : '📨 好友验证申请已发送，等待对方同意！');
+          }
+          ctx.rerender();
+        } finally {
+          confirmBtn.disabled = false;
+        }
+      };
+    }
+    const confirmAcceptBtn = el.querySelector('[data-fr-confirm-accept]');
+    if (confirmAcceptBtn) {
+      confirmAcceptBtn.onclick = async () => {
+        const rid = confirmAcceptBtn.dataset.frConfirmAccept;
+        if (!rid || !Store.respondFriendRequestAsync) return;
+        const r = await Store.respondFriendRequestAsync(rid, 'accept');
         friendSearchPreview = null;
-        ctx.toast(r.ok ? (isEn ? `Added ${r.friend.nickname}!` : `✓ 已添加好友「${r.friend.nickname}」！`) : r.reason);
+        ctx.toast(r && r.ok ? (isEn ? '✓ Friend request accepted!' : '✓ 已通过好友验证！') : ((r && r.reason) || 'Failed'));
         ctx.rerender();
       };
     }
@@ -1626,6 +1736,61 @@
     if (clearBtn) {
       clearBtn.onclick = () => { friendSearchPreview = null; ctx.rerender(); };
     }
+    el.querySelectorAll('[data-fr-accept]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        const r = Store.respondFriendRequestAsync ? await Store.respondFriendRequestAsync(b.dataset.frAccept, 'accept') : null;
+        ctx.toast(r && r.ok ? (isEn ? `✓ You and ${r.friend ? r.friend.nickname : 'friend'} are now mutual friends!` : `✓ 已同意！你们现在互为好友啦！`) : ((r && r.reason) || 'Failed'));
+        ctx.rerender();
+      };
+    });
+    el.querySelectorAll('[data-fr-reject]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        await Store.respondFriendRequestAsync?.(b.dataset.frReject, 'reject');
+        ctx.toast(isEn ? 'Request declined.' : '已拒绝该好友申请');
+        ctx.rerender();
+      };
+    });
+    el.querySelectorAll('[data-fr-cancel]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        await Store.cancelFriendRequestAsync?.(b.dataset.frCancel);
+        ctx.toast(isEn ? 'Request withdrawn.' : '已撤回好友申请');
+        ctx.rerender();
+      };
+    });
+    el.querySelectorAll('[data-fr-sim-accept-out]').forEach((b) => {
+      b.onclick = () => {
+        Store.simulateAcceptOutgoingRequest?.(b.dataset.frSimAcceptOut);
+        ctx.toast(isEn ? '✓ Simulated friend accepted your request!' : '✓ 模拟好友已同意你的验证申请！');
+        ctx.rerender();
+      };
+    });
+    const simInBtn = el.querySelector('[data-fr-sim-incoming]');
+    if (simInBtn) {
+      simInBtn.onclick = () => {
+        const res = Store.simulateIncomingFriendRequest?.();
+        if (res && res.ok) {
+          ctx.toast(isEn ? `📬 Received a request from ${res.request.nickname}!` : `📬 收到来自「${res.request.nickname}」的好友申请！`);
+        } else {
+          ctx.toast(isEn ? 'All test friends have already sent requests or been added!' : '所有测试好友都已经发送申请或已成为好友啦！');
+        }
+        ctx.rerender();
+      };
+    }
+    el.querySelectorAll('[data-fr-chat]').forEach((b) => {
+      b.onclick = () => {
+        const targetHandle = b.dataset.frChat;
+        if (isLiteOpen()) closeLite();
+        const ChatUI = global.GHIBLI_RPG && global.GHIBLI_RPG.ChatUI;
+        if (ChatUI && typeof ChatUI.openDM === 'function') {
+          ChatUI.openDM(targetHandle);
+        } else {
+          ctx.toast(isEn ? 'Chat is loading...' : '聊天模块正在加载中...');
+        }
+      };
+    });
     el.querySelectorAll('[data-fr-garden]').forEach((b) => {
       b.onclick = () => {
         if (b.dataset.frGarden === '__self__' && meLocked40) {
@@ -1650,9 +1815,11 @@
       };
     }
     el.querySelectorAll('[data-fr-remove]').forEach((b) => {
-      b.onclick = () => {
-        Store.removeFriend(b.dataset.frRemove);
-        ctx.toast(isEn ? 'Friend removed.' : '已移除好友');
+      b.onclick = async () => {
+        b.disabled = true;
+        if (Store.removeFriendAsync) await Store.removeFriendAsync(b.dataset.frRemove);
+        else Store.removeFriend(b.dataset.frRemove);
+        ctx.toast(isEn ? 'Removed from both friends lists.' : '已双向解除好友关系');
         ctx.rerender();
       };
     });

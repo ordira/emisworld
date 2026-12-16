@@ -26,6 +26,7 @@ import * as apiFriends from '../functions/api/friends.js';
 import * as apiBazaar from '../functions/api/bazaar.js';
 import * as apiCottage from '../functions/api/cottage.js';
 import * as apiBackyardVisit from '../functions/api/backyard-visit.js';
+import * as apiChat from '../functions/api/chat.js';
 
 const ADMIN_ROUTES = new Map([
   ['/api/admin/me', adminMe],
@@ -52,7 +53,8 @@ const API_ROUTES = new Map([
   ['/api/friends', apiFriends],
   ['/api/bazaar', apiBazaar],
   ['/api/cottage', apiCottage],
-  ['/api/backyard-visit', apiBackyardVisit]
+  ['/api/backyard-visit', apiBackyardVisit],
+  ['/api/chat', apiChat]
 ]);
 
 const METHOD_HANDLER = {
