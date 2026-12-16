@@ -846,6 +846,55 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: true, group });
   }
 
+  if (action === 'transfer_owner') {
+    const groupId = String(body.groupId || '').trim().slice(0, 48);
+    const targetHandle = String(body.targetHandle || '').trim().slice(0, 32);
+    if (!groupId || !targetHandle) return jsonResponse({ ok: false, error: 'INVALID_PARAMS' }, 400);
+
+    const grp = await env.DB.prepare(
+      'SELECT group_id, owner_player_id FROM chat_groups WHERE group_id = ? AND room_code = ? LIMIT 1'
+    ).bind(groupId, caller.roomCode).first();
+    if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
+    if (grp.owner_player_id !== caller.playerId) return jsonResponse({ ok: false, error: 'OWNER_ONLY' }, 403);
+
+    const target = await env.DB.prepare(
+      'SELECT player_id, nickname FROM players WHERE public_handle = ? AND room_code = ? LIMIT 1'
+    ).bind(targetHandle, caller.roomCode).first();
+    if (!target || target.player_id === caller.playerId) {
+      return jsonResponse({ ok: false, error: 'INVALID_TRANSFER_TARGET' }, 400);
+    }
+
+    const memberRow = await env.DB.prepare(
+      'SELECT player_id FROM chat_group_members WHERE group_id = ? AND player_id = ? LIMIT 1'
+    ).bind(groupId, target.player_id).first();
+    if (!memberRow) return jsonResponse({ ok: false, error: 'INVALID_TRANSFER_TARGET' }, 400);
+
+    const now = Date.now();
+    await env.DB.prepare('UPDATE chat_groups SET owner_player_id = ?, updated_at = ? WHERE group_id = ?')
+      .bind(target.player_id, now, groupId).run();
+    await env.DB.prepare("UPDATE chat_group_members SET role = 'member' WHERE group_id = ? AND player_id = ?")
+      .bind(groupId, caller.playerId).run();
+    await env.DB.prepare("UPDATE chat_group_members SET role = 'owner' WHERE group_id = ? AND player_id = ?")
+      .bind(groupId, target.player_id).run();
+
+    await env.DB.prepare(`
+      INSERT INTO chat_messages (room_code, channel_type, channel_key, sender_player_id, sender_handle, sender_nickname, sender_level, content, kind, created_at)
+      VALUES (?, 'group', ?, ?, ?, ?, ?, ?, 'system', ?)
+    `).bind(
+      caller.roomCode,
+      groupChannelKey(groupId),
+      caller.playerId,
+      caller.publicHandle,
+      caller.nickname,
+      caller.level,
+      `${caller.nickname} transferred group ownership to ${target.nickname}`,
+      now
+    ).run();
+
+    const group = await buildGroupPayload(env.DB, groupId, caller.playerId, caller.publicHandle, true);
+    return jsonResponse({ ok: true, group });
+  }
+
   if (action === 'leave_group') {
     const groupId = String(body.groupId || '').trim().slice(0, 48);
     if (!groupId) return jsonResponse({ ok: false, error: 'MISSING_GROUP_ID' }, 400);
@@ -854,6 +903,7 @@ export async function onRequestPost(context) {
       'SELECT group_id, owner_player_id FROM chat_groups WHERE group_id = ? AND room_code = ? LIMIT 1'
     ).bind(groupId, caller.roomCode).first();
     if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
+    if (grp.owner_player_id === caller.playerId) return jsonResponse({ ok: false, error: 'OWNER_MUST_TRANSFER' }, 400);
 
     await env.DB.prepare('DELETE FROM chat_group_members WHERE group_id = ? AND player_id = ?')
       .bind(groupId, caller.playerId).run();
@@ -870,15 +920,7 @@ export async function onRequestPost(context) {
     }
 
     const now = Date.now();
-    if (grp.owner_player_id === caller.playerId) {
-      const nextOwnerId = rem[0].player_id;
-      await env.DB.prepare('UPDATE chat_groups SET owner_player_id = ?, updated_at = ? WHERE group_id = ?')
-        .bind(nextOwnerId, now, groupId).run();
-      await env.DB.prepare("UPDATE chat_group_members SET role = 'owner' WHERE group_id = ? AND player_id = ?")
-        .bind(groupId, nextOwnerId).run();
-    } else {
-      await env.DB.prepare('UPDATE chat_groups SET updated_at = ? WHERE group_id = ?').bind(now, groupId).run();
-    }
+    await env.DB.prepare('UPDATE chat_groups SET updated_at = ? WHERE group_id = ?').bind(now, groupId).run();
 
     await env.DB.prepare(`
       INSERT INTO chat_messages (room_code, channel_type, channel_key, sender_player_id, sender_handle, sender_nickname, sender_level, content, kind, created_at)

@@ -341,6 +341,10 @@
         return en ? 'Slow down a little bit~' : '发送太快啦，休息一秒再发~';
       case 'OWNER_ONLY':
         return en ? 'Only the group owner can do that.' : '仅群主可执行此操作。';
+      case 'OWNER_MUST_TRANSFER':
+        return en ? 'Transfer group ownership to another member before leaving, or dissolve the group.' : '群主不可直接退群，请先将群主移交给其他成员（或直接解散群聊）。';
+      case 'INVALID_TRANSFER_TARGET':
+        return en ? 'Please choose another current group member to transfer ownership to.' : '请选择群内其他成员作为新群主。';
       default:
         return en ? 'Action failed, please try again.' : '操作失败，请稍后重试。';
     }
@@ -946,8 +950,82 @@
     }
   }
 
+  async function transferGroupOwner(targetHandle, targetNickname) {
+    if (!ui.activeGroup || !targetHandle) return;
+    const en = isEnLang();
+    const displayName = targetNickname || targetHandle;
+    const msg = en
+      ? `Transfer group ownership to "${displayName}"? They will become the new owner (with Dissolve Group permission), and you will become a regular member who can leave the group.`
+      : `确定将群主移交给「${displayName}」吗？移交后对方将成为新群主（拥有管理与解散群聊权限），你变为普通成员后即可退出群聊。`;
+    if (typeof global.confirm === 'function' && !global.confirm(msg)) return;
+    const gid = ui.activeGroup.groupId;
+    if (!isOnlineChatMode()) {
+      const Store = getStore();
+      const st = Store && Store.getState ? Store.getState() : {};
+      const selfHandle = st.publicHandle || 'me_local';
+      const db = loadOfflineDb();
+      const g = db.groups.find((x) => x.groupId === gid);
+      if (!g || g.ownerHandle !== selfHandle) {
+        showToast(mapChatError('OWNER_ONLY'));
+        return;
+      }
+      const tm = (g.members || []).find((m) => m.publicHandle === targetHandle && m.publicHandle !== selfHandle);
+      if (!tm) {
+        showToast(mapChatError('INVALID_TRANSFER_TARGET'));
+        return;
+      }
+      g.ownerHandle = targetHandle;
+      g.members.forEach((m) => {
+        m.role = m.publicHandle === targetHandle ? 'owner' : 'member';
+      });
+      g.messages = Array.isArray(g.messages) ? g.messages : [];
+      const selfNick = st.nickname || 'Me';
+      g.messages.push({
+        id: db.nextId++,
+        senderHandle: selfHandle,
+        senderNickname: selfNick,
+        senderLevel: st.level || 1,
+        content: `${selfNick} transferred group ownership to ${tm.nickname || displayName}`,
+        kind: 'system',
+        createdAt: Date.now(),
+        isSelf: true
+      });
+      g.updatedAt = Date.now();
+      saveOfflineDb(db);
+      ui.selectedInviteHandles.clear();
+      await refreshSummary();
+      await loadThreadMessages(false);
+      renderDrawerBody();
+      showToast(en
+        ? `Transferred ownership to ${displayName}. You can now leave the group.`
+        : `已将群主移交给 ${displayName}，你现在可以退出群聊了。`);
+      return;
+    }
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'transfer_owner', groupId: gid, targetHandle })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      if (r.data.group) ui.activeGroup = r.data.group;
+      ui.selectedInviteHandles.clear();
+      await refreshSummary();
+      await loadThreadMessages(false);
+      renderDrawerBody();
+      showToast(en
+        ? `Transferred ownership to ${displayName}. You can now leave the group.`
+        : `已将群主移交给 ${displayName}，你现在可以退出群聊了。`);
+    } else {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+    }
+  }
+
   async function leaveOrDissolveGroup(actionName) {
     if (!ui.activeGroup) return;
+    if (actionName === 'leave_group' && ui.activeGroup.isOwner) {
+      showToast(mapChatError('OWNER_MUST_TRANSFER'));
+      return;
+    }
     const gid = ui.activeGroup.groupId;
     if (!isOnlineChatMode()) {
       const db = loadOfflineDb();
@@ -1880,7 +1958,10 @@
                 <div class="ec-check-item" style="justify-content:space-between;cursor:default;">
                   <span style="display:inline-flex;align-items:center;gap:6px;">${statusDotHtml(m.isOnline, en, m.publicHandle)}<span>${m.role === 'owner' ? '👑 ' : ''}${esc(m.nickname)}</span> <small style="opacity:0.65;">Lv.${m.level || 1}</small></span>
                   ${(g.isOwner && m.role !== 'owner')
-                    ? `<button type="button" class="ec-btn is-danger" style="padding:2px 6px;font-size:11px;" data-ec-mg-kick="${esc(m.publicHandle)}">${en ? 'Remove' : '移出'}</button>`
+                    ? `<span style="display:inline-flex;gap:5px;flex-shrink:0;">
+                         <button type="button" class="ec-btn" style="padding:2px 6px;font-size:11px;" data-ec-mg-transfer="${esc(m.publicHandle)}" data-ec-mg-transfer-name="${esc(m.nickname)}">${en ? '👑 Make Owner' : '👑 移交群主'}</button>
+                         <button type="button" class="ec-btn is-danger" style="padding:2px 6px;font-size:11px;" data-ec-mg-kick="${esc(m.publicHandle)}">${en ? 'Remove' : '移出'}</button>
+                       </span>`
                     : ''}
                 </div>
               `).join('')}
@@ -1940,9 +2021,11 @@
                     </button>
                   </div>`}
           </div>
-          <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
-            <button type="button" class="ec-btn is-danger" data-ec-mg-leave>${en ? 'Leave Group' : '退出群聊'}</button>
-            ${g.isOwner ? `<button type="button" class="ec-btn is-danger" data-ec-mg-dissolve>${en ? 'Dissolve Group' : '解散群聊'}</button>` : ''}
+          <div style="margin-top:auto;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+            ${g.isOwner
+              ? `<span style="font-size:11.5px;opacity:0.75;margin-right:auto;align-self:center;">${en ? 'Transfer ownership to another member before leaving.' : '群主需先移交群主给其他成员后才可退群。'}</span>
+                 <button type="button" class="ec-btn is-danger" data-ec-mg-dissolve>${en ? 'Dissolve Group' : '解散群聊'}</button>`
+              : `<button type="button" class="ec-btn is-danger" data-ec-mg-leave>${en ? 'Leave Group' : '退出群聊'}</button>`}
           </div>
         </div>
       `;
@@ -1955,6 +2038,9 @@
       if (renameBtn) {
         renameBtn.onclick = () => renameActiveGroup(pane.querySelector('[data-ec-mg-name]').value);
       }
+      pane.querySelectorAll('[data-ec-mg-transfer]').forEach((b) => {
+        b.onclick = () => transferGroupOwner(b.dataset.ecMgTransfer, b.dataset.ecMgTransferName || '');
+      });
       pane.querySelectorAll('[data-ec-mg-kick]').forEach((b) => {
         b.onclick = () => kickGroupMember(b.dataset.ecMgKick);
       });
@@ -1987,7 +2073,8 @@
       if (invGo) {
         invGo.onclick = () => inviteMembersToActiveGroup(Array.from(ui.selectedInviteHandles));
       }
-      pane.querySelector('[data-ec-mg-leave]').onclick = () => leaveOrDissolveGroup('leave_group');
+      const leaveBtn = pane.querySelector('[data-ec-mg-leave]');
+      if (leaveBtn) leaveBtn.onclick = () => leaveOrDissolveGroup('leave_group');
       const disBtn = pane.querySelector('[data-ec-mg-dissolve]');
       if (disBtn) disBtn.onclick = () => leaveOrDissolveGroup('dissolve_group');
       return;
