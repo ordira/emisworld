@@ -35,13 +35,15 @@
   if (isAdminPage()) return;
 
   let chatCloudUnavailable = false;
+  let chatAuthBlocked = false;
   function isOnlineChatMode() {
     const Store = getStore();
     if (!Store) return false;
     if (typeof location !== 'undefined' && location.protocol === 'file:') return false;
-    if (chatCloudUnavailable) return false;
+    if (chatCloudUnavailable || chatAuthBlocked) return false;
     const st = Store.getCloudStatus ? Store.getCloudStatus() : 'offline-local';
-    if (st === 'offline-local' || st === 'kicked' || st === 'expired' || st === 'tab-superseded') return false;
+    if (st === 'kicked' || st === 'expired' || st === 'tab-superseded') return false;
+    if (Store.isTabSuperseded && Store.isTabSuperseded()) return false;
     if (Store.isCloudFriendsActive && !Store.isCloudFriendsActive()) return false;
     return typeof fetch === 'function';
   }
@@ -50,9 +52,10 @@
     if (isAdminPage()) return false;
     const Store = getStore();
     if (!Store) return false;
+    const isFile = typeof location !== 'undefined' && location.protocol === 'file:';
+    if (!isFile && chatAuthBlocked) return false;
     if (isIndexPage()) {
       const st = Store.getCloudStatus ? Store.getCloudStatus() : 'offline-local';
-      const isFile = typeof location !== 'undefined' && location.protocol === 'file:';
       return isFile || st === 'synced';
     }
     return true;
@@ -387,6 +390,8 @@
       renderLauncher();
       if (ui.open) renderRailAndHeader();
     } else if (r.status === 401) {
+      chatAuthBlocked = true;
+      updateLauncherVisibility();
       stopPolling();
     }
   }
@@ -1917,9 +1922,18 @@
   function boot() {
     ensureMounted();
     const Store = getStore();
+    let wasVisible = canShowOnCurrentPage();
     if (Store && typeof Store.subscribe === 'function') {
       Store.subscribe(() => {
+        const st = Store.getCloudStatus ? Store.getCloudStatus() : 'offline-local';
+        if (st === 'synced') chatAuthBlocked = false;
+        const nowVisible = canShowOnCurrentPage();
         updateLauncherVisibility();
+        if (!wasVisible && nowVisible) {
+          refreshSummary();
+          startPolling();
+        }
+        wasVisible = nowVisible;
       });
     }
     const I18N = getI18N();
