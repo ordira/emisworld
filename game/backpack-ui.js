@@ -1319,7 +1319,20 @@
           el.innerHTML = `<div class="ui-card" style="padding:16px;text-align:center;">🌱 ${isEn ? 'Loading friend garden...' : '正在加载好友后花园数据...'}</div>`;
           return;
         }
+        if (isOnlineFriends && Store.fetchFriendBackyardAsync) {
+          const gStat = Store.getFriendBackyardStatus ? Store.getFriendBackyardStatus(fr.publicHandle) : 'idle';
+          if (gStat === 'idle') {
+            Store.fetchFriendBackyardAsync(fr.publicHandle, false).then(() => {
+              if (el && el.isConnected && visitingFriendGardenHandle === fr.publicHandle) ctx.rerender();
+            }).catch(() => {});
+          }
+        }
+        const gStatNow = Store.getFriendBackyardStatus ? Store.getFriendBackyardStatus(fr.publicHandle) : 'ready';
         const garden = Store.getFriendBackyard ? Store.getFriendBackyard(fr.publicHandle, now) : null;
+        if (isOnlineFriends && !garden && (gStatNow === 'idle' || gStatNow === 'loading')) {
+          el.innerHTML = `<div class="ui-card" style="padding:18px;text-align:center;">🌱 ${isEn ? `Loading ${esc(fr.nickname)}’s backyard...` : `正在加载「${esc(fr.nickname)}」的后花园数据...`}</div>`;
+          return;
+        }
         const quota = garden ? garden.quota : (Store.getFriendStealDailyQuota ? Store.getFriendStealDailyQuota() : { crystalUsed: 0, crystalLimit: 1, crystalRemaining: 1, herbUsed: 0, herbLimit: 1, herbRemaining: 1 });
         const zone = visitingGardenZone === 'herb' ? 'herb' : 'crystal';
         const slots = garden ? (zone === 'crystal' ? garden.crystalSlots : garden.herbSlots) : [];
@@ -1426,20 +1439,27 @@
           };
         });
         el.querySelectorAll('[data-fg-steal]').forEach((b) => {
-          b.onclick = () => {
-            const r = Store.stealFromFriendGarden(fr.publicHandle, zone, Number(b.dataset.fgSteal));
-            if (r.ok) {
-              const nm = (r.item && (isEn ? r.item.nameEn : r.item.name)) || (r.crop && (isEn ? r.crop.nameEn : r.crop.name)) || r.cropId;
-              const fiftyNote = r.hitFiftyAfter
-                ? (isEn ? ' (Reached 50% protection floor!)' : '（该地块已至 50% 守护线，余下留给好友！）')
-                : '';
-              ctx.toast(isEn
-                ? `🧺 Picked ${nm} ×1 from ${r.friendNickname}!${fiftyNote}`
-                : `🧺 从「${r.friendNickname}」的后花园采到 ${nm} ×1！${fiftyNote}`);
-            } else {
-              ctx.toast(r.reason);
+          b.onclick = async () => {
+            b.disabled = true;
+            try {
+              const r = Store.stealFromFriendGardenAsync
+                ? await Store.stealFromFriendGardenAsync(fr.publicHandle, zone, Number(b.dataset.fgSteal))
+                : Store.stealFromFriendGarden(fr.publicHandle, zone, Number(b.dataset.fgSteal));
+              if (r && r.ok) {
+                const nm = (r.item && (isEn ? r.item.nameEn : r.item.name)) || (r.crop && (isEn ? r.crop.nameEn : r.crop.name)) || r.cropId;
+                const fiftyNote = r.hitFiftyAfter
+                  ? (isEn ? ' (Reached 50% protection floor!)' : '（该地块已至 50% 守护线，余下留给好友！）')
+                  : '';
+                ctx.toast(isEn
+                  ? `🧺 Picked ${nm} ×1 from ${r.friendNickname || fr.nickname}!${fiftyNote}`
+                  : `🧺 从「${r.friendNickname || fr.nickname}」的后花园采到 ${nm} ×1！${fiftyNote}`);
+              } else {
+                ctx.toast((r && r.reason) || (isEn ? 'Could not pick.' : '暂时无法采摘'));
+              }
+              ctx.rerender();
+            } finally {
+              b.disabled = false;
             }
-            ctx.rerender();
           };
         });
         return;

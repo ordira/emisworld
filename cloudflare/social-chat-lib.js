@@ -90,6 +90,44 @@ export async function ensureSocialChatSchema(db) {
         PRIMARY KEY (player_id, channel_key)
       )
     `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cottage_likes (
+        target_handle TEXT NOT NULL,
+        liker_handle TEXT NOT NULL,
+        day_key TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (target_handle, liker_handle, day_key)
+      )
+    `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cottage_messages (
+        message_id TEXT PRIMARY KEY,
+        target_handle TEXT NOT NULL,
+        parent_id TEXT NOT NULL DEFAULT '',
+        reply_to_nickname TEXT NOT NULL DEFAULT '',
+        author_handle TEXT NOT NULL,
+        author_nickname TEXT NOT NULL,
+        author_level INTEGER NOT NULL DEFAULT 1,
+        content TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS backyard_steals (
+        steal_id TEXT PRIMARY KEY,
+        thief_handle TEXT NOT NULL,
+        owner_handle TEXT NOT NULL,
+        zone TEXT NOT NULL,
+        slot_idx INTEGER NOT NULL,
+        planted_at INTEGER NOT NULL,
+        day_key TEXT NOT NULL,
+        crop_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
   })().catch((err) => {
     if (socialSchemaDb === db) {
       socialSchemaPromise = null;

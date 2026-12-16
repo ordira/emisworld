@@ -1,3 +1,13 @@
+import {
+  DEFAULT_ROOM_CODE,
+  ensureRoomsSchema,
+  sanitizeRoomCode
+} from '../../cloudflare/room-lib.js';
+import {
+  ensureSocialChatSchema,
+  isMutualFriend
+} from '../../cloudflare/social-chat-lib.js';
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -10,13 +20,119 @@ const DELAY_AFTER_MATURE_MS = 2 * HOUR_MS;
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS }
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...CORS_HEADERS
+    }
   });
 }
 
 function getUtcDayKey(nowMs = Date.now()) {
   const d = new Date(nowMs);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+function safeParseJson(raw, fallback = {}) {
+  try {
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function extractBackyard(row) {
+  const by = safeParseJson(row && row.backyard_json, {});
+  if (Number(by.crystalPlots) > 0 || Number(by.herbPlots) > 0 || (Array.isArray(by.crystalSlots) && by.crystalSlots.some(Boolean)) || (Array.isArray(by.herbSlots) && by.herbSlots.some(Boolean))) {
+    return by;
+  }
+  const bs = safeParseJson(row && row.battle_stats_json, {});
+  if (bs && bs.backyard && typeof bs.backyard === 'object') {
+    return bs.backyard;
+  }
+  return by;
+}
+
+async function ensureBackyardStealsTable(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS backyard_steals (
+      steal_id TEXT PRIMARY KEY,
+      thief_handle TEXT NOT NULL,
+      owner_handle TEXT NOT NULL,
+      zone TEXT NOT NULL,
+      slot_idx INTEGER NOT NULL,
+      planted_at INTEGER NOT NULL,
+      day_key TEXT NOT NULL,
+      crop_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `).run();
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_zone ON backyard_steals (thief_handle, zone, day_key)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at)').run();
+}
+
+async function resolveCaller(context, bodyPlayerId = '') {
+  const { request, env } = context;
+  const session = context.data && context.data.session;
+  const sessionPlayerId = session && session.playerId ? String(session.playerId).trim() : '';
+  const url = new URL(request.url);
+  const playerId = sessionPlayerId || String(bodyPlayerId || url.searchParams.get('id') || '').trim().slice(0, 64);
+  if (!playerId) return null;
+
+  const row = await env.DB.prepare(
+    'SELECT player_id, public_handle, nickname, room_code FROM players WHERE player_id = ? LIMIT 1'
+  ).bind(playerId).first();
+  if (!row) return null;
+
+  return {
+    playerId: row.player_id,
+    publicHandle: row.public_handle || '',
+    nickname: row.nickname || 'WindTraveler',
+    roomCode: (session && sanitizeRoomCode(session.roomCode)) || sanitizeRoomCode(row.room_code) || DEFAULT_ROOM_CODE
+  };
+}
+
+async function getDailyQuotaAndSteals(db, thiefHandle, ownerHandle, dayKey) {
+  const { results: usedRows } = await db.prepare(
+    'SELECT zone, slot_idx, planted_at FROM backyard_steals WHERE thief_handle = ? AND day_key = ?'
+  ).bind(thiefHandle, dayKey).all();
+  const rows = usedRows || [];
+  const crystalUsed = rows.some((r) => r.zone === 'crystal') ? 1 : 0;
+  const herbUsed = rows.some((r) => r.zone === 'herb') ? 1 : 0;
+
+  const { results: ownerRows } = await db.prepare(
+    'SELECT zone, slot_idx, planted_at FROM backyard_steals WHERE thief_handle = ? AND owner_handle = ? AND day_key = ?'
+  ).bind(thiefHandle, ownerHandle, dayKey).all();
+
+  return {
+    quota: {
+      date: dayKey,
+      crystalUsed,
+      crystalLimit: 1,
+      crystalRemaining: 1 - crystalUsed,
+      herbUsed,
+      herbLimit: 1,
+      herbRemaining: 1 - herbUsed
+    },
+    mySteals: (ownerRows || []).map((r) => ({
+      zone: r.zone,
+      slotIdx: Number(r.slot_idx),
+      plantedAt: Number(r.planted_at) || 0
+    }))
+  };
+}
+
+function buildGardenView(ownerRow, backyard) {
+  return {
+    publicHandle: ownerRow.public_handle,
+    nickname: ownerRow.nickname,
+    level: Number(ownerRow.level) || 1,
+    crystalPlots: Math.max(0, Math.min(5, Number(backyard.crystalPlots) || 0)),
+    herbPlots: Math.max(0, Math.min(5, Number(backyard.herbPlots) || 0)),
+    crystalSlots: Array.isArray(backyard.crystalSlots) ? backyard.crystalSlots.slice(0, 5) : [],
+    herbSlots: Array.isArray(backyard.herbSlots) ? backyard.herbSlots.slice(0, 5) : []
+  };
 }
 
 export async function onRequestOptions() {
@@ -27,30 +143,37 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   if (!env || !env.DB) return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
 
+  await ensureRoomsSchema(env.DB);
+  await ensureSocialChatSchema(env.DB);
+  await ensureBackyardStealsTable(env.DB);
+
   const url = new URL(request.url);
-  const handle = (url.searchParams.get('visit') || '').trim();
-  if (!handle) return jsonResponse({ error: 'Missing visit handle' }, 400);
+  const handle = (url.searchParams.get('visit') || '').trim().slice(0, 32);
+  if (!handle) return jsonResponse({ ok: false, error: 'Missing visit handle' }, 400);
 
-  // NEVER select unique_id or expose private player IDs!
-  const row = await env.DB.prepare(
-    'SELECT public_handle AS publicHandle, nickname, level, backyard_json AS backyardJson FROM players WHERE public_handle = ? LIMIT 1'
-  ).bind(handle).first();
-  if (!row) return jsonResponse({ ok: false, error: 'NOT_FOUND' }, 404);
+  const caller = await resolveCaller(context);
+  if (!caller) return jsonResponse({ ok: false, error: 'AUTH_REQUIRED' }, 401);
 
-  let backyard = {};
-  try { backyard = JSON.parse(row.backyardJson || '{}'); } catch {}
+  // NEVER select unique_id!
+  const owner = await env.DB.prepare(
+    'SELECT player_id, public_handle, nickname, level, room_code, backyard_json, battle_stats_json FROM players WHERE public_handle = ? AND room_code = ? LIMIT 1'
+  ).bind(handle, caller.roomCode).first();
+  if (!owner) return jsonResponse({ ok: false, error: 'NOT_FOUND' }, 404);
+
+  if (caller.playerId !== owner.player_id) {
+    const mutual = await isMutualFriend(env.DB, caller.playerId, owner.player_id);
+    if (!mutual) return jsonResponse({ ok: false, error: 'MUTUAL_FRIENDS_ONLY' }, 403);
+  }
+
+  const backyard = extractBackyard(owner);
+  const dayKey = getUtcDayKey();
+  const { quota, mySteals } = await getDailyQuotaAndSteals(env.DB, caller.publicHandle, owner.public_handle, dayKey);
 
   return jsonResponse({
     ok: true,
-    gardenView: {
-      publicHandle: row.publicHandle,
-      nickname: row.nickname,
-      level: row.level || 1,
-      crystalPlots: Math.max(0, Math.min(5, Number(backyard.crystalPlots) || 0)),
-      herbPlots: Math.max(0, Math.min(5, Number(backyard.herbPlots) || 0)),
-      crystalSlots: Array.isArray(backyard.crystalSlots) ? backyard.crystalSlots.slice(0, 5) : [],
-      herbSlots: Array.isArray(backyard.herbSlots) ? backyard.herbSlots.slice(0, 5) : []
-    }
+    gardenView: buildGardenView(owner, backyard),
+    quota,
+    mySteals
   });
 }
 
@@ -58,47 +181,41 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   if (!env || !env.DB) return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
 
+  await ensureRoomsSchema(env.DB);
+  await ensureSocialChatSchema(env.DB);
+  await ensureBackyardStealsTable(env.DB);
+
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'Invalid JSON' }, 400); }
 
-  const sessionPlayerId = context.data && context.data.session && context.data.session.playerId;
-  const thiefPlayerId = sessionPlayerId || String(body.playerId || '').trim().slice(0, 64);
-  const ownerHandle = String(body.ownerHandle || '').trim().slice(0, 24);
+  const thief = await resolveCaller(context, body.playerId);
+  const ownerHandle = String(body.ownerHandle || '').trim().slice(0, 32);
   const zone = body.zone === 'herb' ? 'herb' : (body.zone === 'crystal' ? 'crystal' : '');
   const slotIdx = Math.floor(Number(body.slotIdx));
-  if (!thiefPlayerId || !ownerHandle || !zone || slotIdx < 0 || slotIdx >= 5) {
+  if (!thief || !ownerHandle || !zone || slotIdx < 0 || slotIdx >= 5) {
     return jsonResponse({ ok: false, error: 'INVALID_PARAMS' }, 400);
   }
 
-  const thief = await env.DB.prepare(
-    'SELECT player_id, public_handle, nickname, room_code FROM players WHERE player_id = ? LIMIT 1'
-  ).bind(thiefPlayerId).first();
   const owner = await env.DB.prepare(
-    'SELECT player_id, public_handle, nickname, room_code, backyard_json FROM players WHERE public_handle = ? LIMIT 1'
-  ).bind(ownerHandle).first();
-  if (!thief || !owner || thief.player_id === owner.player_id) {
+    'SELECT player_id, public_handle, nickname, level, room_code, backyard_json, battle_stats_json FROM players WHERE public_handle = ? AND room_code = ? LIMIT 1'
+  ).bind(ownerHandle, thief.roomCode).first();
+  if (!owner || thief.playerId === owner.player_id) {
     return jsonResponse({ ok: false, error: 'NOT_FOUND' }, 404);
   }
-  if ((thief.room_code || 'wind-valley') !== (owner.room_code || 'wind-valley')) {
-    return jsonResponse({ ok: false, error: 'CROSS_ROOM_FORBIDDEN' }, 403);
-  }
 
-  const isFriend = await env.DB.prepare(
-    'SELECT 1 FROM friendships WHERE owner_player_id = ? AND friend_player_id = ? LIMIT 1'
-  ).bind(thief.player_id, owner.player_id).first();
-  if (!isFriend) return jsonResponse({ ok: false, error: 'NOT_FRIENDS' }, 403);
+  const mutual = await isMutualFriend(env.DB, thief.playerId, owner.player_id);
+  if (!mutual) return jsonResponse({ ok: false, error: 'MUTUAL_FRIENDS_ONLY' }, 403);
 
   const now = Date.now();
   const dayKey = getUtcDayKey(now);
   const dailyUsed = await env.DB.prepare(
     'SELECT 1 FROM backyard_steals WHERE thief_handle = ? AND zone = ? AND day_key = ? LIMIT 1'
-  ).bind(thief.public_handle, zone, dayKey).first();
+  ).bind(thief.publicHandle, zone, dayKey).first();
   if (dailyUsed) return jsonResponse({ ok: false, error: 'DAILY_LIMIT_REACHED' }, 409);
 
-  let backyard = {};
-  try { backyard = JSON.parse(owner.backyard_json || '{}'); } catch {}
+  const backyard = extractBackyard(owner);
   const slotsKey = zone === 'crystal' ? 'crystalSlots' : 'herbSlots';
-  const slots = Array.isArray(backyard[slotsKey]) ? backyard[slotsKey] : [];
+  const slots = Array.isArray(backyard[slotsKey]) ? backyard[slotsKey].slice(0, 5) : [];
   const rec = slots[slotIdx];
   if (!rec || !rec.cropId || !rec.plantedAt || !rec.durationMs) {
     return jsonResponse({ ok: false, error: 'EMPTY_PLOT' }, 400);
@@ -123,18 +240,28 @@ export async function onRequestPost(context) {
   slots[slotIdx] = rec;
   backyard[slotsKey] = slots;
 
-  const stealId = `st_${thief.public_handle}_${zone}_${dayKey}`;
+  const stealId = `st_${thief.publicHandle}_${zone}_${dayKey}`;
   const insertRes = await env.DB.prepare(
     'INSERT OR IGNORE INTO backyard_steals (steal_id, thief_handle, owner_handle, zone, slot_idx, planted_at, day_key, crop_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(stealId, thief.public_handle, owner.public_handle, zone, slotIdx, Number(rec.plantedAt), dayKey, String(rec.cropId), now).run();
+  ).bind(stealId, thief.publicHandle, owner.public_handle, zone, slotIdx, Number(rec.plantedAt), dayKey, String(rec.cropId), now).run();
 
   if (!insertRes.meta || insertRes.meta.changes < 1) {
     return jsonResponse({ ok: false, error: 'DAILY_LIMIT_REACHED' }, 409);
   }
 
-  await env.DB.prepare(
-    'UPDATE players SET backyard_json = ?, updated_at = ? WHERE player_id = ?'
-  ).bind(JSON.stringify(backyard), now, owner.player_id).run();
+  const bs = safeParseJson(owner.battle_stats_json, {});
+  if (bs && typeof bs === 'object' && bs.backyard && typeof bs.backyard === 'object') {
+    bs.backyard = backyard;
+    await env.DB.prepare(
+      'UPDATE players SET backyard_json = ?, battle_stats_json = ?, updated_at = ? WHERE player_id = ?'
+    ).bind(JSON.stringify(backyard), JSON.stringify(bs), now, owner.player_id).run();
+  } else {
+    await env.DB.prepare(
+      'UPDATE players SET backyard_json = ?, updated_at = ? WHERE player_id = ?'
+    ).bind(JSON.stringify(backyard), now, owner.player_id).run();
+  }
+
+  const { quota, mySteals } = await getDailyQuotaAndSteals(env.DB, thief.publicHandle, owner.public_handle, dayKey);
 
   return jsonResponse({
     ok: true,
@@ -142,6 +269,9 @@ export async function onRequestPost(context) {
     cropId: rec.cropId,
     qty: 1,
     remainingQty: origQty - rec.stolenCount,
-    reachedFiftyFloor: origQty - rec.stolenCount <= minKeep
+    reachedFiftyFloor: origQty - rec.stolenCount <= minKeep,
+    gardenView: buildGardenView(owner, backyard),
+    quota,
+    mySteals
   });
 }

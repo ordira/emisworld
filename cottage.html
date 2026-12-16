@@ -193,7 +193,7 @@
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
   <script src="game/backyard-data.js?v=20261213-bazaar2"></script>
-  <script src="game/player-store.js?v=20261215-chat2"></script>
+  <script src="game/player-store.js?v=20261215-chat3"></script>
   <script src="game/bazaar-ui.js?v=20261214-bazaar3"></script>
   <script src="game/cottage-loader.js"></script>
   <script src="game/cottage-3d.js"></script>
@@ -651,20 +651,25 @@
         }
         const replyInput = bodyEl.querySelector('[data-ct-gb-reply-input]');
         const replySubmit = bodyEl.querySelector('[data-ct-gb-reply-submit]');
-        const submitInlineReply = () => {
+        const submitInlineReply = async () => {
           if (!replyInput || !activeReplyTarget) return;
           const opts = {
             parentId: activeReplyTarget.rootId,
             replyToNickname: activeReplyTarget.replyToNickname
           };
-          const r = mode === 'friend'
-            ? Store.postFriendCottageMessage(visitHandle, replyInput.value, opts)
-            : Store.postMyCottageMessage(replyInput.value, opts);
-          if (!r.ok) { showToast(r.reason); return; }
-          collapsedReplyThreads.delete(activeReplyTarget.rootId);
-          activeReplyTarget = null;
-          showToast(isEn ? '💬 Reply posted!' : '💬 回复已添加到该留言框内！');
-          render();
+          if (replySubmit) replySubmit.disabled = true;
+          try {
+            const r = mode === 'friend'
+              ? await (Store.postFriendCottageMessageAsync ? Store.postFriendCottageMessageAsync(visitHandle, replyInput.value, opts) : Store.postFriendCottageMessage(visitHandle, replyInput.value, opts))
+              : await (Store.postMyCottageMessageAsync ? Store.postMyCottageMessageAsync(replyInput.value, opts) : Store.postMyCottageMessage(replyInput.value, opts));
+            if (!r || !r.ok) { showToast((r && r.reason) || 'Failed'); return; }
+            collapsedReplyThreads.delete(activeReplyTarget.rootId);
+            activeReplyTarget = null;
+            showToast(isEn ? '💬 Reply posted!' : '💬 回复已添加到该留言框内！');
+            render();
+          } finally {
+            if (replySubmit) replySubmit.disabled = false;
+          }
         };
         if (replySubmit) replySubmit.onclick = submitInlineReply;
         if (replyInput) {
@@ -675,9 +680,12 @@
         }
         if (mode === 'friend') {
           bodyEl.querySelectorAll('[data-ct-gb-del-friend]').forEach((btn) => {
-            btn.onclick = () => {
+            btn.onclick = async () => {
               const delId = btn.dataset.ctGbDelFriend;
-              if (Store.deleteFriendCottageMessage(visitHandle, delId)) {
+              const ok = Store.deleteFriendCottageMessageAsync
+                ? await Store.deleteFriendCottageMessageAsync(visitHandle, delId)
+                : Store.deleteFriendCottageMessage(visitHandle, delId);
+              if (ok) {
                 if (activeReplyTarget && activeReplyTarget.rootId === delId) activeReplyTarget = null;
                 showToast(isEn ? 'Message removed' : '✓ 已撤回留言');
                 render();
@@ -686,9 +694,12 @@
           });
         } else {
           bodyEl.querySelectorAll('[data-ct-gb-del-my]').forEach((btn) => {
-            btn.onclick = () => {
+            btn.onclick = async () => {
               const delId = btn.dataset.ctGbDelMy;
-              if (Store.deleteMyCottageMessage(delId)) {
+              const ok = Store.deleteMyCottageMessageAsync
+                ? await Store.deleteMyCottageMessageAsync(delId)
+                : Store.deleteMyCottageMessage(delId);
+              if (ok) {
                 if (activeReplyTarget && activeReplyTarget.rootId === delId) activeReplyTarget = null;
                 showToast(isEn ? 'Message deleted' : '✓ 已删除留言');
                 render();
@@ -777,10 +788,26 @@
         const bodyEl = document.getElementById('ct-body');
 
         if (isVisit) {
+          if (Store.isCloudFriendsActive && Store.isCloudFriendsActive()) {
+            const cStat = Store.getFriendCottageStatus ? Store.getFriendCottageStatus(visitHandle) : 'idle';
+            if (cStat === 'idle' && Store.fetchFriendCottageAsync) {
+              Store.fetchFriendCottageAsync(visitHandle, false).catch(() => {});
+            }
+          }
+          const cStatNow = Store.getFriendCottageStatus ? Store.getFriendCottageStatus(visitHandle) : 'ready';
           const friendData = Store.getFriendCottage(visitHandle);
           document.getElementById('btn-open-bazaar').style.display = 'none';
           tabsEl.style.display = 'none';
           if (stage && typeof stage.setInteractive === 'function') stage.setInteractive(false);
+          if (!friendData && (cStatNow === 'idle' || cStatNow === 'loading')) {
+            document.getElementById('ct-heading').textContent = isEn ? '🏠 Loading Cottage...' : '🏠 正在加载好友小屋...';
+            latestStageState = { activeHouseId: null, items: [], selectedInstanceId: null };
+            syncStage();
+            syncEditorPanel();
+            bannerEl.innerHTML = `<div class="ct-banner">${isEn ? 'Fetching friend’s 3D cottage & guestbook...' : '正在从云端同步好友的 3D 小屋与留言板...'}</div>`;
+            bodyEl.innerHTML = '';
+            return;
+          }
           if (!friendData) {
             document.getElementById('ct-heading').textContent = isEn ? '🏠 Cottage Not Found' : '🏠 未找到该好友小屋';
             latestStageState = { activeHouseId: null, items: [], selectedInstanceId: null };
@@ -793,7 +820,10 @@
           document.getElementById('ct-heading').textContent = isEn ? `🏠 ${friendData.nickname}’s Cottage` : `🏠 ${friendData.nickname}的小屋`;
           const hDef = BD.getHouseDef(friendData.cottage.activeHouseId);
           document.getElementById('ct-stage-label').textContent = hDef ? `${hDef.icon} ${isEn ? hDef.nameEn : hDef.name}` : '🏠 Cottage';
-          latestStageState = Object.assign({}, friendData.cottage, { selectedInstanceId: null });
+          latestStageState = Object.assign({}, friendData.cottage, {
+            ...(Array.isArray(friendData.cottage.placedItems) ? { items: friendData.cottage.placedItems } : {}),
+            selectedInstanceId: null
+          });
           syncStage();
           syncEditorPanel();
 
@@ -810,15 +840,21 @@
           `;
           const likeBtn = bannerEl.querySelector('#ct-like-btn');
           if (likeBtn) {
-            likeBtn.onclick = () => {
-              const r = Store.likeFriendCottage(visitHandle);
-              showToast(r.ok ? (isEn ? '💖 Liked friend’s cottage!' : '💖 点赞成功！好友小屋更闪亮啦') : r.reason);
+            likeBtn.onclick = async () => {
+              likeBtn.disabled = true;
+              const r = Store.likeFriendCottageAsync
+                ? await Store.likeFriendCottageAsync(visitHandle)
+                : Store.likeFriendCottage(visitHandle);
+              showToast(r && r.ok ? (isEn ? '💖 Liked friend’s cottage!' : '💖 点赞成功！好友小屋更闪亮啦') : ((r && r.reason) || 'Failed'));
               render();
             };
           }
 
           const { messages, isFriendWithHost } = Store.getFriendCottageMessages(visitHandle);
-          const placedEntries = Object.entries(friendData.cottage.placed || {}).filter(([, id]) => Boolean(id));
+          const placedDecorIds = Array.isArray(friendData.cottage.placedItems) && friendData.cottage.placedItems.length
+            ? friendData.cottage.placedItems.map((it) => it && it.decorId).filter(Boolean)
+            : Object.values(friendData.cottage.placed || {}).filter(Boolean);
+          const placedEntries = placedDecorIds.map((id, idx) => [String(idx), id]);
           bodyEl.innerHTML = `
             <div class="ct-gb-card">
               <div class="ct-gb-head">
@@ -867,15 +903,22 @@
           `;
           const gbInput = bodyEl.querySelector('#ct-gb-input');
           const gbSend = bodyEl.querySelector('#ct-gb-send');
-          const submitFriendGb = () => {
+          const submitFriendGb = async () => {
             if (!gbInput) return;
-            const r = Store.postFriendCottageMessage(visitHandle, gbInput.value);
-            if (!r.ok) {
-              showToast(r.reason);
-              return;
+            if (gbSend) gbSend.disabled = true;
+            try {
+              const r = Store.postFriendCottageMessageAsync
+                ? await Store.postFriendCottageMessageAsync(visitHandle, gbInput.value)
+                : Store.postFriendCottageMessage(visitHandle, gbInput.value);
+              if (!r || !r.ok) {
+                showToast((r && r.reason) || 'Failed');
+                return;
+              }
+              showToast(isEn ? '💌 Message posted to friend’s guestbook!' : '💌 留言已送达好友小屋留言板！');
+              render();
+            } finally {
+              if (gbSend) gbSend.disabled = false;
             }
-            showToast(isEn ? '💌 Message posted to friend’s guestbook!' : '💌 留言已送达好友小屋留言板！');
-            render();
           };
           if (gbSend) gbSend.onclick = submitFriendGb;
           if (gbInput) {
@@ -1179,12 +1222,19 @@
           `;
           const myInput = bodyEl.querySelector('#ct-my-gb-input');
           const mySend = bodyEl.querySelector('#ct-my-gb-send');
-          const submitMyGb = () => {
+          const submitMyGb = async () => {
             if (!myInput) return;
-            const r = Store.postMyCottageMessage(myInput.value);
-            if (!r.ok) { showToast(r.reason); return; }
-            showToast(isEn ? '💌 Host note posted!' : '💌 已发布到我的小屋留言板！');
-            render();
+            if (mySend) mySend.disabled = true;
+            try {
+              const r = Store.postMyCottageMessageAsync
+                ? await Store.postMyCottageMessageAsync(myInput.value)
+                : Store.postMyCottageMessage(myInput.value);
+              if (!r || !r.ok) { showToast((r && r.reason) || 'Failed'); return; }
+              showToast(isEn ? '💌 Host note posted!' : '💌 已发布到我的小屋留言板！');
+              render();
+            } finally {
+              if (mySend) mySend.disabled = false;
+            }
           };
           if (mySend) mySend.onclick = submitMyGb;
           if (myInput) {
@@ -1624,7 +1674,14 @@
 
       I18N.subscribe(render);
       Store.subscribe(render);
-      Store.syncFromCloud();
+      Store.syncFromCloud().then(() => {
+        if (isVisit) {
+          Store.refreshFriendsAsync?.().catch(() => {});
+          Store.fetchFriendCottageAsync?.(visitHandle, true).catch(() => {});
+        } else {
+          Store.fetchMyCottageGuestbookAsync?.(true).catch(() => {});
+        }
+      }).catch(() => {});
       render();
     })();
   </script>

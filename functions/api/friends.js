@@ -28,31 +28,37 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-function parseHouseId(cottageJson) {
+function parseHouseId(cottageJson, battleStatsJson) {
   try {
     const cot = JSON.parse(cottageJson || '{}');
-    return cot.activeHouseId || null;
-  } catch {
-    return null;
-  }
+    if (cot.activeHouseId) return cot.activeHouseId;
+  } catch {}
+  try {
+    const bs = JSON.parse(battleStatsJson || '{}');
+    if (bs && bs.cottage && bs.cottage.activeHouseId) return bs.cottage.activeHouseId;
+  } catch {}
+  return null;
 }
 
-function parseLikes(cottageJson) {
+function parseLikes(cottageJson, likeCount) {
+  let cotLikes = 0;
   try {
     const cot = JSON.parse(cottageJson || '{}');
-    return Number(cot.likesReceived) || 0;
-  } catch {
-    return 0;
-  }
+    cotLikes = Number(cot.likesReceived) || 0;
+  } catch {}
+  return Math.max(Number(likeCount) || 0, cotLikes);
 }
 
 function toPublicProfile(row) {
+  const cottageJson = row.cottage_json !== undefined ? row.cottage_json : row.cottageJson;
+  const battleStatsJson = row.battle_stats_json !== undefined ? row.battle_stats_json : row.battleStatsJson;
+  const likeCount = row.likeCount !== undefined ? row.likeCount : 0;
   return {
     publicHandle: row.public_handle || row.publicHandle,
     nickname: row.nickname,
     level: Number(row.level) || 1,
-    houseId: parseHouseId(row.cottage_json !== undefined ? row.cottage_json : row.cottageJson),
-    likes: parseLikes(row.cottage_json !== undefined ? row.cottage_json : row.cottageJson)
+    houseId: parseHouseId(cottageJson, battleStatsJson),
+    likes: parseLikes(cottageJson, likeCount)
   };
 }
 
@@ -101,6 +107,8 @@ export async function onRequestGet(context) {
            p.nickname,
            p.level,
            p.cottage_json AS cottageJson,
+           p.battle_stats_json AS battleStatsJson,
+           (SELECT COUNT(*) FROM cottage_likes cl WHERE cl.target_handle = p.public_handle) AS likeCount,
            f1.created_at AS addedAt
     FROM friendships f1
     JOIN friendships f2

@@ -6153,8 +6153,19 @@
     });
   }
 
+  const onlineBackyardCache = new Map();
+  const onlineCottageCache = new Map();
+  const onlineMyGuestbookCache = { loaded: false, loading: false, messages: [], fetchedAt: 0 };
+
   function getFriendCottage(publicHandle) {
     ensureSocialContainers();
+    if (isCloudFriendsActive()) {
+      const entry = onlineCottageCache.get(publicHandle);
+      if (entry && entry.status === 'ready' && entry.data) {
+        return JSON.parse(JSON.stringify(entry.data));
+      }
+      return null;
+    }
     const bd = getByData();
     const sims = (bd && bd.SIM_FRIENDS) || [];
     const sim = sims.find((s) => s.publicHandle === publicHandle);
@@ -6170,6 +6181,52 @@
     };
   }
 
+  function getFriendCottageStatus(publicHandle) {
+    if (!isCloudFriendsActive()) return getFriendCottage(publicHandle) ? 'ready' : 'not_found';
+    const entry = onlineCottageCache.get(publicHandle);
+    return entry ? entry.status : 'idle';
+  }
+
+  async function fetchFriendCottageAsync(publicHandle, force = false) {
+    ensureSocialContainers();
+    const h = String(publicHandle || '').trim();
+    if (!h) return { ok: false, error: 'MISSING_HANDLE' };
+    if (!isCloudFriendsActive()) {
+      const local = getFriendCottage(h);
+      return local ? { ok: true, visitorView: local } : { ok: false, error: 'NOT_FOUND' };
+    }
+    const existing = onlineCottageCache.get(h);
+    const now = Date.now();
+    if (!force && existing && existing.status === 'ready' && (now - existing.fetchedAt) < 4000) {
+      return { ok: true, visitorView: existing.data };
+    }
+    if (existing && existing.inflight) return existing.inflight;
+
+    const inflight = (async () => {
+      onlineCottageCache.set(h, { status: 'loading', data: existing ? existing.data : null, fetchedAt: 0, inflight: null });
+      const viewerParam = state.publicHandle ? `&viewer=${encodeURIComponent(state.publicHandle)}` : '';
+      const r = await friendsFetchJson(`/api/cottage?visit=${encodeURIComponent(h)}${viewerParam}`, { method: 'GET' });
+      if (r.offline) {
+        const local = getFriendCottage(h);
+        return local ? { ok: true, visitorView: local } : { ok: false, error: 'NOT_FOUND' };
+      }
+      if (r.ok && r.data && r.data.ok && r.data.visitorView) {
+        onlineCottageCache.set(h, { status: 'ready', data: r.data.visitorView, fetchedAt: Date.now(), inflight: null });
+        notify();
+        return { ok: true, visitorView: r.data.visitorView };
+      }
+      const errStatus = r.status === 404 ? 'not_found' : 'error';
+      onlineCottageCache.set(h, { status: errStatus, data: null, error: (r.data && r.data.error) || 'ERROR', fetchedAt: Date.now(), inflight: null });
+      notify();
+      return { ok: false, error: (r.data && r.data.error) || 'NOT_FOUND' };
+    })();
+
+    const prev = onlineCottageCache.get(h) || { status: 'loading', data: null, fetchedAt: 0 };
+    prev.inflight = inflight;
+    onlineCottageCache.set(h, prev);
+    return inflight;
+  }
+
   function likeFriendCottage(publicHandle) {
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
@@ -6180,6 +6237,35 @@
     state.cottage.likedToday[publicHandle] = today;
     commit(true);
     return { ok: true };
+  }
+
+  async function likeFriendCottageAsync(publicHandle) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (!isCloudFriendsActive()) return likeFriendCottage(publicHandle);
+    const h = String(publicHandle || '').trim();
+    const r = await friendsFetchJson('/api/cottage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'like', targetHandle: h, likerHandle: state.publicHandle })
+    });
+    if (r.offline) return likeFriendCottage(h);
+    if (!r.ok || !r.data || !r.data.ok) {
+      const code = r.data && r.data.error;
+      if (code === 'ALREADY_LIKED_TODAY') {
+        return { ok: false, reason: isEn ? 'Already liked today!' : '今天已经给这个小屋点过赞啦！' };
+      }
+      return { ok: false, reason: isEn ? 'Could not like cottage.' : '点赞失败，请稍后重试。' };
+    }
+    const cached = onlineCottageCache.get(h);
+    if (cached && cached.data) {
+      cached.data.likedToday = true;
+      if (Number.isFinite(Number(r.data.likes))) cached.data.likes = Number(r.data.likes);
+      else cached.data.likes = (Number(cached.data.likes) || 0) + 1;
+      notify();
+    }
+    refreshFriendsAsync(true).catch(() => {});
+    return { ok: true, likes: r.data.likes };
   }
 
   function ensureSimFriendGreetingsSeeded() {
@@ -6215,6 +6301,12 @@
 
   function getMyCottageGuestbook() {
     ensureSocialContainers();
+    if (isCloudFriendsActive() && onlineMyGuestbookCache.loaded) {
+      return onlineMyGuestbookCache.messages
+        .slice()
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .map((m) => Object.assign({}, m));
+    }
     if (ensureSimFriendGreetingsSeeded()) {
       commit(true);
     }
@@ -6222,6 +6314,34 @@
       .slice()
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
       .map((m) => Object.assign({}, m));
+  }
+
+  async function fetchMyCottageGuestbookAsync(force = false) {
+    ensureSocialContainers();
+    if (!isCloudFriendsActive() || !state.publicHandle) return getMyCottageGuestbook();
+    const now = Date.now();
+    if (!force && onlineMyGuestbookCache.loaded && (now - onlineMyGuestbookCache.fetchedAt) < 4000) {
+      return onlineMyGuestbookCache.messages.slice();
+    }
+    if (onlineMyGuestbookCache.loading) return onlineMyGuestbookCache.messages.slice();
+    onlineMyGuestbookCache.loading = true;
+    try {
+      const h = state.publicHandle;
+      const r = await friendsFetchJson(`/api/cottage?visit=${encodeURIComponent(h)}&viewer=${encodeURIComponent(h)}`, { method: 'GET' });
+      if (r.ok && r.data && r.data.ok && r.data.visitorView) {
+        const msgs = Array.isArray(r.data.visitorView.messages) ? r.data.visitorView.messages : [];
+        onlineMyGuestbookCache.loaded = true;
+        onlineMyGuestbookCache.messages = msgs;
+        onlineMyGuestbookCache.fetchedAt = Date.now();
+        if (Number(r.data.visitorView.likes) > (Number(state.cottage.likesReceived) || 0)) {
+          state.cottage.likesReceived = Number(r.data.visitorView.likes);
+        }
+        notify();
+      }
+    } finally {
+      onlineMyGuestbookCache.loading = false;
+    }
+    return getMyCottageGuestbook();
   }
 
   function resolveGuestbookRootId(list, parentId) {
@@ -6275,11 +6395,78 @@
     return true;
   }
 
+  async function postMyCottageMessageAsync(text, opts) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (!isCloudFriendsActive()) return postMyCottageMessage(text, opts);
+    const Filter = global.GHIBLI_RPG && global.GHIBLI_RPG.ChatFilter;
+    let clean = String(text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
+    if (!clean) return { ok: false, reason: isEn ? 'Please enter a message first' : '请先输入留言内容哦！' };
+    if (Filter) {
+      const checked = Filter.filterChatText(clean, { maxLen: 120, ownUniqueId: state.uniqueId });
+      if (!checked.ok) return { ok: false, reason: mapFriendsError(checked.code, isEn) };
+      clean = checked.text;
+    }
+    const r = await friendsFetchJson('/api/cottage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'message',
+        targetHandle: state.publicHandle,
+        authorHandle: state.publicHandle,
+        parentId: (opts && opts.parentId) || '',
+        replyToNickname: (opts && opts.replyToNickname) || '',
+        content: clean
+      })
+    });
+    if (r.offline) return postMyCottageMessage(text, opts);
+    if (!r.ok || !r.data || !r.data.ok) {
+      return { ok: false, reason: mapFriendsError((r.data && r.data.error) || '', isEn) };
+    }
+    await fetchMyCottageGuestbookAsync(true);
+    return { ok: true, message: r.data.message };
+  }
+
+  async function deleteMyCottageMessageAsync(messageId) {
+    ensureSocialContainers();
+    if (!isCloudFriendsActive()) return deleteMyCottageMessage(messageId);
+    const r = await friendsFetchJson('/api/cottage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_message', messageId, requesterHandle: state.publicHandle })
+    });
+    if (r.offline) return deleteMyCottageMessage(messageId);
+    if (r.ok && r.data && r.data.ok) {
+      await fetchMyCottageGuestbookAsync(true);
+      return true;
+    }
+    return false;
+  }
+
   function getFriendCottageMessages(targetHandle) {
     ensureSocialContainers();
     const h = String(targetHandle || '').trim();
-    const myFriendSet = new Set((state.friends || []).map((f) => f && f.publicHandle).filter(Boolean));
+    const myFriendSet = new Set(getFriendsList().map((f) => f && f.publicHandle).filter(Boolean));
     const isFriendWithHost = Boolean(h && myFriendSet.has(h));
+
+    if (isCloudFriendsActive()) {
+      const cached = onlineCottageCache.get(h);
+      if (cached && cached.status === 'ready' && cached.data) {
+        const rawMsgs = Array.isArray(cached.data.messages) ? cached.data.messages : [];
+        const annotated = rawMsgs.map((m) => Object.assign({}, m, {
+          parentId: m.parentId || '',
+          replyToNickname: m.replyToNickname || '',
+          relation: m.authorHandle === state.publicHandle ? 'self' : (m.authorHandle === h ? 'host' : 'mutual')
+        }));
+        annotated.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        return {
+          messages: annotated,
+          isFriendWithHost: Boolean(cached.data.isFriendWithHost || isFriendWithHost)
+        };
+      }
+      return { messages: [], isFriendWithHost };
+    }
+
     if (!h || !isFriendWithHost) {
       return { messages: [], isFriendWithHost: false };
     }
@@ -6400,6 +6587,62 @@
     return true;
   }
 
+  async function postFriendCottageMessageAsync(targetHandle, text, opts) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const h = String(targetHandle || '').trim();
+    if (!isCloudFriendsActive()) return postFriendCottageMessage(h, text, opts);
+    const Filter = global.GHIBLI_RPG && global.GHIBLI_RPG.ChatFilter;
+    let clean = String(text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
+    if (!clean) return { ok: false, reason: isEn ? 'Please enter a message first' : '请先输入留言内容哦！' };
+    if (Filter) {
+      const checked = Filter.filterChatText(clean, { maxLen: 120, ownUniqueId: state.uniqueId });
+      if (!checked.ok) return { ok: false, reason: mapFriendsError(checked.code, isEn) };
+      clean = checked.text;
+    }
+    const r = await friendsFetchJson('/api/cottage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'message',
+        targetHandle: h,
+        parentId: (opts && opts.parentId) || '',
+        replyToNickname: (opts && opts.replyToNickname) || '',
+        authorHandle: state.publicHandle,
+        authorNickname: state.nickname,
+        authorLevel: state.level || 1,
+        content: clean
+      })
+    });
+    if (r.offline) return postFriendCottageMessage(h, text, opts);
+    if (!r.ok || !r.data || !r.data.ok) {
+      const code = r.data && r.data.error;
+      if (code === 'MUTUAL_FRIENDS_ONLY') {
+        return { ok: false, reason: isEn ? 'Add as mutual friends first to leave a message!' : '请先互加好友再来给 Ta 留言哦！' };
+      }
+      return { ok: false, reason: mapFriendsError(code || '', isEn) };
+    }
+    await fetchFriendCottageAsync(h, true);
+    return { ok: true, message: Object.assign({}, r.data.message, { relation: 'self' }) };
+  }
+
+  async function deleteFriendCottageMessageAsync(targetHandle, messageId) {
+    ensureSocialContainers();
+    const h = String(targetHandle || '').trim();
+    if (!isCloudFriendsActive()) return deleteFriendCottageMessage(h, messageId);
+    const r = await friendsFetchJson('/api/cottage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_message', messageId, requesterHandle: state.publicHandle })
+    });
+    if (r.offline) return deleteFriendCottageMessage(h, messageId);
+    if (r.ok && r.data && r.data.ok) {
+      await fetchFriendCottageAsync(h, true);
+      return true;
+    }
+    return false;
+  }
+
   const SIM_GARDEN_SESSION_ANCHOR = Date.now();
 
   function getFriendStealDailyQuota() {
@@ -6427,7 +6670,7 @@
     };
   }
 
-  function buildFriendPlotView(publicHandle, zone, slotIdx, rawSlot, owned, today, nowMs) {
+  function buildFriendPlotView(publicHandle, zone, slotIdx, rawSlot, owned, today, nowMs, opts = {}) {
     if (slotIdx >= owned) return { slotIdx, status: 'locked' };
     if (!rawSlot || !rawSlot.cropId) return { slotIdx, status: 'empty' };
     const bd = getByData();
@@ -6448,9 +6691,16 @@
     }
     const origQty = Math.max(1, Math.floor(Number(rawSlot.qty) || 1));
     const baseStolen = Math.max(0, Math.floor(Number(rawSlot.stolenCount) || 0));
-    const stealKey = `${today}:${publicHandle}:${zone}:${slotIdx}`;
-    const mySteal = Math.max(0, Math.floor(Number((state.backyard.simFriendSteals && state.backyard.simFriendSteals[stealKey]) || 0)));
-    const stolenCount = baseStolen + mySteal;
+    let stolenCount;
+    let mySteal;
+    if (opts && opts.isOnline) {
+      stolenCount = baseStolen;
+      mySteal = opts.mySteal ? 1 : 0;
+    } else {
+      const stealKey = `${today}:${publicHandle}:${zone}:${slotIdx}`;
+      mySteal = Math.max(0, Math.floor(Number((state.backyard.simFriendSteals && state.backyard.simFriendSteals[stealKey]) || 0)));
+      stolenCount = baseStolen + mySteal;
+    }
     const minKeep = Math.ceil(origQty * 0.5);
     const maxStealable = Math.max(0, origQty - minKeep);
     const remainingQty = Math.max(minKeep, origQty - stolenCount);
@@ -6486,8 +6736,83 @@
     };
   }
 
+  function getFriendBackyardStatus(publicHandle) {
+    if (!isCloudFriendsActive()) return getFriendBackyard(publicHandle) ? 'ready' : 'error';
+    const entry = onlineBackyardCache.get(publicHandle);
+    return entry ? entry.status : 'idle';
+  }
+
+  async function fetchFriendBackyardAsync(publicHandle, force = false) {
+    ensureSocialContainers();
+    const h = String(publicHandle || '').trim();
+    if (!h) return { ok: false, error: 'MISSING_HANDLE' };
+    if (!isCloudFriendsActive()) {
+      const local = getFriendBackyard(h);
+      return local ? { ok: true, garden: local } : { ok: false, error: 'NOT_FOUND' };
+    }
+    const existing = onlineBackyardCache.get(h);
+    const now = Date.now();
+    if (!force && existing && existing.status === 'ready' && (now - existing.fetchedAt) < 4000) {
+      return { ok: true, data: existing.data };
+    }
+    if (existing && existing.inflight) return existing.inflight;
+
+    const inflight = (async () => {
+      onlineBackyardCache.set(h, { status: 'loading', data: existing ? existing.data : null, fetchedAt: 0, inflight: null });
+      const r = await friendsFetchJson(`/api/backyard-visit?visit=${encodeURIComponent(h)}`, { method: 'GET' });
+      if (r.offline) {
+        const local = getFriendBackyard(h);
+        return local ? { ok: true, garden: local } : { ok: false, error: 'NOT_FOUND' };
+      }
+      if (r.ok && r.data && r.data.ok && r.data.gardenView) {
+        onlineBackyardCache.set(h, { status: 'ready', data: r.data, fetchedAt: Date.now(), inflight: null });
+        notify();
+        return { ok: true, data: r.data };
+      }
+      onlineBackyardCache.set(h, { status: 'error', data: null, error: (r.data && r.data.error) || 'ERROR', fetchedAt: Date.now(), inflight: null });
+      notify();
+      return { ok: false, error: (r.data && r.data.error) || 'ERROR' };
+    })();
+
+    const prev = onlineBackyardCache.get(h) || { status: 'loading', data: null, fetchedAt: 0 };
+    prev.inflight = inflight;
+    onlineBackyardCache.set(h, prev);
+    return inflight;
+  }
+
   function getFriendBackyard(publicHandle, nowMs = Date.now()) {
     ensureSocialContainers();
+    if (isCloudFriendsActive()) {
+      const entry = onlineBackyardCache.get(publicHandle);
+      if (!entry || entry.status !== 'ready' || !entry.data || !entry.data.gardenView) return null;
+      const gv = entry.data.gardenView;
+      const quota = entry.data.quota || getFriendStealDailyQuota();
+      const mySteals = Array.isArray(entry.data.mySteals) ? entry.data.mySteals : [];
+      const myStealSet = new Set(mySteals.map((s) => `${s.zone}:${s.slotIdx}:${s.plantedAt}`));
+      const cPlots = Math.max(0, Math.min(5, Math.floor(Number(gv.crystalPlots) || 0)));
+      const hPlots = Math.max(0, Math.min(5, Math.floor(Number(gv.herbPlots) || 0)));
+      const crystalSlots = [];
+      const herbSlots = [];
+      for (let i = 0; i < 5; i++) {
+        const cRaw = (gv.crystalSlots || [])[i];
+        const hRaw = (gv.herbSlots || [])[i];
+        const cMy = Boolean(cRaw && myStealSet.has(`crystal:${i}:${Number(cRaw.plantedAt) || 0}`));
+        const hMy = Boolean(hRaw && myStealSet.has(`herb:${i}:${Number(hRaw.plantedAt) || 0}`));
+        crystalSlots.push(buildFriendPlotView(gv.publicHandle, 'crystal', i, cRaw, cPlots, quota.date, nowMs, { isOnline: true, mySteal: cMy }));
+        herbSlots.push(buildFriendPlotView(gv.publicHandle, 'herb', i, hRaw, hPlots, quota.date, nowMs, { isOnline: true, mySteal: hMy }));
+      }
+      return {
+        publicHandle: gv.publicHandle,
+        nickname: gv.nickname,
+        level: gv.level,
+        crystalPlots: cPlots,
+        herbPlots: hPlots,
+        crystalSlots,
+        herbSlots,
+        quota
+      };
+    }
+
     const bd = getByData();
     const sims = (bd && bd.SIM_FRIENDS) || [];
     const sim = sims.find((s) => s.publicHandle === publicHandle);
@@ -6511,6 +6836,69 @@
       crystalSlots,
       herbSlots,
       quota
+    };
+  }
+
+  async function stealFromFriendGardenAsync(publicHandle, zone, slotIdx) {
+    ensureSocialContainers();
+    const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (!isCloudFriendsActive()) {
+      return stealFromFriendGarden(publicHandle, zone, slotIdx);
+    }
+    const r = await friendsFetchJson('/api/backyard-visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ownerHandle: publicHandle, zone, slotIdx })
+    });
+    if (r.offline) return stealFromFriendGarden(publicHandle, zone, slotIdx);
+    if (!r.ok || !r.data || !r.data.ok) {
+      const code = r.data && r.data.error;
+      const errMap = {
+        PROTECT_2H: isEn ? 'This plot matured less than 2 hours ago — wait for the 2h grace period!' : '这块地刚成熟不久，需等种植完成满 2 小时后才能串门采摘哦！',
+        PROTECTED_50_PERCENT: isEn ? '💛 Reached 50% Friend Protection Limit!' : '💛 这块地的产量已被采摘至 50% 好友守护线啦，留一半给好朋友吧！',
+        DAILY_LIMIT_REACHED: isEn ? 'Daily pick limit reached for this zone (1/day)!' : '今日此类次数已用完（每天限采 1 次），明天再来串门吧！',
+        STILL_GROWING: isEn ? 'Still growing — come back 2 hours after maturity!' : '作物还在生长中，需等成熟满 2 小时后才能采摘哦！',
+        SPOILED: isEn ? 'This crop has expired/reset.' : '这块地已经逾期重置啦！',
+        MUTUAL_FRIENDS_ONLY: isEn ? 'Mutual friends only!' : '仅限互为好友才可以串门采摘哦！'
+      };
+      await fetchFriendBackyardAsync(publicHandle, true).catch(() => {});
+      return { ok: false, code, reason: errMap[code] || (isEn ? 'Could not pick from this plot.' : '暂时无法采摘该地块。') };
+    }
+
+    const cropId = r.data.cropId;
+    state.inventory[cropId] = (state.inventory[cropId] || 0) + 1;
+    if (zone === 'crystal') {
+      markItemUnsortedIfNonHerb(cropId);
+    } else {
+      state.battleStats.totalHerbs = (state.battleStats.totalHerbs || 0) + 1;
+    }
+    if (r.data.gardenView) {
+      onlineBackyardCache.set(publicHandle, {
+        status: 'ready',
+        data: { ok: true, gardenView: r.data.gardenView, quota: r.data.quota, mySteals: r.data.mySteals || [] },
+        fetchedAt: Date.now(),
+        inflight: null
+      });
+    }
+    commit(true);
+    syncToCloud().catch(() => {});
+
+    const bd = getByData();
+    const crop = zone === 'crystal'
+      ? (bd && bd.getCrystalCropDef && bd.getCrystalCropDef(cropId))
+      : (bd && bd.getHerbCropDef && bd.getHerbCropDef(cropId));
+    const itemDef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS && global.GHIBLI_RPG.DATA.ITEMS[cropId];
+    return {
+      ok: true,
+      zone,
+      cropId,
+      crop,
+      item: itemDef,
+      qty: 1,
+      friendNickname: (r.data.gardenView && r.data.gardenView.nickname) || '',
+      remainingQty: r.data.remainingQty,
+      hitFiftyAfter: Boolean(r.data.reachedFiftyFloor),
+      quota: r.data.quota
     };
   }
 
@@ -7630,16 +8018,27 @@
     removeFriend,
     getFriendsList,
     getFriendCottage,
+    getFriendCottageStatus,
+    fetchFriendCottageAsync,
     likeFriendCottage,
+    likeFriendCottageAsync,
     getMyCottageGuestbook,
+    fetchMyCottageGuestbookAsync,
     postMyCottageMessage,
+    postMyCottageMessageAsync,
     deleteMyCottageMessage,
+    deleteMyCottageMessageAsync,
     getFriendCottageMessages,
     postFriendCottageMessage,
+    postFriendCottageMessageAsync,
     deleteFriendCottageMessage,
+    deleteFriendCottageMessageAsync,
     getFriendStealDailyQuota,
     getFriendBackyard,
-    stealFromFriendGarden
+    getFriendBackyardStatus,
+    fetchFriendBackyardAsync,
+    stealFromFriendGarden,
+    stealFromFriendGardenAsync
   };
   global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
 
