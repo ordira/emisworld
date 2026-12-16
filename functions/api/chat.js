@@ -4,6 +4,8 @@ import {
   sanitizeRoomCode
 } from '../../cloudflare/room-lib.js';
 import {
+  CHAT_REACTION_EMOJIS,
+  CHAT_RECALL_WINDOW_MS,
   CHAT_RETENTION_DAYS,
   MAX_GROUP_MEMBERS,
   MAX_GROUP_NAME_LEN,
@@ -65,18 +67,130 @@ async function resolveCaller(context, bodyPlayerId = '') {
   };
 }
 
-function serializeMessage(r, selfHandle) {
+function parseMentionsJson(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (!raw || typeof raw !== 'string') return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((m) => m && typeof m === 'object' && m.handle)
+      .map((m) => ({
+        handle: String(m.handle || '').slice(0, 32),
+        nickname: String(m.nickname || '').slice(0, 32)
+      }));
+  } catch (_) {
+    return [];
+  }
+}
+
+function serializeMessage(r, selfHandle, reactions = []) {
+  const recalledAt = Number(r.recalled_at !== undefined ? r.recalled_at : r.recalledAt) || 0;
+  const recalled = recalledAt > 0;
+  const replyId = Number(r.reply_to_msg_id || (r.replyTo && r.replyTo.id)) || 0;
   return {
     id: Number(r.message_id || r.id) || 0,
     channelType: r.channel_type || r.channelType,
     senderHandle: r.sender_handle || r.senderHandle || '',
     senderNickname: r.sender_nickname || r.senderNickname || '',
     senderLevel: Number(r.sender_level !== undefined ? r.sender_level : r.senderLevel) || 1,
-    content: r.content || '',
+    content: recalled ? '' : (r.content || ''),
     kind: r.kind || 'text',
     createdAt: Number(r.created_at !== undefined ? r.created_at : r.createdAt) || 0,
-    isSelf: Boolean(selfHandle && (r.sender_handle || r.senderHandle) === selfHandle)
+    isSelf: Boolean(selfHandle && (r.sender_handle || r.senderHandle) === selfHandle),
+    recalled,
+    recalledAt,
+    replyTo: (!recalled && replyId > 0) ? {
+      id: replyId,
+      senderNickname: String(r.reply_to_sender || (r.replyTo && r.replyTo.senderNickname) || ''),
+      excerpt: String(r.reply_to_excerpt || (r.replyTo && r.replyTo.excerpt) || '')
+    } : null,
+    mentions: recalled ? [] : parseMentionsJson(r.mentions_json !== undefined ? r.mentions_json : r.mentions),
+    reactions: recalled ? [] : (Array.isArray(reactions) ? reactions : [])
   };
+}
+
+function aggregateReactionRows(rows, callerHandle) {
+  const byEmoji = new Map();
+  for (const r of (rows || [])) {
+    if (!r || !r.emoji) continue;
+    let entry = byEmoji.get(r.emoji);
+    if (!entry) {
+      entry = { emoji: r.emoji, count: 0, reactedByMe: false, names: [] };
+      byEmoji.set(r.emoji, entry);
+    }
+    entry.count += 1;
+    if (callerHandle && r.player_handle === callerHandle) {
+      entry.reactedByMe = true;
+    }
+    if (r.player_nickname && entry.names.length < 12) {
+      entry.names.push(r.player_nickname);
+    }
+  }
+  const arr = Array.from(byEmoji.values());
+  arr.sort((a, b) => {
+    const ia = CHAT_REACTION_EMOJIS.indexOf(a.emoji);
+    const ib = CHAT_REACTION_EMOJIS.indexOf(b.emoji);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  return arr;
+}
+
+async function buildReactionsMap(db, channelKey, minId, maxId, callerHandle) {
+  const map = new Map();
+  if (!db || !channelKey || !minId || !maxId || maxId < minId) return map;
+  const { results } = await db.prepare(`
+    SELECT message_id, emoji, player_handle, player_nickname
+    FROM chat_message_reactions
+    WHERE channel_key = ? AND message_id >= ? AND message_id <= ?
+    ORDER BY created_at ASC
+  `).bind(channelKey, minId, maxId).all();
+  const groupedRows = new Map();
+  for (const r of (results || [])) {
+    const mid = Number(r.message_id) || 0;
+    if (!mid) continue;
+    if (!groupedRows.has(mid)) groupedRows.set(mid, []);
+    groupedRows.get(mid).push(r);
+  }
+  for (const [mid, list] of groupedRows.entries()) {
+    map.set(mid, aggregateReactionRows(list, callerHandle));
+  }
+  return map;
+}
+
+async function getMessageReactions(db, messageId, callerHandle) {
+  const { results } = await db.prepare(`
+    SELECT emoji, player_handle, player_nickname
+    FROM chat_message_reactions
+    WHERE message_id = ?
+    ORDER BY created_at ASC
+  `).bind(messageId).all();
+  return aggregateReactionRows(results || [], callerHandle);
+}
+
+async function verifyChannelAccessForMessage(db, caller, msg) {
+  if (!msg) return { ok: false, status: 404, error: 'MESSAGE_NOT_FOUND' };
+  if (msg.channel_type === 'dm') {
+    const parts = String(msg.channel_key || '').split(':');
+    if (parts[0] !== 'dm' || parts.length !== 3) {
+      return { ok: false, status: 400, error: 'INVALID_CHANNEL_TYPE' };
+    }
+    const otherId = parts[1] === caller.playerId ? parts[2] : (parts[2] === caller.playerId ? parts[1] : '');
+    if (!otherId) return { ok: false, status: 403, error: 'MUTUAL_FRIENDS_ONLY' };
+    const mutual = await isMutualFriend(db, caller.playerId, otherId);
+    if (!mutual) return { ok: false, status: 403, error: 'MUTUAL_FRIENDS_ONLY' };
+    return { ok: true };
+  }
+  if (msg.channel_type === 'group') {
+    const groupId = String(msg.channel_key || '').startsWith('grp:') ? String(msg.channel_key).slice(4) : '';
+    if (!groupId) return { ok: false, status: 404, error: 'GROUP_NOT_FOUND' };
+    const mem = await db.prepare(
+      'SELECT 1 FROM chat_group_members WHERE group_id = ? AND player_id = ? LIMIT 1'
+    ).bind(groupId, caller.playerId).first();
+    if (!mem) return { ok: false, status: 403, error: 'NOT_GROUP_MEMBER' };
+    return { ok: true };
+  }
+  return { ok: false, status: 400, error: 'INVALID_CHANNEL_TYPE' };
 }
 
 async function upsertReadCursor(db, playerId, channelKey, msgId) {
@@ -99,7 +213,7 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
   const lastReadId = Number(readRow && readRow.last_read_msg_id) || 0;
 
   const lastMsgRow = await db.prepare(`
-    SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, created_at
+    SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, recalled_at, mentions_json, created_at
     FROM chat_messages
     WHERE channel_key = ? AND created_at >= ?
     ORDER BY message_id DESC
@@ -113,12 +227,37 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
       AND message_id > ?
       AND sender_player_id != ?
       AND kind != 'system'
+      AND recalled_at = 0
       AND created_at >= ?
   `).bind(channelKey, lastReadId, playerId, cutoff).first();
 
+  let unreadMentionCount = 0;
+  if (selfHandle) {
+    const { results: mentionRows } = await db.prepare(`
+      SELECT mentions_json
+      FROM chat_messages
+      WHERE channel_key = ?
+        AND message_id > ?
+        AND sender_player_id != ?
+        AND kind != 'system'
+        AND recalled_at = 0
+        AND mentions_json != '[]'
+        AND created_at >= ?
+      ORDER BY message_id DESC
+      LIMIT 50
+    `).bind(channelKey, lastReadId, playerId, cutoff).all();
+    for (const mr of (mentionRows || [])) {
+      const mList = parseMentionsJson(mr.mentions_json);
+      if (mList.some((m) => m.handle === selfHandle)) {
+        unreadMentionCount += 1;
+      }
+    }
+  }
+
   return {
     lastMessage: lastMsgRow ? serializeMessage(lastMsgRow, selfHandle) : null,
-    unreadCount: Number(unreadRow && unreadRow.cnt) || 0
+    unreadCount: Number(unreadRow && unreadRow.cnt) || 0,
+    unreadMentionCount
   };
 }
 
@@ -197,7 +336,7 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
     }));
   }
 
-  let stats = { lastMessage: null, unreadCount: 0 };
+  let stats = { lastMessage: null, unreadCount: 0, unreadMentionCount: 0 };
   if (includeStats) {
     stats = await getChannelSummaryStats(db, callerPlayerId, groupChannelKey(groupId), callerHandle);
   }
@@ -272,7 +411,8 @@ export async function onRequestGet(context) {
     let rows;
     if (afterId > 0) {
       const res = await env.DB.prepare(`
-        SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, created_at
+        SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind,
+               reply_to_msg_id, reply_to_sender, reply_to_excerpt, recalled_at, mentions_json, created_at
         FROM chat_messages
         WHERE channel_key = ? AND message_id > ? AND created_at >= ?
         ORDER BY message_id ASC
@@ -281,7 +421,8 @@ export async function onRequestGet(context) {
       rows = (res && res.results) || [];
     } else {
       const res = await env.DB.prepare(`
-        SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, created_at
+        SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind,
+               reply_to_msg_id, reply_to_sender, reply_to_excerpt, recalled_at, mentions_json, created_at
         FROM chat_messages
         WHERE channel_key = ? AND created_at >= ?
         ORDER BY message_id DESC
@@ -290,7 +431,14 @@ export async function onRequestGet(context) {
       rows = ((res && res.results) || []).reverse();
     }
 
-    const messages = rows.map((r) => serializeMessage(r, caller.publicHandle));
+    let reactionsMap = new Map();
+    if (rows.length > 0) {
+      const minId = Number(rows[0].message_id) || 0;
+      const maxId = Number(rows[rows.length - 1].message_id) || 0;
+      reactionsMap = await buildReactionsMap(env.DB, channelKey, minId, maxId, caller.publicHandle);
+    }
+
+    const messages = rows.map((r) => serializeMessage(r, caller.publicHandle, reactionsMap.get(Number(r.message_id)) || []));
     if (markRead && messages.length > 0) {
       const maxId = messages[messages.length - 1].id;
       await upsertReadCursor(env.DB, caller.playerId, channelKey, maxId);
@@ -366,6 +514,7 @@ export async function onRequestGet(context) {
   const pendingRequestCount = Number(pendingRow && pendingRow.cnt) || 0;
 
   const pendingGroupInviteCount = groups.reduce((s, g) => s + (Number(g.pendingInviteCount) || 0), 0);
+  const totalUnreadMentions = groups.reduce((s, g) => s + (Number(g.unreadMentionCount) || 0), 0);
 
   return jsonResponse({
     ok: true,
@@ -374,6 +523,7 @@ export async function onRequestGet(context) {
     pendingRequestCount,
     pendingGroupInviteCount,
     totalUnread,
+    totalUnreadMentions,
     dms,
     groups
   });
@@ -439,9 +589,54 @@ export async function onRequestPost(context) {
       channelKey = groupChannelKey(groupId);
     }
 
+    let replyToMsgId = 0;
+    let replyToSender = '';
+    let replyToExcerpt = '';
+    const reqReplyId = Math.max(0, Math.floor(Number(body.replyToMsgId) || 0));
+    if (reqReplyId > 0) {
+      const ref = await env.DB.prepare(
+        'SELECT message_id, sender_nickname, content, kind, recalled_at FROM chat_messages WHERE message_id = ? AND channel_key = ? LIMIT 1'
+      ).bind(reqReplyId, channelKey).first();
+      if (!ref || ref.kind === 'system' || Number(ref.recalled_at) > 0) {
+        return jsonResponse({ ok: false, error: 'INVALID_REPLY_TARGET' }, 400);
+      }
+      replyToMsgId = Number(ref.message_id) || 0;
+      replyToSender = String(ref.sender_nickname || '').slice(0, 32);
+      replyToExcerpt = String(ref.content || '').slice(0, 64);
+    }
+
+    let mentions = [];
+    if (channelType === 'group') {
+      const reqHandles = new Set(
+        (Array.isArray(body.mentionHandles) ? body.mentionHandles : [])
+          .map((h) => String(h || '').trim().slice(0, 32))
+          .filter(Boolean)
+      );
+      const { results: mRows } = await env.DB.prepare(`
+        SELECT m.player_id, p.public_handle, p.nickname
+        FROM chat_group_members m
+        JOIN players p ON p.player_id = m.player_id
+        WHERE m.group_id = ?
+      `).bind(groupId).all();
+      const textLower = checked.text.toLowerCase();
+      for (const mr of (mRows || [])) {
+        if (!mr || mr.player_id === caller.playerId || !mr.public_handle) continue;
+        const nickLower = String(mr.nickname || '').trim().toLowerCase();
+        const byText = nickLower && textLower.includes('@' + nickLower);
+        if (reqHandles.has(mr.public_handle) || byText) {
+          mentions.push({ handle: mr.public_handle, nickname: mr.nickname || '' });
+          if (mentions.length >= 10) break;
+        }
+      }
+    }
+    const mentionsJson = JSON.stringify(mentions);
+
     const ins = await env.DB.prepare(`
-      INSERT INTO chat_messages (room_code, channel_type, channel_key, sender_player_id, sender_handle, sender_nickname, sender_level, content, kind, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO chat_messages (
+        room_code, channel_type, channel_key, sender_player_id, sender_handle, sender_nickname, sender_level,
+        content, kind, reply_to_msg_id, reply_to_sender, reply_to_excerpt, recalled_at, mentions_json, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     `).bind(
       caller.roomCode,
       channelType,
@@ -452,6 +647,10 @@ export async function onRequestPost(context) {
       caller.level,
       checked.text,
       kind,
+      replyToMsgId,
+      replyToSender,
+      replyToExcerpt,
+      mentionsJson,
       now
     ).run();
 
@@ -475,9 +674,84 @@ export async function onRequestPost(context) {
         content: checked.text,
         kind,
         createdAt: now,
-        isSelf: true
+        isSelf: true,
+        recalled: false,
+        recalledAt: 0,
+        replyTo: replyToMsgId > 0 ? { id: replyToMsgId, senderNickname: replyToSender, excerpt: replyToExcerpt } : null,
+        mentions,
+        reactions: []
       }
     });
+  }
+
+  if (action === 'toggle_reaction') {
+    const messageId = Math.max(0, Math.floor(Number(body.messageId) || 0));
+    const emoji = String(body.emoji || '').trim();
+    if (!messageId || !CHAT_REACTION_EMOJIS.includes(emoji)) {
+      return jsonResponse({ ok: false, error: 'INVALID_REACTION' }, 400);
+    }
+    const msg = await env.DB.prepare(
+      'SELECT message_id, channel_type, channel_key, kind, recalled_at FROM chat_messages WHERE message_id = ? AND room_code = ? LIMIT 1'
+    ).bind(messageId, caller.roomCode).first();
+    if (!msg) return jsonResponse({ ok: false, error: 'MESSAGE_NOT_FOUND' }, 404);
+    if (msg.kind === 'system' || Number(msg.recalled_at) > 0) {
+      return jsonResponse({ ok: false, error: 'CANNOT_REACT_MESSAGE' }, 400);
+    }
+    const access = await verifyChannelAccessForMessage(env.DB, caller, msg);
+    if (!access.ok) return jsonResponse({ ok: false, error: access.error }, access.status);
+
+    const existing = await env.DB.prepare(
+      'SELECT 1 FROM chat_message_reactions WHERE message_id = ? AND player_id = ? AND emoji = ? LIMIT 1'
+    ).bind(messageId, caller.playerId, emoji).first();
+    let active = false;
+    if (existing) {
+      await env.DB.prepare(
+        'DELETE FROM chat_message_reactions WHERE message_id = ? AND player_id = ? AND emoji = ?'
+      ).bind(messageId, caller.playerId, emoji).run();
+      active = false;
+    } else {
+      await env.DB.prepare(`
+        INSERT INTO chat_message_reactions (message_id, channel_key, player_id, player_handle, player_nickname, emoji, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).bind(messageId, msg.channel_key, caller.playerId, caller.publicHandle, caller.nickname, emoji, Date.now()).run();
+      active = true;
+    }
+    const reactions = await getMessageReactions(env.DB, messageId, caller.publicHandle);
+    return jsonResponse({ ok: true, messageId, emoji, active, reactions });
+  }
+
+  if (action === 'recall_message') {
+    const messageId = Math.max(0, Math.floor(Number(body.messageId) || 0));
+    if (!messageId) return jsonResponse({ ok: false, error: 'MESSAGE_NOT_FOUND' }, 404);
+    const msg = await env.DB.prepare(
+      'SELECT message_id, channel_type, channel_key, sender_player_id, kind, recalled_at, created_at FROM chat_messages WHERE message_id = ? AND room_code = ? LIMIT 1'
+    ).bind(messageId, caller.roomCode).first();
+    if (!msg) return jsonResponse({ ok: false, error: 'MESSAGE_NOT_FOUND' }, 404);
+    if (msg.sender_player_id !== caller.playerId) {
+      return jsonResponse({ ok: false, error: 'CANNOT_RECALL_OTHERS' }, 403);
+    }
+    if (msg.kind === 'system') {
+      return jsonResponse({ ok: false, error: 'CANNOT_RECALL_SYSTEM' }, 400);
+    }
+    const access = await verifyChannelAccessForMessage(env.DB, caller, msg);
+    if (!access.ok) return jsonResponse({ ok: false, error: access.error }, access.status);
+    if (Number(msg.recalled_at) > 0) {
+      return jsonResponse({ ok: true, messageId, alreadyRecalled: true, recalledAt: Number(msg.recalled_at) });
+    }
+    const now = Date.now();
+    if ((now - Number(msg.created_at)) > CHAT_RECALL_WINDOW_MS) {
+      return jsonResponse({ ok: false, error: 'RECALL_WINDOW_EXPIRED' }, 400);
+    }
+    await env.DB.prepare(`
+      UPDATE chat_messages
+      SET recalled_at = ?, content = '', reply_to_msg_id = 0, reply_to_sender = '', reply_to_excerpt = '', mentions_json = '[]'
+      WHERE message_id = ?
+    `).bind(now, messageId).run();
+    await env.DB.prepare('DELETE FROM chat_message_reactions WHERE message_id = ?').bind(messageId).run();
+    await env.DB.prepare(
+      "UPDATE chat_messages SET reply_to_excerpt = '[Recalled]' WHERE reply_to_msg_id = ? AND channel_key = ?"
+    ).bind(messageId, msg.channel_key).run();
+    return jsonResponse({ ok: true, messageId, recalledAt: now });
   }
 
   if (action === 'mark_read') {
@@ -913,8 +1187,10 @@ export async function onRequestPost(context) {
     ).bind(groupId).all();
 
     if (!rem || rem.length === 0) {
+      const chKey = groupChannelKey(groupId);
       await env.DB.prepare('DELETE FROM chat_group_invite_requests WHERE group_id = ?').bind(groupId).run();
-      await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(groupChannelKey(groupId)).run();
+      await env.DB.prepare('DELETE FROM chat_message_reactions WHERE channel_key = ?').bind(chKey).run();
+      await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(chKey).run();
       await env.DB.prepare('DELETE FROM chat_groups WHERE group_id = ?').bind(groupId).run();
       return jsonResponse({ ok: true, dissolved: true });
     }
@@ -948,9 +1224,11 @@ export async function onRequestPost(context) {
     if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
     if (grp.owner_player_id !== caller.playerId) return jsonResponse({ ok: false, error: 'OWNER_ONLY' }, 403);
 
+    const chKey = groupChannelKey(groupId);
     await env.DB.prepare('DELETE FROM chat_group_invite_requests WHERE group_id = ?').bind(groupId).run();
     await env.DB.prepare('DELETE FROM chat_group_members WHERE group_id = ?').bind(groupId).run();
-    await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(groupChannelKey(groupId)).run();
+    await env.DB.prepare('DELETE FROM chat_message_reactions WHERE channel_key = ?').bind(chKey).run();
+    await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(chKey).run();
     await env.DB.prepare('DELETE FROM chat_groups WHERE group_id = ?').bind(groupId).run();
     return jsonResponse({ ok: true });
   }

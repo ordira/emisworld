@@ -8,6 +8,8 @@ export const MAX_GROUP_NAME_LEN = 24;
 export const CHAT_RETENTION_DAYS = 90;
 export const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 export const ONLINE_WINDOW_MS = 45 * 1000;
+export const CHAT_REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥'];
+export const CHAT_RECALL_WINDOW_MS = 5 * 60 * 1000;
 
 const PURGE_THROTTLE_MS = 10 * 60 * 1000;
 const lastPurgeAtByDb = new WeakMap();
@@ -75,12 +77,43 @@ export async function ensureSocialChatSchema(db) {
         sender_level INTEGER NOT NULL DEFAULT 1,
         content TEXT NOT NULL,
         kind TEXT NOT NULL DEFAULT 'text',
+        reply_to_msg_id INTEGER NOT NULL DEFAULT 0,
+        reply_to_sender TEXT NOT NULL DEFAULT '',
+        reply_to_excerpt TEXT NOT NULL DEFAULT '',
+        recalled_at INTEGER NOT NULL DEFAULT 0,
+        mentions_json TEXT NOT NULL DEFAULT '[]',
         created_at INTEGER NOT NULL
       )
     `).run();
+    for (const alterSql of [
+      'ALTER TABLE chat_messages ADD COLUMN reply_to_msg_id INTEGER NOT NULL DEFAULT 0',
+      "ALTER TABLE chat_messages ADD COLUMN reply_to_sender TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE chat_messages ADD COLUMN reply_to_excerpt TEXT NOT NULL DEFAULT ''",
+      'ALTER TABLE chat_messages ADD COLUMN recalled_at INTEGER NOT NULL DEFAULT 0',
+      "ALTER TABLE chat_messages ADD COLUMN mentions_json TEXT NOT NULL DEFAULT '[]'"
+    ]) {
+      try {
+        await db.prepare(alterSql).run();
+      } catch (_) {}
+    }
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_channel ON chat_messages (channel_key, message_id DESC)').run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_room_time ON chat_messages (room_code, sender_player_id, created_at DESC)').run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_created_at ON chat_messages (created_at)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_message_reactions (
+        message_id INTEGER NOT NULL,
+        channel_key TEXT NOT NULL,
+        player_id TEXT NOT NULL,
+        player_handle TEXT NOT NULL,
+        player_nickname TEXT NOT NULL,
+        emoji TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (message_id, player_id, emoji)
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_cmr_channel ON chat_message_reactions (channel_key, message_id)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_cmr_created_at ON chat_message_reactions (created_at)').run();
 
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS chat_reads (
@@ -179,6 +212,8 @@ export async function purgeExpiredChatMessages(db, nowMs = Date.now(), { force =
   lastPurgeAtByDb.set(db, now);
   const msgDel = await db.prepare('DELETE FROM chat_messages WHERE created_at < ?').bind(cutoff).run();
   await db.prepare('DELETE FROM chat_reads WHERE updated_at < ?').bind(cutoff).run();
+  await db.prepare('DELETE FROM chat_message_reactions WHERE created_at < ?').bind(cutoff).run();
+  await db.prepare('DELETE FROM chat_message_reactions WHERE message_id NOT IN (SELECT message_id FROM chat_messages)').run();
   return {
     ran: true,
     deletedMessages: Number(msgDel && msgDel.meta && msgDel.meta.changes) || 0,

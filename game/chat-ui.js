@@ -9,6 +9,8 @@
   const MAX_GROUP_MEMBERS = 20;
   const CHAT_RETENTION_DAYS = 90;
   const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const CHAT_RECALL_WINDOW_MS = 5 * 60 * 1000;
+  const REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥'];
   const THREAD_POLL_MS = 2500;
   const SUMMARY_POLL_MS = 10000;
   const OFFLINE_CHAT_PREFIX = 'emi_offline_chat_v1_';
@@ -234,8 +236,12 @@
       const readKey = 'grp:' + g.groupId;
       const lastRead = Number(db.reads[readKey]) || 0;
       const msgs = g.messages || [];
-      const unreadCount = msgs.filter((m) => m.id > lastRead && !m.isSelf && m.kind !== 'system').length;
+      const unreadCount = msgs.filter((m) => m.id > lastRead && !m.isSelf && m.kind !== 'system' && !m.recalled).length;
       totalUnread += unreadCount;
+      const unreadMentionCount = msgs.filter((m) => (
+        m.id > lastRead && !m.isSelf && m.kind !== 'system' && !m.recalled
+        && Array.isArray(m.mentions) && m.mentions.some((x) => x && x.handle === selfHandle)
+      )).length;
       const refreshedMembers = (g.members || []).map((m) => {
         if (m.publicHandle === selfHandle) {
           return { publicHandle: selfHandle, nickname: st.nickname || 'Me', level: st.level || 1, role: m.role, isOnline: true };
@@ -263,11 +269,13 @@
         pendingInviteCount: isOwner ? pendingInvites.length : 0,
         lastMessage: msgs.length ? msgs[msgs.length - 1] : null,
         unreadCount,
+        unreadMentionCount,
         updatedAt: g.updatedAt || g.createdAt || 0
       };
     });
     groups.sort((a, b) => ((b.lastMessage && b.lastMessage.createdAt) || b.updatedAt) - ((a.lastMessage && a.lastMessage.createdAt) || a.updatedAt));
     const pendingGroupInviteCount = groups.reduce((s, g) => s + (Number(g.pendingInviteCount) || 0), 0);
+    const totalUnreadMentions = groups.reduce((s, g) => s + (Number(g.unreadMentionCount) || 0), 0);
 
     if (changed) saveOfflineDb(db);
     return {
@@ -276,6 +284,7 @@
       pendingRequestCount,
       pendingGroupInviteCount,
       totalUnread,
+      totalUnreadMentions,
       dms,
       groups
     };
@@ -288,11 +297,17 @@
     railTab: 'dm', // 'dm' | 'group'
     subView: 'empty', // 'empty' | 'thread' | 'create_group' | 'manage_group' | 'invite_group'
     activeChannel: null, // { type: 'dm', targetHandle } | { type: 'group', groupId }
-    summary: { selfHandle: '', pendingRequestCount: 0, pendingGroupInviteCount: 0, totalUnread: 0, dms: [], groups: [] },
+    summary: { selfHandle: '', pendingRequestCount: 0, pendingGroupInviteCount: 0, totalUnread: 0, totalUnreadMentions: 0, dms: [], groups: [] },
     messages: [],
     activeGroup: null,
     showEmoji: false,
     showQuick: false,
+    showMentionPicker: false,
+    mentionQuery: '',
+    replyTo: null, // { id, senderNickname, excerpt }
+    pendingMentionHandles: new Set(),
+    openReactMsgId: 0,
+    lastFeedDigest: '',
     selectedCreateHandles: new Set(),
     selectedInviteHandles: new Set(),
     toastMsg: '',
@@ -345,6 +360,17 @@
         return en ? 'Transfer group ownership to another member before leaving, or dissolve the group.' : '群主不可直接退群，请先将群主移交给其他成员（或直接解散群聊）。';
       case 'INVALID_TRANSFER_TARGET':
         return en ? 'Please choose another current group member to transfer ownership to.' : '请选择群内其他成员作为新群主。';
+      case 'INVALID_REPLY_TARGET':
+        return en ? 'That message cannot be quoted (it may have been recalled).' : '该消息无法引用（可能已被撤回）。';
+      case 'INVALID_REACTION':
+      case 'CANNOT_REACT_MESSAGE':
+        return en ? 'This reaction cannot be applied to that message.' : '无法对该消息添加此表情回应。';
+      case 'CANNOT_RECALL_OTHERS':
+        return en ? 'You can only recall your own messages.' : '仅可撤回自己发送的消息。';
+      case 'RECALL_WINDOW_EXPIRED':
+        return en ? 'Messages can only be recalled within 5 minutes.' : '仅支持撤回 5 分钟内发送的消息。';
+      case 'MESSAGE_NOT_FOUND':
+        return en ? 'Message not found or already expired.' : '消息不存在或已过期。';
       default:
         return en ? 'Action failed, please try again.' : '操作失败，请稍后重试。';
     }
@@ -413,6 +439,28 @@
     }
   }
 
+  function computeMessagesDigest(list) {
+    if (!Array.isArray(list) || !list.length) return 'empty';
+    return list.map((m) => {
+      const rx = Array.isArray(m.reactions)
+        ? m.reactions.map((r) => `${r.emoji}:${r.count}:${r.reactedByMe ? 1 : 0}`).join(',')
+        : '';
+      const rq = m.replyTo ? `${m.replyTo.id}:${m.replyTo.excerpt || ''}` : '';
+      return `${m.id}|${m.recalled ? 1 : 0}|${rq}|${rx}`;
+    }).join(';');
+  }
+
+  function clearComposeAssist(resetDom = false) {
+    ui.replyTo = null;
+    ui.pendingMentionHandles.clear();
+    ui.showMentionPicker = false;
+    ui.mentionQuery = '';
+    ui.openReactMsgId = 0;
+    if (resetDom && ui.drawerEl) {
+      renderComposeAssistSlots();
+    }
+  }
+
   async function loadThreadMessages(incremental = false) {
     if (!ui.activeChannel) return;
     const ch = ui.activeChannel;
@@ -427,6 +475,7 @@
       const Store = getStore();
       const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
       const db = loadOfflineDb();
+      const prevMaxId = ui.messages.length ? ui.messages[ui.messages.length - 1].id : 0;
       if (ch.type === 'dm') {
         if (!friends.some((f) => f.publicHandle === ch.targetHandle)) {
           ui.messages = [];
@@ -456,20 +505,21 @@
           saveOfflineDb(db);
         }
       }
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      const nextMaxId = ui.messages.length ? ui.messages[ui.messages.length - 1].id : 0;
       ui.summary = getOfflineSummary();
       if (ch.type === 'group') {
         ui.activeGroup = ui.summary.groups.find((x) => x.groupId === ch.groupId) || null;
       }
       renderLauncher();
       renderRailAndHeader();
-      renderMessagesList(!incremental);
+      renderMessagesList(!incremental || nextMaxId > prevMaxId, !incremental);
       return;
     }
 
-    const lastId = incremental && ui.messages.length ? ui.messages[ui.messages.length - 1].id : 0;
     const qs = ch.type === 'dm'
-      ? `mode=messages&channelType=dm&targetHandle=${encodeURIComponent(ch.targetHandle)}&afterId=${lastId}`
-      : `mode=messages&channelType=group&groupId=${encodeURIComponent(ch.groupId)}&afterId=${lastId}`;
+      ? `mode=messages&channelType=dm&targetHandle=${encodeURIComponent(ch.targetHandle)}&afterId=0`
+      : `mode=messages&channelType=group&groupId=${encodeURIComponent(ch.groupId)}&afterId=0`;
     const r = await chatFetchJson('/api/chat?' + qs, { method: 'GET' });
     if (isStale()) return;
     if (r.offline) {
@@ -488,27 +538,32 @@
 
     const incoming = Array.isArray(r.data.messages) ? r.data.messages : [];
     if (r.data.group) ui.activeGroup = r.data.group;
-    if (incremental && lastId > 0) {
-      if (incoming.length > 0) {
-        const seen = new Set(ui.messages.map((m) => m.id));
-        let added = false;
-        for (const m of incoming) {
-          if (!seen.has(m.id)) {
-            ui.messages.push(m);
-            added = true;
-          }
-        }
-        if (ui.messages.length > 80) ui.messages = ui.messages.slice(-80);
-        if (added) {
-          renderMessagesList(true);
-          refreshSummary();
-        }
-      }
-    } else {
-      ui.messages = incoming;
-      renderMessagesList(true);
-      refreshSummary();
+    const prevMaxId = ui.messages.length ? ui.messages[ui.messages.length - 1].id : 0;
+    const nextMaxId = incoming.length ? incoming[incoming.length - 1].id : 0;
+    const digest = computeMessagesDigest(incoming);
+    if (incremental && digest === ui.lastFeedDigest) {
+      return;
     }
+    ui.messages = incoming;
+    ui.lastFeedDigest = digest;
+    renderMessagesList(!incremental || nextMaxId > prevMaxId, !incremental);
+    refreshSummary();
+  }
+
+  function resolveMentionsForOffline(text, members, selfHandle, reqHandles) {
+    if (!Array.isArray(members)) return [];
+    const reqSet = new Set(reqHandles || []);
+    const textLower = String(text || '').toLowerCase();
+    const out = [];
+    for (const m of members) {
+      if (!m || !m.publicHandle || m.publicHandle === selfHandle) continue;
+      const nickLower = String(m.nickname || '').trim().toLowerCase();
+      if (reqSet.has(m.publicHandle) || (nickLower && textLower.includes('@' + nickLower))) {
+        out.push({ handle: m.publicHandle, nickname: m.nickname || '' });
+        if (out.length >= 10) break;
+      }
+    }
+    return out;
   }
 
   async function sendMessage(rawText, kind = 'text') {
@@ -532,11 +587,17 @@
 
     ui.lastSendAt = now;
     const ch = ui.activeChannel;
+    const replyDraft = ui.replyTo ? Object.assign({}, ui.replyTo) : null;
+    const mentionHandles = Array.from(ui.pendingMentionHandles);
 
     if (!isOnlineChatMode()) {
       const db = loadOfflineDb();
       const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
       const selfHandle = st.publicHandle || 'me_local';
+      const g = ch.type === 'group' ? db.groups.find((x) => x.groupId === ch.groupId) : null;
+      const mentions = ch.type === 'group' && g
+        ? resolveMentionsForOffline(checked.text, g.members, selfHandle, mentionHandles)
+        : [];
       const selfMsg = {
         id: db.nextId++,
         channelType: ch.type,
@@ -546,7 +607,16 @@
         content: checked.text,
         kind,
         createdAt: Date.now(),
-        isSelf: true
+        isSelf: true,
+        recalled: false,
+        recalledAt: 0,
+        replyTo: replyDraft ? {
+          id: Number(replyDraft.id) || 0,
+          senderNickname: String(replyDraft.senderNickname || ''),
+          excerpt: String(replyDraft.excerpt || '').slice(0, 64)
+        } : null,
+        mentions,
+        reactions: []
       };
 
       let replyFriend = null;
@@ -561,7 +631,6 @@
         db.reads['dm:' + ch.targetHandle] = selfMsg.id;
         replyFriend = fr;
       } else {
-        const g = db.groups.find((x) => x.groupId === ch.groupId);
         if (!g) return false;
         g.messages = g.messages || [];
         g.messages.push(selfMsg);
@@ -575,6 +644,7 @@
       }
 
       saveOfflineDb(db);
+      clearComposeAssist(true);
       if (checked.filtered) {
         showToast(isEnLang() ? '🛡️ Some words were masked to keep chat friendly.' : '🛡️ 部分词汇已自动和谐为 ***');
       }
@@ -583,6 +653,8 @@
       if (replyFriend) {
         const targetHandleSnap = ch.type === 'dm' ? ch.targetHandle : '';
         const groupIdSnap = ch.type === 'group' ? ch.groupId : '';
+        const sentIdSnap = selfMsg.id;
+        const sentTextSnap = selfMsg.content;
         setTimeout(() => {
           try {
             const db2 = loadOfflineDb();
@@ -597,7 +669,14 @@
               content: replyText,
               kind: 'text',
               createdAt: Date.now(),
-              isSelf: false
+              isSelf: false,
+              recalled: false,
+              recalledAt: 0,
+              replyTo: Math.random() < 0.35
+                ? { id: sentIdSnap, senderNickname: selfMsg.senderNickname, excerpt: sentTextSnap.slice(0, 64) }
+                : null,
+              mentions: [],
+              reactions: []
             };
             if (targetHandleSnap) {
               db2.dms[targetHandleSnap] = db2.dms[targetHandleSnap] || [];
@@ -629,8 +708,23 @@
     }
 
     const payload = ch.type === 'dm'
-      ? { action: 'send', channelType: 'dm', targetHandle: ch.targetHandle, content: checked.text, kind }
-      : { action: 'send', channelType: 'group', groupId: ch.groupId, content: checked.text, kind };
+      ? {
+          action: 'send',
+          channelType: 'dm',
+          targetHandle: ch.targetHandle,
+          content: checked.text,
+          kind,
+          ...(replyDraft ? { replyToMsgId: replyDraft.id } : {})
+        }
+      : {
+          action: 'send',
+          channelType: 'group',
+          groupId: ch.groupId,
+          content: checked.text,
+          kind,
+          ...(replyDraft ? { replyToMsgId: replyDraft.id } : {}),
+          ...(mentionHandles.length ? { mentionHandles } : {})
+        };
     const r = await chatFetchJson('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -641,16 +735,158 @@
       showToast(mapChatError((r.data && r.data.error) || ''));
       return false;
     }
+    clearComposeAssist(true);
     if (r.data.wasFiltered || checked.filtered) {
       showToast(isEnLang() ? '🛡️ Some words were masked to keep chat friendly.' : '🛡️ 部分词汇已自动和谐为 ***');
     }
     if (r.data.message) {
       const seen = new Set(ui.messages.map((m) => m.id));
       if (!seen.has(r.data.message.id)) ui.messages.push(r.data.message);
-      renderMessagesList(true);
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      renderMessagesList(true, true);
       refreshSummary();
     }
     return true;
+  }
+
+  async function toggleReaction(messageId, emoji) {
+    const mid = Number(messageId) || 0;
+    if (!mid || !REACTION_EMOJIS.includes(emoji) || !ui.activeChannel) return;
+    ui.openReactMsgId = 0;
+
+    if (!isOnlineChatMode()) {
+      const Store = getStore();
+      const st = Store && Store.getState ? Store.getState() : {};
+      const selfNick = st.nickname || (isEnLang() ? 'Me' : '风谷旅人');
+      const db = loadOfflineDb();
+      const list = ui.activeChannel.type === 'dm'
+        ? (db.dms[ui.activeChannel.targetHandle] || [])
+        : ((db.groups.find((x) => x.groupId === ui.activeChannel.groupId) || {}).messages || []);
+      const target = list.find((m) => m.id === mid);
+      if (!target || target.kind === 'system' || target.recalled) {
+        showToast(mapChatError('CANNOT_REACT_MESSAGE'));
+        return;
+      }
+      target.reactions = Array.isArray(target.reactions) ? target.reactions : [];
+      const existing = target.reactions.find((r) => r.emoji === emoji);
+      if (existing) {
+        if (existing.reactedByMe) {
+          existing.count = Math.max(0, (Number(existing.count) || 1) - 1);
+          existing.reactedByMe = false;
+          existing.names = (existing.names || []).filter((n) => n !== selfNick);
+          if (existing.count === 0) {
+            target.reactions = target.reactions.filter((r) => r.emoji !== emoji);
+          }
+        } else {
+          existing.count = (Number(existing.count) || 0) + 1;
+          existing.reactedByMe = true;
+          existing.names = (existing.names || []).concat(selfNick);
+        }
+      } else {
+        target.reactions.push({ emoji, count: 1, reactedByMe: true, names: [selfNick] });
+      }
+      saveOfflineDb(db);
+      const localTarget = ui.messages.find((m) => m.id === mid);
+      if (localTarget) localTarget.reactions = target.reactions;
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      renderMessagesList(false, false);
+      return;
+    }
+
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_reaction', messageId: mid, emoji })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      const target = ui.messages.find((m) => m.id === mid);
+      if (target) {
+        target.reactions = Array.isArray(r.data.reactions) ? r.data.reactions : [];
+      }
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      renderMessagesList(false, false);
+    } else {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+    }
+  }
+
+  async function recallMessage(messageId) {
+    const mid = Number(messageId) || 0;
+    if (!mid || !ui.activeChannel) return;
+    const en = isEnLang();
+    const confirmText = en
+      ? 'Recall this message? Everyone in this chat will see it as recalled.'
+      : '确定撤回这条消息吗？撤回后双方/群内都会显示「消息已撤回」。';
+    if (typeof global.confirm === 'function' && !global.confirm(confirmText)) return;
+
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      const list = ui.activeChannel.type === 'dm'
+        ? (db.dms[ui.activeChannel.targetHandle] || [])
+        : ((db.groups.find((x) => x.groupId === ui.activeChannel.groupId) || {}).messages || []);
+      const target = list.find((m) => m.id === mid);
+      if (!target) {
+        showToast(mapChatError('MESSAGE_NOT_FOUND'));
+        return;
+      }
+      if (!target.isSelf) {
+        showToast(mapChatError('CANNOT_RECALL_OTHERS'));
+        return;
+      }
+      if ((Date.now() - Number(target.createdAt || 0)) > CHAT_RECALL_WINDOW_MS) {
+        showToast(mapChatError('RECALL_WINDOW_EXPIRED'));
+        return;
+      }
+      target.recalled = true;
+      target.recalledAt = Date.now();
+      target.content = '';
+      target.replyTo = null;
+      target.mentions = [];
+      target.reactions = [];
+      list.forEach((m) => {
+        if (m.replyTo && m.replyTo.id === mid) {
+          m.replyTo.excerpt = '[Recalled]';
+        }
+      });
+      saveOfflineDb(db);
+      if (ui.replyTo && ui.replyTo.id === mid) {
+        ui.replyTo = null;
+        renderComposeAssistSlots();
+      }
+      await loadThreadMessages(false);
+      return;
+    }
+
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'recall_message', messageId: mid })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      const target = ui.messages.find((m) => m.id === mid);
+      if (target) {
+        target.recalled = true;
+        target.recalledAt = r.data.recalledAt || Date.now();
+        target.content = '';
+        target.replyTo = null;
+        target.mentions = [];
+        target.reactions = [];
+      }
+      ui.messages.forEach((m) => {
+        if (m.replyTo && m.replyTo.id === mid) {
+          m.replyTo.excerpt = '[Recalled]';
+        }
+      });
+      if (ui.replyTo && ui.replyTo.id === mid) {
+        ui.replyTo = null;
+        renderComposeAssistSlots();
+      }
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      renderMessagesList(false, false);
+      refreshSummary();
+    } else {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+    }
   }
 
   async function createGroup(nameRaw, memberHandles) {
@@ -1311,11 +1547,33 @@
         flex-direction: column;
         gap: 9px;
       }
-      .ec-msg-row { display: flex; flex-direction: column; max-width: 82%; }
+      .ec-msg-row { display: flex; flex-direction: column; max-width: 84%; position: relative; }
       .ec-msg-row.is-self { align-self: flex-end; align-items: flex-end; }
       .ec-msg-row.is-peer { align-self: flex-start; align-items: flex-start; }
       .ec-msg-row.is-sys { align-self: center; align-items: center; max-width: 95%; }
-      .ec-msg-meta { font-size: 10.5px; opacity: 0.68; margin-bottom: 2px; }
+      .ec-msg-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; max-width: 100%; }
+      .ec-msg-row.is-self .ec-msg-head { flex-direction: row-reverse; }
+      .ec-msg-meta { font-size: 10.5px; opacity: 0.68; white-space: nowrap; }
+      .ec-msg-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        opacity: 0.55;
+        transition: opacity 0.15s ease;
+      }
+      .ec-msg-row:hover .ec-msg-actions,
+      .ec-msg-row:focus-within .ec-msg-actions { opacity: 1; }
+      .ec-act-btn {
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f8f2e6;
+        border-radius: 6px;
+        padding: 1px 5px;
+        font-size: 11px;
+        line-height: 1.3;
+        cursor: pointer;
+      }
+      .ec-act-btn:hover { background: rgba(255, 214, 107, 0.24); border-color: rgba(255, 214, 107, 0.45); }
       .ec-bubble {
         padding: 8px 11px;
         border-radius: 13px;
@@ -1339,6 +1597,134 @@
         opacity: 0.8;
         padding: 4px 10px;
       }
+      .ec-msg-row.is-recalled .ec-bubble {
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px dashed rgba(255, 255, 255, 0.18) !important;
+        color: rgba(248, 242, 230, 0.62) !important;
+        font-size: 12px;
+        font-style: italic;
+        padding: 5px 10px;
+      }
+      .ec-msg-row.is-mentioned .ec-bubble {
+        box-shadow: 0 0 0 1.5px rgba(245, 185, 66, 0.82), 0 4px 14px rgba(245, 185, 66, 0.2);
+      }
+      .ec-msg-row.is-flash .ec-bubble {
+        box-shadow: 0 0 0 2.5px #ffd66b, 0 0 18px rgba(255, 214, 107, 0.55) !important;
+        transition: box-shadow 0.2s ease;
+      }
+      .ec-quote-box {
+        display: block;
+        width: 100%;
+        text-align: left;
+        margin-bottom: 5px;
+        padding: 4px 7px;
+        border-radius: 7px;
+        border: 0;
+        border-left: 3px solid rgba(255, 214, 107, 0.85);
+        background: rgba(0, 0, 0, 0.2);
+        color: inherit;
+        font-size: 11.5px;
+        line-height: 1.35;
+        cursor: pointer;
+      }
+      .ec-msg-row.is-self .ec-quote-box {
+        background: rgba(36, 18, 2, 0.14);
+        border-left-color: rgba(36, 18, 2, 0.55);
+      }
+      .ec-quote-box:hover { opacity: 0.9; text-decoration: underline; }
+      .ec-mention-tag {
+        display: inline-block;
+        padding: 0 4px;
+        border-radius: 5px;
+        font-weight: 800;
+        background: rgba(255, 214, 107, 0.24);
+        color: #ffd66b;
+      }
+      .ec-msg-row.is-self .ec-mention-tag {
+        background: rgba(36, 18, 2, 0.18);
+        color: #241202;
+      }
+      .ec-mention-pill {
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.26);
+        border: 1px solid rgba(245, 158, 11, 0.65);
+        color: #fde68a;
+        font-size: 10px;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+      .ec-react-picker {
+        display: inline-flex;
+        gap: 4px;
+        margin-top: 4px;
+        padding: 4px 6px;
+        border-radius: 999px;
+        background: rgba(20, 17, 30, 0.96);
+        border: 1px solid rgba(255, 214, 107, 0.4);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+      }
+      .ec-reactions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 4px;
+      }
+      .ec-react-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #f8f2e6;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ec-react-chip:hover { background: rgba(255, 255, 255, 0.16); }
+      .ec-react-chip.is-mine {
+        background: rgba(255, 214, 107, 0.22);
+        border-color: rgba(255, 214, 107, 0.6);
+        color: #ffe39a;
+      }
+      .ec-quote-draft {
+        padding: 6px 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        border-left: 3px solid #f5b942;
+        background: rgba(255, 214, 107, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .ec-mention-tray {
+        padding: 6px 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(18, 15, 27, 0.94);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        max-height: 110px;
+        overflow-y: auto;
+      }
+      .ec-mention-opt {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 214, 107, 0.3);
+        background: rgba(255, 255, 255, 0.07);
+        color: #f8f2e6;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ec-mention-opt:hover { background: rgba(255, 214, 107, 0.22); }
 
       .ec-tray {
         padding: 8px 10px;
@@ -1659,7 +2045,9 @@
       }
       listEl.innerHTML = dms.map((d) => {
         const active = ui.subView === 'thread' && ui.activeChannel && ui.activeChannel.type === 'dm' && ui.activeChannel.targetHandle === d.publicHandle;
-        const preview = d.lastMessage ? d.lastMessage.content : (en ? 'Say hello!' : '打个招呼吧~');
+        const preview = d.lastMessage
+          ? (d.lastMessage.recalled ? (en ? '[Message recalled]' : '[消息已撤回]') : d.lastMessage.content)
+          : (en ? 'Say hello!' : '打个招呼吧~');
         return `
           <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-dm="${esc(d.publicHandle)}">
             <div class="ec-channel-top">
@@ -1683,13 +2071,20 @@
       }
       listEl.innerHTML = groups.map((g) => {
         const active = (ui.subView === 'thread' || ui.subView === 'manage_group' || ui.subView === 'invite_group') && ui.activeChannel && ui.activeChannel.type === 'group' && ui.activeChannel.groupId === g.groupId;
-        const preview = g.lastMessage ? `${g.lastMessage.senderNickname}: ${g.lastMessage.content}` : (en ? 'Group created' : '群聊已创建');
+        const previewText = g.lastMessage
+          ? (g.lastMessage.recalled ? (en ? '[Message recalled]' : '[消息已撤回]') : g.lastMessage.content)
+          : '';
+        const preview = g.lastMessage ? `${g.lastMessage.senderNickname}: ${previewText}` : (en ? 'Group created' : '群聊已创建');
         const gBadge = (g.unreadCount || 0) + (g.isOwner ? (g.pendingInviteCount || 0) : 0);
+        const mentionBadge = (Number(g.unreadMentionCount) || 0) > 0
+          ? `<span class="ec-mention-pill">${en ? '@You' : '@有人@你'}</span>`
+          : '';
         return `
           <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-grp="${esc(g.groupId)}">
             <div class="ec-channel-top">
               <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👥 ${esc(g.name)}</span>
               <span style="display:inline-flex;align-items:center;gap:4px;">
+                ${mentionBadge}
                 <small style="opacity:0.68;">${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS}</small>
                 ${gBadge > 0 ? `<span class="ec-unread">${gBadge}</span>` : ''}
               </span>
@@ -1714,7 +2109,110 @@
     }
   }
 
-  function renderMessagesList(scrollBottom = false) {
+  function escapeRegExp(str) {
+    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function formatBubbleContent(content, mentions) {
+    const escaped = esc(content);
+    if (!Array.isArray(mentions) || !mentions.length) return escaped;
+    const patterns = Array.from(new Set(
+      mentions
+        .map((m) => String((m && m.nickname) || '').trim())
+        .filter(Boolean)
+    )).sort((a, b) => b.length - a.length)
+      .map((nick) => '@' + escapeRegExp(esc(nick)));
+    if (!patterns.length) return escaped;
+    const rx = new RegExp(`(${patterns.join('|')})`, 'gi');
+    return escaped.replace(rx, (hit) => `<span class="ec-mention-tag">${hit}</span>`);
+  }
+
+  function getGroupMentionCandidates(query = '') {
+    if (!ui.activeChannel || ui.activeChannel.type !== 'group' || !ui.activeGroup) return [];
+    const selfHandle = (ui.summary && ui.summary.selfHandle) || (getStore()?.getState?.().publicHandle) || '';
+    const q = String(query || '').trim().toLowerCase();
+    return (ui.activeGroup.members || []).filter((m) => {
+      if (!m || !m.publicHandle || m.publicHandle === selfHandle) return false;
+      if (!q) return true;
+      return String(m.nickname || '').toLowerCase().includes(q);
+    });
+  }
+
+  function renderComposeAssistSlots() {
+    if (!ui.drawerEl || ui.subView !== 'thread') return;
+    const en = isEnLang();
+    const replySlot = ui.drawerEl.querySelector('[data-ec="replyslot"]');
+    if (replySlot) {
+      if (ui.replyTo) {
+        const ex = ui.replyTo.excerpt || '';
+        replySlot.innerHTML = `
+          <div class="ec-quote-draft">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              ↩ ${en ? 'Replying to' : '回复'} <b>${esc(ui.replyTo.senderNickname)}</b>: ${esc(ex.slice(0, 56))}
+            </span>
+            <button type="button" class="ec-act-btn" data-ec-reply-cancel title="${en ? 'Cancel quote' : '取消引用'}">✕</button>
+          </div>
+        `;
+        const cancelBtn = replySlot.querySelector('[data-ec-reply-cancel]');
+        if (cancelBtn) {
+          cancelBtn.onclick = () => {
+            ui.replyTo = null;
+            renderComposeAssistSlots();
+          };
+        }
+      } else {
+        replySlot.innerHTML = '';
+      }
+    }
+
+    const mentionSlot = ui.drawerEl.querySelector('[data-ec="mentionslot"]');
+    if (mentionSlot) {
+      if (ui.showMentionPicker && ui.activeChannel && ui.activeChannel.type === 'group') {
+        const cands = getGroupMentionCandidates(ui.mentionQuery);
+        mentionSlot.innerHTML = `
+          <div class="ec-mention-tray">
+            <span style="font-size:11px;opacity:0.7;margin-right:2px;">@${en ? 'Mention:' : '提醒群友:'}</span>
+            ${cands.length === 0
+              ? `<span style="font-size:11.5px;opacity:0.65;">${en ? 'No matching group member' : '没有匹配的群成员'}</span>`
+              : cands.map((m) => `
+                  <button type="button" class="ec-mention-opt" data-ec-mention-handle="${esc(m.publicHandle)}" data-ec-mention-name="${esc(m.nickname)}">
+                    ${statusDotHtml(m.isOnline, en, m.publicHandle)}<span>@${esc(m.nickname)}</span>
+                  </button>
+                `).join('')}
+          </div>
+        `;
+        mentionSlot.querySelectorAll('[data-ec-mention-handle]').forEach((b) => {
+          b.onclick = () => {
+            const handle = b.dataset.ecMentionHandle;
+            const nick = b.dataset.ecMentionName || '';
+            const inp = ui.drawerEl && ui.drawerEl.querySelector('[data-ec="msginput"]');
+            if (inp && nick) {
+              const val = inp.value || '';
+              const pos = inp.selectionStart != null ? inp.selectionStart : val.length;
+              const before = val.slice(0, pos);
+              const after = val.slice(pos);
+              const atMatch = before.match(/@([^\s@]{0,24})$/);
+              const nextBefore = atMatch
+                ? before.slice(0, before.length - atMatch[0].length) + `@${nick} `
+                : before + `@${nick} `;
+              inp.value = nextBefore + after;
+              const newPos = nextBefore.length;
+              inp.focus();
+              if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(newPos, newPos);
+            }
+            if (handle) ui.pendingMentionHandles.add(handle);
+            ui.showMentionPicker = false;
+            ui.mentionQuery = '';
+            renderComposeAssistSlots();
+          };
+        });
+      } else {
+        mentionSlot.innerHTML = '';
+      }
+    }
+  }
+
+  function renderMessagesList(shouldFollow = false, forceBottom = false) {
     if (!ui.drawerEl || ui.subView !== 'thread') return;
     const feed = ui.drawerEl.querySelector('[data-ec="feed"]');
     if (!feed) return;
@@ -1726,20 +2224,111 @@
       return;
     }
     const nearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 80;
+    const prevScrollTop = feed.scrollTop;
+    const selfHandle = (ui.summary && ui.summary.selfHandle) || (getStore()?.getState?.().publicHandle) || '';
+    const now = Date.now();
+
     feed.innerHTML = ui.messages.map((m) => {
       if (m.kind === 'system') {
-        return `<div class="ec-msg-row is-sys"><div class="ec-bubble">${esc(m.content)}</div></div>`;
+        return `<div class="ec-msg-row is-sys" data-ec-msg-id="${m.id}"><div class="ec-bubble">${esc(m.content)}</div></div>`;
       }
       const cls = m.isSelf ? 'is-self' : 'is-peer';
+      if (m.recalled) {
+        const who = m.isSelf ? (en ? 'You' : '你') : esc(m.senderNickname);
+        return `
+          <div class="ec-msg-row ${cls} is-recalled" data-ec-msg-id="${m.id}">
+            <div class="ec-msg-head"><div class="ec-msg-meta">${esc(m.senderNickname)} · ${formatTime(m.createdAt)}</div></div>
+            <div class="ec-bubble">${en ? `${who} recalled a message` : `${who} 撤回了一条消息`}</div>
+          </div>
+        `;
+      }
+      const mentionsSelf = !m.isSelf && Array.isArray(m.mentions) && m.mentions.some((x) => x && x.handle === selfHandle);
+      const canRecall = Boolean(m.isSelf && m.createdAt && (now - Number(m.createdAt)) <= CHAT_RECALL_WINDOW_MS);
+      const quoteHtml = (m.replyTo && m.replyTo.id)
+        ? `<button type="button" class="ec-quote-box" data-ec-jump-msg="${m.replyTo.id}">
+             <b>${esc(m.replyTo.senderNickname)}</b>: ${esc(m.replyTo.excerpt === '[Recalled]' ? (en ? '[Message recalled]' : '[原消息已撤回]') : (m.replyTo.excerpt || ''))}
+           </button>`
+        : '';
+      const pickerHtml = ui.openReactMsgId === m.id
+        ? `<div class="ec-react-picker">${REACTION_EMOJIS.map((em) => `<button type="button" class="ec-emoji-btn" style="padding:2px 6px;font-size:15px;" data-ec-react-pick="${m.id}" data-ec-react-emoji="${em}">${em}</button>`).join('')}</div>`
+        : '';
+      const reactionsHtml = (Array.isArray(m.reactions) && m.reactions.length > 0)
+        ? `<div class="ec-reactions">${m.reactions.map((rx) => {
+            const title = Array.isArray(rx.names) && rx.names.length ? rx.names.join(', ') : '';
+            return `<button type="button" class="ec-react-chip ${rx.reactedByMe ? 'is-mine' : ''}" data-ec-react-chip="${m.id}" data-ec-react-emoji="${esc(rx.emoji)}" title="${esc(title)}">${esc(rx.emoji)} <span>${rx.count}</span></button>`;
+          }).join('')}</div>`
+        : '';
       return `
-        <div class="ec-msg-row ${cls}">
-          <div class="ec-msg-meta">${esc(m.senderNickname)} · Lv.${m.senderLevel || 1} · ${formatTime(m.createdAt)}</div>
-          <div class="ec-bubble">${esc(m.content)}</div>
+        <div class="ec-msg-row ${cls}${mentionsSelf ? ' is-mentioned' : ''}" data-ec-msg-id="${m.id}">
+          <div class="ec-msg-head">
+            <div class="ec-msg-meta">${esc(m.senderNickname)} · Lv.${m.senderLevel || 1} · ${formatTime(m.createdAt)}</div>
+            <div class="ec-msg-actions">
+              <button type="button" class="ec-act-btn" data-ec-act-like="${m.id}" title="${en ? 'Like 👍' : '点赞 👍'}">👍</button>
+              <button type="button" class="ec-act-btn" data-ec-act-react="${m.id}" title="${en ? 'React' : '表情回应'}">😊+</button>
+              <button type="button" class="ec-act-btn" data-ec-act-quote="${m.id}" title="${en ? 'Quote reply' : '引用回复'}">↩</button>
+              ${canRecall ? `<button type="button" class="ec-act-btn" data-ec-act-recall="${m.id}" title="${en ? 'Recall (within 5m)' : '撤回（5分钟内）'}">↶</button>` : ''}
+            </div>
+          </div>
+          <div class="ec-bubble">${quoteHtml}${formatBubbleContent(m.content, m.mentions)}</div>
+          ${pickerHtml}
+          ${reactionsHtml}
         </div>
       `;
     }).join('');
-    if (scrollBottom || nearBottom) {
+
+    feed.querySelectorAll('[data-ec-act-like]').forEach((b) => {
+      b.onclick = () => toggleReaction(Number(b.dataset.ecActLike), '👍');
+    });
+    feed.querySelectorAll('[data-ec-act-react]').forEach((b) => {
+      b.onclick = () => {
+        const id = Number(b.dataset.ecActReact);
+        ui.openReactMsgId = ui.openReactMsgId === id ? 0 : id;
+        renderMessagesList(false, false);
+      };
+    });
+    feed.querySelectorAll('[data-ec-react-pick]').forEach((b) => {
+      b.onclick = () => toggleReaction(Number(b.dataset.ecReactPick), b.dataset.ecReactEmoji);
+    });
+    feed.querySelectorAll('[data-ec-react-chip]').forEach((b) => {
+      b.onclick = () => toggleReaction(Number(b.dataset.ecReactChip), b.dataset.ecReactEmoji);
+    });
+    feed.querySelectorAll('[data-ec-act-quote]').forEach((b) => {
+      b.onclick = () => {
+        const id = Number(b.dataset.ecActQuote);
+        const msg = ui.messages.find((x) => x.id === id);
+        if (!msg || msg.recalled) return;
+        ui.replyTo = {
+          id: msg.id,
+          senderNickname: msg.senderNickname || '',
+          excerpt: String(msg.content || '').slice(0, 64)
+        };
+        ui.openReactMsgId = 0;
+        renderComposeAssistSlots();
+        const inp = ui.drawerEl && ui.drawerEl.querySelector('[data-ec="msginput"]');
+        if (inp) inp.focus();
+      };
+    });
+    feed.querySelectorAll('[data-ec-act-recall]').forEach((b) => {
+      b.onclick = () => recallMessage(Number(b.dataset.ecActRecall));
+    });
+    feed.querySelectorAll('[data-ec-jump-msg]').forEach((b) => {
+      b.onclick = () => {
+        const targetId = Number(b.dataset.ecJumpMsg);
+        const row = feed.querySelector(`[data-ec-msg-id="${targetId}"]`);
+        if (!row) {
+          showToast(en ? 'Original message is older than the visible history.' : '原消息较早，未在当前加载记录中。');
+          return;
+        }
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('is-flash');
+        setTimeout(() => row.classList.remove('is-flash'), 1500);
+      };
+    });
+
+    if (forceBottom || (shouldFollow && nearBottom)) {
       feed.scrollTop = feed.scrollHeight;
+    } else {
+      feed.scrollTop = prevScrollTop;
     }
   }
 
@@ -2126,6 +2715,8 @@
       </div>
       <div class="ec-safety-bar">🛡️ ${en ? 'Mutual friends only · No secret codes · Filter active · Auto-deleted after 90 days' : '仅限互为好友 · 严禁泄露密令 · 文明过滤保护中 · 记录保留 90 天超期自动删除'}</div>
       <div class="ec-feed" data-ec="feed"></div>
+      <div data-ec="mentionslot"></div>
+      <div data-ec="replyslot"></div>
       ${ui.showEmoji ? `
         <div class="ec-tray" data-ec="emojitray">
           ${emojis.map((em) => `<button type="button" class="ec-emoji-btn" data-ec-emoji="${esc(em)}">${em}</button>`).join('')}
@@ -2139,6 +2730,7 @@
       <div class="ec-compose">
         <button type="button" class="ec-btn" data-ec="toggleemoji" title="${en ? 'Emojis' : '表情'}">😊</button>
         <button type="button" class="ec-btn" data-ec="togglequick" title="${en ? 'Quick phrases' : '快捷短语'}">⚡${en ? 'Quick' : '快捷语'}</button>
+        ${ui.activeChannel.type === 'group' ? `<button type="button" class="ec-btn" data-ec="togglemention" title="${en ? 'Mention member (@)' : '提醒群成员 (@)'}">@</button>` : ''}
         <input type="text" class="ec-input" data-ec="msginput" maxlength="160" placeholder="${en ? 'Type a friendly message (no secret codes)...' : '输入友好聊天内容（严禁发送密令）...'}" />
         <button type="button" class="ec-btn is-primary" data-ec="send">${en ? 'Send' : '发送'}</button>
       </div>
@@ -2183,6 +2775,33 @@
         doSend();
       }
     });
+    if (ui.activeChannel.type === 'group') {
+      inputEl.addEventListener('input', () => {
+        const val = inputEl.value || '';
+        const pos = inputEl.selectionStart != null ? inputEl.selectionStart : val.length;
+        const before = val.slice(0, pos);
+        const m = before.match(/@([^\s@]{0,24})$/);
+        if (m) {
+          ui.showMentionPicker = true;
+          ui.mentionQuery = m[1] || '';
+          renderComposeAssistSlots();
+        } else if (ui.showMentionPicker) {
+          ui.showMentionPicker = false;
+          ui.mentionQuery = '';
+          renderComposeAssistSlots();
+        }
+      });
+    }
+
+    const mentionToggle = pane.querySelector('[data-ec="togglemention"]');
+    if (mentionToggle) {
+      mentionToggle.onclick = () => {
+        ui.showMentionPicker = !ui.showMentionPicker;
+        ui.mentionQuery = '';
+        renderComposeAssistSlots();
+        inputEl.focus();
+      };
+    }
 
     pane.querySelector('[data-ec="toggleemoji"]').onclick = () => {
       const draft = inputEl.value;
@@ -2217,7 +2836,8 @@
       };
     });
 
-    renderMessagesList(true);
+    renderComposeAssistSlots();
+    renderMessagesList(true, true);
   }
 
   // ---------------- Polling & Lifecycle ----------------
@@ -2296,6 +2916,8 @@
     ui.activeChannel = { type: 'dm', targetHandle: publicHandle };
     ui.activeGroup = null;
     ui.messages = [];
+    ui.lastFeedDigest = '';
+    clearComposeAssist(false);
     ui.showEmoji = false;
     ui.showQuick = false;
     renderDrawerBody();
@@ -2319,6 +2941,8 @@
       ui.activeGroup = (ui.summary.groups || []).find((g) => g.groupId === groupId) || null;
     }
     ui.messages = [];
+    ui.lastFeedDigest = '';
+    clearComposeAssist(false);
     ui.showEmoji = false;
     ui.showQuick = false;
     renderDrawerBody();
