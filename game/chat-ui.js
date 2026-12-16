@@ -1023,18 +1023,22 @@
       }
       .ec-rail-tab {
         flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        white-space: nowrap;
         padding: 6px 4px;
         border-radius: 8px;
         border: 1px solid transparent;
         background: transparent;
-        color: inherit;
+        color: rgba(248, 242, 230, 0.74);
         font-size: 12px;
         font-weight: 800;
         cursor: pointer;
-        opacity: 0.72;
       }
       .ec-rail-tab.is-active {
-        opacity: 1;
+        color: #f8f2e6;
         background: rgba(255, 214, 107, 0.18);
         border-color: rgba(255, 214, 107, 0.35);
       }
@@ -1402,8 +1406,9 @@
 
     const dmTab = ui.drawerEl.querySelector('[data-ec-tab="dm"]');
     const grpTab = ui.drawerEl.querySelector('[data-ec-tab="group"]');
-    dmTab.textContent = (en ? '💬 Friends' : '💬 好友') + (dmUnread > 0 ? ` (${dmUnread})` : '');
-    grpTab.textContent = (en ? '👥 Groups' : '👥 群聊') + (grpUnread > 0 ? ` (${grpUnread})` : '');
+    const fmtUnreadPill = (n) => (n > 0 ? `<span class="ec-unread">${n > 99 ? '99+' : n}</span>` : '');
+    dmTab.innerHTML = `${en ? '💬 Friends' : '💬 好友'}${fmtUnreadPill(dmUnread)}`;
+    grpTab.innerHTML = `${en ? '👥 Groups' : '👥 群聊'}${fmtUnreadPill(grpUnread)}`;
     dmTab.classList.toggle('is-active', ui.railTab === 'dm');
     grpTab.classList.toggle('is-active', ui.railTab === 'group');
 
