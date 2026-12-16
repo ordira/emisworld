@@ -138,6 +138,21 @@ export async function ensureSocialChatSchema(db) {
       )
     `).run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_presence_room_seen ON chat_presence (room_code, last_seen)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_group_invite_requests (
+        request_id TEXT PRIMARY KEY,
+        group_id TEXT NOT NULL,
+        room_code TEXT NOT NULL DEFAULT 'wind-valley',
+        inviter_player_id TEXT NOT NULL,
+        invitee_player_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_cgir_group_status ON chat_group_invite_requests (group_id, status, created_at DESC)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_cgir_pair ON chat_group_invite_requests (group_id, invitee_player_id, status)').run();
   })().catch((err) => {
     if (socialSchemaDb === db) {
       socialSchemaPromise = null;

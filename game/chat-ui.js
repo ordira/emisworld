@@ -249,26 +249,32 @@
           isOnline: onlineOfflineHandles.has(m.publicHandle)
         };
       });
+      const pendingInvites = Array.isArray(g.pendingInvites) ? g.pendingInvites : [];
+      const isOwner = g.ownerHandle === selfHandle;
       return {
         groupId: g.groupId,
         name: g.name,
         ownerHandle: g.ownerHandle,
-        isOwner: g.ownerHandle === selfHandle,
+        isOwner,
         memberCount: refreshedMembers.length,
         maxMembers: MAX_GROUP_MEMBERS,
         members: refreshedMembers,
+        pendingInvites: isOwner ? pendingInvites : pendingInvites.filter((r) => r.inviterHandle === selfHandle),
+        pendingInviteCount: isOwner ? pendingInvites.length : 0,
         lastMessage: msgs.length ? msgs[msgs.length - 1] : null,
         unreadCount,
         updatedAt: g.updatedAt || g.createdAt || 0
       };
     });
     groups.sort((a, b) => ((b.lastMessage && b.lastMessage.createdAt) || b.updatedAt) - ((a.lastMessage && a.lastMessage.createdAt) || a.updatedAt));
+    const pendingGroupInviteCount = groups.reduce((s, g) => s + (Number(g.pendingInviteCount) || 0), 0);
 
     if (changed) saveOfflineDb(db);
     return {
       ok: true,
       selfHandle,
       pendingRequestCount,
+      pendingGroupInviteCount,
       totalUnread,
       dms,
       groups
@@ -280,9 +286,9 @@
   const ui = {
     open: false,
     railTab: 'dm', // 'dm' | 'group'
-    subView: 'empty', // 'empty' | 'thread' | 'create_group' | 'manage_group'
+    subView: 'empty', // 'empty' | 'thread' | 'create_group' | 'manage_group' | 'invite_group'
     activeChannel: null, // { type: 'dm', targetHandle } | { type: 'group', groupId }
-    summary: { selfHandle: '', pendingRequestCount: 0, totalUnread: 0, dms: [], groups: [] },
+    summary: { selfHandle: '', pendingRequestCount: 0, pendingGroupInviteCount: 0, totalUnread: 0, dms: [], groups: [] },
     messages: [],
     activeGroup: null,
     showEmoji: false,
@@ -382,6 +388,7 @@
       ui.summary = {
         selfHandle: r.data.selfHandle || '',
         pendingRequestCount: Number(r.data.pendingRequestCount) || 0,
+        pendingGroupInviteCount: Number(r.data.pendingGroupInviteCount) || 0,
         totalUnread: Number(r.data.totalUnread) || 0,
         dms: Array.isArray(r.data.dms) ? r.data.dms : [],
         groups: Array.isArray(r.data.groups) ? r.data.groups : []
@@ -789,9 +796,88 @@
     }
     ui.selectedInviteHandles.clear();
     if (r.data.group) ui.activeGroup = r.data.group;
-    await loadThreadMessages(false);
+    if (r.data.mode === 'pending_approval') {
+      showToast(isEnLang()
+        ? '📨 Invite request sent! Waiting for group owner’s approval.'
+        : '📨 入群申请已提交，等待群主验证同意！');
+    } else if (Number(r.data.addedCount) > 0) {
+      showToast(isEnLang() ? '✓ Added friend(s) to the group!' : '✓ 已将好友加入群聊！');
+    }
+    await refreshSummary();
     renderDrawerBody();
     return true;
+  }
+
+  async function reviewGroupInvite(requestId, decision) {
+    if (!ui.activeGroup) return false;
+    const gid = ui.activeGroup.groupId;
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      const g = db.groups.find((x) => x.groupId === gid);
+      if (!g) return false;
+      g.pendingInvites = Array.isArray(g.pendingInvites) ? g.pendingInvites : [];
+      const idx = g.pendingInvites.findIndex((r) => r.requestId === requestId);
+      if (idx < 0) return false;
+      const req = g.pendingInvites[idx];
+      g.pendingInvites.splice(idx, 1);
+      if (decision === 'approve') {
+        if (g.members.length >= MAX_GROUP_MEMBERS) {
+          showToast(mapChatError('GROUP_FULL'));
+          return false;
+        }
+        if (!g.members.some((m) => m.publicHandle === req.inviteeHandle)) {
+          g.members.push({ publicHandle: req.inviteeHandle, nickname: req.inviteeNickname, level: req.inviteeLevel || 1, role: 'member' });
+        }
+      }
+      saveOfflineDb(db);
+      await refreshSummary();
+      renderDrawerBody();
+      return true;
+    }
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'review_group_invite', groupId: gid, requestId, decision })
+    });
+    if (!r.ok || !r.data || !r.data.ok) {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+      return false;
+    }
+    if (r.data.group) ui.activeGroup = r.data.group;
+    showToast(decision === 'approve'
+      ? (isEnLang() ? '✓ Approved! Friend added to group.' : '✓ 已同意入群申请！')
+      : (isEnLang() ? 'Declined invite request.' : '已拒绝该入群申请'));
+    await refreshSummary();
+    renderDrawerBody();
+    return true;
+  }
+
+  async function cancelGroupInvite(requestId) {
+    if (!ui.activeGroup) return false;
+    const gid = ui.activeGroup.groupId;
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      const g = db.groups.find((x) => x.groupId === gid);
+      if (!g) return false;
+      g.pendingInvites = (g.pendingInvites || []).filter((r) => r.requestId !== requestId);
+      saveOfflineDb(db);
+      await refreshSummary();
+      renderDrawerBody();
+      return true;
+    }
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel_group_invite', groupId: gid, requestId })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      if (r.data.group) ui.activeGroup = r.data.group;
+      await refreshSummary();
+      renderDrawerBody();
+      return true;
+    }
+    showToast(mapChatError((r.data && r.data.error) || ''));
+    return false;
   }
 
   async function renameActiveGroup(newName) {
@@ -1395,7 +1481,9 @@
     const lbl = ui.launcherEl.querySelector('[data-ec-lbl]');
     const badge = ui.launcherEl.querySelector('[data-ec-badge]');
     if (lbl) lbl.textContent = en ? 'Chat' : '聊天';
-    const total = (Number(ui.summary.totalUnread) || 0) + (Number(ui.summary.pendingRequestCount) || 0);
+    const total = (Number(ui.summary.totalUnread) || 0)
+      + (Number(ui.summary.pendingRequestCount) || 0)
+      + (Number(ui.summary.pendingGroupInviteCount) || 0);
     if (badge) {
       badge.textContent = total > 99 ? '99+' : String(total);
       badge.classList.toggle('is-zero', total <= 0);
@@ -1460,7 +1548,7 @@
     ui.drawerEl.querySelector('[data-ec="newgrp"]').textContent = en ? '➕ New Group' : '➕ 建群';
 
     const dmUnread = (ui.summary.dms || []).reduce((s, d) => s + (d.unreadCount || 0), 0);
-    const grpUnread = (ui.summary.groups || []).reduce((s, g) => s + (g.unreadCount || 0), 0);
+    const grpUnread = (ui.summary.groups || []).reduce((s, g) => s + (g.unreadCount || 0) + (g.isOwner ? (g.pendingInviteCount || 0) : 0), 0);
 
     const dmTab = ui.drawerEl.querySelector('[data-ec-tab="dm"]');
     const grpTab = ui.drawerEl.querySelector('[data-ec-tab="group"]');
@@ -1516,15 +1604,16 @@
         return;
       }
       listEl.innerHTML = groups.map((g) => {
-        const active = (ui.subView === 'thread' || ui.subView === 'manage_group') && ui.activeChannel && ui.activeChannel.type === 'group' && ui.activeChannel.groupId === g.groupId;
+        const active = (ui.subView === 'thread' || ui.subView === 'manage_group' || ui.subView === 'invite_group') && ui.activeChannel && ui.activeChannel.type === 'group' && ui.activeChannel.groupId === g.groupId;
         const preview = g.lastMessage ? `${g.lastMessage.senderNickname}: ${g.lastMessage.content}` : (en ? 'Group created' : '群聊已创建');
+        const gBadge = (g.unreadCount || 0) + (g.isOwner ? (g.pendingInviteCount || 0) : 0);
         return `
           <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-grp="${esc(g.groupId)}">
             <div class="ec-channel-top">
               <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👥 ${esc(g.name)}</span>
               <span style="display:inline-flex;align-items:center;gap:4px;">
                 <small style="opacity:0.68;">${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS}</small>
-                ${g.unreadCount > 0 ? `<span class="ec-unread">${g.unreadCount}</span>` : ''}
+                ${gBadge > 0 ? `<span class="ec-unread">${gBadge}</span>` : ''}
               </span>
             </div>
             <div class="ec-channel-sub">${esc(preview)}</div>
@@ -1652,11 +1741,125 @@
       return;
     }
 
+    if (ui.subView === 'invite_group' && ui.activeGroup) {
+      const g = ui.activeGroup;
+      const memberHandles = new Set((g.members || []).map((m) => m.publicHandle));
+      const pendingHandles = new Set((g.pendingInvites || []).map((r) => r.inviteeHandle));
+      const invitableFriends = (ui.summary.dms || []).filter((f) => !memberHandles.has(f.publicHandle) && !pendingHandles.has(f.publicHandle));
+      const remainingSlots = Math.max(0, (g.maxMembers || MAX_GROUP_MEMBERS) - (g.memberCount || 0));
+      const pendingList = Array.isArray(g.pendingInvites) ? g.pendingInvites : [];
+
+      pane.innerHTML = `
+        <div class="ec-pane-head">
+          <b>➕ ${en ? `Invite Friends to "${esc(g.name)}"` : `邀请好友加入「${esc(g.name)}」`} (${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})</b>
+          <button type="button" class="ec-btn" data-ec-ig-back>← ${en ? 'Back to Chat' : '返回聊天'}</button>
+        </div>
+        <div class="ec-safety-bar">🛡️ ${g.isOwner
+          ? (en ? `Group Owner: selected mutual friends join directly (max ${MAX_GROUP_MEMBERS}).` : `你是群主：所选互为好友将直接加入群聊（上限 ${MAX_GROUP_MEMBERS} 人）。`)
+          : (en ? `Group Member: invites require the group owner’s approval before joining.` : `你是群友：拉入的好友需等待群主同意后才正式入群。`)}</div>
+        <div class="ec-form-body">
+          <div>
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+              ${en
+                ? `Select Mutual Friends (${remainingSlots} slots left)`
+                : `选择互为好友（还可加入 ${remainingSlots} 人）`}
+            </div>
+            ${remainingSlots <= 0
+              ? `<div style="font-size:12px;opacity:0.7;">${en ? 'Group is full (20/20).' : '群聊已满 20 人，无法继续拉人。'}</div>`
+              : invitableFriends.length === 0
+                ? `<div style="font-size:12px;opacity:0.7;">${en ? 'No more mutual friends available to invite right now.' : '暂无可邀请的互为好友（可能已在群内或等待审批中）。'}</div>`
+                : `<div class="ec-check-list">
+                    ${invitableFriends.map((f) => {
+                      const checked = ui.selectedInviteHandles.has(f.publicHandle);
+                      const disabled = !checked && ui.selectedInviteHandles.size >= remainingSlots;
+                      return `
+                        <label class="ec-check-item">
+                          <input type="checkbox" data-ec-ig-pick="${esc(f.publicHandle)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+                          <span style="display:inline-flex;align-items:center;gap:6px;">${statusDotHtml(f.isOnline, en, f.publicHandle)}<span>${esc(f.nickname)}</span> <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div style="margin-top:8px;">
+                    <button type="button" class="ec-btn is-primary" data-ec-ig-submit ${ui.selectedInviteHandles.size === 0 ? 'disabled' : ''}>
+                      ${g.isOwner
+                        ? (en ? '➕ Add Selected Friends' : '➕ 直接拉入群聊')
+                        : (en ? '📨 Request Owner Approval' : '📨 提交群主审批')}
+                    </button>
+                  </div>`}
+          </div>
+          ${pendingList.length > 0 ? `
+            <div style="padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+                📬 ${g.isOwner
+                  ? (en ? `Pending Join Requests (${pendingList.length})` : `待审批入群申请 (${pendingList.length})`)
+                  : (en ? `My Pending Invite Requests (${pendingList.length})` : `我发起的待审批申请 (${pendingList.length})`)}
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                ${pendingList.map((r) => `
+                  <div class="ec-check-item" style="justify-content:space-between;cursor:default;">
+                    <span>
+                      <b>${esc(r.inviteeNickname)}</b> <small style="opacity:0.65;">Lv.${r.inviteeLevel || 1}</small>
+                      <small style="opacity:0.72;"> · ${en ? `invited by ${esc(r.inviterNickname)}` : `由 ${esc(r.inviterNickname)} 邀请`}</small>
+                    </span>
+                    <span style="display:inline-flex;gap:5px;">
+                      ${g.isOwner
+                        ? `<button type="button" class="ec-btn is-primary" style="padding:3px 8px;font-size:11px;" data-ec-ig-approve="${esc(r.requestId)}">${en ? '✓ Approve' : '✓ 同意'}</button>
+                           <button type="button" class="ec-btn is-danger" style="padding:3px 8px;font-size:11px;" data-ec-ig-reject="${esc(r.requestId)}">${en ? '✕ Decline' : '✕ 拒绝'}</button>`
+                        : `<span style="font-size:11px;opacity:0.75;align-self:center;">⏳ ${en ? 'Pending' : '待审批'}</span>
+                           <button type="button" class="ec-btn" style="padding:3px 8px;font-size:11px;" data-ec-ig-cancel="${esc(r.requestId)}">${en ? 'Cancel' : '撤回'}</button>`}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      pane.querySelector('[data-ec-ig-back]').onclick = () => {
+        ui.subView = 'thread';
+        renderDrawerBody();
+        loadThreadMessages(false);
+      };
+      pane.querySelectorAll('[data-ec-ig-pick]').forEach((cb) => {
+        cb.onchange = () => {
+          const h = cb.dataset.ecIgPick;
+          if (cb.checked) {
+            if (ui.selectedInviteHandles.size >= remainingSlots) {
+              cb.checked = false;
+              showToast(mapChatError('GROUP_FULL'));
+              return;
+            }
+            ui.selectedInviteHandles.add(h);
+          } else {
+            ui.selectedInviteHandles.delete(h);
+          }
+          renderDrawerBody();
+        };
+      });
+      const subBtn = pane.querySelector('[data-ec-ig-submit]');
+      if (subBtn) {
+        subBtn.onclick = () => inviteMembersToActiveGroup(Array.from(ui.selectedInviteHandles));
+      }
+      pane.querySelectorAll('[data-ec-ig-approve]').forEach((b) => {
+        b.onclick = () => reviewGroupInvite(b.dataset.ecIgApprove, 'approve');
+      });
+      pane.querySelectorAll('[data-ec-ig-reject]').forEach((b) => {
+        b.onclick = () => reviewGroupInvite(b.dataset.ecIgReject, 'reject');
+      });
+      pane.querySelectorAll('[data-ec-ig-cancel]').forEach((b) => {
+        b.onclick = () => cancelGroupInvite(b.dataset.ecIgCancel);
+      });
+      return;
+    }
+
     if (ui.subView === 'manage_group' && ui.activeGroup) {
       const g = ui.activeGroup;
       const memberHandles = new Set((g.members || []).map((m) => m.publicHandle));
-      const invitableFriends = (ui.summary.dms || []).filter((f) => !memberHandles.has(f.publicHandle));
+      const pendingHandles = new Set((g.pendingInvites || []).map((r) => r.inviteeHandle));
+      const invitableFriends = (ui.summary.dms || []).filter((f) => !memberHandles.has(f.publicHandle) && !pendingHandles.has(f.publicHandle));
       const remainingSlots = Math.max(0, (g.maxMembers || MAX_GROUP_MEMBERS) - (g.memberCount || 0));
+      const pendingList = Array.isArray(g.pendingInvites) ? g.pendingInvites : [];
       pane.innerHTML = `
         <div class="ec-pane-head">
           <b>⚙️ ${esc(g.name)} (${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})</b>
@@ -1683,6 +1886,32 @@
               `).join('')}
             </div>
           </div>
+          ${pendingList.length > 0 ? `
+            <div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+                📬 ${g.isOwner
+                  ? (en ? `Pending Join Requests (${pendingList.length})` : `待群主审批的入群申请 (${pendingList.length})`)
+                  : (en ? `My Pending Invite Requests (${pendingList.length})` : `我提交的待审批申请 (${pendingList.length})`)}
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                ${pendingList.map((r) => `
+                  <div class="ec-check-item" style="justify-content:space-between;cursor:default;">
+                    <span>
+                      <b>${esc(r.inviteeNickname)}</b> <small style="opacity:0.65;">Lv.${r.inviteeLevel || 1}</small>
+                      <small style="opacity:0.72;"> · ${en ? `invited by ${esc(r.inviterNickname)}` : `由 ${esc(r.inviterNickname)} 邀请`}</small>
+                    </span>
+                    <span style="display:inline-flex;gap:5px;">
+                      ${g.isOwner
+                        ? `<button type="button" class="ec-btn is-primary" style="padding:3px 8px;font-size:11px;" data-ec-mg-approve="${esc(r.requestId)}">${en ? '✓ Approve' : '✓ 同意'}</button>
+                           <button type="button" class="ec-btn is-danger" style="padding:3px 8px;font-size:11px;" data-ec-mg-reject="${esc(r.requestId)}">${en ? '✕ Decline' : '✕ 拒绝'}</button>`
+                        : `<span style="font-size:11px;opacity:0.75;align-self:center;">⏳ ${en ? 'Pending' : '待审批'}</span>
+                           <button type="button" class="ec-btn" style="padding:3px 8px;font-size:11px;" data-ec-mg-cancel="${esc(r.requestId)}">${en ? 'Cancel' : '撤回'}</button>`}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
           <div>
             <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
               ${en
@@ -1692,7 +1921,7 @@
             ${remainingSlots <= 0
               ? `<div style="font-size:12px;opacity:0.7;">${en ? 'Group is full (20/20).' : '群聊已满 20 人，无法继续邀请。'}</div>`
               : invitableFriends.length === 0
-                ? `<div style="font-size:12px;opacity:0.7;">${en ? 'All your mutual friends are already in this group!' : '你所有的互为好友都已经在群里啦！'}</div>`
+                ? `<div style="font-size:12px;opacity:0.7;">${en ? 'All your mutual friends are already in this group or pending!' : '你所有的互为好友都已在群内或等待审批中！'}</div>`
                 : `<div class="ec-check-list">
                     ${invitableFriends.map((f) => {
                       const checked = ui.selectedInviteHandles.has(f.publicHandle);
@@ -1706,7 +1935,9 @@
                     }).join('')}
                   </div>
                   <div style="margin-top:8px;">
-                    <button type="button" class="ec-btn is-primary" data-ec-mg-invite-go ${ui.selectedInviteHandles.size === 0 ? 'disabled' : ''}>${en ? 'Invite Selected' : '邀请所选好友'}</button>
+                    <button type="button" class="ec-btn is-primary" data-ec-mg-invite-go ${ui.selectedInviteHandles.size === 0 ? 'disabled' : ''}>
+                      ${g.isOwner ? (en ? '➕ Add Selected' : '➕ 直接拉入群聊') : (en ? '📨 Request Approval' : '📨 提交群主审批')}
+                    </button>
                   </div>`}
           </div>
           <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
@@ -1726,6 +1957,15 @@
       }
       pane.querySelectorAll('[data-ec-mg-kick]').forEach((b) => {
         b.onclick = () => kickGroupMember(b.dataset.ecMgKick);
+      });
+      pane.querySelectorAll('[data-ec-mg-approve]').forEach((b) => {
+        b.onclick = () => reviewGroupInvite(b.dataset.ecMgApprove, 'approve');
+      });
+      pane.querySelectorAll('[data-ec-mg-reject]').forEach((b) => {
+        b.onclick = () => reviewGroupInvite(b.dataset.ecMgReject, 'reject');
+      });
+      pane.querySelectorAll('[data-ec-mg-cancel]').forEach((b) => {
+        b.onclick = () => cancelGroupInvite(b.dataset.ecMgCancel);
       });
       pane.querySelectorAll('[data-ec-mg-inv]').forEach((cb) => {
         cb.onchange = () => {
@@ -1778,7 +2018,14 @@
         ? `👥 ${esc(g.name)} <small style="opacity:0.68;">(${g.memberCount}/${g.maxMembers || MAX_GROUP_MEMBERS})</small>`
         : '👥 Group';
       if (g) {
-        rightActionHtml = `<button type="button" class="ec-btn" data-ec="managegrp">⚙️ ${en ? 'Manage' : '群管理'}</button>`;
+        const pendCnt = g.isOwner ? (Number(g.pendingInviteCount) || 0) : 0;
+        const pendBadge = pendCnt > 0 ? ` <span class="ec-unread">${pendCnt}</span>` : '';
+        rightActionHtml = `
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" class="ec-btn" data-ec="addmember" title="${en ? 'Invite mutual friends to group' : '拉好友进群'}">＋</button>
+            <button type="button" class="ec-btn" data-ec="managegrp" style="display:inline-flex;align-items:center;gap:4px;">⚙️ ${en ? 'Manage' : '群管理'}${pendBadge}</button>
+          </div>
+        `;
       }
     }
 
@@ -1810,12 +2057,24 @@
       </div>
     `;
 
+    const addMemberBtn = pane.querySelector('[data-ec="addmember"]');
+    if (addMemberBtn) {
+      addMemberBtn.onclick = async () => {
+        ui.subView = 'invite_group';
+        ui.selectedInviteHandles.clear();
+        renderDrawerBody();
+        await refreshSummary();
+        if (ui.subView === 'invite_group') renderDrawerBody();
+      };
+    }
     const manageBtn = pane.querySelector('[data-ec="managegrp"]');
     if (manageBtn) {
-      manageBtn.onclick = () => {
+      manageBtn.onclick = async () => {
         ui.subView = 'manage_group';
         ui.selectedInviteHandles.clear();
         renderDrawerBody();
+        await refreshSummary();
+        if (ui.subView === 'manage_group') renderDrawerBody();
       };
     }
 

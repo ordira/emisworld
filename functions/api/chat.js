@@ -151,6 +151,52 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
     isOnline: Boolean(onlineSet && onlineSet.has(m.playerId))
   }));
 
+  const isOwner = grp.owner_player_id === callerPlayerId;
+  let pendingInvites = [];
+  if (isOwner) {
+    const { results: reqRows } = await db.prepare(`
+      SELECT r.request_id AS requestId, r.created_at AS createdAt,
+             inv.public_handle AS inviterHandle, inv.nickname AS inviterNickname,
+             tar.public_handle AS inviteeHandle, tar.nickname AS inviteeNickname, tar.level AS inviteeLevel
+      FROM chat_group_invite_requests r
+      JOIN players inv ON inv.player_id = r.inviter_player_id
+      JOIN players tar ON tar.player_id = r.invitee_player_id
+      WHERE r.group_id = ? AND r.status = 'pending'
+      ORDER BY r.created_at DESC
+      LIMIT 40
+    `).bind(groupId).all();
+    pendingInvites = (reqRows || []).map((r) => ({
+      requestId: r.requestId,
+      inviterHandle: r.inviterHandle,
+      inviterNickname: r.inviterNickname,
+      inviteeHandle: r.inviteeHandle,
+      inviteeNickname: r.inviteeNickname,
+      inviteeLevel: Number(r.inviteeLevel) || 1,
+      createdAt: Number(r.createdAt) || 0
+    }));
+  } else {
+    const { results: reqRows } = await db.prepare(`
+      SELECT r.request_id AS requestId, r.created_at AS createdAt,
+             inv.public_handle AS inviterHandle, inv.nickname AS inviterNickname,
+             tar.public_handle AS inviteeHandle, tar.nickname AS inviteeNickname, tar.level AS inviteeLevel
+      FROM chat_group_invite_requests r
+      JOIN players inv ON inv.player_id = r.inviter_player_id
+      JOIN players tar ON tar.player_id = r.invitee_player_id
+      WHERE r.group_id = ? AND r.inviter_player_id = ? AND r.status = 'pending'
+      ORDER BY r.created_at DESC
+      LIMIT 40
+    `).bind(groupId, callerPlayerId).all();
+    pendingInvites = (reqRows || []).map((r) => ({
+      requestId: r.requestId,
+      inviterHandle: r.inviterHandle,
+      inviterNickname: r.inviterNickname,
+      inviteeHandle: r.inviteeHandle,
+      inviteeNickname: r.inviteeNickname,
+      inviteeLevel: Number(r.inviteeLevel) || 1,
+      createdAt: Number(r.createdAt) || 0
+    }));
+  }
+
   let stats = { lastMessage: null, unreadCount: 0 };
   if (includeStats) {
     stats = await getChannelSummaryStats(db, callerPlayerId, groupChannelKey(groupId), callerHandle);
@@ -160,10 +206,12 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
     groupId: grp.group_id,
     name: grp.name,
     ownerHandle: grp.owner_handle || '',
-    isOwner: grp.owner_player_id === callerPlayerId,
+    isOwner,
     memberCount: members.length,
     maxMembers: Number(grp.max_members) || MAX_GROUP_MEMBERS,
     members,
+    pendingInvites,
+    pendingInviteCount: isOwner ? pendingInvites.length : 0,
     updatedAt: Number(grp.updated_at) || Number(grp.created_at) || 0,
     ...(includeStats ? stats : {})
   };
@@ -317,11 +365,14 @@ export async function onRequestGet(context) {
   ).bind(caller.playerId, caller.roomCode).first();
   const pendingRequestCount = Number(pendingRow && pendingRow.cnt) || 0;
 
+  const pendingGroupInviteCount = groups.reduce((s, g) => s + (Number(g.pendingInviteCount) || 0), 0);
+
   return jsonResponse({
     ok: true,
     selfHandle: caller.publicHandle,
     retentionDays: CHAT_RETENTION_DAYS,
     pendingRequestCount,
+    pendingGroupInviteCount,
     totalUnread,
     dms,
     groups
@@ -522,7 +573,7 @@ export async function onRequestPost(context) {
     if (!groupId) return jsonResponse({ ok: false, error: 'MISSING_GROUP_ID' }, 400);
 
     const grp = await env.DB.prepare(
-      'SELECT group_id, max_members FROM chat_groups WHERE group_id = ? AND room_code = ? LIMIT 1'
+      'SELECT group_id, owner_player_id, max_members FROM chat_groups WHERE group_id = ? AND room_code = ? LIMIT 1'
     ).bind(groupId, caller.roomCode).first();
     if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
 
@@ -562,16 +613,114 @@ export async function onRequestPost(context) {
     }
 
     const now = Date.now();
+    const isOwner = grp.owner_player_id === caller.playerId;
+
+    if (isOwner) {
+      for (let i = 0; i < toAdd.length; i++) {
+        const p = toAdd[i];
+        await env.DB.prepare(`
+          INSERT OR IGNORE INTO chat_group_members (group_id, player_id, role, invited_by, joined_at)
+          VALUES (?, ?, 'member', ?, ?)
+        `).bind(groupId, p.player_id, caller.playerId, now + i).run();
+        await env.DB.prepare(
+          "UPDATE chat_group_invite_requests SET status = 'approved', updated_at = ? WHERE group_id = ? AND invitee_player_id = ? AND status = 'pending'"
+        ).bind(now, groupId, p.player_id).run();
+      }
+
+      if (toAdd.length > 0) {
+        const names = toAdd.map((p) => p.nickname).join(', ');
+        await env.DB.prepare('UPDATE chat_groups SET updated_at = ? WHERE group_id = ?').bind(now, groupId).run();
+        await env.DB.prepare(`
+          INSERT INTO chat_messages (room_code, channel_type, channel_key, sender_player_id, sender_handle, sender_nickname, sender_level, content, kind, created_at)
+          VALUES (?, 'group', ?, ?, ?, ?, ?, ?, 'system', ?)
+        `).bind(
+          caller.roomCode,
+          groupChannelKey(groupId),
+          caller.playerId,
+          caller.publicHandle,
+          caller.nickname,
+          caller.level,
+          `${caller.nickname} invited ${names}`,
+          now
+        ).run();
+      }
+
+      const group = await buildGroupPayload(env.DB, groupId, caller.playerId, caller.publicHandle, true);
+      return jsonResponse({ ok: true, mode: 'direct', addedCount: toAdd.length, group });
+    }
+
+    // Non-owner member: create pending invite requests for owner approval
+    const { results: pendingRows } = await env.DB.prepare(
+      "SELECT invitee_player_id FROM chat_group_invite_requests WHERE group_id = ? AND status = 'pending'"
+    ).bind(groupId).all();
+    const alreadyPendingSet = new Set((pendingRows || []).map((r) => r.invitee_player_id));
+    let requestedCount = 0;
     for (let i = 0; i < toAdd.length; i++) {
       const p = toAdd[i];
+      if (alreadyPendingSet.has(p.player_id)) continue;
+      alreadyPendingSet.add(p.player_id);
+      await env.DB.prepare(`
+        INSERT INTO chat_group_invite_requests (request_id, group_id, room_code, inviter_player_id, invitee_player_id, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
+      `).bind(genId('gir'), groupId, caller.roomCode, caller.playerId, p.player_id, now + i, now + i).run();
+      requestedCount++;
+    }
+    if (requestedCount > 0) {
+      await env.DB.prepare('UPDATE chat_groups SET updated_at = ? WHERE group_id = ?').bind(now, groupId).run();
+    }
+    const group = await buildGroupPayload(env.DB, groupId, caller.playerId, caller.publicHandle, true);
+    return jsonResponse({ ok: true, mode: 'pending_approval', requestedCount, group });
+  }
+
+  if (action === 'review_group_invite') {
+    const groupId = String(body.groupId || '').trim().slice(0, 48);
+    const requestId = String(body.requestId || '').trim().slice(0, 48);
+    const decision = body.decision === 'reject' ? 'reject' : 'approve';
+    if (!groupId || !requestId) return jsonResponse({ ok: false, error: 'INVALID_PARAMS' }, 400);
+
+    const grp = await env.DB.prepare(
+      'SELECT group_id, owner_player_id, max_members FROM chat_groups WHERE group_id = ? AND room_code = ? LIMIT 1'
+    ).bind(groupId, caller.roomCode).first();
+    if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
+    if (grp.owner_player_id !== caller.playerId) return jsonResponse({ ok: false, error: 'OWNER_ONLY' }, 403);
+
+    const reqRow = await env.DB.prepare(`
+      SELECT r.request_id, r.inviter_player_id, r.invitee_player_id,
+             inv.nickname AS inviterNickname,
+             tar.nickname AS inviteeNickname
+      FROM chat_group_invite_requests r
+      JOIN players inv ON inv.player_id = r.inviter_player_id
+      JOIN players tar ON tar.player_id = r.invitee_player_id
+      WHERE r.request_id = ? AND r.group_id = ? AND r.status = 'pending'
+      LIMIT 1
+    `).bind(requestId, groupId).first();
+    if (!reqRow) return jsonResponse({ ok: false, error: 'REQUEST_NOT_FOUND' }, 404);
+
+    const now = Date.now();
+    if (decision === 'reject') {
+      await env.DB.prepare(
+        "UPDATE chat_group_invite_requests SET status = 'rejected', updated_at = ? WHERE request_id = ? AND status = 'pending'"
+      ).bind(now, requestId).run();
+      const group = await buildGroupPayload(env.DB, groupId, caller.playerId, caller.publicHandle, true);
+      return jsonResponse({ ok: true, decision: 'reject', group });
+    }
+
+    const existingMem = await env.DB.prepare(
+      'SELECT 1 FROM chat_group_members WHERE group_id = ? AND player_id = ? LIMIT 1'
+    ).bind(groupId, reqRow.invitee_player_id).first();
+    if (!existingMem) {
+      const cntRow = await env.DB.prepare(
+        'SELECT COUNT(*) AS cnt FROM chat_group_members WHERE group_id = ?'
+      ).bind(groupId).first();
+      const maxMembers = Math.min(MAX_GROUP_MEMBERS, Number(grp.max_members) || MAX_GROUP_MEMBERS);
+      if ((Number(cntRow && cntRow.cnt) || 0) >= maxMembers) {
+        return jsonResponse({ ok: false, error: 'GROUP_FULL', maxMembers }, 400);
+      }
       await env.DB.prepare(`
         INSERT OR IGNORE INTO chat_group_members (group_id, player_id, role, invited_by, joined_at)
         VALUES (?, ?, 'member', ?, ?)
-      `).bind(groupId, p.player_id, caller.playerId, now + i).run();
-    }
+      `).bind(groupId, reqRow.invitee_player_id, reqRow.inviter_player_id, now).run();
 
-    if (toAdd.length > 0) {
-      const names = toAdd.map((p) => p.nickname).join(', ');
       await env.DB.prepare('UPDATE chat_groups SET updated_at = ? WHERE group_id = ?').bind(now, groupId).run();
       await env.DB.prepare(`
         INSERT INTO chat_messages (room_code, channel_type, channel_key, sender_player_id, sender_handle, sender_nickname, sender_level, content, kind, created_at)
@@ -583,13 +732,39 @@ export async function onRequestPost(context) {
         caller.publicHandle,
         caller.nickname,
         caller.level,
-        `${caller.nickname} invited ${names}`,
+        `${reqRow.inviterNickname} invited ${reqRow.inviteeNickname} (approved by ${caller.nickname})`,
         now
       ).run();
     }
 
+    await env.DB.prepare(
+      "UPDATE chat_group_invite_requests SET status = 'approved', updated_at = ? WHERE group_id = ? AND invitee_player_id = ? AND status = 'pending'"
+    ).bind(now, groupId, reqRow.invitee_player_id).run();
+
     const group = await buildGroupPayload(env.DB, groupId, caller.playerId, caller.publicHandle, true);
-    return jsonResponse({ ok: true, addedCount: toAdd.length, group });
+    return jsonResponse({ ok: true, decision: 'approve', group });
+  }
+
+  if (action === 'cancel_group_invite') {
+    const groupId = String(body.groupId || '').trim().slice(0, 48);
+    const requestId = String(body.requestId || '').trim().slice(0, 48);
+    if (!groupId || !requestId) return jsonResponse({ ok: false, error: 'INVALID_PARAMS' }, 400);
+
+    const grp = await env.DB.prepare(
+      'SELECT group_id, owner_player_id FROM chat_groups WHERE group_id = ? AND room_code = ? LIMIT 1'
+    ).bind(groupId, caller.roomCode).first();
+    if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
+
+    const res = await env.DB.prepare(`
+      UPDATE chat_group_invite_requests
+      SET status = 'cancelled', updated_at = ?
+      WHERE request_id = ? AND group_id = ? AND status = 'pending' AND (inviter_player_id = ? OR ? = ?)
+    `).bind(Date.now(), requestId, groupId, caller.playerId, caller.playerId, grp.owner_player_id).run();
+    if (!res || !res.meta || !res.meta.changes) {
+      return jsonResponse({ ok: false, error: 'REQUEST_NOT_FOUND' }, 404);
+    }
+    const group = await buildGroupPayload(env.DB, groupId, caller.playerId, caller.publicHandle, true);
+    return jsonResponse({ ok: true, group });
   }
 
   if (action === 'rename_group') {
@@ -688,6 +863,7 @@ export async function onRequestPost(context) {
     ).bind(groupId).all();
 
     if (!rem || rem.length === 0) {
+      await env.DB.prepare('DELETE FROM chat_group_invite_requests WHERE group_id = ?').bind(groupId).run();
       await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(groupChannelKey(groupId)).run();
       await env.DB.prepare('DELETE FROM chat_groups WHERE group_id = ?').bind(groupId).run();
       return jsonResponse({ ok: true, dissolved: true });
@@ -730,6 +906,7 @@ export async function onRequestPost(context) {
     if (!grp) return jsonResponse({ ok: false, error: 'GROUP_NOT_FOUND' }, 404);
     if (grp.owner_player_id !== caller.playerId) return jsonResponse({ ok: false, error: 'OWNER_ONLY' }, 403);
 
+    await env.DB.prepare('DELETE FROM chat_group_invite_requests WHERE group_id = ?').bind(groupId).run();
     await env.DB.prepare('DELETE FROM chat_group_members WHERE group_id = ?').bind(groupId).run();
     await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(groupChannelKey(groupId)).run();
     await env.DB.prepare('DELETE FROM chat_groups WHERE group_id = ?').bind(groupId).run();
