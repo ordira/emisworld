@@ -2113,9 +2113,13 @@
       }
       listEl.innerHTML = dms.map((d) => {
         const active = ui.subView === 'thread' && ui.activeChannel && ui.activeChannel.type === 'dm' && ui.activeChannel.targetHandle === d.publicHandle;
-        const preview = d.lastMessage
+        const msgPreview = d.lastMessage
           ? (d.lastMessage.recalled ? (en ? '[Message recalled]' : '[消息已撤回]') : d.lastMessage.content)
           : (en ? 'Say hello!' : '打个招呼吧~');
+        const useRx = Boolean(d.lastReaction && d.lastReaction.createdAt >= ((d.lastMessage && d.lastMessage.createdAt) || 0));
+        const preview = useRx
+          ? (en ? `${d.lastReaction.actorNickname} reacted ${d.lastReaction.emoji}` : `${d.lastReaction.actorNickname} 回应了 ${d.lastReaction.emoji}`)
+          : msgPreview;
         return `
           <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-dm="${esc(d.publicHandle)}">
             <div class="ec-channel-top">
@@ -2142,7 +2146,11 @@
         const previewText = g.lastMessage
           ? (g.lastMessage.recalled ? (en ? '[Message recalled]' : '[消息已撤回]') : g.lastMessage.content)
           : '';
-        const preview = g.lastMessage ? `${g.lastMessage.senderNickname}: ${previewText}` : (en ? 'Group created' : '群聊已创建');
+        const msgPreview = g.lastMessage ? `${g.lastMessage.senderNickname}: ${previewText}` : (en ? 'Group created' : '群聊已创建');
+        const useRx = Boolean(g.lastReaction && g.lastReaction.createdAt >= ((g.lastMessage && g.lastMessage.createdAt) || 0));
+        const preview = useRx
+          ? (en ? `${g.lastReaction.actorNickname} reacted ${g.lastReaction.emoji}` : `${g.lastReaction.actorNickname} 回应了 ${g.lastReaction.emoji}`)
+          : msgPreview;
         const gBadge = (g.unreadCount || 0) + (g.isOwner ? (g.pendingInviteCount || 0) : 0);
         const mentionBadge = (Number(g.unreadMentionCount) || 0) > 0
           ? `<span class="ec-mention-pill">${en ? '@You' : '@有人@你'}</span>`

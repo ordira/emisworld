@@ -108,10 +108,14 @@ export async function ensureSocialChatSchema(db) {
         player_handle TEXT NOT NULL,
         player_nickname TEXT NOT NULL,
         emoji TEXT NOT NULL,
+        reaction_id INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         PRIMARY KEY (message_id, player_id, emoji)
       )
     `).run();
+    try {
+      await db.prepare('ALTER TABLE chat_message_reactions ADD COLUMN reaction_id INTEGER NOT NULL DEFAULT 0').run();
+    } catch (_) {}
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_cmr_channel ON chat_message_reactions (channel_key, message_id)').run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_cmr_created_at ON chat_message_reactions (created_at)').run();
 
@@ -131,10 +135,14 @@ export async function ensureSocialChatSchema(db) {
         player_id TEXT NOT NULL,
         channel_key TEXT NOT NULL,
         last_read_msg_id INTEGER NOT NULL DEFAULT 0,
+        last_read_reaction_id INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL,
         PRIMARY KEY (player_id, channel_key)
       )
     `).run();
+    try {
+      await db.prepare('ALTER TABLE chat_reads ADD COLUMN last_read_reaction_id INTEGER NOT NULL DEFAULT 0').run();
+    } catch (_) {}
 
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS cottage_likes (

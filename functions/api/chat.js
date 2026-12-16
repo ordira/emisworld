@@ -193,24 +193,27 @@ async function verifyChannelAccessForMessage(db, caller, msg) {
   return { ok: false, status: 400, error: 'INVALID_CHANNEL_TYPE' };
 }
 
-async function upsertReadCursor(db, playerId, channelKey, msgId) {
-  const id = Math.max(0, Math.floor(Number(msgId) || 0));
-  if (!playerId || !channelKey || id <= 0) return;
+async function upsertReadCursor(db, playerId, channelKey, msgId = 0, reactionId = 0) {
+  const mId = Math.max(0, Math.floor(Number(msgId) || 0));
+  const rId = Math.max(0, Math.floor(Number(reactionId) || 0));
+  if (!playerId || !channelKey || (mId <= 0 && rId <= 0)) return;
   await db.prepare(`
-    INSERT INTO chat_reads (player_id, channel_key, last_read_msg_id, updated_at)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO chat_reads (player_id, channel_key, last_read_msg_id, last_read_reaction_id, updated_at)
+    VALUES (?, ?, ?, ?, ?)
     ON CONFLICT (player_id, channel_key) DO UPDATE SET
       last_read_msg_id = MAX(chat_reads.last_read_msg_id, excluded.last_read_msg_id),
+      last_read_reaction_id = MAX(chat_reads.last_read_reaction_id, excluded.last_read_reaction_id),
       updated_at = excluded.updated_at
-  `).bind(playerId, channelKey, id, Date.now()).run();
+  `).bind(playerId, channelKey, mId, rId, Date.now()).run();
 }
 
 async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
   const cutoff = getChatRetentionCutoff();
   const readRow = await db.prepare(
-    'SELECT last_read_msg_id FROM chat_reads WHERE player_id = ? AND channel_key = ? LIMIT 1'
+    'SELECT last_read_msg_id, last_read_reaction_id FROM chat_reads WHERE player_id = ? AND channel_key = ? LIMIT 1'
   ).bind(playerId, channelKey).first();
   const lastReadId = Number(readRow && readRow.last_read_msg_id) || 0;
+  const lastReadReactionId = Number(readRow && readRow.last_read_reaction_id) || 0;
 
   const lastMsgRow = await db.prepare(`
     SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, recalled_at, mentions_json, created_at
@@ -232,6 +235,30 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
       AND created_at >= ?
       AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
   `).bind(channelKey, lastReadId, playerId, cutoff, playerId, channelKey).first();
+
+  const unreadReactionRow = await db.prepare(`
+    SELECT COUNT(*) AS cnt
+    FROM chat_message_reactions r
+    JOIN chat_messages m ON m.message_id = r.message_id
+    WHERE r.channel_key = ?
+      AND COALESCE(NULLIF(r.reaction_id, 0), r.rowid) > ?
+      AND r.player_id != ?
+      AND r.created_at >= ?
+      AND m.recalled_at = 0
+      AND r.message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+  `).bind(channelKey, lastReadReactionId, playerId, cutoff, playerId, channelKey).first();
+
+  const lastReactionRow = await db.prepare(`
+    SELECT COALESCE(NULLIF(r.reaction_id, 0), r.rowid) AS reaction_id, r.message_id, r.emoji, r.player_handle, r.player_nickname, r.created_at
+    FROM chat_message_reactions r
+    JOIN chat_messages m ON m.message_id = r.message_id
+    WHERE r.channel_key = ?
+      AND r.created_at >= ?
+      AND m.recalled_at = 0
+      AND r.message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+    ORDER BY COALESCE(NULLIF(r.reaction_id, 0), r.rowid) DESC
+    LIMIT 1
+  `).bind(channelKey, cutoff, playerId, channelKey).first();
 
   let unreadMentionCount = 0;
   if (selfHandle) {
@@ -257,9 +284,23 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
     }
   }
 
+  const unreadMsgCount = Number(unreadRow && unreadRow.cnt) || 0;
+  const unreadReactionCount = Number(unreadReactionRow && unreadReactionRow.cnt) || 0;
+  const lastReaction = lastReactionRow ? {
+    id: Number(lastReactionRow.reaction_id) || 0,
+    messageId: Number(lastReactionRow.message_id) || 0,
+    emoji: lastReactionRow.emoji,
+    actorHandle: lastReactionRow.player_handle || '',
+    actorNickname: lastReactionRow.player_nickname || '',
+    createdAt: Number(lastReactionRow.created_at) || 0,
+    isSelf: Boolean(selfHandle && lastReactionRow.player_handle === selfHandle)
+  } : null;
+
   return {
     lastMessage: lastMsgRow ? serializeMessage(lastMsgRow, selfHandle) : null,
-    unreadCount: Number(unreadRow && unreadRow.cnt) || 0,
+    lastReaction,
+    unreadCount: unreadMsgCount + unreadReactionCount,
+    unreadReactionCount,
     unreadMentionCount
   };
 }
@@ -339,7 +380,7 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
     }));
   }
 
-  let stats = { lastMessage: null, unreadCount: 0, unreadMentionCount: 0 };
+  let stats = { lastMessage: null, lastReaction: null, unreadCount: 0, unreadReactionCount: 0, unreadMentionCount: 0 };
   if (includeStats) {
     stats = await getChannelSummaryStats(db, callerPlayerId, groupChannelKey(groupId), callerHandle);
   }
@@ -444,9 +485,15 @@ export async function onRequestGet(context) {
     }
 
     const messages = rows.map((r) => serializeMessage(r, caller.publicHandle, reactionsMap.get(Number(r.message_id)) || []));
-    if (markRead && messages.length > 0) {
-      const maxId = messages[messages.length - 1].id;
-      await upsertReadCursor(env.DB, caller.playerId, channelKey, maxId);
+    if (markRead) {
+      const maxMsgId = messages.length > 0 ? messages[messages.length - 1].id : 0;
+      const rxMaxRow = await env.DB.prepare(
+        'SELECT COALESCE(MAX(COALESCE(NULLIF(reaction_id, 0), rowid)), 0) AS maxId FROM chat_message_reactions WHERE channel_key = ?'
+      ).bind(channelKey).first();
+      const maxReactionId = Number(rxMaxRow && rxMaxRow.maxId) || 0;
+      if (maxMsgId > 0 || maxReactionId > 0) {
+        await upsertReadCursor(env.DB, caller.playerId, channelKey, maxMsgId, maxReactionId);
+      }
     }
 
     return jsonResponse({
@@ -481,12 +528,14 @@ export async function onRequestGet(context) {
       level: Number(fr.level) || 1,
       isOnline: onlineSet.has(fr.playerId),
       lastMessage: stats.lastMessage,
-      unreadCount: stats.unreadCount
+      lastReaction: stats.lastReaction,
+      unreadCount: stats.unreadCount,
+      unreadReactionCount: stats.unreadReactionCount
     });
   }
   dms.sort((a, b) => {
-    const ta = a.lastMessage ? a.lastMessage.createdAt : 0;
-    const tb = b.lastMessage ? b.lastMessage.createdAt : 0;
+    const ta = Math.max((a.lastMessage && a.lastMessage.createdAt) || 0, (a.lastReaction && a.lastReaction.createdAt) || 0);
+    const tb = Math.max((b.lastMessage && b.lastMessage.createdAt) || 0, (b.lastReaction && b.lastReaction.createdAt) || 0);
     if (tb !== ta) return tb - ta;
     return String(a.nickname || '').localeCompare(String(b.nickname || ''));
   });
@@ -508,8 +557,8 @@ export async function onRequestGet(context) {
     groups.push(g);
   }
   groups.sort((a, b) => {
-    const ta = a.lastMessage ? a.lastMessage.createdAt : a.updatedAt;
-    const tb = b.lastMessage ? b.lastMessage.createdAt : b.updatedAt;
+    const ta = Math.max((a.lastMessage && a.lastMessage.createdAt) || 0, (a.lastReaction && a.lastReaction.createdAt) || 0, a.updatedAt || 0);
+    const tb = Math.max((b.lastMessage && b.lastMessage.createdAt) || 0, (b.lastReaction && b.lastReaction.createdAt) || 0, b.updatedAt || 0);
     return tb - ta;
   });
 
@@ -715,10 +764,27 @@ export async function onRequestPost(context) {
       ).bind(messageId, caller.playerId, emoji).run();
       active = false;
     } else {
+      const now = Date.now();
+      const maxRxRow = await env.DB.prepare(
+        'SELECT COALESCE(MAX(reaction_id), 0) AS maxRx, COALESCE(MAX(rowid), 0) AS maxRow FROM chat_message_reactions WHERE channel_key = ?'
+      ).bind(msg.channel_key).first();
+      const maxReadRow = await env.DB.prepare(
+        'SELECT COALESCE(MAX(last_read_reaction_id), 0) AS maxRead FROM chat_reads WHERE channel_key = ?'
+      ).bind(msg.channel_key).first();
+      const nextReactionId = Math.max(
+        Number(maxRxRow && maxRxRow.maxRx) || 0,
+        Number(maxRxRow && maxRxRow.maxRow) || 0,
+        Number(maxReadRow && maxReadRow.maxRead) || 0
+      ) + 1;
       await env.DB.prepare(`
-        INSERT INTO chat_message_reactions (message_id, channel_key, player_id, player_handle, player_nickname, emoji, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).bind(messageId, msg.channel_key, caller.playerId, caller.publicHandle, caller.nickname, emoji, Date.now()).run();
+        INSERT INTO chat_message_reactions (message_id, channel_key, player_id, player_handle, player_nickname, emoji, reaction_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(messageId, msg.channel_key, caller.playerId, caller.publicHandle, caller.nickname, emoji, nextReactionId, now).run();
+      await upsertReadCursor(env.DB, caller.playerId, msg.channel_key, 0, nextReactionId);
+      if (msg.channel_type === 'group' && String(msg.channel_key || '').startsWith('grp:')) {
+        await env.DB.prepare('UPDATE chat_groups SET updated_at = ? WHERE group_id = ?')
+          .bind(now, String(msg.channel_key).slice(4)).run();
+      }
       active = true;
     }
     const reactions = await getMessageReactions(env.DB, messageId, caller.publicHandle);
