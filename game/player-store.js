@@ -8111,13 +8111,13 @@
       if (!global.GHIBLI_RPG.ChatFilter && !doc.getElementById('emi-chat-filter-js')) {
         const cf = doc.createElement('script');
         cf.id = 'emi-chat-filter-js';
-        cf.src = root + 'game/chat-filter.js?v=20261215-chat1';
+        cf.src = root + 'game/chat-filter.js?v=20261215-chat2';
         (doc.head || doc.documentElement).appendChild(cf);
       }
       if (!global.GHIBLI_RPG.ChatUI && !doc.getElementById('emi-chat-ui-js')) {
         const cu = doc.createElement('script');
         cu.id = 'emi-chat-ui-js';
-        cu.src = root + 'game/chat-ui.js?v=20261215-chat11';
+        cu.src = root + 'game/chat-ui.js?v=20261215-chat12';
         (doc.head || doc.documentElement).appendChild(cu);
       }
     }

@@ -8,7 +8,7 @@ export const MAX_GROUP_NAME_LEN = 24;
 export const CHAT_RETENTION_DAYS = 90;
 export const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 export const ONLINE_WINDOW_MS = 45 * 1000;
-export const CHAT_REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥'];
+export const CHAT_REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥', '💯'];
 export const CHAT_RECALL_WINDOW_MS = 5 * 60 * 1000;
 
 const PURGE_THROTTLE_MS = 10 * 60 * 1000;
@@ -116,6 +116,17 @@ export async function ensureSocialChatSchema(db) {
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_cmr_created_at ON chat_message_reactions (created_at)').run();
 
     await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_hidden_messages (
+        player_id TEXT NOT NULL,
+        message_id INTEGER NOT NULL,
+        channel_key TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (player_id, message_id)
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chm_player_channel ON chat_hidden_messages (player_id, channel_key, message_id)').run();
+
+    await db.prepare(`
       CREATE TABLE IF NOT EXISTS chat_reads (
         player_id TEXT NOT NULL,
         channel_key TEXT NOT NULL,
@@ -214,6 +225,8 @@ export async function purgeExpiredChatMessages(db, nowMs = Date.now(), { force =
   await db.prepare('DELETE FROM chat_reads WHERE updated_at < ?').bind(cutoff).run();
   await db.prepare('DELETE FROM chat_message_reactions WHERE created_at < ?').bind(cutoff).run();
   await db.prepare('DELETE FROM chat_message_reactions WHERE message_id NOT IN (SELECT message_id FROM chat_messages)').run();
+  await db.prepare('DELETE FROM chat_hidden_messages WHERE created_at < ?').bind(cutoff).run();
+  await db.prepare('DELETE FROM chat_hidden_messages WHERE message_id NOT IN (SELECT message_id FROM chat_messages)').run();
   return {
     ran: true,
     deletedMessages: Number(msgDel && msgDel.meta && msgDel.meta.changes) || 0,

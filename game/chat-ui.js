@@ -10,7 +10,7 @@
   const CHAT_RETENTION_DAYS = 90;
   const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   const CHAT_RECALL_WINDOW_MS = 5 * 60 * 1000;
-  const REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥'];
+  const REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥', '💯'];
   const THREAD_POLL_MS = 2500;
   const SUMMARY_POLL_MS = 10000;
   const OFFLINE_CHAT_PREFIX = 'emi_offline_chat_v1_';
@@ -877,6 +877,54 @@
           m.replyTo.excerpt = '[Recalled]';
         }
       });
+      if (ui.replyTo && ui.replyTo.id === mid) {
+        ui.replyTo = null;
+        renderComposeAssistSlots();
+      }
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      renderMessagesList(false, false);
+      refreshSummary();
+    } else {
+      showToast(mapChatError((r.data && r.data.error) || ''));
+    }
+  }
+
+  async function deleteMessage(messageId) {
+    const mid = Number(messageId) || 0;
+    if (!mid || !ui.activeChannel) return;
+    const en = isEnLang();
+    const confirmText = en
+      ? 'Delete this message from your chat view? (Only removed for you.)'
+      : '从你的聊天记录中删除这条消息？（仅自己不可见，不影响对方。）';
+    if (typeof global.confirm === 'function' && !global.confirm(confirmText)) return;
+
+    if (!isOnlineChatMode()) {
+      const db = loadOfflineDb();
+      if (ui.activeChannel.type === 'dm') {
+        const list = db.dms[ui.activeChannel.targetHandle] || [];
+        db.dms[ui.activeChannel.targetHandle] = list.filter((m) => m.id !== mid);
+      } else {
+        const g = db.groups.find((x) => x.groupId === ui.activeChannel.groupId);
+        if (g && Array.isArray(g.messages)) {
+          g.messages = g.messages.filter((m) => m.id !== mid);
+        }
+      }
+      saveOfflineDb(db);
+      if (ui.replyTo && ui.replyTo.id === mid) {
+        ui.replyTo = null;
+        renderComposeAssistSlots();
+      }
+      await loadThreadMessages(false);
+      return;
+    }
+
+    const r = await chatFetchJson('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_message', messageId: mid })
+    });
+    if (r.ok && r.data && r.data.ok) {
+      ui.messages = ui.messages.filter((m) => m.id !== mid);
       if (ui.replyTo && ui.replyTo.id === mid) {
         ui.replyTo = null;
         renderComposeAssistSlots();
@@ -1893,6 +1941,26 @@
         e.stopPropagation();
       });
     });
+    drawer.addEventListener('click', (e) => {
+      const t = e.target;
+      if (ui.openReactMsgId && (!t || !t.closest || !t.closest('.ec-react-picker, [data-ec-act-react]'))) {
+        ui.openReactMsgId = 0;
+        drawer.querySelectorAll('.ec-react-picker').forEach((el) => el.remove());
+      }
+      if (ui.showEmoji && (!t || !t.closest || !t.closest('[data-ec="emojitray"], [data-ec="toggleemoji"]'))) {
+        ui.showEmoji = false;
+        drawer.querySelectorAll('[data-ec="emojitray"]').forEach((el) => el.remove());
+      }
+      if (ui.showQuick && (!t || !t.closest || !t.closest('[data-ec="qptray"], [data-ec="togglequick"]'))) {
+        ui.showQuick = false;
+        drawer.querySelectorAll('[data-ec="qptray"]').forEach((el) => el.remove());
+      }
+      if (ui.showMentionPicker && (!t || !t.closest || !t.closest('[data-ec="mentionslot"], [data-ec="togglemention"], [data-ec="msginput"]'))) {
+        ui.showMentionPicker = false;
+        ui.mentionQuery = '';
+        renderComposeAssistSlots();
+      }
+    });
 
     backdrop.querySelector('[data-ec="close"]').onclick = () => close();
     backdrop.querySelector('[data-ec="newgrp"]').onclick = () => openCreateGroup();
@@ -2237,7 +2305,12 @@
         const who = m.isSelf ? (en ? 'You' : '你') : esc(m.senderNickname);
         return `
           <div class="ec-msg-row ${cls} is-recalled" data-ec-msg-id="${m.id}">
-            <div class="ec-msg-head"><div class="ec-msg-meta">${esc(m.senderNickname)} · ${formatTime(m.createdAt)}</div></div>
+            <div class="ec-msg-head">
+              <div class="ec-msg-meta">${esc(m.senderNickname)} · ${formatTime(m.createdAt)}</div>
+              <div class="ec-msg-actions">
+                <button type="button" class="ec-act-btn" data-ec-act-delete="${m.id}" title="${en ? 'Delete for me' : '删除（仅自己不可见）'}">🗑️</button>
+              </div>
+            </div>
             <div class="ec-bubble">${en ? `${who} recalled a message` : `${who} 撤回了一条消息`}</div>
           </div>
         `;
@@ -2263,10 +2336,10 @@
           <div class="ec-msg-head">
             <div class="ec-msg-meta">${esc(m.senderNickname)} · Lv.${m.senderLevel || 1} · ${formatTime(m.createdAt)}</div>
             <div class="ec-msg-actions">
-              <button type="button" class="ec-act-btn" data-ec-act-like="${m.id}" title="${en ? 'Like 👍' : '点赞 👍'}">👍</button>
               <button type="button" class="ec-act-btn" data-ec-act-react="${m.id}" title="${en ? 'React' : '表情回应'}">😊+</button>
               <button type="button" class="ec-act-btn" data-ec-act-quote="${m.id}" title="${en ? 'Quote reply' : '引用回复'}">↩</button>
-              ${canRecall ? `<button type="button" class="ec-act-btn" data-ec-act-recall="${m.id}" title="${en ? 'Recall (within 5m)' : '撤回（5分钟内）'}">↶</button>` : ''}
+              ${canRecall ? `<button type="button" class="ec-act-btn" data-ec-act-recall="${m.id}" title="${en ? 'Recall (within 5m)' : '撤回（5分钟内）'}">↶ ${en ? 'Recall' : '撤回'}</button>` : ''}
+              <button type="button" class="ec-act-btn" data-ec-act-delete="${m.id}" title="${en ? 'Delete for me' : '删除（仅自己不可见）'}">🗑️</button>
             </div>
           </div>
           <div class="ec-bubble">${quoteHtml}${formatBubbleContent(m.content, m.mentions)}</div>
@@ -2276,11 +2349,9 @@
       `;
     }).join('');
 
-    feed.querySelectorAll('[data-ec-act-like]').forEach((b) => {
-      b.onclick = () => toggleReaction(Number(b.dataset.ecActLike), '👍');
-    });
     feed.querySelectorAll('[data-ec-act-react]').forEach((b) => {
-      b.onclick = () => {
+      b.onclick = (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
         const id = Number(b.dataset.ecActReact);
         ui.openReactMsgId = ui.openReactMsgId === id ? 0 : id;
         renderMessagesList(false, false);
@@ -2310,6 +2381,9 @@
     });
     feed.querySelectorAll('[data-ec-act-recall]').forEach((b) => {
       b.onclick = () => recallMessage(Number(b.dataset.ecActRecall));
+    });
+    feed.querySelectorAll('[data-ec-act-delete]').forEach((b) => {
+      b.onclick = () => deleteMessage(Number(b.dataset.ecActDelete));
     });
     feed.querySelectorAll('[data-ec-jump-msg]').forEach((b) => {
       b.onclick = () => {

@@ -216,9 +216,10 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
     SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, recalled_at, mentions_json, created_at
     FROM chat_messages
     WHERE channel_key = ? AND created_at >= ?
+      AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
     ORDER BY message_id DESC
     LIMIT 1
-  `).bind(channelKey, cutoff).first();
+  `).bind(channelKey, cutoff, playerId, channelKey).first();
 
   const unreadRow = await db.prepare(`
     SELECT COUNT(*) AS cnt
@@ -229,7 +230,8 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
       AND kind != 'system'
       AND recalled_at = 0
       AND created_at >= ?
-  `).bind(channelKey, lastReadId, playerId, cutoff).first();
+      AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+  `).bind(channelKey, lastReadId, playerId, cutoff, playerId, channelKey).first();
 
   let unreadMentionCount = 0;
   if (selfHandle) {
@@ -243,9 +245,10 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
         AND recalled_at = 0
         AND mentions_json != '[]'
         AND created_at >= ?
+        AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
       ORDER BY message_id DESC
       LIMIT 50
-    `).bind(channelKey, lastReadId, playerId, cutoff).all();
+    `).bind(channelKey, lastReadId, playerId, cutoff, playerId, channelKey).all();
     for (const mr of (mentionRows || [])) {
       const mList = parseMentionsJson(mr.mentions_json);
       if (mList.some((m) => m.handle === selfHandle)) {
@@ -415,9 +418,10 @@ export async function onRequestGet(context) {
                reply_to_msg_id, reply_to_sender, reply_to_excerpt, recalled_at, mentions_json, created_at
         FROM chat_messages
         WHERE channel_key = ? AND message_id > ? AND created_at >= ?
+          AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
         ORDER BY message_id ASC
         LIMIT 60
-      `).bind(channelKey, afterId, cutoff).all();
+      `).bind(channelKey, afterId, cutoff, caller.playerId, channelKey).all();
       rows = (res && res.results) || [];
     } else {
       const res = await env.DB.prepare(`
@@ -425,9 +429,10 @@ export async function onRequestGet(context) {
                reply_to_msg_id, reply_to_sender, reply_to_excerpt, recalled_at, mentions_json, created_at
         FROM chat_messages
         WHERE channel_key = ? AND created_at >= ?
+          AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
         ORDER BY message_id DESC
         LIMIT 60
-      `).bind(channelKey, cutoff).all();
+      `).bind(channelKey, cutoff, caller.playerId, channelKey).all();
       rows = ((res && res.results) || []).reverse();
     }
 
@@ -752,6 +757,23 @@ export async function onRequestPost(context) {
       "UPDATE chat_messages SET reply_to_excerpt = '[Recalled]' WHERE reply_to_msg_id = ? AND channel_key = ?"
     ).bind(messageId, msg.channel_key).run();
     return jsonResponse({ ok: true, messageId, recalledAt: now });
+  }
+
+  if (action === 'delete_message') {
+    const messageId = Math.max(0, Math.floor(Number(body.messageId) || 0));
+    if (!messageId) return jsonResponse({ ok: false, error: 'MESSAGE_NOT_FOUND' }, 404);
+    const msg = await env.DB.prepare(
+      'SELECT message_id, channel_type, channel_key, kind FROM chat_messages WHERE message_id = ? AND room_code = ? LIMIT 1'
+    ).bind(messageId, caller.roomCode).first();
+    if (!msg) return jsonResponse({ ok: false, error: 'MESSAGE_NOT_FOUND' }, 404);
+    const access = await verifyChannelAccessForMessage(env.DB, caller, msg);
+    if (!access.ok) return jsonResponse({ ok: false, error: access.error }, access.status);
+
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO chat_hidden_messages (player_id, message_id, channel_key, created_at)
+      VALUES (?, ?, ?, ?)
+    `).bind(caller.playerId, messageId, msg.channel_key, Date.now()).run();
+    return jsonResponse({ ok: true, messageId });
   }
 
   if (action === 'mark_read') {
@@ -1189,6 +1211,7 @@ export async function onRequestPost(context) {
     if (!rem || rem.length === 0) {
       const chKey = groupChannelKey(groupId);
       await env.DB.prepare('DELETE FROM chat_group_invite_requests WHERE group_id = ?').bind(groupId).run();
+      await env.DB.prepare('DELETE FROM chat_hidden_messages WHERE channel_key = ?').bind(chKey).run();
       await env.DB.prepare('DELETE FROM chat_message_reactions WHERE channel_key = ?').bind(chKey).run();
       await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(chKey).run();
       await env.DB.prepare('DELETE FROM chat_groups WHERE group_id = ?').bind(groupId).run();
@@ -1227,6 +1250,7 @@ export async function onRequestPost(context) {
     const chKey = groupChannelKey(groupId);
     await env.DB.prepare('DELETE FROM chat_group_invite_requests WHERE group_id = ?').bind(groupId).run();
     await env.DB.prepare('DELETE FROM chat_group_members WHERE group_id = ?').bind(groupId).run();
+    await env.DB.prepare('DELETE FROM chat_hidden_messages WHERE channel_key = ?').bind(chKey).run();
     await env.DB.prepare('DELETE FROM chat_message_reactions WHERE channel_key = ?').bind(chKey).run();
     await env.DB.prepare('DELETE FROM chat_messages WHERE channel_key = ?').bind(chKey).run();
     await env.DB.prepare('DELETE FROM chat_groups WHERE group_id = ?').bind(groupId).run();
