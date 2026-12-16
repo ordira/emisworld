@@ -207,6 +207,7 @@
     const dms = [];
     let totalUnread = 0;
 
+    const onlineOfflineHandles = new Set(friends.slice(0, 2).map((f) => f.publicHandle));
     for (const f of friends) {
       if (!db.dms[f.publicHandle]) {
         ensureSimGreetingInOfflineDm(db, f);
@@ -221,6 +222,7 @@
         publicHandle: f.publicHandle,
         nickname: f.nickname,
         level: f.level || 1,
+        isOnline: onlineOfflineHandles.has(f.publicHandle),
         lastMessage: msgs.length ? msgs[msgs.length - 1] : null,
         unreadCount
       });
@@ -236,14 +238,15 @@
       totalUnread += unreadCount;
       const refreshedMembers = (g.members || []).map((m) => {
         if (m.publicHandle === selfHandle) {
-          return { publicHandle: selfHandle, nickname: st.nickname || 'Me', level: st.level || 1, role: m.role };
+          return { publicHandle: selfHandle, nickname: st.nickname || 'Me', level: st.level || 1, role: m.role, isOnline: true };
         }
         const f = friendMap.get(m.publicHandle);
         return {
           publicHandle: m.publicHandle,
           nickname: f ? f.nickname : m.nickname,
           level: f ? f.level : (m.level || 1),
-          role: m.role
+          role: m.role,
+          isOnline: onlineOfflineHandles.has(m.publicHandle)
         };
       });
       return {
@@ -388,7 +391,10 @@
         if (refreshedGrp) ui.activeGroup = refreshedGrp;
       }
       renderLauncher();
-      if (ui.open) renderRailAndHeader();
+      if (ui.open) {
+        renderRailAndHeader();
+        syncOnlineDotsInPane();
+      }
     } else if (r.status === 401) {
       chatAuthBlocked = true;
       updateLauncherVisibility();
@@ -1095,6 +1101,21 @@
         align-items: center;
         justify-content: center;
       }
+      .ec-status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      .ec-status-dot.is-online {
+        background: #22c55e;
+        box-shadow: 0 0 6px rgba(34, 197, 94, 0.75);
+      }
+      .ec-status-dot.is-offline {
+        background: #6b7280;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+      }
 
       .ec-pane {
         display: flex;
@@ -1393,6 +1414,43 @@
     if (global.location) global.location.href = href;
   }
 
+  function statusDotHtml(isOnline, en, handle = '') {
+    const title = isOnline ? (en ? 'Online' : '在线') : (en ? 'Offline' : '离线');
+    const hAttr = handle ? ` data-ec-status-handle="${esc(handle)}"` : '';
+    return `<span class="ec-status-dot ${isOnline ? 'is-online' : 'is-offline'}"${hAttr} title="${title}" aria-label="${title}"></span>`;
+  }
+
+  function syncOnlineDotsInPane() {
+    if (!ui.drawerEl || !ui.open) return;
+    const en = isEnLang();
+    const onlineByHandle = new Map();
+    for (const d of (ui.summary.dms || [])) {
+      if (d && d.publicHandle) onlineByHandle.set(d.publicHandle, Boolean(d.isOnline));
+    }
+    if (ui.activeGroup && Array.isArray(ui.activeGroup.members)) {
+      for (const m of ui.activeGroup.members) {
+        if (m && m.publicHandle) onlineByHandle.set(m.publicHandle, Boolean(m.isOnline));
+      }
+    }
+    ui.drawerEl.querySelectorAll('[data-ec-status-handle]').forEach((dot) => {
+      const h = dot.getAttribute('data-ec-status-handle');
+      if (!h || !onlineByHandle.has(h)) return;
+      const on = onlineByHandle.get(h);
+      dot.classList.toggle('is-online', on);
+      dot.classList.toggle('is-offline', !on);
+      const t = on ? (en ? 'Online' : '在线') : (en ? 'Offline' : '离线');
+      dot.title = t;
+      dot.setAttribute('aria-label', t);
+    });
+    const dmStatusEl = ui.drawerEl.querySelector('[data-ec-dm-status]');
+    if (dmStatusEl && ui.activeChannel && ui.activeChannel.type === 'dm') {
+      const f = (ui.summary.dms || []).find((x) => x.publicHandle === ui.activeChannel.targetHandle);
+      if (f) {
+        dmStatusEl.textContent = f.isOnline ? (en ? 'Online' : '在线') : (en ? 'Offline' : '离线');
+      }
+    }
+  }
+
   function renderRailAndHeader() {
     if (!ui.drawerEl) return;
     const en = isEnLang();
@@ -1439,7 +1497,7 @@
         return `
           <button type="button" class="ec-channel-item ${active ? 'is-active' : ''}" data-ec-dm="${esc(d.publicHandle)}">
             <div class="ec-channel-top">
-              <span>${esc(d.nickname)} <small style="opacity:0.65;">Lv.${d.level || 1}</small></span>
+              <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">${statusDotHtml(d.isOnline, en, d.publicHandle)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(d.nickname)}</span> <small style="opacity:0.65;">Lv.${d.level || 1}</small></span>
               ${d.unreadCount > 0 ? `<span class="ec-unread">${d.unreadCount}</span>` : ''}
             </div>
             <div class="ec-channel-sub">${esc(preview)}</div>
@@ -1554,7 +1612,7 @@
                   return `
                     <label class="ec-check-item">
                       <input type="checkbox" data-ec-cg-pick="${esc(f.publicHandle)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
-                      <span>${esc(f.nickname)} <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
+                      <span style="display:inline-flex;align-items:center;gap:6px;">${statusDotHtml(f.isOnline, en, f.publicHandle)}<span>${esc(f.nickname)}</span> <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
                     </label>
                   `;
                 }).join('')}
@@ -1617,7 +1675,7 @@
             <div class="ec-check-list">
               ${(g.members || []).map((m) => `
                 <div class="ec-check-item" style="justify-content:space-between;cursor:default;">
-                  <span>${m.role === 'owner' ? '👑 ' : ''}${esc(m.nickname)} <small style="opacity:0.65;">Lv.${m.level || 1}</small></span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">${statusDotHtml(m.isOnline, en, m.publicHandle)}<span>${m.role === 'owner' ? '👑 ' : ''}${esc(m.nickname)}</span> <small style="opacity:0.65;">Lv.${m.level || 1}</small></span>
                   ${(g.isOwner && m.role !== 'owner')
                     ? `<button type="button" class="ec-btn is-danger" style="padding:2px 6px;font-size:11px;" data-ec-mg-kick="${esc(m.publicHandle)}">${en ? 'Remove' : '移出'}</button>`
                     : ''}
@@ -1642,7 +1700,7 @@
                       return `
                         <label class="ec-check-item">
                           <input type="checkbox" data-ec-mg-inv="${esc(f.publicHandle)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
-                          <span>${esc(f.nickname)} <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
+                          <span style="display:inline-flex;align-items:center;gap:6px;">${statusDotHtml(f.isOnline, en, f.publicHandle)}<span>${esc(f.nickname)}</span> <small style="opacity:0.65;">Lv.${f.level || 1}</small></span>
                         </label>
                       `;
                     }).join('')}
@@ -1711,7 +1769,9 @@
     let rightActionHtml = '';
     if (ui.activeChannel.type === 'dm') {
       const f = (ui.summary.dms || []).find((x) => x.publicHandle === ui.activeChannel.targetHandle);
-      headTitle = f ? `💬 ${esc(f.nickname)} <small style="opacity:0.65;">Lv.${f.level || 1}</small>` : '💬 Chat';
+      headTitle = f
+        ? `<span style="display:inline-flex;align-items:center;gap:6px;">${statusDotHtml(f.isOnline, en, f.publicHandle)}<span>${esc(f.nickname)}</span> <small style="opacity:0.68;">Lv.${f.level || 1} · <span data-ec-dm-status>${f.isOnline ? (en ? 'Online' : '在线') : (en ? 'Offline' : '离线')}</span></small></span>`
+        : '💬 Chat';
     } else {
       const g = ui.activeGroup || (ui.summary.groups || []).find((x) => x.groupId === ui.activeChannel.groupId);
       headTitle = g

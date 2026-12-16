@@ -7,6 +7,7 @@ export const MAX_NOTE_LEN = 60;
 export const MAX_GROUP_NAME_LEN = 24;
 export const CHAT_RETENTION_DAYS = 90;
 export const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+export const ONLINE_WINDOW_MS = 45 * 1000;
 
 const PURGE_THROTTLE_MS = 10 * 60 * 1000;
 const lastPurgeAtByDb = new WeakMap();
@@ -128,6 +129,15 @@ export async function ensureSocialChatSchema(db) {
         created_at INTEGER NOT NULL
       )
     `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_presence (
+        player_id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL DEFAULT 'wind-valley',
+        last_seen INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_presence_room_seen ON chat_presence (room_code, last_seen)').run();
   })().catch((err) => {
     if (socialSchemaDb === db) {
       socialSchemaPromise = null;
@@ -159,6 +169,45 @@ export async function purgeExpiredChatMessages(db, nowMs = Date.now(), { force =
     deletedMessages: Number(msgDel && msgDel.meta && msgDel.meta.changes) || 0,
     cutoff
   };
+}
+
+export async function touchChatPresence(db, playerId, roomCode, nowMs = Date.now()) {
+  if (!db || !playerId) return;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  try {
+    await db.prepare(`
+      INSERT INTO chat_presence (player_id, room_code, last_seen)
+      VALUES (?, ?, ?)
+      ON CONFLICT (player_id) DO UPDATE SET
+        room_code = excluded.room_code,
+        last_seen = excluded.last_seen
+    `).bind(String(playerId), String(roomCode || 'wind-valley'), now).run();
+  } catch (_) {}
+}
+
+export async function getOnlinePlayerIdSet(db, roomCode, nowMs = Date.now()) {
+  const online = new Set();
+  if (!db) return online;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const since = now - ONLINE_WINDOW_MS;
+  const rc = String(roomCode || 'wind-valley');
+  try {
+    const { results } = await db.prepare(
+      'SELECT player_id FROM chat_presence WHERE room_code = ? AND last_seen >= ?'
+    ).bind(rc, since).all();
+    for (const r of (results || [])) {
+      if (r && r.player_id) online.add(r.player_id);
+    }
+  } catch (_) {}
+  try {
+    const { results } = await db.prepare(
+      'SELECT player_id FROM room_presence WHERE room_code = ? AND last_seen >= ?'
+    ).bind(rc, since).all();
+    for (const r of (results || [])) {
+      if (r && r.player_id) online.add(r.player_id);
+    }
+  } catch (_) {}
+  return online;
 }
 
 export function genId(prefix = 'id') {

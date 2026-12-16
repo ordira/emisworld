@@ -31,7 +31,12 @@ export async function onRequestPost(context) {
           if (session.playerId) {
             await env.DB.prepare('DELETE FROM room_presence WHERE player_id = ?')
               .bind(String(session.playerId)).run().catch(() => {});
+            await env.DB.prepare('DELETE FROM chat_presence WHERE player_id = ?')
+              .bind(String(session.playerId)).run().catch(() => {});
           }
+          await env.DB.prepare(
+            'DELETE FROM chat_presence WHERE player_id IN (SELECT player_id FROM account_room_profiles WHERE account_id = ?)'
+          ).bind(accountId).run().catch(() => {});
         }
       }
     }

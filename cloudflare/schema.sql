@@ -267,3 +267,12 @@ CREATE TABLE IF NOT EXISTS chat_reads (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (player_id, channel_key)
 );
+
+-- 聊天在线心跳表（用于好友/群成员实时在线状态判断）
+CREATE TABLE IF NOT EXISTS chat_presence (
+  player_id TEXT PRIMARY KEY,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  last_seen INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_presence_room_seen ON chat_presence (room_code, last_seen);

@@ -14,9 +14,11 @@ import {
   genId,
   getChatRetentionCutoff,
   getMutualFriendPlayerIds,
+  getOnlinePlayerIdSet,
   groupChannelKey,
   isMutualFriend,
-  purgeExpiredChatMessages
+  purgeExpiredChatMessages,
+  touchChatPresence
 } from '../../cloudflare/social-chat-lib.js';
 
 const CORS_HEADERS = {
@@ -120,7 +122,7 @@ async function getChannelSummaryStats(db, playerId, channelKey, selfHandle) {
   };
 }
 
-async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, includeStats = false) {
+async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, includeStats = false, onlineSetOpt = null) {
   const grp = await db.prepare(`
     SELECT g.group_id, g.room_code, g.name, g.owner_player_id, g.max_members, g.created_at, g.updated_at,
            op.public_handle AS owner_handle
@@ -131,8 +133,10 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
   `).bind(groupId).first();
   if (!grp) return null;
 
+  const onlineSet = onlineSetOpt || await getOnlinePlayerIdSet(db, grp.room_code);
+
   const { results: memberRows } = await db.prepare(`
-    SELECT m.role, m.joined_at, p.public_handle AS publicHandle, p.nickname, p.level
+    SELECT m.player_id AS playerId, m.role, m.joined_at, p.public_handle AS publicHandle, p.nickname, p.level
     FROM chat_group_members m
     JOIN players p ON p.player_id = m.player_id
     WHERE m.group_id = ?
@@ -143,7 +147,8 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
     publicHandle: m.publicHandle,
     nickname: m.nickname,
     level: Number(m.level) || 1,
-    role: m.role === 'owner' ? 'owner' : 'member'
+    role: m.role === 'owner' ? 'owner' : 'member',
+    isOnline: Boolean(onlineSet && onlineSet.has(m.playerId))
   }));
 
   let stats = { lastMessage: null, unreadCount: 0 };
@@ -178,6 +183,7 @@ export async function onRequestGet(context) {
 
   const caller = await resolveCaller(context);
   if (!caller) return jsonResponse({ ok: false, error: 'Missing player id' }, 400);
+  await touchChatPresence(env.DB, caller.playerId, caller.roomCode);
 
   const url = new URL(request.url);
   const mode = (url.searchParams.get('mode') || 'summary').trim();
@@ -250,6 +256,7 @@ export async function onRequestGet(context) {
   }
 
   // mode === 'summary'
+  const onlineSet = await getOnlinePlayerIdSet(env.DB, caller.roomCode);
   const { results: friendRows } = await env.DB.prepare(`
     SELECT p.player_id AS playerId, p.public_handle AS publicHandle, p.nickname, p.level
     FROM friendships f1
@@ -271,6 +278,7 @@ export async function onRequestGet(context) {
       publicHandle: fr.publicHandle,
       nickname: fr.nickname,
       level: Number(fr.level) || 1,
+      isOnline: onlineSet.has(fr.playerId),
       lastMessage: stats.lastMessage,
       unreadCount: stats.unreadCount
     });
@@ -293,7 +301,7 @@ export async function onRequestGet(context) {
 
   const groups = [];
   for (const gRow of (grpRows || [])) {
-    const g = await buildGroupPayload(env.DB, gRow.groupId, caller.playerId, caller.publicHandle, true);
+    const g = await buildGroupPayload(env.DB, gRow.groupId, caller.playerId, caller.publicHandle, true, onlineSet);
     if (!g) continue;
     totalUnread += g.unreadCount || 0;
     groups.push(g);
@@ -334,6 +342,7 @@ export async function onRequestPost(context) {
   const action = String(body.action || '').trim();
   const caller = await resolveCaller(context, body.playerId);
   if (!caller) return jsonResponse({ ok: false, error: 'Missing playerId' }, 400);
+  await touchChatPresence(env.DB, caller.playerId, caller.roomCode);
 
   if (action === 'send') {
     const channelType = body.channelType === 'group' ? 'group' : (body.channelType === 'dm' ? 'dm' : '');
