@@ -289,7 +289,8 @@
     mounted: false,
     launcherEl: null,
     drawerEl: null,
-    lastSendAt: 0
+    lastSendAt: 0,
+    threadLoadSeq: 0
   };
 
   function showToast(msg) {
@@ -393,6 +394,13 @@
   async function loadThreadMessages(incremental = false) {
     if (!ui.activeChannel) return;
     const ch = ui.activeChannel;
+    const seq = ++ui.threadLoadSeq;
+    const chSnap = ch.type === 'dm' ? ('dm:' + ch.targetHandle) : ('grp:' + ch.groupId);
+    const isStale = () => {
+      if (seq !== ui.threadLoadSeq || !ui.activeChannel) return true;
+      const curSnap = ui.activeChannel.type === 'dm' ? ('dm:' + ui.activeChannel.targetHandle) : ('grp:' + ui.activeChannel.groupId);
+      return curSnap !== chSnap;
+    };
     if (!isOnlineChatMode()) {
       const Store = getStore();
       const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
@@ -441,6 +449,7 @@
       ? `mode=messages&channelType=dm&targetHandle=${encodeURIComponent(ch.targetHandle)}&afterId=${lastId}`
       : `mode=messages&channelType=group&groupId=${encodeURIComponent(ch.groupId)}&afterId=${lastId}`;
     const r = await chatFetchJson('/api/chat?' + qs, { method: 'GET' });
+    if (isStale()) return;
     if (r.offline) {
       return loadThreadMessages(false);
     }
@@ -1309,9 +1318,33 @@
     backdrop.querySelector('[data-ec="newgrp"]').onclick = () => openCreateGroup();
     backdrop.querySelector('[data-ec="reqbanner"]').onclick = () => openFriendsBackpackTab();
     backdrop.querySelectorAll('[data-ec-tab]').forEach((b) => {
-      b.onclick = () => {
-        ui.railTab = b.dataset.ecTab;
+      b.onclick = async () => {
+        const targetTab = b.dataset.ecTab === 'group' ? 'group' : 'dm';
+        ui.railTab = targetTab;
         renderRailAndHeader();
+        await refreshSummary();
+        if (ui.railTab !== targetTab || !ui.open) return;
+        if (targetTab === 'dm') {
+          if (ui.summary.dms && ui.summary.dms.length > 0) {
+            await openDM(ui.summary.dms[0].publicHandle);
+          } else {
+            ui.activeChannel = null;
+            ui.activeGroup = null;
+            ui.messages = [];
+            ui.subView = 'empty';
+            renderDrawerBody();
+          }
+        } else {
+          if (ui.summary.groups && ui.summary.groups.length > 0) {
+            await openGroup(ui.summary.groups[0].groupId);
+          } else {
+            ui.activeChannel = null;
+            ui.activeGroup = null;
+            ui.messages = [];
+            ui.subView = 'empty';
+            renderDrawerBody();
+          }
+        }
       };
     });
 
