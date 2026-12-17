@@ -8117,7 +8117,7 @@
       if (!global.GHIBLI_RPG.ChatUI && !doc.getElementById('emi-chat-ui-js')) {
         const cu = doc.createElement('script');
         cu.id = 'emi-chat-ui-js';
-        cu.src = root + 'game/chat-ui.js?v=20261215-chat13';
+        cu.src = root + 'game/chat-ui.js?v=20261216-drag1';
         (doc.head || doc.documentElement).appendChild(cu);
       }
     }

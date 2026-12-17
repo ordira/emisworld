@@ -14,6 +14,10 @@
   const THREAD_POLL_MS = 2500;
   const SUMMARY_POLL_MS = 10000;
   const OFFLINE_CHAT_PREFIX = 'emi_offline_chat_v1_';
+  const LAUNCHER_POS_KEY = 'emi_chat_launcher_pos_v1';
+  const DRAWER_POS_KEY = 'emi_chat_drawer_pos_v1';
+  const DRAG_MARGIN_PX = 8;
+  const DRAG_THRESHOLD_PX = 6;
 
   const getStore = () => global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
   const getFilter = () => global.GHIBLI_RPG && global.GHIBLI_RPG.ChatFilter;
@@ -1365,11 +1369,29 @@
         cursor: pointer;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
         backdrop-filter: blur(8px);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
         transition: transform 0.16s ease, box-shadow 0.16s ease;
       }
       #emi-chat-launcher:hover {
         transform: translateY(-50%) scale(1.04);
         box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+      }
+      #emi-chat-launcher.has-custom-pos {
+        right: auto !important;
+        bottom: auto !important;
+        transform: none !important;
+      }
+      #emi-chat-launcher.has-custom-pos:hover {
+        transform: scale(1.04) !important;
+      }
+      #emi-chat-launcher.is-dragging {
+        transition: none !important;
+        transform: none !important;
+        cursor: grabbing !important;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
       }
       #emi-chat-launcher .ec-badge {
         display: inline-flex;
@@ -1413,6 +1435,13 @@
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         position: relative;
       }
+      #emi-chat-drawer.has-custom-pos {
+        position: fixed;
+        margin: 0;
+      }
+      #emi-chat-drawer.is-dragging {
+        transition: none !important;
+      }
       .ec-head {
         display: flex;
         align-items: center;
@@ -1421,6 +1450,13 @@
         padding: 11px 14px;
         background: rgba(0, 0, 0, 0.18);
         border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #emi-chat-drawer.is-dragging .ec-head {
+        cursor: grabbing;
       }
       .ec-head-title { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
       .ec-pill {
@@ -1872,17 +1908,222 @@
       @media (max-width: 680px) {
         #emi-chat-launcher {
           left: auto;
-          right: 12px;
-          top: 72px;
-          transform: none;
+          right: 10px;
+          top: 50%;
+          transform: translateY(-50%);
         }
-        #emi-chat-launcher:hover { transform: scale(1.04); }
+        #emi-chat-launcher:hover { transform: translateY(-50%) scale(1.04); }
+        #emi-chat-drawer {
+          width: min(370px, calc(100vw - 16px));
+          height: min(470px, calc(100vh - 96px));
+        }
         .ec-main { grid-template-columns: 1fr; grid-template-rows: 145px 1fr; }
         .ec-rail { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
       }
     `;
     (doc.head || doc.documentElement).appendChild(style);
   }
+
+  function clampNum(v, lo, hi) {
+    if (hi < lo) return lo;
+    return Math.min(Math.max(v, lo), hi);
+  }
+
+  function loadSavedRatioPos(key) {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Number.isFinite(parsed.xPct) || !Number.isFinite(parsed.yPct)) return null;
+      return {
+        xPct: clampNum(Number(parsed.xPct), 0, 1),
+        yPct: clampNum(Number(parsed.yPct), 0, 1)
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getElDimensions(el) {
+    const rect = (el && el.getBoundingClientRect) ? el.getBoundingClientRect() : null;
+    const w = Math.max(1, (rect && rect.width) || (el && el.offsetWidth) || 88);
+    const h = Math.max(1, (rect && rect.height) || (el && el.offsetHeight) || 40);
+    return { rect, w, h };
+  }
+
+  function getViewportSize() {
+    const vw = Math.max(100, Number(global.innerWidth) || (doc.documentElement && doc.documentElement.clientWidth) || 390);
+    const vh = Math.max(100, Number(global.innerHeight) || (doc.documentElement && doc.documentElement.clientHeight) || 844);
+    return { vw, vh };
+  }
+
+  function saveRatioPos(key, left, top, w, h) {
+    try {
+      if (!global.localStorage) return;
+      const { vw, vh } = getViewportSize();
+      const spanX = Math.max(1, vw - w - DRAG_MARGIN_PX * 2);
+      const spanY = Math.max(1, vh - h - DRAG_MARGIN_PX * 2);
+      const xPct = clampNum((left - DRAG_MARGIN_PX) / spanX, 0, 1);
+      const yPct = clampNum((top - DRAG_MARGIN_PX) / spanY, 0, 1);
+      global.localStorage.setItem(key, JSON.stringify({ xPct, yPct }));
+    } catch (_) {}
+  }
+
+  function applySavedRatioPos(el, key) {
+    if (!el) return false;
+    const saved = loadSavedRatioPos(key);
+    if (!saved) return false;
+    const { vw, vh } = getViewportSize();
+    const { w, h } = getElDimensions(el);
+    const maxL = Math.max(DRAG_MARGIN_PX, vw - w - DRAG_MARGIN_PX);
+    const maxT = Math.max(DRAG_MARGIN_PX, vh - h - DRAG_MARGIN_PX);
+    const left = Math.round(clampNum(DRAG_MARGIN_PX + saved.xPct * Math.max(0, maxL - DRAG_MARGIN_PX), DRAG_MARGIN_PX, maxL));
+    const top = Math.round(clampNum(DRAG_MARGIN_PX + saved.yPct * Math.max(0, maxT - DRAG_MARGIN_PX), DRAG_MARGIN_PX, maxT));
+    el.classList.add('has-custom-pos');
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    return true;
+  }
+
+  function clampCustomPosInPlace(el, key) {
+    if (!el || !el.classList || !el.classList.contains('has-custom-pos')) return;
+    if (key && applySavedRatioPos(el, key)) return;
+    const { vw, vh } = getViewportSize();
+    const { rect, w, h } = getElDimensions(el);
+    const curL = Number.parseFloat(el.style.left);
+    const curT = Number.parseFloat(el.style.top);
+    const baseL = Number.isFinite(curL) ? curL : (rect ? rect.left : DRAG_MARGIN_PX);
+    const baseT = Number.isFinite(curT) ? curT : (rect ? rect.top : DRAG_MARGIN_PX);
+    el.style.left = `${Math.round(clampNum(baseL, DRAG_MARGIN_PX, Math.max(DRAG_MARGIN_PX, vw - w - DRAG_MARGIN_PX)))}px`;
+    el.style.top = `${Math.round(clampNum(baseT, DRAG_MARGIN_PX, Math.max(DRAG_MARGIN_PX, vh - h - DRAG_MARGIN_PX)))}px`;
+  }
+
+  function makeFloatingDraggable({ el, handleEl, storageKey, ignoreInteractiveOnHandle = false, onDragEnd = null }) {
+    if (!el || !handleEl) return { consumeDraggedFlag: () => false };
+    let pointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let originLeft = 0;
+    let originTop = 0;
+    let boxW = 0;
+    let boxH = 0;
+    let moved = false;
+    let suppressClickUntil = 0;
+
+    handleEl.addEventListener('pointerdown', (e) => {
+      if (pointerId !== null) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (ignoreInteractiveOnHandle && e.target && e.target.closest && e.target.closest('button, input, textarea, select, a, [role="button"]')) {
+        return;
+      }
+      pointerId = e.pointerId != null ? e.pointerId : 0;
+      startX = e.clientX;
+      startY = e.clientY;
+      moved = false;
+      const { rect, w, h } = getElDimensions(el);
+      originLeft = rect ? rect.left : (Number.parseFloat(el.style.left) || DRAG_MARGIN_PX);
+      originTop = rect ? rect.top : (Number.parseFloat(el.style.top) || DRAG_MARGIN_PX);
+      boxW = w;
+      boxH = h;
+      try { handleEl.setPointerCapture?.(pointerId); } catch (_) {}
+    });
+
+    handleEl.addEventListener('pointermove', (e) => {
+      const pid = e.pointerId != null ? e.pointerId : 0;
+      if (pointerId === null || pid !== pointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      if (!moved) {
+        moved = true;
+        el.classList.add('has-custom-pos', 'is-dragging');
+      }
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      const { vw, vh } = getViewportSize();
+      const nextL = Math.round(clampNum(originLeft + dx, DRAG_MARGIN_PX, Math.max(DRAG_MARGIN_PX, vw - boxW - DRAG_MARGIN_PX)));
+      const nextT = Math.round(clampNum(originTop + dy, DRAG_MARGIN_PX, Math.max(DRAG_MARGIN_PX, vh - boxH - DRAG_MARGIN_PX)));
+      el.style.left = `${nextL}px`;
+      el.style.top = `${nextT}px`;
+    });
+
+    const finishDrag = (e) => {
+      const pid = e.pointerId != null ? e.pointerId : 0;
+      if (pointerId === null || pid !== pointerId) return;
+      const wasMoved = moved;
+      pointerId = null;
+      moved = false;
+      el.classList.remove('is-dragging');
+      try { handleEl.releasePointerCapture?.(pid); } catch (_) {}
+      if (wasMoved) {
+        suppressClickUntil = Date.now() + 360;
+        const left = Number.parseFloat(el.style.left);
+        const top = Number.parseFloat(el.style.top);
+        const { w, h } = getElDimensions(el);
+        if (Number.isFinite(left) && Number.isFinite(top)) {
+          saveRatioPos(storageKey, left, top, w, h);
+        }
+        onDragEnd?.(true);
+      }
+    };
+
+    handleEl.addEventListener('pointerup', finishDrag);
+    handleEl.addEventListener('pointercancel', finishDrag);
+
+    return {
+      consumeDraggedFlag: () => {
+        if (Date.now() < suppressClickUntil) {
+          suppressClickUntil = 0;
+          return true;
+        }
+        return false;
+      }
+    };
+  }
+
+  function restoreLauncherPosition() {
+    if (!ui.launcherEl) return;
+    applySavedRatioPos(ui.launcherEl, LAUNCHER_POS_KEY);
+    clampCustomPosInPlace(ui.launcherEl, LAUNCHER_POS_KEY);
+  }
+
+  function restoreDrawerPosition() {
+    if (!ui.drawerEl) return;
+    const drawer = ui.drawerEl.querySelector('#emi-chat-drawer');
+    if (!drawer) return;
+    applySavedRatioPos(drawer, DRAWER_POS_KEY);
+    clampCustomPosInPlace(drawer, DRAWER_POS_KEY);
+  }
+
+  function scheduleDrawerClamp() {
+    const raf = global.requestAnimationFrame || ((fn) => setTimeout(fn, 0));
+    raf(() => restoreDrawerPosition());
+  }
+
+  function resetPosition() {
+    try {
+      if (global.localStorage) {
+        global.localStorage.removeItem(LAUNCHER_POS_KEY);
+        global.localStorage.removeItem(DRAWER_POS_KEY);
+      }
+    } catch (_) {}
+    if (ui.launcherEl) {
+      ui.launcherEl.classList.remove('has-custom-pos', 'is-dragging');
+      ui.launcherEl.style.left = '';
+      ui.launcherEl.style.top = '';
+    }
+    if (ui.drawerEl) {
+      const drawer = ui.drawerEl.querySelector('#emi-chat-drawer');
+      if (drawer) {
+        drawer.classList.remove('has-custom-pos', 'is-dragging');
+        drawer.style.left = '';
+        drawer.style.top = '';
+      }
+    }
+  }
+
+  let launcherDragCtrl = null;
+  let drawerDragCtrl = null;
 
   function ensureMounted() {
     if (ui.mounted) return;
@@ -1893,7 +2134,18 @@
     launcher.id = 'emi-chat-launcher';
     launcher.type = 'button';
     launcher.innerHTML = `<span>💬</span><span data-ec-lbl></span><span class="ec-badge is-zero" data-ec-badge>0</span>`;
-    launcher.onclick = () => toggle();
+    launcherDragCtrl = makeFloatingDraggable({
+      el: launcher,
+      handleEl: launcher,
+      storageKey: LAUNCHER_POS_KEY
+    });
+    launcher.onclick = (e) => {
+      if (launcherDragCtrl && launcherDragCtrl.consumeDraggedFlag()) {
+        e?.preventDefault?.();
+        return;
+      }
+      toggle();
+    };
     doc.body.appendChild(launcher);
     ui.launcherEl = launcher;
 
@@ -1928,10 +2180,17 @@
     doc.body.appendChild(backdrop);
     ui.drawerEl = backdrop;
 
+    const drawer = backdrop.querySelector('#emi-chat-drawer');
+    drawerDragCtrl = makeFloatingDraggable({
+      el: drawer,
+      handleEl: drawer.querySelector('.ec-head'),
+      storageKey: DRAWER_POS_KEY,
+      ignoreInteractiveOnHandle: true
+    });
     backdrop.addEventListener('click', (e) => {
+      if (drawerDragCtrl && drawerDragCtrl.consumeDraggedFlag()) return;
       if (e.target === backdrop) close();
     });
-    const drawer = backdrop.querySelector('#emi-chat-drawer');
     ['keydown', 'keyup', 'keypress'].forEach((evt) => {
       drawer.addEventListener(evt, (e) => {
         if (evt === 'keydown' && e.key === 'Escape') {
@@ -1999,11 +2258,14 @@
     ui.mounted = true;
     updateLauncherVisibility();
     renderLauncher();
+    restoreLauncherPosition();
   }
 
   function updateLauncherVisibility() {
     if (!ui.launcherEl) return;
-    ui.launcherEl.style.display = canShowOnCurrentPage() ? 'inline-flex' : 'none';
+    const show = canShowOnCurrentPage();
+    ui.launcherEl.style.display = show ? 'inline-flex' : 'none';
+    if (show) restoreLauncherPosition();
   }
 
   function renderLauncher() {
@@ -2949,6 +3211,7 @@
     if (!ui.drawerEl) return;
     ui.open = true;
     ui.drawerEl.classList.add('is-open');
+    scheduleDrawerClamp();
     await refreshSummary();
 
     if (opts.createGroup) {
@@ -2991,6 +3254,7 @@
     if (!ui.open) {
       ui.open = true;
       ui.drawerEl.classList.add('is-open');
+      scheduleDrawerClamp();
       await refreshSummary();
     }
     ui.railTab = 'dm';
@@ -3012,6 +3276,7 @@
     if (!ui.open) {
       ui.open = true;
       ui.drawerEl.classList.add('is-open');
+      scheduleDrawerClamp();
       await refreshSummary();
     }
     ui.railTab = 'group';
@@ -3070,6 +3335,12 @@
         refreshSummary();
       }
     });
+    const clampChatFloatingOverlays = () => {
+      clampCustomPosInPlace(ui.launcherEl, LAUNCHER_POS_KEY);
+      if (ui.open) scheduleDrawerClamp();
+    };
+    global.addEventListener('resize', clampChatFloatingOverlays);
+    global.addEventListener('orientationchange', clampChatFloatingOverlays);
     refreshSummary();
     startPolling();
   }
@@ -3088,6 +3359,7 @@
     openGroup,
     openCreateGroup,
     refreshSummary,
+    resetPosition,
     isOpen: () => ui.open
   };
 })(window);

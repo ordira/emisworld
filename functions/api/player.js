@@ -128,6 +128,110 @@ function asPlainObject(val) {
   return val && typeof val === 'object' && !Array.isArray(val) ? val : {};
 }
 
+const FALLBACK_ITEM_SELL_CAP = 350;
+
+// Half-price sell values (Math.max(1, Math.floor(buyPrice / 2))) matching game/ghibli-rpg-data.js ITEMS.
+const ITEM_SELL_PRICES = Object.freeze({
+  herb_heal: 10,
+  herb_mint: 11,
+  herb_bell: 19,
+  herb_peach_dew: 29,
+  herb_dragon_grass: 41,
+  herb_star_sunflower: 56,
+  herb_bianhe_tea: 74,
+  herb_cyber_cell: 95,
+  herb_giza_lotus: 120,
+  herb_magma_flower: 150,
+  herb_prism_dew: 185,
+  herb_cloud_lotus: 230,
+  herb_immortal_blossom: 340,
+  cyber_core: 140,
+  cloud_feather: 32,
+  petal_essence: 30,
+  drake_scale: 39,
+  mars_shard: 44,
+  cyber_chip: 49,
+  beast_crystal: 23,
+  wolf_pelt: 16,
+  bear_amber: 45,
+  stag_antler: 36,
+  rift_core: 117,
+  celestial_core: 123,
+  sylvan_core: 123,
+  pyro_core: 130,
+  vangogh_brush_relic: 140,
+  qingming_jade_relic: 147,
+  egypt_cipher_core: 160,
+  crystal_prism_core: 46,
+  aurora_spark_core: 210,
+  dream_shatter_core: 200,
+  iron_freedom_core: 200,
+  essence_metal: 23,
+  essence_wood: 23,
+  essence_water: 23,
+  essence_fire: 23,
+  essence_earth: 23,
+  crystal_arcane: 45,
+  crystal_star: 90,
+  crystal_dragon: 234,
+  crystal_celestial: 247,
+  crystal_elf: 247,
+  crystal_pyro: 247
+});
+
+function computeSoldGoldAllowance({
+  prevInv,
+  nextInv,
+  prevOwnedEquip,
+  nextOwnedEquip,
+  prevBackyard,
+  nextBackyard,
+  prevCottage,
+  nextCottage
+}) {
+  let allowance = 0;
+
+  const pInv = asPlainObject(prevInv);
+  const nInv = asPlainObject(nextInv);
+  for (const [itemId, prevRaw] of Object.entries(pInv)) {
+    const prevQty = Math.max(0, Math.floor(Number(prevRaw) || 0));
+    const nextQty = Math.max(0, Math.floor(Number(nInv[itemId]) || 0));
+    if (prevQty > nextQty) {
+      const unitPrice = Object.prototype.hasOwnProperty.call(ITEM_SELL_PRICES, itemId)
+        ? ITEM_SELL_PRICES[itemId]
+        : FALLBACK_ITEM_SELL_CAP;
+      allowance += (prevQty - nextQty) * unitPrice;
+    }
+  }
+
+  const nextEqSet = new Set(Array.isArray(nextOwnedEquip) ? nextOwnedEquip : []);
+  let removedEquip = 0;
+  for (const eqId of (prevOwnedEquip instanceof Set ? prevOwnedEquip : [])) {
+    if (!nextEqSet.has(eqId)) removedEquip += 1;
+  }
+  allowance += removedEquip * 200;
+
+  const pRods = Array.isArray(prevBackyard && prevBackyard.ownedRods) ? prevBackyard.ownedRods : [];
+  const nRods = new Set(Array.isArray(nextBackyard && nextBackyard.ownedRods) ? nextBackyard.ownedRods : []);
+  let removedRods = 0;
+  for (const rodId of pRods) {
+    if (!nRods.has(rodId)) removedRods += 1;
+  }
+  allowance += removedRods * 3500;
+
+  const pDecor = asPlainObject(prevCottage && prevCottage.ownedDecorCounts);
+  const nDecor = asPlainObject(nextCottage && nextCottage.ownedDecorCounts);
+  let removedDecor = 0;
+  for (const [decorId, prevCntRaw] of Object.entries(pDecor)) {
+    const prevCnt = Math.max(0, Math.floor(Number(prevCntRaw) || 0));
+    const nextCnt = Math.max(0, Math.floor(Number(nDecor[decorId]) || 0));
+    if (prevCnt > nextCnt) removedDecor += (prevCnt - nextCnt);
+  }
+  allowance += removedDecor * 400;
+
+  return allowance;
+}
+
 function validateInventory(nextInvRaw, prevInvRaw, isNew) {
   if (nextInvRaw !== undefined && nextInvRaw !== null && (typeof nextInvRaw !== 'object' || Array.isArray(nextInvRaw))) {
     return 'Invalid inventory shape';
@@ -149,7 +253,7 @@ function validateInventory(nextInvRaw, prevInvRaw, isNew) {
   }
 
   if (isNew && totalCount > 25) return 'Starter inventory count exceeds limit';
-  if (!isNew && positiveDeltaSum > 30) return 'Single sync item gain exceeds limit';
+  if (!isNew && positiveDeltaSum > 100) return 'Single sync item gain exceeds limit';
   return null;
 }
 
@@ -164,7 +268,7 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   if (!Number.isFinite(xpRaw) || xpRaw < 0) {
     return { error: 'Invalid player xp' };
   }
-  if (!Number.isFinite(goldRaw) || goldRaw < 0 || goldRaw > 500000) {
+  if (!Number.isFinite(goldRaw) || goldRaw < 0 || goldRaw > 2000000) {
     return { error: 'Invalid player gold' };
   }
 
@@ -217,9 +321,21 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   const prevBossClears = asPlainObject(prevStats.bossClears);
   const prevRefines = asPlainObject(prevStats.equipRefines);
   const prevSkills = asPlainObject(prevStats.skillLevels);
+  const prevBackyard = safeParseJson(existing.backyard_json, {});
+  const prevCottage = safeParseJson(existing.cottage_json, {});
 
   const claimedBonus = Math.max(0, Number(bazaarCtx && bazaarCtx.bazaarClaimedGold) || 0);
   const boughtRefines = asPlainObject(bazaarCtx && bazaarCtx.bazaarBoughtRefines);
+  const soldAllowance = computeSoldGoldAllowance({
+    prevInv,
+    nextInv: inventory,
+    prevOwnedEquip,
+    nextOwnedEquip: ownedEquip,
+    prevBackyard,
+    nextBackyard: backyard,
+    prevCottage,
+    nextCottage: cottage
+  });
 
   if (level < prevLevel || (level - prevLevel) > 5) {
     return { error: 'Level delta exceeds limit' };
@@ -230,10 +346,10 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   if (level === prevLevel && (xp - prevXp) > 22000) {
     return { error: 'Single sync XP gain exceeds limit' };
   }
-  if ((gold - prevGold) > (4500 + claimedBonus)) {
+  if ((gold - prevGold) > (4500 + claimedBonus + soldAllowance)) {
     return { error: 'Single sync gold gain exceeds limit' };
   }
-  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > (1800 + claimedBonus) || (level - prevLevel) > 2)) {
+  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > (1800 + claimedBonus + soldAllowance) || (level - prevLevel) > 2)) {
     return { error: 'Burst state change rejected' };
   }
 
@@ -497,3 +613,5 @@ export async function onRequestPost(context) {
     ...(antiAddiction ? { antiAddiction } : {})
   });
 }
+
+export { ITEM_SELL_PRICES, computeSoldGoldAllowance, validateAndSanitizePlayerWrite };
