@@ -33,7 +33,27 @@
   const AUTO_TURN_SEC = 1.0;
   const AUTO_HEAL_ENTER_PCT = 0.40;
   const AUTO_HEAL_EXIT_PCT = 0.65;
-  let autoBattleEnabled = false;
+  function getAutoBattlePrefKey() {
+    try {
+      const pid = (Store && typeof Store.getState === 'function' && Store.getState()?.playerId) || 'local';
+      return `emi_battle_auto_pref_v1_${pid}`;
+    } catch (_) {
+      return 'emi_battle_auto_pref_v1_local';
+    }
+  }
+  function loadAutoBattlePref() {
+    try {
+      return window.localStorage?.getItem(getAutoBattlePrefKey()) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+  function saveAutoBattlePref(enabled) {
+    try {
+      window.localStorage?.setItem(getAutoBattlePrefKey(), enabled ? '1' : '0');
+    } catch (_) {}
+  }
+  let autoBattleEnabled = loadAutoBattlePref();
   let autoHealLatched = false;
   let playerTurnWaiting = false;
   let turnWaitTotalSec = MANUAL_TURN_SEC;
@@ -1534,6 +1554,9 @@
 
   function setAutoBattleEnabled(nextEnabled) {
     autoBattleEnabled = Boolean(nextEnabled);
+    if (!autoBattleEnabled || battleEnded) {
+      saveAutoBattlePref(autoBattleEnabled);
+    }
     if (playerTurnWaiting) {
       if (autoBattleEnabled) {
         turnWaitTotalSec = AUTO_TURN_SEC;
@@ -2278,6 +2301,7 @@
     if (battleEnded) return;
     exitPlayerTurnWait();
     battleEnded = true;
+    saveAutoBattlePref(autoBattleEnabled);
     actionBusy = false;
     outcome = 'victory';
     wildCoreRoll = null;
@@ -2404,6 +2428,7 @@
     if (battleEnded) return;
     exitPlayerTurnWait();
     battleEnded = true;
+    saveAutoBattlePref(autoBattleEnabled);
     actionBusy = false;
     outcome = 'defeat';
     coopSync?.leave();
@@ -2423,6 +2448,7 @@
     if (actionBusy || battleEnded || playerDebuffs.root > 0 || playerDebuffs.stun > 0) return;
     exitPlayerTurnWait();
     battleEnded = true;
+    saveAutoBattlePref(autoBattleEnabled);
     coopSync?.leave();
     window.location.href = buildBattleReturnUrl('flee');
   }

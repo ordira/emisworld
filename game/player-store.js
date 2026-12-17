@@ -413,6 +413,8 @@
       friendStealCrystalUsed: 0,
       friendStealHerbUsed: 0,
       simFriendSteals: {},
+      lv30CongratsPending: false,
+      lv30CongratsShown: false,
       ownedRods: ['rod_1_bamboo'],
       activeRodId: 'rod_1_bamboo'
     };
@@ -791,6 +793,14 @@
     };
   }
 
+  function createDefaultDragonStory() {
+    return {
+      makerIntroDone: false,
+      candyPortalOpened: false,
+      bossAwakenNotified: false
+    };
+  }
+
   function createDefaultCrystalStory() {
     return {
       pillarMet: false,
@@ -899,6 +909,7 @@
       marsStory: createDefaultMarsStory(),
       celestialStory: createDefaultCelestialStory(),
       vanGoghStory: createDefaultVanGoghStory(),
+      dragonStory: createDefaultDragonStory(),
       crystalStory: createDefaultCrystalStory(),
       habitState: createDefaultHabitState(),
       defeatedBeasts: {},
@@ -1112,6 +1123,15 @@
     base.vanGoghStory = {};
     for (const k of Object.keys(defVanGogh)) {
       base.vanGoghStory[k] = Boolean(rawVanGogh[k]);
+    }
+
+    const rawDragon = (raw.dragonStory && typeof raw.dragonStory === 'object')
+      ? raw.dragonStory
+      : (cloudMirror.dragonStory && typeof cloudMirror.dragonStory === 'object' ? cloudMirror.dragonStory : {});
+    const defDragon = createDefaultDragonStory();
+    base.dragonStory = {};
+    for (const k of Object.keys(defDragon)) {
+      base.dragonStory[k] = Boolean(rawDragon[k]);
     }
 
     const rawCrystal = (raw.crystalStory && typeof raw.crystalStory === 'object')
@@ -1428,6 +1448,8 @@
         }
         return out;
       })(),
+      lv30CongratsPending: Boolean(rawBy.lv30CongratsPending && !rawBy.lv30CongratsShown),
+      lv30CongratsShown: Boolean(rawBy.lv30CongratsShown),
       ownedRods: Array.from(ownedRodsSet),
       activeRodId: activeRod
     };
@@ -1747,6 +1769,7 @@
     localStateRevision += 1;
     saveToLocal(state);
     notify();
+    scheduleLv30CongratsCheck();
     if (scheduleCloud && !cloudDisabled && !isSyncFrozen()) {
       hasPendingCloudSync = true;
       clearTimeout(syncTimer);
@@ -2073,6 +2096,7 @@
     if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) {
       return { leveledUp: false, level: state.level, gold: state.gold, xp: state.xp };
     }
+    const prevLv = Math.max(1, Number(state.level) || 1);
     state.gold = Math.max(0, state.gold + Math.floor(gold));
     state.xp = Math.max(0, state.xp + Math.floor(xp));
     let leveledUp = false;
@@ -2085,6 +2109,9 @@
       state.hp = bounds.maxHp;
       state.mp = bounds.maxMp;
       leveledUp = true;
+    }
+    if (prevLv < 30 && state.level >= 30 && state.backyard && !state.backyard.lv30CongratsShown) {
+      state.backyard.lv30CongratsPending = true;
     }
     if (leveledUp && !cloudDisabled) {
       commit(false);
@@ -2450,6 +2477,7 @@
   }
 
   function applyLevelProgression() {
+    const prevLv = Math.max(1, Number(state.level) || 1);
     let leveledUp = false;
     while (state.xp >= state.level * 80) {
       state.xp -= state.level * 80;
@@ -2460,6 +2488,9 @@
       state.hp = bounds.maxHp;
       state.mp = bounds.maxMp;
       leveledUp = true;
+    }
+    if (prevLv < 30 && state.level >= 30 && state.backyard && !state.backyard.lv30CongratsShown) {
+      state.backyard.lv30CongratsPending = true;
     }
     return leveledUp;
   }
@@ -2717,9 +2748,10 @@
     const bossCleared = bossClearsCount >= 1;
     const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
     const crystalChakrasReady = String(worldId || '').trim() !== 'rainbow-crystal-world' || crystalChakrasLit >= 7;
-    const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady);
+    const dragonCandyReady = String(worldId || '').trim() !== 'dragon-masters-world' || hasTalkedCandyChocoNpc() || bossCleared;
+    const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady && dragonCandyReady);
     const marsStoryReady = String(worldId || '').trim() !== 'mars-world' || Boolean(state.marsStory && state.marsStory.crystalPortalOpened);
-    const vanGoghCandyReady = String(worldId || '').trim() !== 'van-gogh-world' || hasTalkedCandyChocoNpc();
+    const vanGoghMuseReady = String(worldId || '').trim() !== 'van-gogh-world' || Boolean(state.vanGoghStory && state.vanGoghStory.postBossDialogueDone) || hasTalkedCandyChocoNpc();
     return {
       clues,
       cluesReady: clues.allCollected,
@@ -2729,12 +2761,13 @@
       npcsReady: npcs.allDone,
       crystalChakrasLit,
       crystalChakrasReady,
+      dragonCandyReady,
       prereqsReady,
       marsStoryReady,
-      vanGoghCandyReady,
+      vanGoghMuseReady,
       bossClearsCount,
       bossCleared,
-      worldCleared: Boolean(prereqsReady && bossCleared && marsStoryReady && vanGoghCandyReady)
+      worldCleared: Boolean(prereqsReady && bossCleared && marsStoryReady && vanGoghMuseReady)
     };
   }
 
@@ -2766,11 +2799,7 @@
     if (wid === 'dragon-masters-world') return isWorldCleared('taohuagu');
     if (wid === 'van-gogh-world') return isWorldCleared('dragon-masters-world');
     if (wid === 'candy-clay-world' || wid === 'chocolate-world') {
-      return Boolean(
-        isCandyChocoButtonUnlocked() ||
-        (state.vanGoghStory && state.vanGoghStory.candyPortalOpened) ||
-        (state.bossClears && state.bossClears.boss_vangogh_spirit && state.bossClears.boss_vangogh_spirit.count >= 1)
-      );
+      return isCandyChocoButtonUnlocked();
     }
     if (wid === 'qingming-shanghe-tu') return isWorldCleared('van-gogh-world');
     if (wid === 'oriental-cyberpunk-world') {
@@ -3240,6 +3269,33 @@
     return getVanGoghStory();
   }
 
+  function getDragonStory() {
+    const def = createDefaultDragonStory();
+    const cur = state.dragonStory || {};
+    const out = {};
+    for (const k of Object.keys(def)) {
+      out[k] = Boolean(cur[k]);
+    }
+    return out;
+  }
+
+  function updateDragonStory(patch = {}) {
+    const def = createDefaultDragonStory();
+    state.dragonStory = Object.assign(def, state.dragonStory || {});
+    let changed = false;
+    for (const [k, v] of Object.entries(patch || {})) {
+      if (k in state.dragonStory) {
+        const nextVal = Boolean(v);
+        if (state.dragonStory[k] !== nextVal) {
+          state.dragonStory[k] = nextVal;
+          changed = true;
+        }
+      }
+    }
+    if (changed) commit(true);
+    return getDragonStory();
+  }
+
   function hasTalkedCandyChocoNpc() {
     const by = state.backyard || {};
     return Boolean(by.npcTalked || by.rulesLearned || by.starterPlotsClaimed);
@@ -3256,7 +3312,33 @@
   }
 
   function isCandyChocoButtonUnlocked() {
-    return Boolean((state.level || 1) >= 40 && hasTalkedCandyChocoNpc());
+    return Boolean(
+      hasTalkedCandyChocoNpc() ||
+      (state.dragonStory && state.dragonStory.candyPortalOpened) ||
+      (state.vanGoghStory && state.vanGoghStory.candyPortalOpened) ||
+      (state.bossClears && state.bossClears.boss_dragon_master && state.bossClears.boss_dragon_master.count >= 1) ||
+      (state.bossClears && state.bossClears.boss_vangogh_spirit && state.bossClears.boss_vangogh_spirit.count >= 1)
+    );
+  }
+
+  function isLv30CongratsPending() {
+    ensureSocialContainers();
+    return Boolean((state.level || 1) >= 30 && state.backyard.lv30CongratsPending && !state.backyard.lv30CongratsShown);
+  }
+
+  function markLv30CongratsShown() {
+    ensureSocialContainers();
+    let changed = false;
+    if (state.backyard.lv30CongratsPending) {
+      state.backyard.lv30CongratsPending = false;
+      changed = true;
+    }
+    if (!state.backyard.lv30CongratsShown) {
+      state.backyard.lv30CongratsShown = true;
+      changed = true;
+    }
+    if (changed) commit(true);
+    return { ok: true };
   }
 
   function getCrystalStory() {
@@ -3636,9 +3718,16 @@
       count >= 1 &&
       !(state.marsStory && state.marsStory.crystalPortalOpened)
     );
-    const needCandyChocoExplore = Boolean(
+    const needDragonCandyExplore = Boolean(
+      instanceId === 'boss_dragon_master' &&
+      prereqsBaseReady &&
+      count < 1 &&
+      !hasTalkedCandyChocoNpc()
+    );
+    const needVanGoghMuseDialogue = Boolean(
       instanceId === 'boss_vangogh_spirit' &&
       count >= 1 &&
+      !(state.vanGoghStory && state.vanGoghStory.postBossDialogueDone) &&
       !hasTalkedCandyChocoNpc()
     );
     const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
@@ -3646,8 +3735,8 @@
       instanceId === 'boss_crystal_guardian' &&
       crystalChakrasLit < 7
     );
-    const prereqsReady = Boolean(prereqsBaseReady && !needCrystalChakras);
-    const storyBlocked = Boolean(needMarsElder || needCandyChocoExplore);
+    const prereqsReady = Boolean(prereqsBaseReady && !needCrystalChakras && !needDragonCandyExplore);
+    const storyBlocked = Boolean(needMarsElder || needVanGoghMuseDialogue);
     const permanentUnlocked = Boolean(prereqsReady && rawPermanent && !storyBlocked);
     const remainingMs = (prereqsReady && !storyBlocked) ? rawRemainingMs : 0;
     const portalOpen = Boolean(prereqsReady && rawPassActive && !storyBlocked);
@@ -3656,8 +3745,9 @@
     if (!cluesReady) lockReason = 'need_clues';
     else if (!npcsReady) lockReason = 'need_npcs';
     else if (needCrystalChakras) lockReason = 'need_crystal_chakras';
+    else if (needDragonCandyExplore) lockReason = 'need_dragon_candy_explore';
     else if (needMarsElder) lockReason = 'need_mars_elder';
-    else if (needCandyChocoExplore) lockReason = 'need_candy_choco_explore';
+    else if (needVanGoghMuseDialogue) lockReason = 'need_vangogh_muse_dialogue';
     else if (rawPermanent || count >= maxClears) lockReason = 'max_clears';
     else if (rawRemainingMs > 0) lockReason = 'pass_active';
     return {
@@ -3670,7 +3760,8 @@
       remainingMs,
       portalOpen,
       needMarsElder,
-      needCandyChocoExplore,
+      needDragonCandyExplore,
+      needVanGoghMuseDialogue,
       needCrystalChakras,
       crystalChakrasLit,
       crystalChakrasTotal: 7,
@@ -4296,8 +4387,8 @@
 
   function getMaxPlotCap(levelOpt) {
     const lv = Math.max(1, Math.floor(Number(levelOpt !== undefined ? levelOpt : state.level) || 1));
-    if (lv < 40) return 0;
-    return Math.min(5, 1 + Math.floor((lv - 40) / 20));
+    if (lv < 30) return 0;
+    return Math.min(5, 1 + Math.floor((lv - 30) / 20));
   }
 
   function markBackyardRulesLearned() {
@@ -4329,12 +4420,12 @@
     if (state.backyard.starterPlotsClaimed) {
       return { ok: false, reason: isEn ? 'Starter plots already claimed!' : '已经领取过新手赠送的第一块地啦！' };
     }
-    if (state.level < 40) {
+    if (state.level < 30) {
       return {
         ok: false,
         reason: isEn
-          ? `Reach Lv.40 to claim your free starter Crystal Plot, Herb Plot & Fishing Spot (current Lv.${state.level}).`
-          : `需要角色达到 Lv.40 才能领取免费赠送的第一块晶地、药地和钓鱼位（当前 Lv.${state.level}）！`
+          ? `Reach Lv.30 to claim your free starter Crystal Plot, Herb Plot & Fishing Spot (current Lv.${state.level}).`
+          : `需要角色达到 Lv.30 才能领取免费赠送的第一块晶地、药地和钓鱼位（当前 Lv.${state.level}）！`
       };
     }
     state.backyard.crystalPlots = Math.max(1, state.backyard.crystalPlots || 0);
@@ -4375,12 +4466,12 @@
       return {
         ok: false,
         reason: isEn
-          ? 'Your 1st plot is a FREE gift at Lv.40 after learning the rules from Peach / Uncle Brown!'
-          : '第一块地由向导 NPC 免费赠送！请达到 Lv.40 并与蜜桃姐姐/布朗大叔对话了解规则后领取。'
+          ? 'Your 1st plot is a FREE gift at Lv.30 after learning the rules from Peach / Uncle Brown!'
+          : '第一块地由向导 NPC 免费赠送！请达到 Lv.30 并与蜜桃姐姐/布朗大叔对话了解规则后领取。'
       };
     }
     if (owned >= cap) {
-      const needLv = 40 + owned * 20;
+      const needLv = 30 + owned * 20;
       return {
         ok: false,
         reason: isEn ? `Reach Lv.${needLv} to unlock plot #${owned + 1}` : `需升级到 Lv.${needLv} 才可加购第 ${owned + 1} 块`
@@ -5400,12 +5491,12 @@
     const house = bd && bd.getHouseDef && bd.getHouseDef(houseId);
     if (!house) return { ok: false, reason: isEn ? 'Unknown house model' : '未知小屋户型' };
     if (state.cottage.ownedHouses.includes(houseId)) return { ok: false, reason: isEn ? 'Already owned' : '已拥有该户型' };
-    if (state.cottage.ownedHouses.length === 0 && (state.level || 1) < 40) {
+    if (state.cottage.ownedHouses.length === 0 && (state.level || 1) < 30) {
       return {
         ok: false,
         reason: isEn
-          ? `Reach Lv.40 to buy your first cottage (current Lv.${state.level || 1}).`
-          : `需要达到 Lv.40 才可购买第一套小屋（当前 Lv.${state.level || 1}）！`
+          ? `Reach Lv.30 to buy your first cottage (current Lv.${state.level || 1}).`
+          : `需要达到 Lv.30 才可购买第一套小屋（当前 Lv.${state.level || 1}）！`
       };
     }
     if (state.gold < house.price) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
@@ -6712,6 +6803,7 @@
     const herbUsed = Math.max(0, Math.floor(Number(state.backyard.friendStealHerbUsed) || 0));
     return {
       date: today,
+      perPlotDailyLimit: Math.max(1, Number(rules.perPlotDailyLimit) || 1),
       crystalUsed,
       crystalLimit,
       crystalRemaining: Math.max(0, crystalLimit - crystalUsed),
@@ -6742,8 +6834,10 @@
     }
     const origQty = Math.max(1, Math.floor(Number(rawSlot.qty) || 1));
     const baseStolen = Math.max(0, Math.floor(Number(rawSlot.stolenCount) || 0));
+    const baseStolenBy = Array.isArray(rawSlot.stolenBy) ? rawSlot.stolenBy.map((x) => String(x || '').trim()).filter(Boolean) : [];
     let stolenCount;
     let mySteal;
+    let stolenBy = baseStolenBy.slice();
     if (opts && opts.isOnline) {
       stolenCount = baseStolen;
       mySteal = opts.mySteal ? 1 : 0;
@@ -6751,6 +6845,12 @@
       const stealKey = `${today}:${publicHandle}:${zone}:${slotIdx}`;
       mySteal = Math.max(0, Math.floor(Number((state.backyard.simFriendSteals && state.backyard.simFriendSteals[stealKey]) || 0)));
       stolenCount = baseStolen + mySteal;
+      if (mySteal > 0) {
+        const myName = String(state.nickname || 'Traveler').trim();
+        if (myName && stolenBy.length < stolenCount) {
+          stolenBy.push(myName);
+        }
+      }
     }
     const minKeep = Math.ceil(origQty * 0.5);
     const maxStealable = Math.max(0, origQty - minKeep);
@@ -6774,6 +6874,7 @@
       crop,
       origQty,
       stolenCount,
+      stolenBy,
       remainingQty,
       minKeep,
       maxStealable,
@@ -6907,7 +7008,8 @@
       const errMap = {
         PROTECT_2H: isEn ? 'This plot matured less than 2 hours ago — wait for the 2h grace period!' : '这块地刚成熟不久，需等种植完成满 2 小时后才能串门采摘哦！',
         PROTECTED_50_PERCENT: isEn ? '💛 Reached 50% Friend Protection Limit!' : '💛 这块地的产量已被采摘至 50% 好友守护线啦，留一半给好朋友吧！',
-        DAILY_LIMIT_REACHED: isEn ? 'Daily pick limit reached for this zone (1/day)!' : '今日此类次数已用完（每天限采 1 次），明天再来串门吧！',
+        ALREADY_STOLE_PLOT: isEn ? 'You already visited and picked from this plot today!' : '你今天已经拜访并采过这块地啦，明天再来串门吧！',
+        DAILY_LIMIT_REACHED: isEn ? 'You already visited and picked from this plot today!' : '你今天已经拜访并采过这块地啦，明天再来串门吧！',
         STILL_GROWING: isEn ? 'Still growing — come back 2 hours after maturity!' : '作物还在生长中，需等成熟满 2 小时后才能采摘哦！',
         SPOILED: isEn ? 'This crop has expired/reset.' : '这块地已经逾期重置啦！',
         MUTUAL_FRIENDS_ONLY: isEn ? 'Mutual friends only!' : '仅限互为好友才可以串门采摘哦！'
@@ -6999,28 +7101,10 @@
       return {
         ok: false,
         code: 'ALREADY_STOLE_PLOT',
-        reason: isEn ? 'You already picked 1 from this plot today!' : '你今天已经从这块地串门采过 1 份啦！'
+        reason: isEn ? 'You already visited and picked from this plot today!' : '你今天已经从这块地串门采过 1 份啦，明天再来吧！'
       };
     }
     const quota = getFriendStealDailyQuota();
-    if (zone === 'crystal' && quota.crystalRemaining <= 0) {
-      return {
-        ok: false,
-        code: 'DAILY_LIMIT',
-        reason: isEn
-          ? 'Daily crystal steal limit reached (1/day). Come back tomorrow!'
-          : '今天已经偷过 1 颗晶石啦（每天限偷 1 颗），明天再来串门吧！'
-      };
-    }
-    if (zone === 'herb' && quota.herbRemaining <= 0) {
-      return {
-        ok: false,
-        code: 'DAILY_LIMIT',
-        reason: isEn
-          ? 'Daily herb steal limit reached (1/day). Come back tomorrow!'
-          : '今天已经偷过 1 棵草药啦（每天限偷 1 棵），明天再来串门吧！'
-      };
-    }
 
     state.inventory[slot.cropId] = (state.inventory[slot.cropId] || 0) + 1;
     if (zone === 'crystal') {
@@ -7224,6 +7308,7 @@
         marsStory: state.marsStory,
         celestialStory: state.celestialStory,
         vanGoghStory: state.vanGoghStory,
+        dragonStory: state.dragonStory,
         crystalStory: state.crystalStory,
         habitState: state.habitState,
         uniqueId: state.uniqueId,
@@ -7965,9 +8050,13 @@
     isImmortalHerbUnlocked,
     getVanGoghStory,
     updateVanGoghStory,
+    getDragonStory,
+    updateDragonStory,
     hasTalkedCandyChocoNpc,
     markCandyChocoNpcTalked,
     isCandyChocoButtonUnlocked,
+    isLv30CongratsPending,
+    markLv30CongratsShown,
     getCrystalStory,
     updateCrystalStory,
     lightNextCrystalChakra,
@@ -8094,6 +8183,147 @@
     stealFromFriendGardenAsync
   };
   global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
+
+  let lv30CheckTimer = null;
+  function hasBlockingModalForLv30(doc) {
+    if (!doc) return true;
+    const selectors = [
+      '#npcm-modal-bg.active',
+      '#npcm-bu-bg.active',
+      '#vg-story-modal-bg.active',
+      '#drg-story-modal-bg.active',
+      '#mars-story-modal-bg.active',
+      '#cel-story-modal-bg.active',
+      '#cyb-story-modal-bg.active',
+      '.wrpg-modal-bg.active',
+      '#amys-scene-opening-modal'
+    ];
+    return Boolean(doc.querySelector(selectors.join(', ')));
+  }
+
+  function isLv30EnLang() {
+    const I18N = global.GHIBLI_RPG && global.GHIBLI_RPG.I18N;
+    if (I18N && typeof I18N.getLang === 'function') return I18N.getLang() === 'en';
+    const docLang = (global.document && global.document.documentElement && global.document.documentElement.lang) || '';
+    return docLang.toLowerCase().startsWith('en');
+  }
+
+  function maybeShowLv30CongratsModal() {
+    try {
+      const doc = global.document;
+      const pn = String((global.location && global.location.pathname) || '');
+      if (!doc || !doc.body) return;
+      if (/\/battles\//i.test(pn) || /^\/admin(\.html)?\/?$/i.test(pn)) return;
+      if (!isLv30CongratsPending()) return;
+      if (hasBlockingModalForLv30(doc)) {
+        scheduleLv30CongratsCheck(900);
+        return;
+      }
+      if (!doc.getElementById('lv30-congrats-style')) {
+        const stEl = doc.createElement('style');
+        stEl.id = 'lv30-congrats-style';
+        stEl.textContent = `
+          #lv30-congrats-bg {
+            position: fixed; inset: 0; z-index: 175; display: none;
+            align-items: center; justify-content: center; padding: 16px;
+            background: radial-gradient(circle at center, rgba(44, 24, 62, 0.82), rgba(14, 12, 28, 0.92));
+            backdrop-filter: blur(8px);
+          }
+          #lv30-congrats-bg.active { display: flex; }
+          .lv30-card {
+            width: min(500px, 94vw); border-radius: 20px; padding: 22px 24px;
+            background: linear-gradient(155deg, rgba(46, 26, 70, 0.98), rgba(22, 18, 46, 0.98));
+            border: 1.5px solid rgba(250, 204, 21, 0.72);
+            box-shadow: 0 22px 64px rgba(0, 0, 0, 0.7), inset 0 0 32px rgba(244, 114, 182, 0.14);
+            color: #fffaf0; text-align: center;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+          }
+          .lv30-badge {
+            display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+            background: rgba(250, 204, 21, 0.18); border: 1px solid rgba(250, 204, 21, 0.52); color: #fde68a;
+            margin-bottom: 10px;
+          }
+          .lv30-title { font-size: 20px; font-weight: 900; color: #fef08a; margin-bottom: 10px; }
+          .lv30-body {
+            font-size: 14px; line-height: 1.7; color: #f8fafc;
+            background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px; padding: 13px 15px; margin-bottom: 14px;
+          }
+          .lv30-actions { display: flex; flex-direction: column; gap: 8px; }
+          .lv30-btn {
+            appearance: none; border-radius: 12px; padding: 11px 14px; font-size: 13.5px; font-weight: 800;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.1); color: #f1f5f9;
+          }
+          .lv30-btn.primary {
+            border: none; background: linear-gradient(135deg, #ec4899, #f59e0b); color: #fffdf8;
+            box-shadow: 0 8px 22px rgba(236, 72, 153, 0.35);
+          }
+        `;
+        doc.head.appendChild(stEl);
+      }
+      let bg = doc.getElementById('lv30-congrats-bg');
+      if (!bg) {
+        bg = doc.createElement('div');
+        bg.id = 'lv30-congrats-bg';
+        doc.body.appendChild(bg);
+      }
+      const isEn = isLv30EnLang();
+      const canGoCandy = isCandyChocoButtonUnlocked();
+      const candyUrl = getPlayerGender() === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html';
+      const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
+      const targetHref = root + candyUrl + (isEn ? '?lang=en' : '');
+      bg.innerHTML = `
+        <div class="lv30-card">
+          <div class="lv30-badge">🍬✨ ${isEn ? 'Maker Sanctuary Milestone' : '创客秘境成长里程碑'}</div>
+          <div class="lv30-title">🎉 ${isEn ? 'Congrats on Reaching Lv.30!' : '恭喜升到 30 级！'}</div>
+          <div class="lv30-body">
+            ${isEn
+              ? 'Awesome job, Hero! You have reached <strong>Lv.30</strong>—remember to visit <strong>Candy-Choco World</strong> to claim your <strong>FREE starter garden plots</strong>, buy your <strong>first 3D cottage</strong>, and visit friends!'
+              : '小英雄太棒啦！你已升到 <strong>Lv.30</strong>，记得去 <strong>【糖巧世界】</strong> 免费领取第一块后花园地块、购买第一套专属小屋，并和好友串门互动哦！'}
+          </div>
+          <div class="lv30-actions">
+            ${canGoCandy ? `<a href="${targetHref}" class="lv30-btn primary" id="lv30-go-candy-btn">${getPlayerGender() === 'boy' ? '🍫' : '🍬'} ${isEn ? 'Go to Candy-Choco World Now' : '立即前往「糖巧世界」'}</a>` : ''}
+            <button type="button" class="lv30-btn ${canGoCandy ? '' : 'primary'}" id="lv30-ok-btn">✨ ${isEn ? 'Got It!' : '知道啦！'}</button>
+          </div>
+        </div>
+      `;
+      bg.classList.add('active');
+      const dismiss = () => {
+        bg.classList.remove('active');
+        markLv30CongratsShown();
+      };
+      const goBtn = doc.getElementById('lv30-go-candy-btn');
+      if (goBtn) {
+        goBtn.addEventListener('click', () => {
+          markLv30CongratsShown();
+        });
+      }
+      const okBtn = doc.getElementById('lv30-ok-btn');
+      if (okBtn) okBtn.addEventListener('click', dismiss);
+    } catch (_) {}
+  }
+
+  function scheduleLv30CongratsCheck(delayMs = 450) {
+    try {
+      const pn = String((global.location && global.location.pathname) || '');
+      if (/\/battles\//i.test(pn) || /^\/admin(\.html)?\/?$/i.test(pn)) return;
+      if (!isLv30CongratsPending()) return;
+      if (lv30CheckTimer) clearTimeout(lv30CheckTimer);
+      lv30CheckTimer = setTimeout(() => {
+        lv30CheckTimer = null;
+        maybeShowLv30CongratsModal();
+      }, delayMs);
+    } catch (_) {}
+  }
+
+  if (global.document) {
+    if (global.document.readyState === 'loading') {
+      global.document.addEventListener('DOMContentLoaded', () => scheduleLv30CongratsCheck(650));
+    } else {
+      scheduleLv30CongratsCheck(650);
+    }
+  }
 
   // Auto-load client anti-addiction timer, chat filter & chat widget on all non-admin pages.
   try {
