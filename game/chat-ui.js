@@ -1243,8 +1243,8 @@
     const en = isEnLang();
     const displayName = targetNickname || targetHandle;
     const msg = en
-      ? `Transfer group ownership to "${displayName}"? They will become the new owner (with Dissolve Group permission), and you will become a regular member who can leave the group.`
-      : `确定将群主移交给「${displayName}」吗？移交后对方将成为新群主（拥有管理与解散群聊权限），你变为普通成员后即可退出群聊。`;
+      ? `Transfer group ownership to "${displayName}"?`
+      : `确定将群主移交给「${displayName}」吗？`;
     if (typeof global.confirm === 'function' && !global.confirm(msg)) return;
     const gid = ui.activeGroup.groupId;
     if (!isOnlineChatMode()) {
@@ -1285,8 +1285,8 @@
       await loadThreadMessages(false);
       renderDrawerBody();
       showToast(en
-        ? `Transferred ownership to ${displayName}. You can now leave the group.`
-        : `已将群主移交给 ${displayName}，你现在可以退出群聊了。`);
+        ? `Owner changed to ${displayName}.`
+        : `群主已变更为 ${displayName}。`);
       return;
     }
     const r = await chatFetchJson('/api/chat', {
@@ -1301,8 +1301,8 @@
       await loadThreadMessages(false);
       renderDrawerBody();
       showToast(en
-        ? `Transferred ownership to ${displayName}. You can now leave the group.`
-        : `已将群主移交给 ${displayName}，你现在可以退出群聊了。`);
+        ? `Owner changed to ${displayName}.`
+        : `群主已变更为 ${displayName}。`);
     } else {
       showToast(mapChatError((r.data && r.data.error) || ''));
     }
