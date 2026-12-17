@@ -674,6 +674,24 @@
     renderEnemyCards();
   }
 
+  function cycleEnemyTarget(step = 1) {
+    const aliveIndices = [];
+    for (let i = 0; i < enemies.length; i++) {
+      if (enemies[i] && enemies[i].alive) aliveIndices.push(i);
+    }
+    if (aliveIndices.length === 0) return -1;
+    const curPos = aliveIndices.indexOf(selectedEnemyIdx);
+    let nextIdx;
+    if (curPos < 0 || aliveIndices.length === 1) {
+      nextIdx = aliveIndices[0];
+    } else {
+      const delta = step < 0 ? -1 : 1;
+      nextIdx = aliveIndices[(curPos + delta + aliveIndices.length) % aliveIndices.length];
+    }
+    selectEnemy(nextIdx);
+    return nextIdx;
+  }
+
   const fxRunners = [];
   function registerFx(fn) { fxRunners.push(fn); }
 
@@ -1042,6 +1060,18 @@
     if (hits.length && Number.isInteger(hits[0].object.userData.enemyIndex)) {
       selectEnemy(hits[0].object.userData.enemyIndex);
     }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' && e.code !== 'Tab') return;
+    if (e.ctrlKey || e.altKey || e.metaKey || battleEnded) return;
+    const resultModal = document.getElementById('result-modal');
+    if (resultModal && resultModal.classList.contains('active')) return;
+    const tgt = e.target;
+    const tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tgt && tgt.isContentEditable)) return;
+    e.preventDefault();
+    cycleEnemyTarget(e.shiftKey ? -1 : 1);
   });
 
   function buildSkillBarOnce() {
@@ -2527,6 +2557,7 @@
       if (sk) return handleCastSkill(sk);
     },
     selectEnemy,
+    cycleEnemyTarget,
     getEnemies: () => enemies,
     getPlayerAtb: () => playerAtb,
     getDebuffs: () => Object.assign({}, playerDebuffs),
