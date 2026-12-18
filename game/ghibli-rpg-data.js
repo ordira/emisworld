@@ -4388,7 +4388,7 @@
     if (mapId === 'dragon-masters-world' && store && typeof store.hasTalkedCandyChocoNpc === 'function' && !store.hasTalkedCandyChocoNpc()) {
       const bCleared = Boolean(store.getState && store.getState().bossClears && store.getState().bossClears.boss_dragon_master && store.getState().bossClears.boss_dragon_master.count >= 1);
       if (!bCleared) {
-        const px = -10.5, pz = 23.8;
+        const px = -14.0, pz = 20.0;
         const dx = px - (Number(origin.x) || 0);
         const dz = pz - (Number(origin.z) || 0);
         return {
@@ -4510,7 +4510,7 @@
     if (mapId === 'dragon-masters-world' && store && typeof store.hasTalkedCandyChocoNpc === 'function' && !store.hasTalkedCandyChocoNpc()) {
       const bCleared = Boolean(store.getState && store.getState().bossClears && store.getState().bossClears.boss_dragon_master && store.getState().bossClears.boss_dragon_master.count >= 1);
       if (!bCleared) {
-        const px = -10.5, pz = 23.8;
+        const px = -14.0, pz = 20.0;
         const dx = px - (Number(origin.x) || 0);
         const dz = pz - (Number(origin.z) || 0);
         return {
