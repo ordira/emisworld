@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS cottage_likes (
   PRIMARY KEY (target_handle, liker_handle, day_key)
 );
 
--- 好友后花园串门采摘记录（每人每天晶石限采 1 次、草药限采 1 次，仅记录 public_handle，绝不存储或暴露 unique_id）
+-- 好友后花园串门采摘记录（每块晶石地与药地每天可串门采摘 1 次，仅记录 public_handle，绝不存储或暴露 unique_id）
 CREATE TABLE IF NOT EXISTS backyard_steals (
   steal_id TEXT PRIMARY KEY,
   thief_handle TEXT NOT NULL,
@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS backyard_steals (
   created_at INTEGER NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_zone ON backyard_steals (thief_handle, zone, day_key);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_plot ON backyard_steals (thief_handle, owner_handle, zone, slot_idx, day_key);
 CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at);
 
 -- 小屋留言板（互为好友可见，非好友之间彼此隐藏，绝不暴露 unique_id；支持在原留言框内嵌套回复）

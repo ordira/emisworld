@@ -627,11 +627,11 @@
       const cot = st.cottage || {};
       const ownedH = new Set(cot.ownedHouses || []);
       const curLv = Math.max(1, Number(st.level) || 1);
-      const needLv40FirstHouse = ownedH.size === 0 && curLv < 40;
+      const needLv30FirstHouse = ownedH.size === 0 && curLv < 30;
       bodyEl.innerHTML = `
         <div class="bz-banner">
-          <span>${needLv40FirstHouse
-            ? (isEn ? `🔒 Reach Lv.40 to buy your first cottage (current Lv.${curLv}). Preview 8 styles in the Cottage stage anytime!` : `🔒 购买第一套小屋需达到 Lv.40（当前 Lv.${curLv}）！可先前往小屋页面免费 3D 预览 8 套户型。`)
+          <span>${needLv30FirstHouse
+            ? (isEn ? `🔒 Reach Lv.30 to buy your first cottage (current Lv.${curLv}). Preview 8 styles in the Cottage stage anytime!` : `🔒 购买第一套小屋需达到 Lv.30（当前 Lv.${curLv}）！可先前往小屋页面免费 3D 预览 8 套户型。`)
             : (isEn ? '🏠 Collect up to 8 unique 3D cottage styles and decorate them inside!' : '🏠 集齐 8 套不同风格 3D 剖面小屋，买完可直接进入小屋自由装修！')
           }</span>
           <a class="ui-btn is-primary is-sm" href="${esc(getCottageHref(lang))}">${isEn ? '🏠 Open My Cottage ↗' : '🏠 去我的小屋 ↗'}</a>
@@ -658,8 +658,8 @@
                     ? (isActive
                       ? `<a class="ui-btn is-primary" href="${esc(getCottageHref(lang))}">${isEn ? 'Decorate ↗' : '去装修 ↗'}</a>`
                       : `<button type="button" class="ui-btn" data-bz-usehouse="${h.id}">${isEn ? 'Set Active' : '设为当前小屋'}</button>`)
-                    : (needLv40FirstHouse
-                      ? `<button type="button" class="ui-btn" disabled>${isEn ? `🔒 Lv.40 · ${h.price}G` : `🔒 需 Lv.40 · ${h.price} 💰`}</button>`
+                    : (needLv30FirstHouse
+                      ? `<button type="button" class="ui-btn" disabled>${isEn ? `🔒 Lv.30 · ${h.price}G` : `🔒 需 Lv.30 · ${h.price} 💰`}</button>`
                       : `<button type="button" class="ui-btn is-warm" data-bz-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price} 💰`}</button>`)
                   }
                 </div>

@@ -320,7 +320,7 @@
       <div id="vangogh-actions-panel" style="display:none;">
         <label class="opt-row">
           <input type="checkbox" id="chk-vangogh-story" checked />
-          <span id="lbl-chk-vangogh-story">同时重置战后「星月画灵」艺术启迪对话与糖巧隧道开启动画（<code>vanGoghStory</code> 重置为未触发），打完 Boss 后自动播放完整启迪对白与西侧隧道动画。</span>
+          <span id="lbl-chk-vangogh-story">同时重置战后「星月画灵」艺术启迪对话与清明上河图开启标记（<code>vanGoghStory</code> 重置为未触发），打完 Boss 后自动播放完整启迪对白。</span>
         </label>
         <label class="opt-row">
           <input type="checkbox" id="chk-vangogh-full" />
@@ -328,7 +328,7 @@
         </label>
         <div class="btn-row">
           <button type="button" class="btn primary" id="btn-vangogh-boss-reset">🔄 清零星月画灵 Boss 记录（保留线索与 NPC，直接重打 Boss）</button>
-          <button type="button" class="btn warn" id="btn-vangogh-story-only">🎬 仅重置战后画灵对话与糖巧隧道动画（保留 Boss 击杀）</button>
+          <button type="button" class="btn warn" id="btn-vangogh-story-only">🎬 仅重置战后画灵对话（保留 Boss 击杀）</button>
         </div>
         <div class="btn-row">
           <a class="btn world" id="lnk-vangogh" href="van-gogh-world.html">🎨 进入梵高星空小镇</a>
@@ -415,19 +415,19 @@
           crystalBossLbl: '棱镜幻魔通关',
           crystalResetOk: '✅ 已重置七彩水晶世界情报、4 位导师与七脉轮！您的等级、经验、金币与背包均已完整保留。',
           crystalNextDayOk: '⏭️ 已清除「今日脉轮点亮日期锁」！现在进入七彩水晶世界即可立刻体验点亮下一脉轮！',
-          chkVanGoghStory: '同时重置战后「星月画灵」艺术启迪对话与糖巧隧道开启动画（<code>vanGoghStory</code> 重置为未触发），打完 Boss 后自动播放完整启迪对白与西侧隧道动画。',
+          chkVanGoghStory: '同时重置战后「星月画灵」艺术启迪对话与清明上河图开启标记（<code>vanGoghStory</code> 重置为未触发），打完 Boss 后自动播放完整启迪对白。',
           chkVanGoghFull: '同时清零梵高小镇 4 条情报（<code>clue_vg_1~4</code>）、4 位 NPC 进度与开场动画标记（若不勾选则保留，方便直接重打 Boss）。',
           btnVanGoghBossReset: '🔄 清零星月画灵 Boss 记录（保留线索与 NPC，直接重打 Boss）',
-          btnVanGoghStoryOnly: '🎬 仅重置战后画灵对话与糖巧隧道动画（保留 Boss 击杀）',
+          btnVanGoghStoryOnly: '🎬 仅重置战后画灵对话（保留 Boss 击杀）',
           lnkVanGogh: '🎨 进入梵高星空小镇',
           vgClueLbl: '梵高小镇情报',
           vgNpcLbl: '已完成梵高 NPC',
           vgBossLbl: '星月画灵 Boss 通关',
-          vgPortalLbl: '糖巧世界时空隧道',
+          vgPortalLbl: '清明上河图隧道',
           vgPortalOpen: '✨ 已开启',
           vgPortalLocked: '🔒 未开启',
           vgBossResetOk: '✅ 已清零梵高小镇「星月画灵」大 Boss 记录！等级、金币、背包与后花园均已完整保留，现在点击下方按钮进入梵高星空小镇即可重新挑战大 Boss。',
-          vgStoryOnlyOk: '✅ 已重置梵高小镇战后画灵对话与糖巧隧道动画（保留 Boss 击杀次数），进入梵高星空小镇即可直接重看启迪对白与开门动画！',
+          vgStoryOnlyOk: '✅ 已重置梵高小镇战后画灵对话（保留 Boss 击杀次数），进入梵高星空小镇即可直接重看启迪对白！',
           btnRestore: '↩️ 还原上次备份',
           btnDownload: '💾 下载当前存档 JSON',
           lnkCyber: '🌆 进入东方赛博都市',
@@ -482,19 +482,19 @@
           crystalBossLbl: 'Prism Weaver Clears',
           crystalResetOk: '✅ Rainbow Crystal World clues, 4 mentors, and 7 chakras reset (Level/XP/Gold/Bag kept)!',
           crystalNextDayOk: '⏭️ Daily chakra lock cleared! Re-enter Rainbow Crystal World to light the next chakra right away.',
-          chkVanGoghStory: 'Also reset post-boss Starlight Muse dialogue & Candy-Choco tunnel reveal (<code>vanGoghStory</code>) so defeating the Boss replays the full dialogue and west tunnel animation.',
+          chkVanGoghStory: 'Also reset post-boss Starlight Muse dialogue & Qingming unlock flag (<code>vanGoghStory</code>) so defeating the Boss replays the full dialogue.',
           chkVanGoghFull: 'Also clear Van Gogh Town 4 clues (<code>clue_vg_1~4</code>), 4 NPCs, and opening flag (leave unchecked to fight Boss immediately).',
           btnVanGoghBossReset: '🔄 Clear Starlight Muse Boss Record (Keep Clues & NPCs)',
-          btnVanGoghStoryOnly: '🎬 Reset Post-Boss Dialogue & Tunnel Animation Only',
+          btnVanGoghStoryOnly: '🎬 Reset Post-Boss Dialogue Only',
           lnkVanGogh: '🎨 Open Van Gogh Starry Town',
           vgClueLbl: 'Van Gogh Clues',
           vgNpcLbl: 'Van Gogh NPCs Done',
           vgBossLbl: 'Starlight Muse Boss Clears',
-          vgPortalLbl: 'Candy-Choco Tunnel',
+          vgPortalLbl: 'Qingming Scroll Tunnel',
           vgPortalOpen: '✨ Opened',
           vgPortalLocked: '🔒 Locked',
           vgBossResetOk: '✅ Cleared Van Gogh Town Starlight Muse Boss record! Level, Gold, Bag, and Backyard are preserved—enter Van Gogh Town below to re-fight the Boss!',
-          vgStoryOnlyOk: '✅ Reset Van Gogh post-boss art dialogue & Candy-Choco tunnel animation (keeping Boss clears)!',
+          vgStoryOnlyOk: '✅ Reset Van Gogh post-boss art dialogue (keeping Boss clears)!',
           btnRestore: '↩️ Restore Previous Backup',
           btnDownload: '💾 Download Save JSON',
           lnkCyber: '🌆 Open Oriental Cyberpunk World',
@@ -661,7 +661,7 @@
             const npcHits = VANGOGH_NPCS.filter((id) => Boolean(st.completedNpcs && st.completedNpcs[id]));
             const bossCount = (st.bossClears && st.bossClears.boss_vangogh_spirit && Number(st.bossClears.boss_vangogh_spirit.count)) || 0;
             const vgs = st.vanGoghStory || {};
-            const portalOpen = Boolean(vgs.candyPortalOpened);
+            const portalOpen = Boolean(vgs.postBossDialogueDone);
             const byNpcTalked = Boolean(st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed));
 
             grid.innerHTML = `
@@ -965,6 +965,8 @@
             if (st.battleStats && st.battleStats.vanGoghStory) {
               st.battleStats.vanGoghStory = emptyVanGoghStory();
             }
+            if (st.dragonStory) st.dragonStory = { makerIntroDone: false, candyPortalOpened: false, bossAwakenNotified: false };
+            if (st.battleStats && st.battleStats.dragonStory) st.battleStats.dragonStory = { makerIntroDone: false, candyPortalOpened: false, bossAwakenNotified: false };
           }
 
           if ($('chk-vangogh-full').checked) {

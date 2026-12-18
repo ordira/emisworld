@@ -1648,8 +1648,8 @@
             { text: '只有空白信封', textEn: 'Empty envelopes' }
           ],
           correctIndex: 0,
-          explain: '正是！集齐三份情报后，东方圣坛（坐标 x:21, z:-16）的古龙霸主已为你苏醒！',
-          explainEn: 'Yes! Challenge Grand Dragon Overlord near the eastern grove (21, -16)!',
+          explain: '正是！集齐情报并先去糖巧创客秘境结识向导后，东方圣坛（坐标 x:21, z:-16）的古龙霸主就会苏醒！',
+          explainEn: 'Yes! Gather all clues and visit Candy-Choco World first to awaken Grand Dragon Overlord near (21, -16)!',
           stages: [
             {
               title: '第 1 阶 · 完美 vs 真诚',
@@ -1704,8 +1704,8 @@
               correctIndex: 0,
               wrongHints: ['', '古龙统领怎么可能小气到只掉一把木剑呢！', '哈哈，信封可挡不住敌人的攻击呀。'],
               wrongHintsEn: ['', 'A Dragon Overlord wouldn’t drop just a plain wooden sword!', 'Empty envelopes won’t protect you in battle!'],
-              explain: '正是！集齐三份情报后，东方圣坛（坐标 x:21, z:-16）的古龙霸主已为你苏醒！',
-              explainEn: 'Yes! Challenge Grand Dragon Overlord near the eastern grove (21, -16)!',
+              explain: '正是！集齐情报并去糖巧秘境结识向导后，东方圣坛（坐标 x:21, z:-16）的古龙霸主就会为你苏醒！',
+              explainEn: 'Yes! Meet the Candy-Choco guide first, then challenge Grand Dragon Overlord near (21, -16)!',
               cooldownMs: 0,
               stageReward: { gold: 0, xp: 0 }
             }

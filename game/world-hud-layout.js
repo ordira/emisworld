@@ -60,7 +60,7 @@
     HIDE_SOURCES,
     BR_STACK,
     PERF_SOURCES,
-    ['#hud-restore-btn', '#lbl-avatar', '.hud-label', '#btn-focus-hero', '#btn-hero-closeup', '#btn-bgm-toggle', '#vangogh-muse-trigger-btn']
+    ['#hud-restore-btn', '#lbl-avatar', '.hud-label', '#btn-focus-hero', '#btn-hero-closeup', '#btn-bgm-toggle', '#vangogh-muse-trigger-btn', '#dragon-maker-trigger-btn']
   ).join(', ');
 
   const CONTROL_SEL = 'button, a, select, input, .time-slider-wrap';

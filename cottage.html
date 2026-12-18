@@ -184,7 +184,7 @@
 
   <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261217-lv30a"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -192,9 +192,9 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/backyard-data.js?v=20261213-bazaar2"></script>
-  <script src="game/player-store.js?v=20261216-drag2"></script>
-  <script src="game/bazaar-ui.js?v=20261214-bazaar3"></script>
+  <script src="game/backyard-data.js?v=20261217-lv30a"></script>
+  <script src="game/player-store.js?v=20261217-lv30a"></script>
+  <script src="game/bazaar-ui.js?v=20261217-lv30a"></script>
   <script src="game/cottage-loader.js"></script>
   <script src="game/cottage-3d.js"></script>
 
@@ -720,7 +720,7 @@
         const candyUnlocked = Boolean(
           Store && typeof Store.isCandyChocoButtonUnlocked === 'function'
             ? Store.isCandyChocoButtonUnlocked()
-            : (playerLv >= 40 && st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed))
+            : (playerLv >= 30 && st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed))
         );
         const rawReturnFile = (NAV && typeof NAV.sanitizeWorldFile === 'function')
           ? NAV.sanitizeWorldFile(qs.get('return'))
@@ -742,7 +742,7 @@
         if (UITheme) UITheme.mountPicker(document.getElementById('theme-picker'));
 
         const backEl = document.getElementById('lnk-back');
-        const showCandyBackLink = !isVisit && playerLv >= 40;
+        const showCandyBackLink = !isVisit && (candyUnlocked || playerLv >= 30);
         if (showCandyBackLink) {
           backEl.style.display = '';
           backEl.href = backHref;
@@ -760,7 +760,7 @@
             bagReturnFile = 'ghibli-valley.html';
           }
         } else {
-          bagReturnFile = playerLv >= 40
+          bagReturnFile = (candyUnlocked || playerLv >= 30)
             ? (rawReturnFile || backFile)
             : (rawReturnFile && !isCandyChocoWorld(rawReturnFile) ? rawReturnFile : 'ghibli-valley.html');
         }
@@ -977,12 +977,12 @@
 
         const previewCount = previewItems.length;
         const curLv = Math.max(1, Number(st.level) || 1);
-        const needLv40FirstHouse = ownedHouses.size === 0 && curLv < 40;
+        const needLv30FirstHouse = ownedHouses.size === 0 && curLv < 30;
         if (!cot.activeHouseId) {
           bannerEl.innerHTML = `
             <div class="ct-banner">
-              <span>${needLv40FirstHouse
-                ? (isEn ? `🔒 Reach Lv.40 to buy your first cottage (current Lv.${curLv}). Preview any 3D cottage style below!` : `🔒 购买第一套小屋需达到 Lv.40（当前 Lv.${curLv}）！可以先点击下方任意户型 3D 预览效果。`)
+              <span>${needLv30FirstHouse
+                ? (isEn ? `🔒 Reach Lv.30 to buy your first cottage (current Lv.${curLv}). Preview any 3D cottage style below!` : `🔒 购买第一套小屋需达到 Lv.30（当前 Lv.${curLv}）！可以先点击下方任意户型 3D 预览效果。`)
                 : (isEn ? '🌱 You do not own a cottage house yet! Preview styles below and buy your first house.' : '🌱 你还没有属于自己的小屋户型哦！可以先点击下方任意户型 3D 预览，再用金币买下第一套！')
               }</span>
               <button type="button" class="ui-btn is-warm is-sm" id="ct-go-bz-house">${isEn ? '🛒 Open Bazaar' : '🛒 去糖巧集市'}</button>
@@ -1143,8 +1143,8 @@
                     ? (isActive
                       ? `<button type="button" class="ui-btn is-primary" disabled>${isEn ? '✓ Active' : '✓ 住在这'}</button>`
                       : `<button type="button" class="ui-btn is-primary" data-ct-usehouse="${h.id}">${isEn ? 'Use' : '入住'}</button>`)
-                    : (needLv40FirstHouse
-                      ? `<button type="button" class="ui-btn" disabled title="${esc(isEn ? 'Reach Lv.40 to buy your first cottage' : '需达到 Lv.40 才可购买第一套小屋')}">${isEn ? `🔒 Lv.40 · ${h.price}G` : `🔒 需 Lv.40 · ${h.price}G`}</button>`
+                    : (needLv30FirstHouse
+                      ? `<button type="button" class="ui-btn" disabled title="${esc(isEn ? 'Reach Lv.30 to buy your first cottage' : '需达到 Lv.30 才可购买第一套小屋')}">${isEn ? `🔒 Lv.30 · ${h.price}G` : `🔒 需 Lv.30 · ${h.price}G`}</button>`
                       : `<button type="button" class="ui-btn is-warm" data-ct-buyhouse="${h.id}">${isEn ? `Buy · ${h.price}G` : `购买 · ${h.price}G`}</button>`)
                   }
                 </div>

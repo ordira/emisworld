@@ -748,8 +748,8 @@
         <div class="ui-card" style="padding:10px 12px;border-color:var(--ui-good);background:var(--ui-good-soft);font-size:12.8px;">
           ✨ <b>${isEn ? 'Candy-Choco Guide Met!' : '已与糖巧世界向导结识！'}</b>
           ${isEn
-            ? 'The eastern Time Portal in Van Gogh Town toward Qingming Scroll is now open! Reach Lv.40 to claim your free 1st plot & buy your first cottage.'
-            : '梵高小镇东侧通往「清明上河图」的时空隧道已为你开启！提示：第一块后花园地块与购置第一套小屋需达到 <b>Lv.40</b> 开启。'}
+            ? 'The seal on Grand Dragon Overlord in Dragon Masters World is now lifted! Return via the golden Dragon Portal to challenge the Boss (free 1st plots & 1st cottage unlock at Lv.30).'
+            : '驯龙大师世界大Boss「苍穹古龙」的封印已为你解开！通过金色隧道返回驯龙世界即可迎战大Boss（提示：第一块后花园地块与购置第一套小屋需达到 <b>Lv.30</b> 开启）。'}
         </div>
       ` : '';
 
@@ -758,15 +758,15 @@
         giftBoxHtml = `
           <div class="ui-card" style="padding:10px 12px;border-color:var(--ui-good);background:var(--ui-good-soft);font-size:13px;">
             ✅ <b>${isEn ? 'Starter Plots Claimed!' : '已领取第一块晶地、药地与钓鱼位！'}</b>
-            ${isEn ? 'Expand every +20 levels (Lv.60 / 80 / 100 / 120, cap 5). Your first cottage also unlocks at Lv.40.' : '之后角色每升 20 级（Lv.60 / 80 / 100 / 120）可在园内购买新地块（5 块封顶）。'}
+            ${isEn ? 'Expand every +20 levels (Lv.50 / 70 / 90 / 110, cap 5). Your first cottage also unlocks at Lv.30.' : '之后角色每升 20 级（Lv.50 / 70 / 90 / 110）可在园内购买新地块（5 块封顶）。'}
           </div>
         `;
       } else if (by.rulesLearned) {
-        if ((st.level || 1) >= 40) {
+        if ((st.level || 1) >= 30) {
           giftBoxHtml = `
             <div class="ui-card" style="padding:12px;border-color:var(--ui-gold);background:var(--ui-gold-soft);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
               <div style="font-size:13px;">
-                🎁 <b>${isEn ? 'All 3 Rules Learned & Lv.40+ Reached!' : '太棒啦！你已学会全部 3 项规则并达到 Lv.40！'}</b><br/>
+                🎁 <b>${isEn ? 'All 3 Rules Learned & Lv.30+ Reached!' : '太棒啦！你已学会全部 3 项规则并达到 Lv.30！'}</b><br/>
                 <span>${isEn ? 'Claim your FREE 1st Crystal Plot, Herb Plot & Fishing Spot (first cottage also unlocked)!' : '点击即可免费领取你的第 1 块晶石地、第 1 块草药地和第 1 个钓鱼位（同时已可购买第一套小屋）！'}</span>
               </div>
               <button type="button" class="ui-btn is-warm" id="by-npc-claim-starter">🎁 ${isEn ? 'Claim Free Starter Plots' : '免费领取第一块地与钓位'}</button>
@@ -775,15 +775,15 @@
         } else {
           giftBoxHtml = `
             <div class="ui-card" style="padding:10px 12px;border-color:var(--ui-gold);background:var(--ui-inset-bg);font-size:13px;">
-              🔒 <b>${isEn ? 'All 3 Rules Learned!' : '已听完 3 段规则！'}</b>
-              ${isEn ? `Current Lv.${st.level}. Reach Lv.40 to claim your free 1st Crystal Plot, Herb Plot & Fishing Spot (and unlock your 1st cottage purchase)!` : `你当前是 Lv.${st.level}，冒险升级到 <b>Lv.40</b> 后再来找我，就能免费领第一块晶地、药地与钓鱼位，并解锁购买第一套小屋！`}
+              🌟 <b>${isEn ? 'All 3 Rules Learned! Boss Unsealed!' : '已听完 3 段规则！已解封古龙！'}</b>
+              ${isEn ? `Current Lv.${st.level}. You have already lifted the seal on Grand Dragon Overlord—return to Dragon Masters World to defeat it and reach <b>Lv.30</b>, then come right back to claim your free starter plots & buy your first cottage!` : `你已经认识这里啦（当前 <b>Lv.${st.level}</b>）！现在就可以先回驯龙大师世界击败「苍穹古龙」升到 <b>Lv.30</b>，届时系统会提醒你回来免费领第一块晶地、药地与钓鱼位，并购买第一套小屋哦！`}
             </div>
           `;
         }
       } else {
         giftBoxHtml = `
           <div class="ui-card" style="padding:10px 12px;background:var(--ui-inset-bg);font-size:12.5px;">
-            📖 ${isEn ? `Read all 3 garden rules (${npcRuleStep + 1}/3) to unlock your Lv.40 free starter plots gift (1st cottage also requires Lv.40)!` : `按顺序看完 3 个园子的规则介绍（当前第 ${npcRuleStep + 1}/3 段），达到 <b>Lv.40</b> 即可免费获赠第 1 块晶地、药地与钓鱼位（购买第一套小屋同样需 Lv.40）！`}
+            📖 ${isEn ? `Read all 3 garden rules (${npcRuleStep + 1}/3) to unlock your Lv.30 free starter plots gift (1st cottage also requires Lv.30)!` : `按顺序看完 3 个园子的规则介绍（当前第 ${npcRuleStep + 1}/3 段），达到 <b>Lv.30</b> 即可免费获赠第 1 块晶地、药地与钓鱼位（购买第一套小屋同样需 Lv.30）！`}
           </div>
         `;
       }

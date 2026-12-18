@@ -1914,6 +1914,28 @@
       targetUrl: 'van-gogh-world.html'
     };
 
+    const MAKER_PORTAL_CONFIG = {
+      x: -10.5,
+      z: 23.8,
+      yaw: 0.28,
+      scale: 0.65,
+      isMaker: true
+    };
+
+    function getMakerPortalMeta(lang = 'zh') {
+      const store = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
+      const gender = (store && typeof store.getPlayerGender === 'function')
+        ? store.getPlayerGender()
+        : ((store && store.getState && store.getState().playerGender) || 'girl');
+      const key = gender === 'boy' ? 'boy' : 'girl';
+      const texts = (I18N[lang] && I18N[lang].makerPortal && I18N[lang].makerPortal[key]) || I18N.zh.makerPortal[key];
+      return {
+        gender: key,
+        targetUrl: key === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html',
+        ...texts
+      };
+    }
+
     const REALM_LABELS = [
       { key: 'castle',  pos: [0, 21.5, -2], isDragon: false },
       { key: 'cave',    pos: [10.5, 7.4, 13.5], isDragon: false },
@@ -1957,6 +1979,20 @@
         portalTooltip: '❀ 单击穿越时光隧道 · 进入梵高星空小镇',
         warpTitle: '❀ 正在穿越时光隧道 ❀',
         warpSub: '即将抵达 · 梵高星空小镇',
+        makerPortal: {
+          girl: {
+            label: '🍬 糖巧秘境 · 彩泥糖果',
+            tooltip: '🍬 单击穿越金色隧道 · 前往彩泥糖果世界（女孩创客秘境）',
+            warpTitle: '🍬 正在前往彩泥糖果世界 🍬',
+            warpSub: '离开驯龙大师世界 · 即将抵达马卡龙彩泥糖果世界'
+          },
+          boy: {
+            label: '🍫 糖巧秘境 · 巧克力世界',
+            tooltip: '🍫 单击穿越金色隧道 · 前往醇香巧克力世界（男孩创客秘境）',
+            warpTitle: '🍫 正在前往巧克力狂想世界 🍫',
+            warpSub: '离开驯龙大师世界 · 即将抵达醇香可可巧克力世界'
+          }
+        },
         hintsHtml: '左键拖动旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 漫游 · <kbd>Z</kbd>/<kbd>C</kbd> 左右旋转 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 拾取 · 点击神龙看图鉴',
         realms: {
           castle: '罗兰国王城堡 · 格里菲斯巫师塔',
@@ -2011,6 +2047,20 @@
         portalTooltip: '❀ Click to Enter the Time Portal · Van Gogh Starry Town',
         warpTitle: '❀ Entering the Time Portal ❀',
         warpSub: 'Arriving at · Van Gogh Starry Town',
+        makerPortal: {
+          girl: {
+            label: '🍬 Candy-Choco · Candy World',
+            tooltip: '🍬 Click to Enter Golden Tunnel · Candy Clay World (Girl)',
+            warpTitle: '🍬 Entering Candy Clay World 🍬',
+            warpSub: 'Leaving Dragon Masters World · Arriving at Macaron Candy World...'
+          },
+          boy: {
+            label: '🍫 Candy-Choco · Chocolate World',
+            tooltip: '🍫 Click to Enter Golden Tunnel · Rich Chocolate World (Boy)',
+            warpTitle: '🍫 Entering Rich Chocolate World 🍫',
+            warpSub: 'Leaving Dragon Masters World · Arriving at 3D Chocolate World...'
+          }
+        },
         hintsHtml: 'Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <kbd>Z</kbd>/<kbd>C</kbd> Rotate · <kbd>Q</kbd>/<kbd>E</kbd> Up/Down · <kbd>Shift</kbd> Fast · <kbd>F</kbd> Fetch · Click a Dragon',
         realms: {
           castle: 'King Roland’s Castle & Wizard Tower',
@@ -4112,6 +4162,7 @@
           if (Math.hypot(x + 24, z - 24) < 12) continue;
           if (Math.hypot(x, z - 21) < 14) continue;
           if (Math.hypot(x - WORLD.ANCHORS.portal.x, z - WORLD.ANCHORS.portal.z) < 7.5) continue;
+          if (Math.hypot(x - MAKER_PORTAL_CONFIG.x, z - MAKER_PORTAL_CONFIG.z) < 6.0) continue;
           const tint = i % 3 === 0 ? '#3f8c44' : i % 3 === 1 ? '#57a44b' : '#73b349';
           this._placeTrunkAndCrown(oakTrunks, oakCrowns, oakColors, x, z, 0.85 + (i % 4) * 0.2, tint, 3.2);
         }
@@ -4151,6 +4202,7 @@
           const r = 18 + (i % 13) * 5.4;
           const x = Math.cos(a) * r;
           const z = Math.sin(a) * r;
+          if (Math.hypot(x - MAKER_PORTAL_CONFIG.x, z - MAKER_PORTAL_CONFIG.z) < 6.0) continue;
           const y = WORLD.getTerrainHeight(x, z);
           if (y < 0.2) continue;
           dummy.position.set(x, y + 0.35, z);
@@ -5119,21 +5171,29 @@
      * 与其他世界同款的石拱漩涡传送门。修改 PORTAL_CONFIG 可调整位置、朝向、大小与目标页面。
      * ========================================================================== */
     class TimePortalComponent {
-      constructor(textures, lang = 'zh') {
-        const cfg = PORTAL_CONFIG;
-        this.targetUrl = cfg.targetUrl;
+      constructor(textures, lang = 'zh', cfgOpt = PORTAL_CONFIG) {
+        const cfg = cfgOpt || PORTAL_CONFIG;
+        this.cfg = cfg;
+        this.isMaker = Boolean(cfg.isMaker);
+        this.targetUrl = this.isMaker ? getMakerPortalMeta(lang).targetUrl : cfg.targetUrl;
         this.group = new THREE.Group();
-        this.group.name = 'TimePortalComponent';
+        this.group.name = this.isMaker ? 'MakerTimePortalComponent' : 'TimePortalComponent';
         const gy = WORLD.getTerrainHeight(cfg.x, cfg.z);
         this.group.position.set(cfg.x, gy + 0.05, cfg.z);
         this.group.rotation.y = cfg.yaw;
         this.group.scale.setScalar(cfg.scale);
 
+        const isGoldMaker = this.isMaker;
         const stoneMat = new THREE.MeshStandardMaterial({
-          map: textures.getCastleStone(2, 1), color: 0xddd4c5, roughness: 0.86
+          map: textures.getCastleStone(2, 1),
+          color: isGoldMaker ? 0xf2dfaa : 0xddd4c5,
+          roughness: isGoldMaker ? 0.68 : 0.86
         });
         const runeGoldMat = new THREE.MeshStandardMaterial({
-          color: 0xffd580, emissive: new THREE.Color(0xff9cc0), emissiveIntensity: 0.75, roughness: 0.35
+          color: isGoldMaker ? 0xffe67a : 0xffd580,
+          emissive: new THREE.Color(isGoldMaker ? 0xffb72b : 0xff9cc0),
+          emissiveIntensity: isGoldMaker ? 1.25 : 0.75,
+          roughness: 0.32
         });
 
         const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.5, 1.0, 18), stoneMat);
@@ -5178,7 +5238,10 @@
           const crystal = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.38, 0),
             new THREE.MeshStandardMaterial({
-              color: 0xffc2dc, emissive: new THREE.Color(0xff7cb4), emissiveIntensity: 1.1, roughness: 0.2
+              color: isGoldMaker ? 0xffe88c : 0xffc2dc,
+              emissive: new THREE.Color(isGoldMaker ? 0xffb32c : 0xff7cb4),
+              emissiveIntensity: isGoldMaker ? 1.35 : 1.1,
+              roughness: 0.2
             })
           );
           crystal.position.set(side * 4.15, 5.15, 0);
@@ -5212,17 +5275,17 @@
               float tunnelRings = sin(depthCoord * 5.2 - uTime * 3.6 * speed) * 0.5 + 0.5;
               float spiralA = sin(angle * 4.0 + depthCoord * 3.2 - uTime * 2.8 * speed) * 0.5 + 0.5;
               float spiralB = cos(angle * 7.0 - depthCoord * 2.4 - uTime * 2.1 * speed) * 0.5 + 0.5;
-              vec3 colOuter = vec3(0.22, 0.34, 0.78);
-              vec3 colMid = vec3(0.98, 0.52, 0.76);
-              vec3 colInner = vec3(1.0, 0.92, 0.80);
+              vec3 colOuter = ${isGoldMaker ? 'vec3(0.56, 0.30, 0.06)' : 'vec3(0.22, 0.34, 0.78)'};
+              vec3 colMid = ${isGoldMaker ? 'vec3(1.0, 0.72, 0.20)' : 'vec3(0.98, 0.52, 0.76)'};
+              vec3 colInner = ${isGoldMaker ? 'vec3(1.0, 0.97, 0.80)' : 'vec3(1.0, 0.92, 0.80)'};
               vec3 col = mix(colInner, colMid, smoothstep(0.08, 0.62, r));
               col = mix(col, colOuter, smoothstep(0.55, 0.98, r));
               float energy = spiralA * 0.55 + spiralB * 0.25 + tunnelRings * 0.45;
-              col += vec3(0.95, 0.65, 0.85) * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
+              col += ${isGoldMaker ? 'vec3(1.0, 0.84, 0.42)' : 'vec3(0.95, 0.65, 0.85)'} * smoothstep(0.55, 1.05, energy) * (0.45 + uHover * 0.35);
               float core = exp(-r * r * 14.0) * (0.85 + uHover * 0.35);
               col += vec3(1.0, 0.96, 0.90) * core;
               float rimGlow = smoothstep(0.82, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
-              col += vec3(0.65, 0.92, 1.0) * rimGlow * 0.9;
+              col += ${isGoldMaker ? 'vec3(1.0, 0.86, 0.46)' : 'vec3(0.65, 0.92, 1.0)'} * rimGlow * 0.9;
               float alpha = (1.0 - smoothstep(0.93, 1.0, r)) * 0.94;
               gl_FragColor = vec4(col, alpha);
             }
@@ -5234,14 +5297,14 @@
 
         this.haloA = new THREE.Mesh(
           new THREE.TorusGeometry(this.archRadius + 0.62, 0.055, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0xffb3d4, transparent: true, opacity: 0.78 })
+          new THREE.MeshBasicMaterial({ color: isGoldMaker ? 0xffd25a : 0xffb3d4, transparent: true, opacity: 0.78 })
         );
         this.haloA.position.y = this.archCenterY;
         this.group.add(this.haloA);
 
         this.haloB = new THREE.Mesh(
           new THREE.TorusGeometry(this.archRadius + 0.96, 0.04, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0x9ce8ff, transparent: true, opacity: 0.62 })
+          new THREE.MeshBasicMaterial({ color: isGoldMaker ? 0xfff0a6 : 0x9ce8ff, transparent: true, opacity: 0.62 })
         );
         this.haloB.position.y = this.archCenterY;
         this.group.add(this.haloB);
@@ -5249,7 +5312,7 @@
         // 环绕飘散的花瓣与星光
         const petalGroup = new THREE.Group();
         const petalGeo = new THREE.PlaneGeometry(0.24, 0.18);
-        const petalMat = new THREE.MeshBasicMaterial({ color: 0xffa8cc, side: THREE.DoubleSide });
+        const petalMat = new THREE.MeshBasicMaterial({ color: isGoldMaker ? 0xffdf7a : 0xffa8cc, side: THREE.DoubleSide });
         this.swirlPetals = [];
         for (let i = 0; i < 36; i++) {
           const p = new THREE.Mesh(petalGeo, petalMat);
@@ -5272,7 +5335,7 @@
         this.labelCtx = this.labelCanvas.getContext('2d');
         this.labelTex = new THREE.CanvasTexture(this.labelCanvas);
         this.labelTex.colorSpace = THREE.SRGBColorSpace;
-        this.setLabel((I18N[lang] || I18N.zh).portalLabel);
+        this.setLabel(this.isMaker ? getMakerPortalMeta(lang).label : (I18N[lang] || I18N.zh).portalLabel);
         this.labelSprite = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: this.labelTex, transparent: true, depthTest: true, fog: false })
         );
@@ -5285,27 +5348,38 @@
           new THREE.SphereGeometry(this.archRadius + 0.75, 14, 12),
           new THREE.MeshBasicMaterial({ visible: false })
         );
+        this.hitTarget.name = this.isMaker ? 'MakerPortalHitTarget' : 'TimePortalHitTarget';
         this.hitTarget.position.y = this.archCenterY;
         this.group.add(this.hitTarget);
 
-        this.portalLight = new THREE.PointLight(0xffa6d0, 2.4, 15, 1.8);
+        this.portalLight = new THREE.PointLight(isGoldMaker ? 0xffcf5a : 0xffa6d0, isGoldMaker ? 2.8 : 2.4, 15, 1.8);
         this.portalLight.position.set(0, this.archCenterY, 0.8);
         this.group.add(this.portalLight);
 
         this.hovered = false;
       }
 
+      updateLabel(lang = 'zh') {
+        if (this.isMaker) {
+          const meta = getMakerPortalMeta(lang);
+          this.targetUrl = meta.targetUrl;
+          this.setLabel(meta.label);
+        } else {
+          this.setLabel((I18N[lang] || I18N.zh).portalLabel);
+        }
+      }
+
       setLabel(text) {
         const c = this.labelCtx;
         c.clearRect(0, 0, 640, 112);
-        c.fillStyle = 'rgba(26, 36, 62, 0.82)';
+        c.fillStyle = this.isMaker ? 'rgba(46, 30, 8, 0.86)' : 'rgba(26, 36, 62, 0.82)';
         c.beginPath();
         c.roundRect(12, 12, 616, 88, 44);
         c.fill();
-        c.strokeStyle = 'rgba(255, 198, 224, 0.88)';
+        c.strokeStyle = this.isMaker ? 'rgba(255, 214, 78, 0.95)' : 'rgba(255, 198, 224, 0.88)';
         c.lineWidth = 5;
         c.stroke();
-        c.fillStyle = '#fff5fa';
+        c.fillStyle = this.isMaker ? '#fff6d6' : '#fff5fa';
         c.font = 'bold 29px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
@@ -5685,8 +5759,24 @@
           this._setProgress(78, 'nature');
           await this._yieldFrame();
           this.nature = new NatureAndFoliageComponent(this.scene);
-          this.portal = new TimePortalComponent(this.textures, this.lang);
+          this.portal = new TimePortalComponent(this.textures, this.lang, PORTAL_CONFIG);
           this.scene.add(this.portal.group);
+
+          this.makerPortal = new TimePortalComponent(this.textures, this.lang, MAKER_PORTAL_CONFIG);
+          this.makerPortal.group.visible = false;
+          this.scene.add(this.makerPortal.group);
+          this.portals = [this.portal, this.makerPortal];
+
+          const makerGy = WORLD.getTerrainHeight(MAKER_PORTAL_CONFIG.x, MAKER_PORTAL_CONFIG.z);
+          this.makerRevealRing = new THREE.Mesh(
+            new THREE.TorusGeometry(2.2, 0.14, 10, 40),
+            new THREE.MeshBasicMaterial({ color: 0xffd85c, transparent: true, opacity: 0.0 })
+          );
+          this.makerRevealRing.position.set(MAKER_PORTAL_CONFIG.x, makerGy + 3.0, MAKER_PORTAL_CONFIG.z);
+          this.makerRevealRing.rotation.y = MAKER_PORTAL_CONFIG.yaw;
+          this.makerRevealRing.visible = false;
+          this.scene.add(this.makerRevealRing);
+          this.makerRevealAnim = null;
 
           this._setProgress(90, 'dragons');
           await this._yieldFrame();
@@ -5821,7 +5911,11 @@
             dynamicCollidersOut: this.allColliders,
             getLang: () => this.lang
           });
-          RPG.PlayerStore?.subscribe?.(() => this._refreshTopHud());
+          RPG.PlayerStore?.subscribe?.(() => {
+            this._refreshTopHud();
+            this.syncCandyPortalVisuals(true);
+            RPG.DragonStory?.syncState?.();
+          });
           RPG.BgmManager?.init?.('dragon-masters-world', { getLang: () => this.lang });
           this.focusHeroBtn = NAV?.mountFocusHeroButton?.({
             getLang: () => this.lang,
@@ -5835,6 +5929,17 @@
                 this.cameraCtrl.fpExplorer?.applyFirstPersonSpawn?.();
               }
             }
+          });
+          window.DRAGON_MASTERS_WORLD = {
+            app: this,
+            revealCandyPortal: (instant) => this.revealCandyPortal(instant),
+            focusMakerPortal: () => this.focusMakerPortal()
+          };
+          this.syncCandyPortalVisuals(true);
+          RPG.DragonStory?.mountDragonWorld?.({
+            getLang: () => this.lang,
+            onRevealCandyPortal: (instant) => this.revealCandyPortal(instant),
+            launchBossBattle: (beastId, instanceId, isBoss) => this.worldRpg?.launchBattle?.(beastId, instanceId, isBoss)
           });
           this._applyLanguage();
 
@@ -6072,45 +6177,74 @@
         const portalTransition = $('portal-transition');
         let portalDown = null;
         let isWarping = false;
-        this._triggerPortalWarp = () => {
-          if (isWarping || !this.portal) return;
+        const getAllPortals = () => (this.portals && this.portals.length ? this.portals : (this.portal ? [this.portal] : []));
+        this._triggerPortalWarp = (portalObj) => {
+          const p = portalObj || this.portal;
+          if (isWarping || !p || !p.group.visible) return;
           const doWarp = () => {
             isWarping = true;
             portalTooltip.classList.remove('visible');
+            const warpTitleEl = portalTransition.querySelector('.portal-warp-text');
+            const warpSubEl = portalTransition.querySelector('.portal-warp-sub');
+            if (p.isMaker) {
+              const meta = getMakerPortalMeta(this.lang);
+              p.targetUrl = meta.targetUrl;
+              if (warpTitleEl) warpTitleEl.textContent = meta.warpTitle;
+              if (warpSubEl) warpSubEl.textContent = meta.warpSub;
+            } else {
+              const t = I18N[this.lang];
+              if (warpTitleEl) warpTitleEl.textContent = t.warpTitle;
+              if (warpSubEl) warpSubEl.textContent = t.warpSub;
+            }
             portalTransition.classList.add('active');
             setTimeout(() => {
-              const target = this.portal.targetUrl;
+              const target = p.targetUrl;
+              window.GHIBLI_RPG?.NAV?.clearWorldPosition?.(target);
               window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
             }, 760);
           };
-          if (this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+          if (!p.isMaker && this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
             this.worldRpg.tryWarpPortal(doWarp);
             return;
           }
           doWarp();
         };
         this.portalAutoEntry = createPortalAutoEntry({
-          getPortals: () => (this.portal && (!this.worldRpg || this.worldRpg.isPortalUnlocked()) ? [this.portal] : []),
+          getPortals: () => getAllPortals().filter((p) => {
+            if (!p || !p.group.visible) return false;
+            if (p.isMaker) return !this.makerRevealAnim;
+            return !this.worldRpg || this.worldRpg.isPortalUnlocked();
+          }),
           getCheckPoints: () => (this.thirdPerson && this.thirdPerson.isActive() ? [this.thirdPerson.getPosition(), this.camera.position] : [this.camera.position]),
           isBusy: () => Boolean(this.cameraCtrl?.fly || this.cameraCtrl?.autoTour),
-          onTrigger: () => this._triggerPortalWarp()
+          onTrigger: (p) => this._triggerPortalWarp(p)
         });
         const hitPortal = (cx, cy) => {
-          if (!this.portal) return false;
+          const list = getAllPortals();
+          if (!list.length) return null;
           const rect = this.renderer.domElement.getBoundingClientRect();
           portalNDC.x = ((cx - rect.left) / rect.width) * 2 - 1;
           portalNDC.y = -((cy - rect.top) / rect.height) * 2 + 1;
           portalRay.setFromCamera(portalNDC, this.camera);
-          return portalRay.intersectObject(this.portal.hitTarget, false).length > 0;
+          for (const p of list) {
+            if (p && p.group.visible && portalRay.intersectObject(p.hitTarget, false).length > 0) {
+              return p;
+            }
+          }
+          return null;
         };
         this.renderer.domElement.addEventListener('pointermove', (e) => {
-          if (isWarping || !this.portal) return;
+          if (isWarping) return;
           const hit = hitPortal(e.clientX, e.clientY);
-          this.portal.setHovered(hit);
+          for (const p of getAllPortals()) p.setHovered(p === hit);
           this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
+            if (hit.isMaker) {
+              portalTooltip.textContent = getMakerPortalMeta(this.lang).tooltip;
+            } else if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
               portalTooltip.textContent = this.worldRpg.getPortalTooltipText('❀ 单击穿越时光隧道 · 进入梵高星空小镇', '❀ Click to Enter the Time Portal · Van Gogh Starry Town');
+            } else {
+              portalTooltip.textContent = I18N[this.lang].portalTooltip;
             }
             portalTooltip.style.left = `${e.clientX}px`;
             portalTooltip.style.top = `${e.clientY}px`;
@@ -6123,11 +6257,12 @@
           if (e.button === 0) portalDown = { x: e.clientX, y: e.clientY };
         });
         this.renderer.domElement.addEventListener('pointerup', (e) => {
-          if (e.button !== 0 || !portalDown || isWarping || !this.portal) return;
+          if (e.button !== 0 || !portalDown || isWarping) return;
           const moved = Math.hypot(e.clientX - portalDown.x, e.clientY - portalDown.y);
           portalDown = null;
-          if (moved < 6 && hitPortal(e.clientX, e.clientY)) {
-            this._triggerPortalWarp();
+          if (moved < 6) {
+            const hit = hitPortal(e.clientX, e.clientY);
+            if (hit) this._triggerPortalWarp(hit);
           }
         });
 
@@ -6222,6 +6357,8 @@
         const warpSub = document.querySelector('#portal-transition .portal-warp-sub');
         if (warpSub) warpSub.textContent = t.warpSub;
         if (this.portal) this.portal.setLabel(t.portalLabel);
+        if (this.makerPortal) this.makerPortal.updateLabel(this.lang);
+        window.GHIBLI_RPG?.DragonStory?.updateTriggerButtonLabel?.();
         const hints = document.getElementById('hud-hints');
         if (hints) hints.innerHTML = t.hintsHtml;
 
@@ -6286,12 +6423,56 @@
         }
       }
 
+      syncCandyPortalVisuals(instant = true) {
+        if (!this.makerPortal) return;
+        const ds = window.GHIBLI_RPG?.DragonStory;
+        const opened = Boolean(ds && typeof ds.isCandyPortalOpened === 'function' && ds.isCandyPortalOpened());
+        this.makerPortal.group.visible = opened;
+        if (opened && instant) {
+          this.makerPortal.group.scale.setScalar(MAKER_PORTAL_CONFIG.scale);
+          this.makerPortal.updateLabel(this.lang);
+        }
+      }
+
+      focusMakerPortal() {
+        const gy = WORLD.getTerrainHeight(MAKER_PORTAL_CONFIG.x, MAKER_PORTAL_CONFIG.z);
+        this.thirdPerson?.setCameraDetached?.(true);
+        this.cameraCtrl?.jumpTo?.([-5.8, gy + 5.0, 34.5], [MAKER_PORTAL_CONFIG.x, gy + 2.8, MAKER_PORTAL_CONFIG.z], true);
+      }
+
+      revealCandyPortal(instant = false) {
+        this.syncCandyPortalVisuals(Boolean(instant));
+        if (!this.makerPortal) return;
+        this.makerPortal.group.visible = true;
+        this.makerPortal.updateLabel(this.lang);
+        if (instant) {
+          this.makerPortal.group.scale.setScalar(MAKER_PORTAL_CONFIG.scale);
+          this.makerRevealAnim = null;
+          return;
+        }
+        const gy = WORLD.getTerrainHeight(MAKER_PORTAL_CONFIG.x, MAKER_PORTAL_CONFIG.z);
+        this.thirdPerson?.setCameraDetached?.(true);
+        this.cameraCtrl?.jumpTo?.([-5.8, gy + 5.0, 34.5], [MAKER_PORTAL_CONFIG.x, gy + 2.8, MAKER_PORTAL_CONFIG.z], true);
+        this.makerPortal.group.scale.setScalar(0.02);
+        this.makerRevealAnim = { elapsed: 0, duration: 1.85 };
+        if (this.makerRevealRing) {
+          this.makerRevealRing.visible = true;
+          this.makerRevealRing.scale.setScalar(0.35);
+          this.makerRevealRing.material.opacity = 0.92;
+        }
+        setTimeout(() => {
+          if (!this.makerRevealAnim && this.thirdPerson && this.thirdPerson.isActive()) {
+            this.thirdPerson.syncCameraBehind(true);
+          }
+        }, 3200);
+      }
+
       _animate() {
         requestAnimationFrame(() => this._animate());
         const dt = Math.min(this.clock.getDelta(), 0.05);
         const elapsed = this.clock.elapsedTime;
 
-        const tpSuspended = Boolean(document.querySelector('.wrpg-modal-bg.active, .npcm-modal-bg.active, #amys-scene-opening-modal'));
+        const tpSuspended = Boolean(document.querySelector('.wrpg-modal-bg.active, .npcm-modal-bg.active, #drg-story-modal-bg.active, #lv30-congrats-bg.active, #amys-scene-opening-modal'));
         this.thirdPerson?.update(dt, elapsed, tpSuspended);
         this.multiplayer?.update(dt, elapsed);
         this.cameraCtrl.update(dt);
@@ -6300,6 +6481,21 @@
         this.castle.update(elapsed);
         this.realms.update(elapsed);
         this.portal.update(elapsed, dt);
+        this.makerPortal?.update(elapsed, dt);
+        if (this.makerRevealAnim && this.makerPortal) {
+          this.makerRevealAnim.elapsed += dt;
+          const p = Math.min(1, this.makerRevealAnim.elapsed / this.makerRevealAnim.duration);
+          const easeOut = 1 - Math.pow(1 - p, 3);
+          this.makerPortal.group.scale.setScalar(0.02 + easeOut * (MAKER_PORTAL_CONFIG.scale - 0.02));
+          if (this.makerRevealRing) {
+            this.makerRevealRing.scale.setScalar(0.35 + easeOut * 4.8);
+            this.makerRevealRing.material.opacity = Math.max(0, 0.92 * (1 - p));
+          }
+          if (p >= 1) {
+            this.makerRevealAnim = null;
+            if (this.makerRevealRing) this.makerRevealRing.visible = false;
+          }
+        }
         this.portalAutoEntry?.update();
         this.worldRpg?.update(dt, elapsed);
         for (const dragon of this.dragons) {
@@ -6342,7 +6538,7 @@
     new DragonMastersApp();
   </script>
 
-  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261217-lv30a"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -6350,22 +6546,23 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261216-drag2"></script>
+  <script src="game/player-store.js?v=20261217-lv30a"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261215-chat5"></script>
+  <script src="game/backpack-ui.js?v=20261217-lv30a"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
-  <script src="game/world-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js?v=20261217-lv30a"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>
   <script src="game/multiplayer-sync.js?v=20261213-single1"></script>
   <script src="game/beast-visuals.js"></script>
   <script src="minigames/minigame-host.js"></script>
-  <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
-  <script src="game/world-rpg-engine.js?v=20261211-herbcd1"></script>
-  <script src="game/world-hud-layout.js"></script>
+  <script src="game/npc-manager.js?v=20261217-lv30a"></script>
+  <script src="game/dragon-story-system.js?v=20261217-lv30a"></script>
+  <script src="game/world-rpg-engine.js?v=20261217-lv30a"></script>
+  <script src="game/world-hud-layout.js?v=20261217-lv30a"></script>
   <script src="game/world-view-options.js"></script>
   <script src="game/mobile-controls.js"></script>
 </body>

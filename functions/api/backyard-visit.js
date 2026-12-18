@@ -68,7 +68,8 @@ async function ensureBackyardStealsTable(db) {
       created_at INTEGER NOT NULL
     )
   `).run();
-  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_zone ON backyard_steals (thief_handle, zone, day_key)').run();
+  await db.prepare('DROP INDEX IF EXISTS idx_steal_daily_zone').run();
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_plot ON backyard_steals (thief_handle, owner_handle, zone, slot_idx, day_key)').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at)').run();
 }
 
@@ -98,8 +99,8 @@ async function getDailyQuotaAndSteals(db, thiefHandle, ownerHandle, dayKey) {
     'SELECT zone, slot_idx, planted_at FROM backyard_steals WHERE thief_handle = ? AND day_key = ?'
   ).bind(thiefHandle, dayKey).all();
   const rows = usedRows || [];
-  const crystalUsed = rows.some((r) => r.zone === 'crystal') ? 1 : 0;
-  const herbUsed = rows.some((r) => r.zone === 'herb') ? 1 : 0;
+  const crystalUsed = rows.filter((r) => r.zone === 'crystal').length;
+  const herbUsed = rows.filter((r) => r.zone === 'herb').length;
 
   const { results: ownerRows } = await db.prepare(
     'SELECT zone, slot_idx, planted_at FROM backyard_steals WHERE thief_handle = ? AND owner_handle = ? AND day_key = ?'
@@ -108,12 +109,13 @@ async function getDailyQuotaAndSteals(db, thiefHandle, ownerHandle, dayKey) {
   return {
     quota: {
       date: dayKey,
+      perPlotDailyLimit: 1,
       crystalUsed,
       crystalLimit: 1,
-      crystalRemaining: 1 - crystalUsed,
+      crystalRemaining: 1,
       herbUsed,
       herbLimit: 1,
-      herbRemaining: 1 - herbUsed
+      herbRemaining: 1
     },
     mySteals: (ownerRows || []).map((r) => ({
       zone: r.zone,
@@ -208,10 +210,10 @@ export async function onRequestPost(context) {
 
   const now = Date.now();
   const dayKey = getUtcDayKey(now);
-  const dailyUsed = await env.DB.prepare(
-    'SELECT 1 FROM backyard_steals WHERE thief_handle = ? AND zone = ? AND day_key = ? LIMIT 1'
-  ).bind(thief.publicHandle, zone, dayKey).first();
-  if (dailyUsed) return jsonResponse({ ok: false, error: 'DAILY_LIMIT_REACHED' }, 409);
+  const plotUsed = await env.DB.prepare(
+    'SELECT 1 FROM backyard_steals WHERE thief_handle = ? AND owner_handle = ? AND zone = ? AND slot_idx = ? AND day_key = ? LIMIT 1'
+  ).bind(thief.publicHandle, owner.public_handle, zone, slotIdx, dayKey).first();
+  if (plotUsed) return jsonResponse({ ok: false, error: 'ALREADY_STOLE_PLOT' }, 409);
 
   const backyard = extractBackyard(owner);
   const slotsKey = zone === 'crystal' ? 'crystalSlots' : 'herbSlots';
@@ -240,13 +242,13 @@ export async function onRequestPost(context) {
   slots[slotIdx] = rec;
   backyard[slotsKey] = slots;
 
-  const stealId = `st_${thief.publicHandle}_${zone}_${dayKey}`;
+  const stealId = `st_${thief.publicHandle}_${owner.public_handle}_${zone}_${slotIdx}_${dayKey}`;
   const insertRes = await env.DB.prepare(
     'INSERT OR IGNORE INTO backyard_steals (steal_id, thief_handle, owner_handle, zone, slot_idx, planted_at, day_key, crop_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).bind(stealId, thief.publicHandle, owner.public_handle, zone, slotIdx, Number(rec.plantedAt), dayKey, String(rec.cropId), now).run();
 
   if (!insertRes.meta || insertRes.meta.changes < 1) {
-    return jsonResponse({ ok: false, error: 'DAILY_LIMIT_REACHED' }, 409);
+    return jsonResponse({ ok: false, error: 'ALREADY_STOLE_PLOT' }, 409);
   }
 
   const bs = safeParseJson(owner.battle_stats_json, {});

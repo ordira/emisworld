@@ -338,7 +338,6 @@
 
     const render = () => {
       const isEn = isEnLang();
-      const alreadyOpened = isCandyPortalOpened();
       const dotsHtml = [0, 1, 2, 3].map((idx) => (
         `<span class="vg-story-dot ${idx <= step ? 'is-on' : ''}"></span>`
       )).join('');
@@ -378,8 +377,8 @@
           <div class="vg-story-bubble" style="margin-top:10px;">
             <div class="vg-story-speaker">🌻 ${isEn ? 'Starlight Muse' : '星月画灵'}</div>
             ${isEn
-              ? `“Look toward the western end of Market Street—there hides the gateway to <strong>Candy-Choco World</strong>, a secret sanctuary for creators and kindred spirits!”`
-              : `「把目光投向商业街的西端吧——在那里，正藏着通往创客秘境 <strong>【糖巧世界】</strong> 的入口！在那个柔和芬芳的世界里，你可以尽情体会创造的快乐：」`}
+              ? `“You have already stepped into the <strong>Candy-Choco World</strong> Maker Sanctuary back in Dragon Masters World! Every bit of warmth you build there is art living outside the frame:”`
+              : `「在驯龙大师世界开启的创客秘境 <strong>【糖巧世界】</strong> 里，你早已亲身体验了创造的快乐——那些在柔和芬芳里一点点筑起的温暖，正是画框之外活生生的艺术：」`}
           </div>
           <div class="vg-story-highlights">
             <div>🏠 <strong>${isEn ? 'Design Your Own 3D Cottage:' : '亲手布置专属小屋：'}</strong> ${isEn ? 'Furnish rooms with chandeliers, sofas, rugs & art pieces in your own style.' : '用灯饰、沙发、地毯与奇趣摆设，按你的心意装扮一间独一无二的小屋。'}</div>
@@ -390,13 +389,13 @@
         `;
         actionsHtml = `
           <button type="button" class="vg-story-btn" data-vg-step="2" data-choice="a">
-            <span>💖 ${isEn ? '“A warm home, homegrown harvests, and friends encouraging each other… that sounds wonderful!”' : '「亲手布置的家、慢慢长大的作物，还有彼此打气的朋友……听起来好治愈！」'}</span>
+            <span>💖 ${isEn ? '“A warm home, homegrown harvests, and friends encouraging each other… that sounds wonderful!”' : '「亲手布置的家、慢慢长大的作物，还有彼此打气的朋友……原来这就是艺术的温度！」'}</span>
             <span>→</span>
           </button>
         `;
       } else if (step === 2) {
         bodyHtml = `
-          <div class="vg-story-hero-reply"><strong>🧭 ${hero}：</strong>${isEn ? '“A warm home, homegrown harvests, and friends encouraging each other… that sounds wonderful!”' : '「亲手布置的家、慢慢长大的作物，还有彼此打气的朋友……听起来好治愈！」'}</div>
+          <div class="vg-story-hero-reply"><strong>🧭 ${hero}：</strong>${isEn ? '“A warm home, homegrown harvests, and friends encouraging each other… that sounds wonderful!”' : '「亲手布置的家、慢慢长大的作物，还有彼此打气的朋友……原来这就是艺术的温度！」'}</div>
           <div class="vg-story-bubble" style="margin-top:10px;">
             <div class="vg-story-speaker">🌻 ${isEn ? 'Starlight Muse · True Awakening' : '星月画灵 · 时代的底气'}</div>
             ${isEn
@@ -411,28 +410,43 @@
           </button>
         `;
       } else {
-        const talkDone = Boolean(Store && typeof Store.hasTalkedCandyChocoNpc === 'function' && Store.hasTalkedCandyChocoNpc());
+        const postDone = Boolean(getVanGoghState().postBossDialogueDone);
         bodyHtml = `
           <div class="vg-story-hero-reply"><strong>🧭 ${hero}：</strong>${isEn ? '“I understand! Warmth and creativity are our strongest armor against the cold future.”' : '「我明白了！热爱、巧思与同温层的羁绊，才是走向冰冷科技世界最强的底气！」'}</div>
           <div class="vg-story-bubble" style="margin-top:10px;">
-            <div class="vg-story-speaker">🍬🍫 ${isEn ? 'West Portal Awakening · Candy-Choco World' : '糖巧世界入口开启 · 启程之约'}</div>
+            <div class="vg-story-speaker">🎨✨ ${isEn ? 'East Portal Unsealed · Qingming Ink Scroll' : '东侧隧道开启 · 清明上河图之约'}</div>
             ${isEn
-              ? `“I will now unseal the <strong>Candy-Choco World Time Tunnel</strong> at the opposite (west) end of Market Street! <strong>Step inside Candy-Choco World and speak with its local guide NPC (Peach / Uncle Brown)</strong>—only after you explore that warm world will the eastern tunnel toward the <strong>Qingming Scroll</strong> open for you.<br/><em>(Note: Your free 1st backyard plot & first cottage purchase awaken once you reach <strong>Lv.40</strong>.)</em>”`
-              : `「现在，我将为你开启就在商业街另一端（西侧尽头）的 <strong>【糖巧世界】时空隧道</strong>！<br/>请先进入糖巧世界探索，并<strong>与糖巧世界的引导 NPC（蜜桃姐姐 / 布朗大叔）对话结识</strong>——唯有带着那份创造与温暖回归，东侧通往 <strong>【清明上河图】</strong> 的时空隧道才会正式为你放行。<br/><span style="color:#fde68a;">（提示：向导赠予你的第一块后花园地块与购置第一套小屋，将在角色达到 <strong>Lv.40</strong> 时开启。）</span>」`}
+              ? `“Carry that spark of handmade warmth forward, ${hero}! The eastern <strong>Qingming Ink Scroll Time Tunnel</strong> at the end of Market Street is now wide open for you—step into Song Dynasty living brushwork whenever you’re ready!”`
+              : `「带着这份创造与热爱继续前行吧，${hero}！<br/>商业街东端通往 <strong>【清明上河图】</strong> 的时空隧道已经正式为你放行——去宋韵长卷的烟火人间里，继续感受人类笔墨的温度吧！」`}
           </div>
         `;
         actionsHtml = `
           <button type="button" class="vg-story-btn primary" id="vg-story-open-portal-btn">
-            ${alreadyOpened
-              ? (isEn ? '✨ Return to Van Gogh Town (West Portal Open)' : '✨ 铭记于心（西侧糖巧隧道已开启）')
-              : (isEn ? '🍬✨ Open Candy-Choco Time Tunnel!' : '🍬✨ 领悟启迪 · 开启西侧「糖巧世界」时空隧道！')}
+            ${postDone
+              ? (isEn ? '✨ Return to Van Gogh Town (Qingming Portal Open)' : '✨ 铭记于心（东侧清明上河图隧道已开启）')
+              : (isEn ? '🎨✨ Take Heart · Open East Qingming Portal!' : '🎨✨ 铭记于心 · 开启东侧「清明上河图」时空隧道！')}
           </button>
-          ${talkDone ? `<div style="text-align:center;font-size:12px;color:#86efac;font-weight:700;">✅ ${isEn ? 'Candy-Choco NPC dialogue complete — Eastern Qingming Portal is also unlocked!' : '已完成糖巧世界 NPC 对话，东侧清明上河图隧道也已同步开放！'}</div>` : ''}
         `;
       }
 
+      const finishMuseDialogue = () => {
+        Store.updateVanGoghStory?.({
+          postBossDialogueDone: true
+        });
+        updateTriggerButtonLabel();
+        closeModal();
+        global.GHIBLI_RPG?.WorldRpgActive?.showToast?.(
+          isEn
+            ? '✨ The Eastern Time Tunnel to Qingming Ink Scroll is now open!'
+            : '✨ 东侧通往「清明上河图」的时空隧道已为你开启！'
+        );
+      };
+
       card.innerHTML = `
-        <div class="vg-story-tag">${tagText}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="vg-story-tag" style="margin-bottom:0;">${tagText}</div>
+          <button type="button" id="vg-story-close-x" aria-label="Close" style="appearance:none;width:30px;height:30px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.08);color:#fde68a;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center;">✕</button>
+        </div>
         <div class="vg-story-turn-dots">${dotsHtml}</div>
         <div class="vg-story-layout">
           <div class="vg-story-portrait" id="vg-story-portrait">
@@ -466,22 +480,12 @@
         };
       });
 
+      const closeXBtn = card.querySelector('#vg-story-close-x');
+      if (closeXBtn) closeXBtn.onclick = finishMuseDialogue;
+
       const confirmBtn = card.querySelector('#vg-story-open-portal-btn');
       if (confirmBtn) {
-        confirmBtn.onclick = () => {
-          const wasOpened = isCandyPortalOpened();
-          Store.updateVanGoghStory?.({
-            postBossDialogueDone: true,
-            candyPortalOpened: true
-          });
-          updateTriggerButtonLabel();
-          closeModal();
-          if (mountedOpts && typeof mountedOpts.onRevealCandyPortal === 'function') {
-            mountedOpts.onRevealCandyPortal(wasOpened);
-          } else {
-            global.VAN_GOGH_WORLD?.app?.revealCandyPortal?.(wasOpened);
-          }
-        };
+        confirmBtn.onclick = finishMuseDialogue;
       }
     };
 
@@ -493,8 +497,8 @@
     const btn = document.getElementById('vangogh-muse-trigger-btn');
     if (!btn) return;
     const isEn = isEnLang();
-    const opened = isCandyPortalOpened();
-    btn.textContent = opened
+    const done = Boolean(getVanGoghState().postBossDialogueDone);
+    btn.textContent = done
       ? (isEn ? '🌻 Starlight Muse · Art Awakening' : '🌻 星月画灵 · 艺术启迪')
       : (isEn ? '🌻 Starlight Muse · Enlightenment!' : '🌻 星月画灵 · 战后启迪对话');
   }

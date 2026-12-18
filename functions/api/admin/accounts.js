@@ -190,6 +190,7 @@ function computeHighestMap(row) {
   const cyberStory = (battleStats.cyberStory && typeof battleStats.cyberStory === 'object') ? battleStats.cyberStory : {};
   const marsStory = (battleStats.marsStory && typeof battleStats.marsStory === 'object') ? battleStats.marsStory : {};
   const vanGoghStory = (battleStats.vanGoghStory && typeof battleStats.vanGoghStory === 'object') ? battleStats.vanGoghStory : {};
+  const dragonStory = (battleStats.dragonStory && typeof battleStats.dragonStory === 'object') ? battleStats.dragonStory : {};
   const crystalStory = (battleStats.crystalStory && typeof battleStats.crystalStory === 'object') ? battleStats.crystalStory : {};
 
   let highestOrder = 1;
@@ -238,6 +239,8 @@ function computeHighestMap(row) {
   );
   const hasTalkedCandy = Boolean(backyard.npcTalked || backyard.rulesLearned || backyard.starterPlotsClaimed);
 
+  const passedVanGoghLegacy = Boolean(visitedWorlds['qingming-shanghe-tu'] || (bossClears.boss_qingming_qilin && Number(bossClears.boss_qingming_qilin.count) >= 1));
+
   const isWorldCleared = (worldId) => {
     const req = WORLD_CLEAR_REQUIREMENTS[worldId];
     if (!req) return false;
@@ -247,8 +250,9 @@ function computeHighestMap(row) {
     const bossCleared = Boolean(bossRec && Number(bossRec.count) >= 1);
     const crystalChakrasReady = worldId !== 'rainbow-crystal-world' || (Math.floor(Number(crystalStory.litChakras) || 0) >= 7);
     const marsStoryReady = worldId !== 'mars-world' || Boolean(marsStory.crystalPortalOpened);
-    const vanGoghCandyReady = worldId !== 'van-gogh-world' || hasTalkedCandy;
-    return Boolean(cluesReady && npcsReady && bossCleared && crystalChakrasReady && marsStoryReady && vanGoghCandyReady);
+    const dragonCandyReady = worldId !== 'dragon-masters-world' || hasTalkedCandy || bossCleared;
+    const vanGoghMuseReady = worldId !== 'van-gogh-world' || Boolean(vanGoghStory.postBossDialogueDone) || passedVanGoghLegacy;
+    return Boolean(cluesReady && npcsReady && bossCleared && crystalChakrasReady && marsStoryReady && dragonCandyReady && vanGoghMuseReady);
   };
 
   if (isWorldCleared('ghibli-valley')) highestOrder = Math.max(highestOrder, 2);
@@ -256,9 +260,12 @@ function computeHighestMap(row) {
   if (isWorldCleared('dragon-masters-world')) highestOrder = Math.max(highestOrder, 4);
   if (isWorldCleared('van-gogh-world')) highestOrder = Math.max(highestOrder, 5);
   if (
-    (level >= 40 && hasTalkedCandy) ||
+    hasTalkedCandy ||
+    Boolean(dragonStory.candyPortalOpened) ||
     Boolean(vanGoghStory.candyPortalOpened) ||
-    Boolean(bossClears.boss_vangogh_spirit && Number(bossClears.boss_vangogh_spirit.count) >= 1)
+    Boolean(bossClears.boss_dragon_master && Number(bossClears.boss_dragon_master.count) >= 1) ||
+    Boolean(bossClears.boss_vangogh_spirit && Number(bossClears.boss_vangogh_spirit.count) >= 1) ||
+    (level >= 30 && hasTalkedCandy)
   ) {
     highestOrder = Math.max(highestOrder, hasChocoActivity ? 7 : 6);
   }

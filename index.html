@@ -561,7 +561,7 @@
   <!-- 底部十三界顺序探索路线栏 -->
   <div class="hud-route-bar parchment-glass hud-layer" id="route-bar"></div>
 
-  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261217-lv30a"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -569,7 +569,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261216-drag2"></script>
+  <script src="game/player-store.js?v=20261217-lv30a"></script>
   <script src="game/auth-gate.js?v=20261215-onboard4"></script>
   <script src="game/story-openings.js?v=20261212-genderlock1"></script>
   <script src="game/bgm-manager.js?v=20261211-auth3"></script>
@@ -1293,19 +1293,20 @@
       }
       if (stop.id === 'qingming') {
         const PlayerStore = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
-        const clears = PlayerStore && typeof PlayerStore.getState === 'function' ? (PlayerStore.getState().bossClears || {}) : {};
+        const stNow = PlayerStore && typeof PlayerStore.getState === 'function' ? PlayerStore.getState() : {};
+        const clears = stNow.bossClears || {};
         const beatenMuse = Boolean(clears.boss_vangogh_spirit && clears.boss_vangogh_spirit.count >= 1);
-        const talkedCandy = Boolean(PlayerStore && typeof PlayerStore.hasTalkedCandyChocoNpc === 'function' && PlayerStore.hasTalkedCandyChocoNpc());
-        if (beatenMuse && !talkedCandy) {
+        const vgStory = (stNow.vanGoghStory && typeof stNow.vanGoghStory === 'object') ? stNow.vanGoghStory : {};
+        if (beatenMuse && !vgStory.postBossDialogueDone) {
           return currentLang === 'en'
-            ? '🍬 You defeated Starlight Muse! Enter the Candy-Choco World tunnel at the west end of Van Gogh Town and speak with its NPC first to open Qingming Scroll.'
-            : '🍬 已击败「星月画灵」！请先通过梵高小镇西端开启的「糖巧世界」隧道进入探索并与向导 NPC 对话，方可开启清明上河图隧道。';
+            ? '🌻 You defeated Starlight Muse! Listen to her post-battle awakening dialogue in Van Gogh Town to open Qingming Scroll.'
+            : '🌻 已击败「星月画灵」！请在梵高小镇点击右下角星月画灵完成战后启迪对话，即可开启清明上河图隧道。';
         }
       }
       if (rule && rule.requireCandyUnlock) {
         return currentLang === 'en'
-          ? '🍬 Hidden until you reach Lv.40, visit Candy-Choco World from Van Gogh Town, and talk to its NPC!'
-          : '🍬 隐藏秘境：需角色达到 Lv.40 并在梵高小镇开启隧道进入「糖巧世界」与向导 NPC 对话后显形。';
+          ? '🍬 Hidden until you complete all 4 Dragon Masters mentor trials & reveal the golden Candy-Choco tunnel (starter plots & 1st cottage unlock at Lv.30)!'
+          : '🍬 隐藏秘境：在驯龙大师世界完成全部导师试炼并开启金色隧道后显形（达到 Lv.30 可免费领地与购置第一套小屋）。';
       }
       if (rule && rule.bossId) {
         return t.lockedRequireBossTpl(prevTitle, currentLang === 'en' ? rule.bossEn : rule.bossZh);

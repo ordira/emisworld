@@ -827,7 +827,7 @@
         const crs = Store.getCrystalStory ? Store.getCrystalStory() : {};
         customReady = Boolean(crs.allChakrasLit || (crs.litChakras || 0) >= 7);
       }
-      const prereqsReady = Boolean(base.cluesReady && npcsReady && customReady);
+      const prereqsReady = Boolean(base.cluesReady && npcsReady && customReady && !base.needDragonCandyExplore && !base.needCrystalChakras);
       return Object.assign({}, base, {
         npcsReady,
         customReady,
@@ -884,10 +884,15 @@
           ? '👁️‍🗨️ Speak with Martian Light Elder · Xinglan to open Spirit Sight & the Crystal Portal'
           : '👁️‍🗨️ 请找「火星光体长老 · 星澜」开启灵视之眼与水晶隧道';
       }
-      if (rec.needCandyChocoExplore || rec.lockReason === 'need_candy_choco_explore') {
+      if (rec.needDragonCandyExplore || rec.lockReason === 'need_dragon_candy_explore') {
         return isEn
-          ? '🍬 Enter Candy-Choco World (west end of Market Street) & talk with its NPC first to unlock Qingming!'
-          : '🍬 请先前往商街西端「糖巧世界」探索并与 NPC 对话，方可开启清明上河图隧道！';
+          ? '🍬 Enter the golden Candy-Choco portal left of the Castle & talk with its NPC to unseal Grand Dragon Overlord!'
+          : '🍬 请先穿过城堡左侧金色「糖巧世界」隧道与向导 NPC 对话，方可解封驯龙大Boss！';
+      }
+      if (rec.needVanGoghMuseDialogue || rec.lockReason === 'need_vangogh_muse_dialogue') {
+        return isEn
+          ? '🌻 Listen to Starlight Muse’s post-battle awakening dialogue to unseal Qingming Scroll!'
+          : '🌻 请先查看「星月画灵」战后启迪对话，即可开启清明上河图时空隧道！';
       }
       if (rec.permanentUnlocked) {
         return isEn
@@ -930,10 +935,14 @@
           showToast(isEn
             ? '👁️‍🗨️ Speak with Martian Light Elder · Xinglan (-10, 16) to open Spirit Sight & the Crystal Time Portal!'
             : '👁️‍🗨️ 请先寻找「火星光体长老 · 星澜 (-10, 16)」开启灵视之眼与七彩水晶时空隧道！');
-        } else if (rec.needCandyChocoExplore || rec.lockReason === 'need_candy_choco_explore') {
+        } else if (rec.needDragonCandyExplore || rec.lockReason === 'need_dragon_candy_explore') {
           showToast(isEn
-            ? '🍬 Please enter the Candy-Choco World portal at the west end of Market Street and speak with its NPC first to open the Qingming Scroll tunnel!'
-            : '🍬 需要先进入商街西端开启的「糖巧世界」并与当地引导 NPC 对话后，才能开启前往清明上河图的时空隧道！');
+            ? '🍬 Enter the golden Candy-Choco tunnel between Quartermaster & Ignis and speak with its NPC first to awaken Grand Dragon Overlord!'
+            : '🍬 请先穿过军需官与炎翼教官之间的金色「糖巧世界」隧道并与向导 NPC 对话，即可唤醒驯龙大Boss！');
+        } else if (rec.needVanGoghMuseDialogue || rec.lockReason === 'need_vangogh_muse_dialogue') {
+          showToast(isEn
+            ? '🌻 Open Starlight Muse’s post-battle enlightenment dialogue (bottom-right button) to open Qingming Scroll!'
+            : '🌻 请先点击右下角「星月画灵 · 战后启迪对话」完成启迪，即可开启清明上河图隧道！');
         } else {
           showToast(isEn
             ? `🔒 Portal Sealed (${rec.count}/${permC})! Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `${permC} clears = permanent`}).`
@@ -970,6 +979,10 @@
             showToast(isEn
               ? `💎 Central Crystal Pillar Chakras: ${pRec.crystalChakrasLit || 0}/7 lit. Complete 1 chakra per day to summon ${bossName}!`
               : `💎 广场中央水晶柱七脉轮仅点亮 ${pRec.crystalChakrasLit || 0}/7！需点亮全部 7 轮并完成 4 位导师试炼，大Boss 才会现身！`);
+          } else if (pRec.lockReason === 'need_dragon_candy_explore') {
+            showToast(isEn
+              ? '🍬 Visit the golden Candy-Choco World tunnel between Quartermaster & Ignis and speak with its NPC first!'
+              : '🍬 请先进入军需官与炎翼教官之间的金色「糖巧世界」隧道，与向导 NPC 对话后再返回迎战大Boss！');
           } else {
             const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: (cfg.clueIds || []).length };
             showToast(isEn
@@ -1287,6 +1300,7 @@
         let bonusLine = '';
         let stageRes = null;
         let triggerBossUnlockAfterClose = false;
+        let triggerDragonBroadcastAfterClose = false;
 
         if (!practiceMode && Store.completeNpcStage) {
           const prevReady = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds).allCollected : false;
@@ -1311,18 +1325,33 @@
           const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 1, total: 3, allCollected: false };
           const nowNpcProg = getNpcTrialProgress();
           const nowWorldPrereqs = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus(mapId) : null;
-          if (mapId !== 'oriental-cyberpunk-world' && !prevPrereqsReady && nowWorldPrereqs && nowWorldPrereqs.prereqsReady && !nowWorldPrereqs.bossCleared) {
+          const isDragonAwaitingCandy = Boolean(
+            mapId === 'dragon-masters-world' &&
+            nowNpcProg.allDone &&
+            clueProg.allCollected &&
+            !(Store.hasTalkedCandyChocoNpc && Store.hasTalkedCandyChocoNpc()) &&
+            !(nowWorldPrereqs && nowWorldPrereqs.bossCleared)
+          );
+          if (isDragonAwaitingCandy && !prevNpcsReady) {
+            triggerDragonBroadcastAfterClose = true;
+          } else if (mapId !== 'oriental-cyberpunk-world' && !prevPrereqsReady && nowWorldPrereqs && nowWorldPrereqs.prereqsReady && !nowWorldPrereqs.bossCleared) {
             triggerBossUnlockAfterClose = true;
           }
           if (cfg.boss && cfg.boss.requiresAllNpcs) {
             if (!prevNpcsReady && nowNpcProg.allDone) {
-              showToast(isEn
-                ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
-                : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
+              if (isDragonAwaitingCandy) {
+                showToast(isEn
+                  ? `✨ All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! Castle Starlight Broadcast: Maker Sanctuary unlocked!`
+                  : `✨ 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师试炼完成！城堡星光广播：创客秘境即将开启！`);
+              } else {
+                showToast(isEn
+                  ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
+                  : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
+              }
             } else if (stageRes.completedAllStages) {
               showToast(isEn
-                ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to summon the Boss.`
-                : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将现身大Boss！`);
+                ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to unlock the next chapter.`
+                : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将开启下一阶段！`);
             }
           } else if (!prevReady && clueProg.allCollected) {
             showToast(isEn
@@ -1372,7 +1401,11 @@
           nextBtn.textContent = isEn ? 'Awesome! Close' : '太棒了！收下奖励';
           nextBtn.onclick = () => {
             closeModal();
-            if (triggerBossUnlockAfterClose) {
+            if (triggerDragonBroadcastAfterClose) {
+              global.GHIBLI_RPG?.DragonStory?.openMakerUnlockBroadcast?.({
+                lang: currentLang
+              });
+            } else if (triggerBossUnlockAfterClose) {
               global.GHIBLI_RPG?.NpcManager?.showBossUnlockModal?.(mapId, {
                 lang: currentLang,
                 launchBattle
@@ -1812,13 +1845,15 @@
       const npcDialogOpen = Boolean(NPCM && typeof NPCM.isOpen === 'function' && NPCM.isOpen());
       const marsStoryOpen = Boolean(global.GHIBLI_RPG?.MarsStory?.isOpen?.());
       const vanGoghStoryOpen = Boolean(global.GHIBLI_RPG?.VanGoghStory?.isOpen?.());
+      const dragonStoryOpen = Boolean(global.GHIBLI_RPG?.DragonStory?.isOpen?.());
       const crystalChakraOpen = Boolean(global.GHIBLI_RPG?.CrystalChakra?.isOpen?.());
+      const lv30CongratsOpen = Boolean(document.getElementById('lv30-congrats-bg')?.classList.contains('active'));
       // RPG.EncounterGraceUntil: set by game/world-view-options.js after a camera-preset jump.
       const inSpawnSafeZone = Boolean(
         spawnSafePos &&
         Math.hypot(pPos.x - spawnSafePos.x, pPos.z - spawnSafePos.z) < SPAWN_SAFE_RADIUS
       );
-      const aggroReady = !isEnteringBattle && !inSpawnSafeZone && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !crystalChakraOpen;
+      const aggroReady = !isEnteringBattle && !inSpawnSafeZone && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !dragonStoryOpen && !crystalChakraOpen && !lv30CongratsOpen;
       const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: 3, allCollected: false };
 
       // 1) Herb respawn & gentle hover
@@ -1992,10 +2027,14 @@
             portalLine = isEn
               ? `<div style="color:#c4b5fd;">👁️‍🗨️ Spirit Sight: <strong>Seek Light Elder Xinglan</strong></div>`
               : `<div style="color:#c4b5fd;">👁️‍🗨️ 光体觉醒：<strong>请找光体长老开启灵视之眼</strong></div>`;
-          } else if (pRec.needCandyChocoExplore || pRec.lockReason === 'need_candy_choco_explore') {
+          } else if (pRec.needDragonCandyExplore || pRec.lockReason === 'need_dragon_candy_explore') {
             portalLine = isEn
-              ? `<div style="color:#fbcfe8;">🍬 Next: <strong>Explore Candy-Choco World & talk to NPC</strong></div>`
-              : `<div style="color:#fbcfe8;">🍬 探索指引：<strong>请先进入商街西端「糖巧世界」对话 NPC</strong></div>`;
+              ? `<div style="color:#fde68a;">🍬 Maker Sanctuary: <strong>Enter Golden Tunnel & Talk to Guide</strong></div>`
+              : `<div style="color:#fde68a;">🍬 创客秘境：<strong>请先穿过金色隧道与糖巧向导对话</strong></div>`;
+          } else if (pRec.needVanGoghMuseDialogue || pRec.lockReason === 'need_vangogh_muse_dialogue') {
+            portalLine = isEn
+              ? `<div style="color:#fde68a;">🌻 Next: <strong>Read Starlight Muse Dialogue</strong></div>`
+              : `<div style="color:#fde68a;">🌻 启迪指引：<strong>请先阅读星月画灵战后对话</strong></div>`;
           } else if (pRec.permanentUnlocked) {
             portalLine = isEn
               ? `<div style="color:#8cf5b8;">✨ Portal: <strong>Permanently Open (${permC}/${permC})</strong></div>`
@@ -2018,6 +2057,10 @@
         let bossBtnHtml = '';
         if (pRec.needMarsElder || pRec.lockReason === 'need_mars_elder') {
           bossBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-mars-elder-guide" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);">${isEn ? '👁️‍🗨️ Guide: Light Elder Xinglan (-10, 16)' : '👁️‍🗨️ 指引：火星光体长老 · 星澜 (-10, 16)'}</button>`;
+        } else if (pRec.needDragonCandyExplore || pRec.lockReason === 'need_dragon_candy_explore') {
+          bossBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-dragon-maker-guide" style="background:linear-gradient(135deg,#d97706,#ec4899);color:#fffdf8;">${isEn ? '🍬 Go to Golden Candy-Choco Tunnel to Unseal Boss' : '🍬 前往城堡左侧金色「糖巧隧道」解封古龙'}</button>`;
+        } else if (pRec.needVanGoghMuseDialogue || pRec.lockReason === 'need_vangogh_muse_dialogue') {
+          bossBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-vangogh-muse-guide" style="background:linear-gradient(135deg,#2563eb,#f59e0b);color:#fffdf8;">${isEn ? '🌻 Open Starlight Muse Enlightenment Dialogue' : '🌻 打开「星月画灵 · 战后启迪对话」'}</button>`;
         } else if (bossInstance && !pRec.portalOpen) {
           const lockedLabel = (pRec.needCrystalChakras || pRec.lockReason === 'need_crystal_chakras')
             ? (isEn
@@ -2027,7 +2070,9 @@
               ? (isEn ? `🔒 Boss Sealed (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} Mentors)` : `🔒 Boss 未苏醒 (${pRec.doneNpcsCount}/${pRec.totalNpcsCount} 导师试炼)`)
               : (!pRec.cluesReady
                 ? (isEn ? `🔒 Boss Sealed (${clueProg.collected}/${clueProg.total} Clues)` : `🔒 Boss 未苏醒 (${clueProg.collected}/${clueProg.total} 情报)`)
-                : (isEn ? '🔒 Unlock Underground Library & HH Vault First' : '🔒 需先开启密盒并破译 U of T 地下图书馆')));
+                : (mapId === 'oriental-cyberpunk-world'
+                  ? (isEn ? '🔒 Unlock Underground Library & HH Vault First' : '🔒 需先开启密盒并破译 U of T 地下图书馆')
+                  : (isEn ? '🔒 Complete World Story Step to Awaken Boss' : '🔒 需完成当前剧情指引以唤醒大Boss'))));
           bossBtnHtml = `<button type="button" class="wrpg-boss-btn ${pRec.canChallenge ? '' : 'locked'}" id="wrpg-boss-trigger">${pRec.canChallenge ? (isEn ? `${bossIcon} Challenge ${bossName} (${bossLv})` : `${bossIcon} 挑战 ${bossName} (${bossLv})`) : lockedLabel}</button>`;
         }
 
@@ -2138,6 +2183,26 @@
         const bBtn = document.getElementById('wrpg-boss-trigger');
         if (bBtn && bossInstance) {
           bBtn.onclick = () => launchBattle(bossInstance.spawn.beastId, bossInstance.spawn.instanceId, true);
+        }
+        const dMakerBtn = document.getElementById('wrpg-dragon-maker-guide');
+        if (dMakerBtn) {
+          dMakerBtn.onclick = () => {
+            const ds = global.GHIBLI_RPG?.DragonStory;
+            if (ds && !ds.isCandyPortalOpened?.()) {
+              ds.openMakerUnlockBroadcast?.({ lang: currentLang });
+            } else {
+              global.DRAGON_MASTERS_WORLD?.focusMakerPortal?.();
+              showToast(isEn
+                ? '🍬 Walk into the golden Candy-Choco portal between Quartermaster & Ignis, and speak with Peach / Uncle Brown!'
+                : '🍬 请走近军需官与炎翼教官之间的金色「糖巧世界」隧道进入探索，与向导对话即可唤醒大Boss！');
+            }
+          };
+        }
+        const vgMuseBtn = document.getElementById('wrpg-vangogh-muse-guide');
+        if (vgMuseBtn) {
+          vgMuseBtn.onclick = () => {
+            global.GHIBLI_RPG?.VanGoghStory?.openPostBossDialogue?.({ replay: true });
+          };
         }
         const mElderBtn = document.getElementById('wrpg-mars-elder-guide');
         if (mElderBtn) {

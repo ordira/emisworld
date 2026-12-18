@@ -2751,7 +2751,11 @@
     const dragonCandyReady = String(worldId || '').trim() !== 'dragon-masters-world' || hasTalkedCandyChocoNpc() || bossCleared;
     const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady && dragonCandyReady);
     const marsStoryReady = String(worldId || '').trim() !== 'mars-world' || Boolean(state.marsStory && state.marsStory.crystalPortalOpened);
-    const vanGoghMuseReady = String(worldId || '').trim() !== 'van-gogh-world' || Boolean(state.vanGoghStory && state.vanGoghStory.postBossDialogueDone) || hasTalkedCandyChocoNpc();
+    const passedVanGoghLegacy = Boolean(
+      (state.visitedWorlds && state.visitedWorlds['qingming-shanghe-tu']) ||
+      (state.bossClears && state.bossClears.boss_qingming_qilin && state.bossClears.boss_qingming_qilin.count >= 1)
+    );
+    const vanGoghMuseReady = String(worldId || '').trim() !== 'van-gogh-world' || Boolean(state.vanGoghStory && state.vanGoghStory.postBossDialogueDone) || passedVanGoghLegacy;
     return {
       clues,
       cluesReady: clues.allCollected,
@@ -3724,11 +3728,15 @@
       count < 1 &&
       !hasTalkedCandyChocoNpc()
     );
+    const passedVanGoghLegacy = Boolean(
+      (state.visitedWorlds && state.visitedWorlds['qingming-shanghe-tu']) ||
+      (state.bossClears && state.bossClears.boss_qingming_qilin && state.bossClears.boss_qingming_qilin.count >= 1)
+    );
     const needVanGoghMuseDialogue = Boolean(
       instanceId === 'boss_vangogh_spirit' &&
       count >= 1 &&
       !(state.vanGoghStory && state.vanGoghStory.postBossDialogueDone) &&
-      !hasTalkedCandyChocoNpc()
+      !passedVanGoghLegacy
     );
     const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
     const needCrystalChakras = Boolean(

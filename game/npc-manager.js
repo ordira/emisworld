@@ -3161,12 +3161,19 @@
     const pendingUnlock = (!closeOpts || !closeOpts.suppressBossUnlock) && activeSession
       ? activeSession.pendingBossUnlock
       : null;
+    const pendingDragonBroadcast = (!closeOpts || !closeOpts.suppressBossUnlock) && activeSession
+      ? activeSession.pendingDragonMakerBroadcast
+      : null;
     clearTimers();
     destroyMiniGame();
     const bg = document.getElementById('npcm-modal-bg');
     if (bg) bg.classList.remove('active');
     activeSession = null;
-    if (pendingUnlock) {
+    if (pendingDragonBroadcast) {
+      global.GHIBLI_RPG?.DragonStory?.openMakerUnlockBroadcast?.({
+        lang: pendingDragonBroadcast.lang
+      });
+    } else if (pendingUnlock) {
       showBossUnlockModal(pendingUnlock.mapId, {
         lang: pendingUnlock.lang,
         launchBattle: pendingUnlock.launchBattle
@@ -3925,7 +3932,19 @@
           const nowNpcProg = countNpcDone();
           const nowPrereqs = Store.getWorldPrereqStatus ? Store.getWorldPrereqStatus(mapId) : null;
           const nowBossPrereqsReady = isWorldBossPrereqsReady(mapId);
-          if (!prevBossPrereqsReady && nowBossPrereqsReady && !(nowPrereqs && nowPrereqs.bossCleared)) {
+          const isDragonAwaitingCandy = Boolean(
+            mapId === 'dragon-masters-world' &&
+            nowNpcProg.allDone &&
+            clueProg.allCollected &&
+            !(Store.hasTalkedCandyChocoNpc && Store.hasTalkedCandyChocoNpc()) &&
+            !(nowPrereqs && nowPrereqs.bossCleared)
+          );
+          if (isDragonAwaitingCandy && !prevNpcsReady) {
+            activeSession.pendingDragonMakerBroadcast = {
+              mapId,
+              lang
+            };
+          } else if (!prevBossPrereqsReady && nowBossPrereqsReady && !(nowPrereqs && nowPrereqs.bossCleared)) {
             activeSession.pendingBossUnlock = {
               mapId,
               lang,
@@ -3934,13 +3953,19 @@
           }
           if (cfg.boss && cfg.boss.requiresAllNpcs) {
             if (!prevNpcsReady && nowNpcProg.allDone) {
-              showToast(isEn
-                ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
-                : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
+              if (isDragonAwaitingCandy) {
+                showToast(isEn
+                  ? `✨ All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! Castle Starlight Broadcast: Maker Sanctuary unlocked!`
+                  : `✨ 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师试炼完成！城堡星光广播：创客秘境即将开启！`);
+              } else {
+                showToast(isEn
+                  ? `👑 All ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} mentor trials complete! The World Boss has appeared before the Time Portal!`
+                  : `👑 全部 ${nowNpcProg.totalCount}/${nowNpcProg.totalCount} 位导师三阶试炼通过！大Boss已现身于时空隧道正前方！`);
+              }
             } else if (stageRes.completedAllStages) {
               showToast(isEn
-                ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to summon the Boss.`
-                : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将现身大Boss！`);
+                ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to unlock the next chapter.`
+                : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将开启下一阶段！`);
             }
           } else if (!prevReady && clueProg.allCollected) {
             showToast(isEn

@@ -4385,6 +4385,36 @@
       }, buildGuideVector(enterLibTarget, origin));
     }
 
+    if (mapId === 'dragon-masters-world' && store && typeof store.hasTalkedCandyChocoNpc === 'function' && !store.hasTalkedCandyChocoNpc()) {
+      const bCleared = Boolean(store.getState && store.getState().bossClears && store.getState().bossClears.boss_dragon_master && store.getState().bossClears.boss_dragon_master.count >= 1);
+      if (!bCleared) {
+        const px = -10.5, pz = 23.8;
+        const dx = px - (Number(origin.x) || 0);
+        const dz = pz - (Number(origin.z) || 0);
+        return {
+          kind: 'story_step',
+          orderNum: 1,
+          totalNpcs: 1,
+          target: {
+            id: 'dragon_maker_portal',
+            name: '糖巧世界 · 金色隧道',
+            nameEn: 'Candy-Choco Golden Tunnel',
+            role: '前往创客秘境结识向导，解封苍穹古龙',
+            roleEn: 'Enter Maker Sanctuary & talk to guide to unseal Boss',
+            locationHint: '罗兰城堡左侧 · 军需官与炎翼教官之间',
+            locationHintEn: 'Left of Castle, between Quartermaster & Ignis',
+            x: px,
+            z: pz
+          },
+          dx,
+          dz,
+          dist: Math.round(Math.hypot(dx, dz)),
+          dirZh: getCompassDirection(dx, dz, false),
+          dirEn: getCompassDirection(dx, dz, true)
+        };
+      }
+    }
+
     if (boss) {
       return Object.assign({
         kind: 'boss',
@@ -4477,6 +4507,36 @@
       }
     }
 
+    if (mapId === 'dragon-masters-world' && store && typeof store.hasTalkedCandyChocoNpc === 'function' && !store.hasTalkedCandyChocoNpc()) {
+      const bCleared = Boolean(store.getState && store.getState().bossClears && store.getState().bossClears.boss_dragon_master && store.getState().bossClears.boss_dragon_master.count >= 1);
+      if (!bCleared) {
+        const px = -10.5, pz = 23.8;
+        const dx = px - (Number(origin.x) || 0);
+        const dz = pz - (Number(origin.z) || 0);
+        return {
+          kind: 'story_step',
+          orderNum: 1,
+          totalNpcs: 1,
+          target: {
+            id: 'dragon_maker_portal',
+            name: '糖巧世界 · 金色隧道',
+            nameEn: 'Candy-Choco Golden Tunnel',
+            role: '前往创客秘境结识向导，解封苍穹古龙',
+            roleEn: 'Enter Maker Sanctuary & talk to guide to unseal Boss',
+            locationHint: '罗兰城堡左侧 · 军需官与炎翼教官之间',
+            locationHintEn: 'Left of Castle, between Quartermaster & Ignis',
+            x: px,
+            z: pz
+          },
+          dx,
+          dz,
+          dist: Math.round(Math.hypot(dx, dz)),
+          dirZh: getCompassDirection(dx, dz, false),
+          dirEn: getCompassDirection(dx, dz, true)
+        };
+      }
+    }
+
     if (boss) {
       const dx = (Number(boss.x) || 0) - (Number(origin.x) || 0);
       const dz = (Number(boss.z) || 0) - (Number(origin.z) || 0);
@@ -4504,16 +4564,21 @@
       const tHint = isEn ? (t.locationHintEn || t.locationHint || '') : (t.locationHint || '');
       const dir = isEn ? guideInfo.dirEn : guideInfo.dirZh;
       const isCrystalPillar = Boolean(guideInfo.kind === 'story_step' && t && t.id === 'crystal_pillar_npc');
+      const isDragonMaker = Boolean(guideInfo.kind === 'story_step' && t && t.id === 'dragon_maker_portal');
       const orderTag = isCrystalPillar
         ? (isEn ? `Chakra ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `七脉轮 · ${guideInfo.orderNum}/${guideInfo.totalNpcs}`)
-        : (guideInfo.isEscapeOrder
-          ? (isEn ? `Escape Order ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `密室解密顺序 · 第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 步`)
-          : (isEn ? `Mentor ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 位导师`));
+        : (isDragonMaker
+          ? (isEn ? 'Maker Sanctuary' : '创客秘境')
+          : (guideInfo.isEscapeOrder
+            ? (isEn ? `Escape Order ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `密室解密顺序 · 第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 步`)
+            : (isEn ? `Mentor ${guideInfo.orderNum}/${guideInfo.totalNpcs}` : `第 ${guideInfo.orderNum}/${guideInfo.totalNpcs} 位导师`)));
       const heading = isCrystalPillar
         ? (isEn ? 'Next Crystal Pillar Awakening' : '下一阶段 · 广场中央水晶柱')
-        : (guideInfo.isEscapeOrder
-          ? (isEn ? 'Next Escape-Room Objective' : '下一解密关键目标')
-          : (isEn ? 'Next Mentor Location Guidance' : '下一位导师指引'));
+        : (isDragonMaker
+          ? (isEn ? 'Next Step · Explore Candy-Choco World' : '下一阶段 · 开启糖巧创客秘境')
+          : (guideInfo.isEscapeOrder
+            ? (isEn ? 'Next Escape-Room Objective' : '下一解密关键目标')
+            : (isEn ? 'Next Mentor Location Guidance' : '下一位导师指引')));
       return `
         <div class="npc-next-guide-card" style="margin-top:10px;padding:11px 13px;border-radius:12px;background:linear-gradient(135deg,#fff8e6,#f4ebd1);border:1.5px solid rgba(201,134,34,0.45);color:#3a2812;font-size:13px;line-height:1.6;">
           <div style="font-weight:900;color:#8a5210;margin-bottom:4px;">🧭 ${heading} · ${orderTag}</div>
@@ -4556,6 +4621,11 @@
         return isEn
           ? `<div style="color:#f5d0fe;">💎 Next Step (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
           : `<div style="color:#f5d0fe;">💎 脉轮指引 (${guideInfo.orderNum}/${guideInfo.totalNpcs})：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
+      }
+      if (t.id === 'dragon_maker_portal') {
+        return isEn
+          ? `<div style="color:#fde68a;">🍬 Next Step: <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`
+          : `<div style="color:#fde68a;">🍬 创客秘境：<strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`;
       }
       return isEn
         ? `<div style="color:#ffd875;">🔐 Escape Step (${guideInfo.orderNum}/${guideInfo.totalNpcs}): <strong>${tName}</strong> · ${dir} ${guideInfo.dist}m${tHint ? ` · ${tHint}` : ''} (${t.x}, ${t.z})</div>`

@@ -1382,21 +1382,7 @@
         portalLabel: '✦ 时空隧道 · 前往清明上河图',
         portalTooltip: '✦ 单击穿越时空隧道 · 进入清明上河图 3D',
         warpTitle: '✦ 正在穿越时空隧道 ✦',
-        warpSub: '即将抵达 · 清明上河图 3D 工笔宋韵画卷',
-        makerPortal: {
-          girl: {
-            label: '🍬 糖巧世界 · 彩泥糖果',
-            tooltip: '🍬 单击穿越糖巧隧道 · 前往彩泥糖果世界（女孩创客秘境）',
-            warpTitle: '🍬 正在前往彩泥糖果世界 🍬',
-            warpSub: '离开梵高小镇 · 即将抵达马卡龙彩泥糖果世界'
-          },
-          boy: {
-            label: '🍫 糖巧世界 · 巧克力世界',
-            tooltip: '🍫 单击穿越糖巧隧道 · 前往醇香巧克力世界（男孩创客秘境）',
-            warpTitle: '🍫 正在前往巧克力狂想世界 🍫',
-            warpSub: '离开梵高小镇 · 即将抵达醇香可可巧克力世界'
-          }
-        }
+        warpSub: '即将抵达 · 清明上河图 3D 工笔宋韵画卷'
       },
       en: {
         pageTitle: "Van Gogh's World · Starry Town 3D",
@@ -1448,21 +1434,7 @@
         portalLabel: '✦ Portal · Qingming Scroll',
         portalTooltip: '✦ Click to Enter Time Portal · Qingming Ink Scroll 3D',
         warpTitle: '✦ Entering Time-Space Portal ✦',
-        warpSub: 'Arriving at Qingming Ink Scroll · Song Dynasty 3D...',
-        makerPortal: {
-          girl: {
-            label: '🍬 Candy-Choco · Candy World',
-            tooltip: '🍬 Click to Enter Candy-Choco Portal · Candy Clay World (Girl)',
-            warpTitle: '🍬 Entering Candy Clay World 🍬',
-            warpSub: 'Leaving Van Gogh Town · Arriving at Macaron Candy World...'
-          },
-          boy: {
-            label: '🍫 Candy-Choco · Chocolate World',
-            tooltip: '🍫 Click to Enter Candy-Choco Portal · Rich Chocolate World (Boy)',
-            warpTitle: '🍫 Entering Rich Chocolate World 🍫',
-            warpSub: 'Leaving Van Gogh Town · Arriving at 3D Chocolate World...'
-          }
-        }
+        warpSub: 'Arriving at Qingming Ink Scroll · Song Dynasty 3D...'
       }
     };
 
@@ -1599,20 +1571,6 @@
       churchHill: { pos: new THREE.Vector3(7.5, 17.8, -28.0), target: new THREE.Vector3(-2.0, 3.2, 12.0) }
     };
 
-    function getMakerPortalMeta(lang = 'zh') {
-      const store = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
-      const gender = (store && typeof store.getPlayerGender === 'function')
-        ? store.getPlayerGender()
-        : ((store && store.getState && store.getState().playerGender) || 'girl');
-      const key = gender === 'boy' ? 'boy' : 'girl';
-      const texts = (I18N[lang] && I18N[lang].makerPortal && I18N[lang].makerPortal[key]) || I18N.zh.makerPortal[key];
-      return {
-        gender: key,
-        targetUrl: key === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html',
-        ...texts
-      };
-    }
-
     const PORTAL_CONFIG = {
       x: 35.4,
       y: 0.14,
@@ -1620,15 +1578,6 @@
       yaw: -Math.PI * 0.5,
       scale: 0.70,
       targetUrl: 'qingming-shanghe-tu.html'
-    };
-
-    const MAKER_PORTAL_CONFIG = {
-      x: -34.0,
-      y: 0.14,
-      z: 13.5,
-      yaw: Math.PI * 0.5,
-      scale: 0.70,
-      isMaker: true
     };
 
     /**
@@ -5314,10 +5263,9 @@
     class TimePortalComponent {
       constructor(texFactory, lang = 'zh', cfg = PORTAL_CONFIG) {
         this.cfg = cfg;
-        this.isMaker = Boolean(cfg.isMaker);
-        this.targetUrl = this.isMaker ? getMakerPortalMeta(lang).targetUrl : cfg.targetUrl;
+        this.targetUrl = cfg.targetUrl;
         this.group = new THREE.Group();
-        this.group.name = this.isMaker ? 'MakerTimePortalComponent' : 'TimePortalComponent';
+        this.group.name = 'TimePortalComponent';
 
         this.group.position.set(cfg.x, cfg.y, cfg.z);
         this.group.rotation.y = cfg.yaw;
@@ -5515,11 +5463,11 @@
           new THREE.MeshBasicMaterial({ visible: false })
         );
         this.hitTarget.position.y = this.archCenterY;
-        this.hitTarget.name = this.isMaker ? 'MakerPortalHitTarget' : 'TimePortalHitTarget';
+        this.hitTarget.name = 'TimePortalHitTarget';
         this.group.add(this.hitTarget);
 
         // 8) 门框照亮石板路的暖金点光
-        this.portalLight = new THREE.PointLight(this.isMaker ? 0xffd24a : 0xffcb5c, 14, 20, 1.55);
+        this.portalLight = new THREE.PointLight(0xffcb5c, 14, 20, 1.55);
         this.portalLight.position.set(0, this.archCenterY, 0.8);
         this.group.add(this.portalLight);
 
@@ -5527,13 +5475,7 @@
       }
 
       updateLabel(lang = 'zh') {
-        if (this.isMaker) {
-          const meta = getMakerPortalMeta(lang);
-          this.targetUrl = meta.targetUrl;
-          this.setLabel(meta.label);
-        } else {
-          this.setLabel((I18N[lang] || I18N.zh).portalLabel);
-        }
+        this.setLabel((I18N[lang] || I18N.zh).portalLabel);
       }
 
       setLabel(text) {
@@ -5841,23 +5783,7 @@
         this.scene.add(this.portal.group);
         this.components.portal = this.portal;
         this.updatables.push(this.portal);
-
-        this.makerPortal = new TimePortalComponent(texFactory, this.lang, MAKER_PORTAL_CONFIG);
-        this.makerPortal.group.visible = false;
-        this.scene.add(this.makerPortal.group);
-        this.components.makerPortal = this.makerPortal;
-        this.updatables.push(this.makerPortal);
-        this.portals = [this.portal, this.makerPortal];
-
-        this.makerRevealRing = new THREE.Mesh(
-          new THREE.TorusGeometry(2.2, 0.14, 10, 40),
-          new THREE.MeshBasicMaterial({ color: 0xffd85c, transparent: true, opacity: 0.0 })
-        );
-        this.makerRevealRing.position.set(MAKER_PORTAL_CONFIG.x, 3.2, MAKER_PORTAL_CONFIG.z);
-        this.makerRevealRing.rotation.y = MAKER_PORTAL_CONFIG.yaw;
-        this.makerRevealRing.visible = false;
-        this.scene.add(this.makerRevealRing);
-        this.makerRevealAnim = null;
+        this.portals = [this.portal];
 
         this.setProgress(98, 'fx');
         await this.nextFrame();
@@ -5908,13 +5834,10 @@
           camera: this.camera,
           controls: this.controls,
           getGroundY,
-          components: this.components,
-          revealCandyPortal: (instant) => this.revealCandyPortal(instant)
+          components: this.components
         };
-        this.syncCandyPortalVisuals(true);
         window.GHIBLI_RPG?.VanGoghStory?.mountVanGoghWorld?.({
-          getLang: () => this.lang,
-          onRevealCandyPortal: (instant) => this.revealCandyPortal(instant)
+          getLang: () => this.lang
         });
 
         const batchedVanGogh =
@@ -5948,47 +5871,6 @@
         }, 260);
 
         this.animate();
-      }
-
-      syncCandyPortalVisuals(instant = true) {
-        if (!this.makerPortal) return;
-        const storeRef = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
-        const vg = (storeRef && typeof storeRef.getVanGoghStory === 'function')
-          ? storeRef.getVanGoghStory()
-          : { candyPortalOpened: false };
-        const talked = Boolean(storeRef && typeof storeRef.hasTalkedCandyChocoNpc === 'function' && storeRef.hasTalkedCandyChocoNpc());
-        const opened = Boolean(vg.candyPortalOpened || talked);
-        this.makerPortal.group.visible = opened;
-        if (opened && instant) {
-          this.makerPortal.group.scale.setScalar(MAKER_PORTAL_CONFIG.scale);
-          this.makerPortal.updateLabel(this.lang);
-        }
-      }
-
-      revealCandyPortal(instant = false) {
-        this.syncCandyPortalVisuals(Boolean(instant));
-        if (!this.makerPortal) return;
-        this.makerPortal.group.visible = true;
-        this.makerPortal.updateLabel(this.lang);
-        if (instant) {
-          this.makerPortal.group.scale.setScalar(MAKER_PORTAL_CONFIG.scale);
-          this.makerRevealAnim = null;
-          return;
-        }
-        this.camLerp = {
-          startPos: this.camera.position.clone(),
-          endPos: new THREE.Vector3(-19.5, 5.4, 16.5),
-          startTarget: this.controls.target.clone(),
-          endTarget: new THREE.Vector3(MAKER_PORTAL_CONFIG.x, 3.2, MAKER_PORTAL_CONFIG.z),
-          progress: 0
-        };
-        this.makerPortal.group.scale.setScalar(0.02);
-        this.makerRevealAnim = { elapsed: 0, duration: 1.85 };
-        if (this.makerRevealRing) {
-          this.makerRevealRing.visible = true;
-          this.makerRevealRing.scale.setScalar(0.35);
-          this.makerRevealRing.material.opacity = 0.92;
-        }
       }
 
       flyToPreset(key) {
@@ -6070,7 +5952,6 @@
         const warpSub = document.querySelector('#portal-transition .portal-warp-sub');
         if (warpSub) warpSub.textContent = t.warpSub;
         if (this.portal) this.portal.updateLabel(lang);
-        if (this.makerPortal) this.makerPortal.updateLabel(lang);
         window.GHIBLI_RPG?.VanGoghStory?.updateTriggerButtonLabel?.();
         this.worldRpg?.setLang(lang);
       }
@@ -6175,23 +6056,16 @@
             portalTooltip.classList.remove('visible');
             const warpTextEl = portalTransition.querySelector('.portal-warp-text');
             const warpSubEl = portalTransition.querySelector('.portal-warp-sub');
-            if (p.isMaker) {
-              const meta = getMakerPortalMeta(this.lang);
-              p.targetUrl = meta.targetUrl;
-              if (warpTextEl) warpTextEl.textContent = meta.warpTitle;
-              if (warpSubEl) warpSubEl.textContent = meta.warpSub;
-            } else {
-              const t = I18N[this.lang];
-              if (warpTextEl) warpTextEl.textContent = t.warpTitle;
-              if (warpSubEl) warpSubEl.textContent = t.warpSub;
-            }
+            const t = I18N[this.lang];
+            if (warpTextEl) warpTextEl.textContent = t.warpTitle;
+            if (warpSubEl) warpSubEl.textContent = t.warpSub;
             portalTransition.classList.add('active');
             setTimeout(() => {
               const target = p.targetUrl;
               window.location.href = this.lang === 'en' ? `${target}?lang=en` : target;
             }, 760);
           };
-          if (!p.isMaker && this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
+          if (this.worldRpg && typeof this.worldRpg.tryWarpPortal === 'function') {
             this.worldRpg.tryWarpPortal(doWarp);
             return;
           }
@@ -6200,7 +6074,6 @@
         this.portalAutoEntry = createPortalAutoEntry({
           getPortals: () => getAllPortals().filter((p) => {
             if (!p || !p.group.visible) return false;
-            if (p.isMaker) return !this.makerRevealAnim;
             return !this.worldRpg || this.worldRpg.isPortalUnlocked();
           }),
           getCheckPoints: () => [this.camera.position],
@@ -6229,9 +6102,7 @@
           for (const p of getAllPortals()) p.setHovered(p === hit);
           this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            if (hit.isMaker) {
-              portalTooltip.textContent = getMakerPortalMeta(this.lang).tooltip;
-            } else if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
+            if (this.worldRpg && typeof this.worldRpg.getPortalTooltipText === 'function') {
               portalTooltip.textContent = this.worldRpg.getPortalTooltipText(I18N.zh.portalTooltip, I18N.en.portalTooltip);
             } else {
               portalTooltip.textContent = I18N[this.lang].portalTooltip;
@@ -6337,21 +6208,6 @@
         this.controls.update();
         this.worldRpg?.update(delta, elapsed);
 
-        if (this.makerRevealAnim && this.makerPortal) {
-          this.makerRevealAnim.elapsed += delta;
-          const p = Math.min(1, this.makerRevealAnim.elapsed / this.makerRevealAnim.duration);
-          const easeOut = 1 - Math.pow(1 - p, 3);
-          this.makerPortal.group.scale.setScalar(0.02 + easeOut * (MAKER_PORTAL_CONFIG.scale - 0.02));
-          if (this.makerRevealRing) {
-            this.makerRevealRing.scale.setScalar(0.35 + easeOut * 4.8);
-            this.makerRevealRing.material.opacity = Math.max(0, 0.92 * (1 - p));
-          }
-          if (p >= 1) {
-            this.makerRevealAnim = null;
-            if (this.makerRevealRing) this.makerRevealRing.visible = false;
-          }
-        }
-
         for (const comp of this.updatables) {
           comp.update(elapsed, delta);
         }
@@ -6389,7 +6245,7 @@
     new VanGoghWorldApp();
   </script>
 
-  <script src="game/ghibli-rpg-data.js?v=20261213-pity1"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261217-lv30a"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -6397,18 +6253,18 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261216-drag2"></script>
+  <script src="game/player-store.js?v=20261217-lv30a"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261215-chat5"></script>
+  <script src="game/backpack-ui.js?v=20261217-lv30a"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
-  <script src="game/world-rpg-data.js"></script>
+  <script src="game/world-rpg-data.js?v=20261217-lv30a"></script>
   <script src="game/beast-visuals.js"></script>
   <script src="minigames/minigame-host.js"></script>
-  <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
-  <script src="game/world-rpg-engine.js?v=20261211-herbcd1"></script>
-  <script src="game/vangogh-story-system.js"></script>
+  <script src="game/npc-manager.js?v=20261217-lv30a"></script>
+  <script src="game/world-rpg-engine.js?v=20261217-lv30a"></script>
+  <script src="game/vangogh-story-system.js?v=20261217-lv30a"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'van-gogh-world' });
   </script>
@@ -6416,7 +6272,7 @@
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>
   <script src="game/multiplayer-sync.js?v=20261213-single1"></script>
-  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-hud-layout.js?v=20261217-lv30a"></script>
   <script src="game/world-view-options.js"></script>
   <script src="game/mobile-controls.js"></script>
 </body>

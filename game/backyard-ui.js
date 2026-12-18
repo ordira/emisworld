@@ -216,7 +216,25 @@
     const bodyEl = modal.querySelector('#by-body');
     const zone = activeTab;
     const ownedCount = zone === 'crystal' ? (by.crystalPlots || 0) : (zone === 'herb' ? (by.herbPlots || 0) : (by.pondSpots || 0));
-    const nextUnlockLv = ownedCount === 0 ? 40 : (ownedCount < 5 ? 40 + ownedCount * 20 : null);
+    const nextUnlockLv = ownedCount === 0 ? 30 : (ownedCount < 5 ? 30 + ownedCount * 20 : null);
+
+    const renderVisitorNotes = (stolenBy, targetZone) => {
+      const list = Array.isArray(stolenBy) ? stolenBy.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      if (!list.length) return '';
+      const unitZh = targetZone === 'crystal' ? '颗晶石' : '棵药材';
+      const unitEn = targetZone === 'crystal' ? 'crystal' : 'herb';
+      const lines = list.map((name, idx) => {
+        if (list.length === 1) {
+          return isEn
+            ? `<div>👣 Today <b>${esc(name)}</b> visited and took 1 ${unitEn}</div>`
+            : `<div>👣 今天 <b>${esc(name)}</b> 来拜访，带走了一${unitZh}</div>`;
+        }
+        return isEn
+          ? `<div>👣 Visitor #${idx + 1}: Today <b>${esc(name)}</b> visited and took 1 ${unitEn}</div>`
+          : `<div>👣 ${idx + 1}号造访者：今天 <b>${esc(name)}</b> 来拜访，带走了一${unitZh}</div>`;
+      }).join('');
+      return `<div style="width:100%;margin-top:4px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px dashed rgba(217,119,6,0.4);font-size:11.5px;line-height:1.45;color:#78350f;text-align:left;">${lines}</div>`;
+    };
 
     let topRightHtml = '';
     if (zone === 'crystal') {
@@ -309,8 +327,8 @@
               <div class="by-plot-icon">🎁</div>
               <div class="by-plot-title">${isEn ? '1st Plot FREE Gift' : '向导免费赠送第 1 块'}</div>
               <div class="by-plot-meta">${isEn
-                ? 'Requires Lv.40 & reading all 3 garden rules with Peach / Uncle Brown!'
-                : '需达到 Lv.40 并与蜜桃姐姐/布朗大叔对话了解 3 段规则后免费领取！'
+                ? 'Requires Lv.30 & reading all 3 garden rules with Peach / Uncle Brown!'
+                : '需达到 Lv.30 并与蜜桃姐姐/布朗大叔对话了解 3 段规则后免费领取！'
               }</div>
               <button type="button" class="ui-btn is-warm" data-by-talknpc="${zone}">${isEn ? '💬 Talk & Claim' : '💬 去听规则领地'}</button>
             </div>
@@ -320,7 +338,7 @@
         const isNext = i === ownedCount;
         const canBuyByLevel = i < cap;
         const price = BD.PLOT_RULES.prices[zone][i];
-        const reqLv = i === 0 ? 40 : (40 + i * 20);
+        const reqLv = i === 0 ? 30 : (30 + i * 20);
         if (isNext && canBuyByLevel) {
           plotsHtml.push(`
             <div class="ui-card by-plot">
@@ -417,14 +435,30 @@
       } else if (ps.status === 'ready') {
         const rec = ps.rec;
         let icon = '✨', title = '';
+        let yieldNote = '';
+        let visitorHtml = '';
         if (zone === 'crystal') {
           const crop = BD.getCrystalCropDef(rec.cropId);
           icon = crop ? crop.icon : '💎';
-          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${rec.qty}`;
+          const origQty = Math.max(1, Number(rec.qty) || 1);
+          const stolen = Math.max(0, Math.floor(Number(rec.stolenCount) || 0));
+          const netQty = Math.max(Math.ceil(origQty * 0.5), origQty - stolen);
+          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${netQty}`;
+          if (stolen > 0) {
+            yieldNote = isEn ? `<br/>Shared ${stolen} · Remaining ${netQty}/${origQty}` : `<br/>好友带走 ${stolen} · 剩余可收 ${netQty}/${origQty}`;
+          }
+          visitorHtml = renderVisitorNotes(rec.stolenBy, zone);
         } else if (zone === 'herb') {
           const crop = BD.getHerbCropDef(rec.cropId);
           icon = crop ? crop.icon : '🌿';
-          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${rec.qty}`;
+          const origQty = Math.max(1, Number(rec.qty) || 1);
+          const stolen = Math.max(0, Math.floor(Number(rec.stolenCount) || 0));
+          const netQty = Math.max(Math.ceil(origQty * 0.5), origQty - stolen);
+          title = (crop ? (isEn ? crop.nameEn : crop.name) : rec.cropId) + ` ×${netQty}`;
+          if (stolen > 0) {
+            yieldNote = isEn ? `<br/>Shared ${stolen} · Remaining ${netQty}/${origQty}` : `<br/>好友带走 ${stolen} · 剩余可收 ${netQty}/${origQty}`;
+          }
+          visitorHtml = renderVisitorNotes(rec.stolenBy, zone);
         } else {
           icon = '🐟';
           title = isEn ? `${rec.fishCount} Fish Ready!` : `大丰收 · ${rec.fishCount} 精魄！`;
@@ -435,8 +469,9 @@
             <div class="by-plot-icon">${icon}</div>
             <div class="by-plot-title">${esc(title)}</div>
             <div class="by-plot-meta" style="color:#8a5300;font-weight:700;">
-              ${isEn ? `Spoils in ${formatDuration(ps.spoilRemainingMs, true)}` : `逾期倒计时：${formatDuration(ps.spoilRemainingMs, false)}`}${zone === 'pond' ? `<br/>${isEn ? `Today ${spotDaily.used}/${spotDaily.limit}` : `今日 ${spotDaily.used}/${spotDaily.limit} 次`}` : ''}
+              ${isEn ? `Spoils in ${formatDuration(ps.spoilRemainingMs, true)}` : `逾期倒计时：${formatDuration(ps.spoilRemainingMs, false)}`}${yieldNote}${zone === 'pond' ? `<br/>${isEn ? `Today ${spotDaily.used}/${spotDaily.limit}` : `今日 ${spotDaily.used}/${spotDaily.limit} 次`}` : ''}
             </div>
+            ${visitorHtml}
             <button type="button" class="ui-btn is-warm" data-by-harvest="${i}">${isEn ? '✨ Harvest Now!' : '✨ 立即收成'}</button>
           </div>
         `);

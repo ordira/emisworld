@@ -480,7 +480,7 @@
     <button class="cam-btn active" data-cam="overview">全景糖果国</button>
     <button class="cam-btn" data-cam="plaza">大广场集市</button>
     <button class="cam-btn" data-cam="portal">巧克力隧道</button>
-    <button class="cam-btn" data-cam="qingmingPortal">星夜返程隧道</button>
+    <button class="cam-btn" data-cam="qingmingPortal">龙域返程隧道</button>
     <button class="cam-btn" data-cam="hotel">五层酒店</button>
     <button class="cam-btn" data-cam="restaurant">甜品餐馆</button>
     <button class="cam-btn" data-cam="hospital">大医院</button>
@@ -1332,7 +1332,7 @@
         { name: '校园星糖湖', x: 7,   z: 31,  rx: 5.9, rz: 4.9, rot: 0.4,  hasBridge: false, fishCount: 5 },
         { name: '酒店花瓣湖', x: -15, z: -24, rx: 5.2, rz: 4.4, rot: -0.2, hasBridge: false, fishCount: 5 }
       ],
-      // 五层酒店两侧「时空隧道」传送门配置（左：通往巧克力世界；右：清明上河图同款金色隧道返回清明上河图）
+      // 五层酒店两侧「时空隧道」传送门配置（左：通往巧克力世界；右：金色隧道返回驯龙大师世界）
       portal: {
         x: -14.5,
         z: -34,
@@ -1352,12 +1352,12 @@
         yaw: -0.22,
         scale: 0.55,
         theme: 'qingmingGold',
-        targetUrl: 'van-gogh-world.html',
-        label: '🎨 星夜隧道 · 返回梵高小镇',
-        componentLabel: '星夜金色隧道 · 梵高小镇',
-        tooltip: '🎨 单击穿越星夜金色隧道 · 返回梵高星月夜小镇',
-        warpTitle: '✦ 正在穿越星夜金色隧道 ✦',
-        warpSub: '离开马卡龙糖果世界 · 即将返回梵高星月夜小镇'
+        targetUrl: 'dragon-masters-world.html',
+        label: '🐉 龙域隧道 · 返回驯龙世界',
+        componentLabel: '金色隧道 · 驯龙大师世界',
+        tooltip: '🐉 单击穿越金色隧道 · 返回驯龙大师世界',
+        warpTitle: '✦ 正在穿越金色时空隧道 ✦',
+        warpSub: '离开马卡龙糖果世界 · 即将返回驯龙大师世界'
       },
       qualityOrder: ['high', 'ultra', 'balanced'],
       qualityPresets: {
@@ -4949,7 +4949,7 @@
         { key: 'zoo',            pct: 96,  text: '迎入糖果动物园与可爱糖果动物们...',         textEn: 'Welcoming clay animals into the Candy Zoo...', fn: createZooComponent },
         { key: 'people',         pct: 98,  text: '邀请糖果小人们进场游玩、买卖与运动...',     textEn: 'Inviting candy folk to stroll, shop & play...', fn: createCandyPeopleComponent },
         { key: 'portal',         pct: 99,  text: '开启大酒店左侧通往巧克力世界的时空隧道...', textEn: 'Opening left portal beside Grand Hotel to Chocolate World...', fn: () => createTimePortalComponent(CONFIG.portal) },
-        { key: 'qingmingPortal', pct: 100, text: '开启大酒店右侧返回梵高小镇的星夜金色隧道...', textEn: 'Opening right golden portal beside Grand Hotel back to Van Gogh Town...', fn: () => createTimePortalComponent(CONFIG.qingmingPortal) }
+        { key: 'qingmingPortal', pct: 100, text: '开启大酒店右侧返回驯龙大师世界的金色时空隧道...', textEn: 'Opening right golden portal beside Grand Hotel back to Dragon Masters World...', fn: () => createTimePortalComponent(CONFIG.qingmingPortal) }
       ];
 
       for (const step of buildSteps) {
@@ -5120,13 +5120,13 @@
             zoo: '糖果动物园',
             people: '糖果世界居民',
             portal: '时空隧道 · 巧克力世界',
-            qingmingPortal: '星夜金色隧道 · 梵高小镇'
+            qingmingPortal: '金色隧道 · 驯龙大师世界'
           },
           presets: {
             overview: '全景糖果国',
             plaza: '大广场集市',
             portal: '巧克力隧道',
-            qingmingPortal: '星夜返程隧道',
+            qingmingPortal: '龙域返程隧道',
             hotel: '五层酒店',
             restaurant: '甜品餐馆',
             hospital: '大医院',
@@ -5143,10 +5143,10 @@
           portalTooltip: '🍫 单击穿越时空隧道 · 前往巧克力狂想世界',
           portalWarpTitle: '🍫 正在穿越巧克力时空隧道 🍫',
           portalWarpSub: '离开马卡龙糖果世界 · 即将抵达巧克力狂想世界',
-          qingmingLabel: '🎨 星夜隧道 · 返回梵高小镇',
-          qingmingTooltip: '🎨 单击穿越星夜金色隧道 · 返回梵高星月夜小镇',
-          qingmingWarpTitle: '✦ 正在穿越星夜金色隧道 ✦',
-          qingmingWarpSub: '离开马卡龙糖果世界 · 即将返回梵高星月夜小镇'
+          qingmingLabel: '🐉 龙域隧道 · 返回驯龙世界',
+          qingmingTooltip: '🐉 单击穿越金色隧道 · 返回驯龙大师世界',
+          qingmingWarpTitle: '✦ 正在穿越金色时空隧道 ✦',
+          qingmingWarpSub: '离开马卡龙糖果世界 · 即将返回驯龙大师世界'
         },
         en: {
           htmlLang: 'en',
@@ -5178,13 +5178,13 @@
             zoo: 'Candy Zoo',
             people: 'Clay Townsfolk',
             portal: 'Time Portal · Choco World',
-            qingmingPortal: 'Gold Portal · Qingming Scroll'
+            qingmingPortal: 'Gold Portal · Dragon Masters'
           },
           presets: {
             overview: 'Candy Panorama',
             plaza: 'Grand Plaza',
             portal: 'Choco Portal',
-            qingmingPortal: 'Van Gogh Portal',
+            qingmingPortal: 'Dragon Portal',
             hotel: '5F Hotel',
             restaurant: 'Pastry Café',
             hospital: 'Clinic',
@@ -5201,10 +5201,10 @@
           portalTooltip: '🍫 Click to Enter Time Portal · Chocolate World',
           portalWarpTitle: '🍫 ENTERING CHOCOLATE PORTAL 🍫',
           portalWarpSub: 'Leaving Candy Clay World · Arriving at Chocolate World...',
-          qingmingLabel: '🎨 Starry Portal · Van Gogh Town',
-          qingmingTooltip: '🎨 Click to Enter Starry Gold Portal · Return to Van Gogh Town',
-          qingmingWarpTitle: '✦ ENTERING STARRY GOLD PORTAL ✦',
-          qingmingWarpSub: 'Leaving Candy Clay World · Returning to Van Gogh Starry Town...'
+          qingmingLabel: '🐉 Dragon Portal · Dragon Masters',
+          qingmingTooltip: '🐉 Click to Enter Golden Portal · Return to Dragon Masters World',
+          qingmingWarpTitle: '✦ ENTERING GOLDEN PORTAL ✦',
+          qingmingWarpSub: 'Leaving Candy Clay World · Returning to Dragon Masters World...'
         }
       };
 
@@ -5548,7 +5548,7 @@
     });
   </script>
 
-  <script src="game/ghibli-rpg-data.js"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261217-lv30a"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -5556,14 +5556,14 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261216-drag2"></script>
-  <script src="game/backyard-data.js?v=20261213-bazaar2"></script>
-  <script src="game/backyard-ui.js?v=20261212-nodbg1"></script>
-  <script src="game/bazaar-ui.js?v=20261214-bazaar3"></script>
-  <script src="game/npc-manager.js?v=20261211-quiz-en1"></script>
-  <script src="game/backyard-world-scene.js"></script>
+  <script src="game/player-store.js?v=20261217-lv30a"></script>
+  <script src="game/backyard-data.js?v=20261217-lv30a"></script>
+  <script src="game/backyard-ui.js?v=20261217-lv30a"></script>
+  <script src="game/bazaar-ui.js?v=20261217-lv30a"></script>
+  <script src="game/npc-manager.js?v=20261217-lv30a"></script>
+  <script src="game/backyard-world-scene.js?v=20261217-lv30a"></script>
   <script src="game/market-merchant.js"></script>
-  <script src="game/backpack-ui.js?v=20261215-chat5"></script>
+  <script src="game/backpack-ui.js?v=20261217-lv30a"></script>
   <script src="game/story-openings.js"></script>
   <script src="game/bgm-manager.js?v=20261129-mood"></script>
   <script>
@@ -5574,7 +5574,7 @@
   <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>
   <script src="game/multiplayer-sync.js?v=20261213-single1"></script>
   <script src="game/beast-visuals.js"></script>
-  <script src="game/world-hud-layout.js"></script>
+  <script src="game/world-hud-layout.js?v=20261217-lv30a"></script>
   <script src="game/world-view-options.js"></script>
   <script src="game/mobile-controls.js"></script>
 </body>

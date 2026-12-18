@@ -164,9 +164,9 @@
     const R = global.GHIBLI_RPG || {};
     const jobs = [];
     if (!R.UITheme && !(doc && doc.getElementById('ui-theme-manager-js'))) jobs.push(loadScript('ui-themes/theme-manager.js', 'ui-theme-manager-js'));
-    if (!R.WORLD_CONFIGS && !(R.DATA && R.DATA.WORLD_CONFIGS)) jobs.push(loadScript('game/world-rpg-data.js'));
+    if (!R.WORLD_CONFIGS && !(R.DATA && R.DATA.WORLD_CONFIGS)) jobs.push(loadScript('game/world-rpg-data.js?v=20261217-lv30a'));
     if (!R.HabitWidgets) jobs.push(loadScript('game/habit-widgets.js'));
-    if (!R.BACKYARD_DATA) jobs.push(loadScript('game/backyard-data.js'));
+    if (!R.BACKYARD_DATA) jobs.push(loadScript('game/backyard-data.js?v=20261217-lv30a'));
     return Promise.all(jobs);
   }
 
@@ -1006,7 +1006,7 @@
     if (!sc) {
       sc = doc.createElement('script');
       sc.id = 'by-data-lazy-js';
-      sc.src = ROOT + 'game/backyard-data.js';
+      sc.src = ROOT + 'game/backyard-data.js?v=20261217-lv30a';
       (doc.head || doc.documentElement).appendChild(sc);
     }
     if (typeof onReady === 'function') {
@@ -1050,7 +1050,7 @@
     const candyUnlocked = Boolean(
       Store && typeof Store.isCandyChocoButtonUnlocked === 'function'
         ? Store.isCandyChocoButtonUnlocked()
-        : ((st.level || 1) >= 40 && st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed))
+        : ((st.level || 1) >= 30 && st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed))
     );
     const ownBackyardFile = st.playerGender === 'boy' ? 'chocolate-world.html' : 'candy-clay-world.html';
     const isCandyChocoFile = (f) => f === 'candy-clay-world.html' || f === 'chocolate-world.html';
@@ -1075,7 +1075,25 @@
 
     const ownBackyardWorldHref = () => (I18N ? I18N.withLang(ownBackyardFile, lang) : ownBackyardFile);
     const meLevel = Math.max(1, Number(st.level) || 1);
-    const meLocked40 = meLevel < 40;
+    const meLocked30 = meLevel < 30;
+
+    const renderPlotVisitorNotes = (stolenBy, targetZone) => {
+      const list = Array.isArray(stolenBy) ? stolenBy.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      if (!list.length) return '';
+      const unitZh = targetZone === 'crystal' ? '颗晶石' : '棵药材';
+      const unitEn = targetZone === 'crystal' ? 'crystal' : 'herb';
+      const lines = list.map((name, idx) => {
+        if (list.length === 1) {
+          return isEn
+            ? `<div>👣 Today <b>${esc(name)}</b> visited and took 1 ${unitEn}</div>`
+            : `<div>👣 今天 <b>${esc(name)}</b> 来拜访，带走了一${unitZh}</div>`;
+        }
+        return isEn
+          ? `<div>👣 Visitor #${idx + 1}: Today <b>${esc(name)}</b> visited and took 1 ${unitEn}</div>`
+          : `<div>👣 ${idx + 1}号造访者：今天 <b>${esc(name)}</b> 来拜访，带走了一${unitZh}</div>`;
+      }).join('');
+      return `<div style="width:100%;margin-top:2px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px dashed rgba(217,119,6,0.38);font-size:11.5px;line-height:1.45;color:var(--ui-text-soft);text-align:left;">${lines}</div>`;
+    };
 
     const getOwnBackyardSummary = () => {
       const by = st.backyard || {};
@@ -1127,8 +1145,8 @@
         gridHtml = `
           <div class="ui-card" style="padding:18px;text-align:center;color:var(--ui-text-soft);display:flex;flex-direction:column;align-items:center;gap:10px;">
             <div>${isEn
-              ? 'No plots unlocked in this zone yet. Reach Lv.40 and talk to NPCs in Candy / Chocolate World to unlock your starter plots for free!'
-              : '这片园子暂未开启地块。达到 Lv.40 后与糖果世界 / 巧克力世界向导对话即可免费领取第一块地块哦～'}</div>
+              ? 'No plots unlocked in this zone yet. Reach Lv.30 and talk to NPCs in Candy / Chocolate World to unlock your starter plots for free!'
+              : '这片园子暂未开启地块。达到 Lv.30 后与糖果世界 / 巧克力世界向导对话即可免费领取第一块地块哦～'}</div>
             ${candyUnlocked ? `<a class="ui-btn is-primary is-sm" href="${esc(ownBackyardWorldHref())}">${worldLabel}</a>` : ''}
           </div>
         `;
@@ -1156,9 +1174,9 @@
                 ? `<button type="button" class="ui-btn is-warm is-sm" style="width:100%;" data-own-fish="${i}">🎣 ${isEn ? 'Cast Rod' : '立即下竿'}</button>`
                 : `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Spot Limit Used' : '本钓位今日已满'}</button>`;
             } else {
-              btnHtml = candyUnlocked
+              btnHtml = candyUnlocked && !meLocked30
                 ? `<a class="ui-btn is-sm" style="width:100%;text-align:center;" href="${esc(ownBackyardWorldHref())}">${isEn ? '🌱 Go Plant' : '🌱 去后花园种植'}</a>`
-                : `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? '🌱 Plant at Lv.40+' : '🌱 需 Lv.40+ 解锁'}</button>`;
+                : `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? '🌱 Plant at Lv.30+' : '🌱 需 Lv.30+ 解锁'}</button>`;
             }
           } else {
             if (ownZone === 'crystal') {
@@ -1206,6 +1224,10 @@
             }
           }
 
+          const visitorHtml = (ownZone === 'crystal' || ownZone === 'herb')
+            ? renderPlotVisitorNotes(rec && rec.stolenBy, ownZone)
+            : '';
+
           cards.push(`
             <div class="ui-card" style="${cardStyle}">
               <div style="font-size:11px;font-weight:800;opacity:0.65;align-self:flex-start;">#${i + 1}</div>
@@ -1213,6 +1235,7 @@
               <div style="font-weight:800;font-size:13.5px;">${esc(title)}</div>
               ${sub ? `<div style="font-size:12px;color:var(--ui-text-soft);">${esc(sub)}</div>` : ''}
               ${statusTag}
+              ${visitorHtml}
               <div style="width:100%;margin-top:auto;">${btnHtml}</div>
             </div>
           `);
@@ -1334,11 +1357,10 @@
           el.innerHTML = `<div class="ui-card" style="padding:18px;text-align:center;">🌱 ${isEn ? `Loading ${esc(fr.nickname)}’s backyard...` : `正在加载「${esc(fr.nickname)}」的后花园数据...`}</div>`;
           return;
         }
-        const quota = garden ? garden.quota : (Store.getFriendStealDailyQuota ? Store.getFriendStealDailyQuota() : { crystalUsed: 0, crystalLimit: 1, crystalRemaining: 1, herbUsed: 0, herbLimit: 1, herbRemaining: 1 });
+        const quota = garden ? garden.quota : (Store.getFriendStealDailyQuota ? Store.getFriendStealDailyQuota() : { crystalUsed: 0, herbUsed: 0, perPlotDailyLimit: 1 });
         const zone = visitingGardenZone === 'herb' ? 'herb' : 'crystal';
         const slots = garden ? (zone === 'crystal' ? garden.crystalSlots : garden.herbSlots) : [];
         const ownedPlots = garden ? (zone === 'crystal' ? garden.crystalPlots : garden.herbPlots) : 0;
-        const zoneQuotaRem = zone === 'crystal' ? quota.crystalRemaining : quota.herbRemaining;
 
         el.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:12px;">
@@ -1349,8 +1371,8 @@
                 <span class="ui-chip">Lv.${fr.level}</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span class="ui-chip ${quota.crystalRemaining > 0 ? 'is-gold' : ''}">💎 ${isEn ? `Crystal today: ${quota.crystalUsed}/${quota.crystalLimit}` : `今日采晶石: ${quota.crystalUsed}/${quota.crystalLimit}`}</span>
-                <span class="ui-chip ${quota.herbRemaining > 0 ? 'is-good' : ''}">🌿 ${isEn ? `Herb today: ${quota.herbUsed}/${quota.herbLimit}` : `今日采草药: ${quota.herbUsed}/${quota.herbLimit}`}</span>
+                <span class="ui-chip is-gold">💎 ${isEn ? `Crystals picked today: ${quota.crystalUsed}` : `今日已采晶石: ${quota.crystalUsed} 处`}</span>
+                <span class="ui-chip is-good">🌿 ${isEn ? `Herbs picked today: ${quota.herbUsed}` : `今日已采草药: ${quota.herbUsed} 处`}</span>
                 <a class="ui-btn is-primary is-sm" href="${esc(visitHref(fr.publicHandle))}">🏠 ${isEn ? 'Cottage' : '参观小屋'}</a>
               </div>
             </div>
@@ -1358,8 +1380,8 @@
             <div class="ui-card" style="padding:10px 14px;background:var(--ui-gold-soft);border-color:var(--ui-gold);font-size:12.5px;line-height:1.5;">
               🤝 <b>${isEn ? 'Friendly Garden Rules:' : '串门采摘规则：'}</b>
               ${isEn
-                ? 'Plots can be visited <b>2 hours after maturity</b> until reset/spoil. Pick up to <b>1 Herb + 1 Crystal per day</b> (1 item each), and at least <b>50%</b> of your friend’s yield is always protected!'
-                : '对方作物<b>种植成熟满 2 小时后</b>至逾期重置前可串门采摘；<b>每天限采 1 颗晶石 + 1 棵草药</b>（每次 1 份）；当对方该地块产量被采至 <b>50% 守护线</b> 时会触发友好提醒，留一半给好朋友！'}
+                ? 'Plots can be visited <b>2 hours after maturity</b> until reset/spoil. Pick <b>1 item per plot per day</b> across every Crystal & Herb plot! Plots with 5 herbs allow up to 2 visitors, while at least <b>50%</b> of your friend’s yield is always protected!'
+                : '对方作物<b>种植成熟满 2 小时后</b>至逾期重置前可串门采摘；<b>每块晶地与药地每天都可以串门采 1 次</b>（种满 5 棵药材的地块最多允许 2 位好友依次来采）！当产量被采至 <b>50% 守护线</b> 时会自动留一半给好朋友！'}
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1402,10 +1424,9 @@
                     } else {
                       cardStyle += 'border-color:var(--ui-good);background:var(--ui-good-soft);';
                       statusTag = `<span class="ui-chip is-good">✨ ${isEn ? `Stealable · ${s.remainingQty}/${s.origQty}` : `可串门采摘 · 剩${s.remainingQty}/${s.origQty}`}</span>`;
-                      btnHtml = zoneQuotaRem > 0
-                        ? `<button type="button" class="ui-btn is-warm is-sm" style="width:100%;" data-fg-steal="${s.slotIdx}">${isEn ? `🧺 Pick 1 ${zone === 'crystal' ? 'Crystal' : 'Herb'}` : `🧺 悄悄采 1 ${zone === 'crystal' ? '颗晶石' : '棵草药'}`}</button>`
-                        : `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Daily Limit Used (1/1)' : '今日此类次数已用完 (1/1)'}</button>`;
+                      btnHtml = `<button type="button" class="ui-btn is-warm is-sm" style="width:100%;" data-fg-steal="${s.slotIdx}">${isEn ? `🧺 Pick 1 ${zone === 'crystal' ? 'Crystal' : 'Herb'}` : `🧺 悄悄采 1 ${zone === 'crystal' ? '颗晶石' : '棵草药'}`}</button>`;
                     }
+                    const visitorHtml = renderPlotVisitorNotes(s.stolenBy, zone);
                     return `
                       <div class="ui-card" style="${cardStyle}">
                         <div style="font-size:11px;font-weight:800;opacity:0.65;align-self:flex-start;">#${s.slotIdx + 1}</div>
@@ -1413,6 +1434,7 @@
                         <div style="font-weight:800;font-size:13.5px;">${s.status === 'empty' ? (isEn ? 'Open Plot' : '空闲地块') : esc(cName)}</div>
                         ${s.status !== 'empty' ? `<div style="font-size:12px;color:var(--ui-text-soft);">${isEn ? `Yield: ${s.remainingQty}/${s.origQty} · Reset in ${fmtWaitMs(s.spoilRemainingMs, true)}` : `剩余产量 ${s.remainingQty}/${s.origQty}${s.spoilRemainingMs > 0 ? ` · ${fmtWaitMs(s.spoilRemainingMs, false)}后重置` : ''}`}</div>` : ''}
                         ${statusTag}
+                        ${visitorHtml}
                         <div style="width:100%;margin-top:auto;">${btnHtml}</div>
                       </div>
                     `;
@@ -1609,21 +1631,21 @@
                     <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       <b>${esc(st.nickname || (isEn ? 'Me' : '风谷旅人'))}</b>
                       <span class="ui-chip is-gold">${isEn ? 'Me' : '自己'}</span>
-                      ${meLocked40 ? `<span class="ui-chip">🔒 ${isEn ? 'Lv.40 Required' : '需 Lv.40 开启'}</span>` : ''}
+                      ${meLocked30 ? `<span class="ui-chip">🔒 ${isEn ? 'Lv.30 Required' : '需 Lv.30 开启'}</span>` : ''}
                     </span>
                     <span class="ui-chip">Lv.${meLevel}</span>
                   </div>
                   <div class="ui-faint" style="font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span>${meLocked40
-                      ? (isEn ? '🔒 Garden & 1st Cottage unlock at Lv.40' : '🔒 我的花园与第一套小屋需 Lv.40 开启')
+                    <span>${meLocked30
+                      ? (isEn ? '🔒 Garden & 1st Cottage unlock at Lv.30' : '🔒 我的花园与第一套小屋需 Lv.30 开启')
                       : `${myHDef ? `${myHDef.icon} ${esc(isEn ? myHDef.nameEn : myHDef.name)}` : (isEn ? '🏠 Empty plot' : '🏠 暂未建房')} · 💖 ${myLikes}`
                     }</span>
-                    ${!meLocked40 && ownSummary.totalReady > 0 ? `<span class="ui-chip is-good">✨ ${ownSummary.totalReady}${isEn ? ' Ready' : '可收'}</span>` : ''}
+                    ${!meLocked30 && ownSummary.totalReady > 0 ? `<span class="ui-chip is-good">✨ ${ownSummary.totalReady}${isEn ? ' Ready' : '可收'}</span>` : ''}
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
-                    <button type="button" class="ui-btn ${meLocked40 ? '' : 'is-warm'} is-sm" style="flex:1;" data-fr-garden="__self__">${meLocked40 ? '🔒 ' : '🌿 '}${isEn ? 'My Garden' : '我的花园'}${!meLocked40 && ownSummary.totalReady > 0 ? ` (${ownSummary.totalReady})` : ''}</button>
-                    ${meLocked40
-                      ? `<button type="button" class="ui-btn is-sm" style="flex:1;" data-fr-self-cottage-locked>🔒 ${isEn ? 'My Cottage (Lv.40)' : '我的小屋 (需40级)'}</button>`
+                    <button type="button" class="ui-btn ${meLocked30 ? '' : 'is-warm'} is-sm" style="flex:1;" data-fr-garden="__self__">${meLocked30 ? '🔒 ' : '🌿 '}${isEn ? 'My Garden' : '我的花园'}${!meLocked30 && ownSummary.totalReady > 0 ? ` (${ownSummary.totalReady})` : ''}</button>
+                    ${meLocked30
+                      ? `<button type="button" class="ui-btn is-sm" style="flex:1;" data-fr-self-cottage-locked>🔒 ${isEn ? 'My Cottage (Lv.30)' : '我的小屋 (需30级)'}</button>`
                       : `<a class="ui-btn is-primary is-sm" style="flex:1;text-align:center;position:relative;" href="${esc(ownCottageHref())}">${isEn ? '🏠 My Cottage' : '🏠 参观小屋'}${redDotHtml}</a>`
                     }
                   </div>
@@ -1818,10 +1840,10 @@
     });
     el.querySelectorAll('[data-fr-garden]').forEach((b) => {
       b.onclick = () => {
-        if (b.dataset.frGarden === '__self__' && meLocked40) {
+        if (b.dataset.frGarden === '__self__' && meLocked30) {
           ctx.toast(isEn
-            ? `🔒 Reach Lv.40 to unlock My Garden & My Cottage (current Lv.${meLevel})!`
-            : `🔒 需要达到 Lv.40 才可进入「我的花园」与「我的小屋」（当前 Lv.${meLevel}）！`);
+            ? `🔒 Reach Lv.30 to unlock My Garden & My Cottage (current Lv.${meLevel})!`
+            : `🔒 需要达到 Lv.30 才可进入「我的花园」与「我的小屋」（当前 Lv.${meLevel}）！`);
           return;
         }
         visitingFriendGardenHandle = b.dataset.frGarden;
@@ -1835,8 +1857,8 @@
     if (selfLockedCotBtn) {
       selfLockedCotBtn.onclick = () => {
         ctx.toast(isEn
-          ? `🔒 Reach Lv.40 to unlock My Cottage & My Garden (current Lv.${meLevel})!`
-          : `🔒 需要达到 Lv.40 才可开启「我的小屋」与「我的花园」（当前 Lv.${meLevel}）！`);
+          ? `🔒 Reach Lv.30 to unlock My Cottage & My Garden (current Lv.${meLevel})!`
+          : `🔒 需要达到 Lv.30 才可开启「我的小屋」与「我的花园」（当前 Lv.${meLevel}）！`);
       };
     }
     el.querySelectorAll('[data-fr-remove]').forEach((b) => {
