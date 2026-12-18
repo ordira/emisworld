@@ -742,12 +742,12 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261217-lv30a"></script>
+  <script src="game/player-store.js?v=20261218-coop2"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="minigames/minigame-host.js"></script>
-  <script src="game/multiplayer-sync.js?v=20261213-single1"></script>
-  <script src="game/coop-battle-sync.js?v=20261213-single1"></script>
+  <script src="game/multiplayer-sync.js?v=20261218-coop1"></script>
+  <script src="game/coop-battle-sync.js?v=20261218-coop2"></script>
   <script src="game/market-merchant.js"></script>
   <script src="game/backpack-ui.js?v=20261217-lv30a"></script>
   <script src="game/story-openings.js"></script>
@@ -8921,32 +8921,7 @@
       let remoteActiveBattles = [];
       function refreshCoopBanner() {
         const banner = document.getElementById('coop-battle-banner');
-        const txt = document.getElementById('coop-banner-text');
-        const btn = document.getElementById('coop-banner-join');
-        if (!banner || !txt || !btn) return;
-        const st = RPG_STORE.getState();
-        const localBattles = (window.GHIBLI_RPG.CoopBattleSync && window.GHIBLI_RPG.CoopBattleSync.listLocalActiveBattles)
-          ? window.GHIBLI_RPG.CoopBattleSync.listLocalActiveBattles(st.roomCode)
-          : [];
-        const all = remoteActiveBattles.length > 0 ? remoteActiveBattles : localBattles;
-        const targetBattle = all.find((b) => b && b.hostId !== st.playerId) || all[0];
-        if (!targetBattle || isEnteringBattle || isWarping) {
-          banner.style.display = 'none';
-          return;
-        }
-        const isEn = currentLang === 'en';
-        const bDef = RPG_DATA.BEASTS[targetBattle.beastId] || RPG_DATA.BEASTS.portal_warden;
-        const bName = bDef ? I18N.pick(bDef, 'name', currentLang) : targetBattle.beastId;
-        txt.textContent = isEn
-          ? `🤝 ${targetBattle.hostName} is fighting ${bName} (${targetBattle.partyCount || 1} in party)`
-          : `🤝 ${targetBattle.hostName} 正在组队挑战「${bName}」（当前 ${targetBattle.partyCount || 1} 人）`;
-        btn.textContent = isEn ? '⚔️ Join Party Battle' : '⚔️ 立即加入组队战斗';
-        btn.onclick = () => {
-          const inst = components.beasts.instances.find((x) => x.spawn.instanceId === targetBattle.instanceId)
-            || { def: bDef, spawn: { instanceId: targetBattle.instanceId || 'boss_portal_warden' } };
-          enterBattleWithBeast(inst, targetBattle.battleId);
-        };
-        banner.style.display = 'block';
+        if (banner) banner.style.display = 'none';
       }
 
       components.multiplayer = window.GHIBLI_RPG.MultiplayerSync.create({

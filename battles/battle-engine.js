@@ -188,6 +188,7 @@
   const beastId = explicitBeast || config.defaultBeastId || 'boar';
   const instanceId = params.get('instance') || config.defaultInstanceId || ('preview_' + beastId);
   const reqBattleId = params.get('battle') || '';
+  const isCoopAssistJoin = Boolean(reqBattleId && params.get('coop') === '1');
   const roomParam = params.get('room') || '';
   const rawReturn = params.get('return') || '';
   const cluesParam = params.get('clues') || '';
@@ -204,7 +205,18 @@
 
   const StoryOpenings = window.GHIBLI_RPG && window.GHIBLI_RPG.StoryOpenings;
   const battleSceneId = config.sceneId || returnPage.replace(/\.html$/i, '');
+  const currentBattlePage = (() => {
+    try {
+      const pn = String((window.location && window.location.pathname) || '');
+      const seg = pn.split('/').filter(Boolean).pop() || '';
+      if (/^battle-[a-z0-9-]+\.html$/i.test(seg)) return `battles/${seg}`;
+    } catch (_) {}
+    return (NAV && typeof NAV.getBattlePage === 'function')
+      ? NAV.getBattlePage(returnPage, { beastId, instanceId })
+      : 'battles/battle-ghibli.html';
+  })();
   let cgPlaying = false;
+  let coopInviteModalOpen = false;
 
   function getReturnLabel(isEn) {
     const meta = NAV && NAV.WORLD_PAGES && NAV.WORLD_PAGES[returnPage];
@@ -227,6 +239,11 @@
     members: [leadDef.id]
   };
   const stageTier = packDef.stageTier || leadDef.stageTier || 1;
+  const isBossBattle = Boolean(
+    leadDef.isMidBoss
+    || packDef.isMidBossPack
+    || String(instanceId || '').toLowerCase().startsWith('boss_')
+  );
   if (roomParam) {
     Store.setProfile({ roomCode: roomParam });
   }
@@ -1295,6 +1312,10 @@
             : '';
           clearHtml = `<div style="color:#5b2e9c;font-weight:800;margin-bottom:4px;">👑 ${titleLine}</div>${portalBadge}${capNote}${celestialAlchemyNote}`;
         }
+      } else if (leadDef.isMidBoss && !lastBossClearRec && isCoopAssistJoin) {
+        clearHtml = `<div style="color:#2d6d9c;font-weight:800;margin-bottom:4px;">🤝 ${isEn
+          ? 'Co-op Assist Victory! You helped a teammate defeat the Boss (your own portal cooldown/progress was safely preserved).'
+          : '🤝 组队助战胜利！已成功协助队友击败大Boss（不消耗/不覆盖你自身的 3 天隧道状态与剧情进度，仍可获得金币、经验与战利品）。'}</div>`;
       }
 
       const xpLineHtml = xpSuppressedForEscapeRetry
@@ -1393,7 +1414,6 @@
   }
 
   let lastCoopSignature = '';
-  let coopInviteCopiedUntil = 0;
   function renderCoopPanel() {
     const lang = I18N.getLang();
     const isEn = lang === 'en';
@@ -1432,9 +1452,8 @@
         <span style="color:#ffe49b;font-weight:700;">${r.right}</span>
       </div>
     `).join('');
-    const inviteCopied = Date.now() < coopInviteCopiedUntil;
     const partyCount = rows.length;
-    const sig = `${lang}|${st.roomCode}|${coopMode}|${aiAlliesEnabled}|${inviteCopied}|${isCompactTouchUi}|${nextHtml}`;
+    const sig = `${lang}|${st.roomCode}|${coopMode}|${aiAlliesEnabled}|${isCompactTouchUi}|${nextHtml}`;
     if (sig === lastCoopSignature) return;
     lastCoopSignature = sig;
 
@@ -1451,9 +1470,9 @@
     document.getElementById('lbl-coop-mode').textContent = coopMode === 'online'
       ? (isEn ? '☁️ Cloudflare Online' : '☁️ 云端实时联机')
       : (isEn ? '💻 Local / Multi-Tab' : '💻 本地 / 多开同战');
-    document.getElementById('btn-coop-invite').textContent = inviteCopied
-      ? (isEn ? '✅ Invite Copied!' : '✅ 已复制组队链接')
-      : (isEn ? '📋 Copy Co-op Invite' : '📋 复制组队链接');
+    document.getElementById('btn-coop-invite').textContent = isEn
+      ? '🤝 Invite Friend'
+      : '🤝 邀请好友组队';
     const summonBtn = document.getElementById('btn-summon-allies');
     summonBtn.classList.toggle('active', aiAlliesEnabled);
     summonBtn.textContent = aiAlliesEnabled
@@ -2317,7 +2336,13 @@
     const isFirstEscapeCycle = Boolean(leadDef.requirePortalEscapeToCount && !hadPrevBossClear);
     xpSuppressReason = (isFirstEscapeCycle && prevBossRec && prevBossRec.pendingEscapeCount) ? 'escape_retry' : null;
     xpSuppressedForEscapeRetry = Boolean(xpSuppressReason);
-    if (leadDef.isMidBoss && typeof Store.recordBossClear === 'function') {
+    const canRecordOwnBossClear = !isCoopAssistJoin || typeof Store.canChallengeBoss !== 'function' || Store.canChallengeBoss(instanceId, {
+      maxClears: leadDef.maxClears || 3,
+      portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3,
+      requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds),
+      requiredClueIds
+    });
+    if (leadDef.isMidBoss && typeof Store.recordBossClear === 'function' && canRecordOwnBossClear) {
       const passDurationMs = (leadDef.portalUnlockDays || 3) * 24 * 60 * 60 * 1000;
       const unlockDurationMs = (isFirstEscapeCycle && leadDef.portalUnlockMinutes)
         ? (Number(leadDef.portalUnlockMinutes) * 60 * 1000)
@@ -2328,14 +2353,14 @@
         deferCountUntilEscape: isFirstEscapeCycle,
         unlockDurationMs
       });
-    } else {
+    } else if (!leadDef.isMidBoss) {
       Store.markBeastDefeated(instanceId);
       if (typeof Store.recordWildKillsAndRollCore === 'function') {
         wildCoreRoll = Store.recordWildKillsAndRollCore(battleSceneId, Math.max(1, enemies.length));
       }
     }
     newlyUnlockedSkill = null;
-    if (leadDef.unlocksSkillId && typeof Store.unlockSkill === 'function') {
+    if (leadDef.unlocksSkillId && typeof Store.unlockSkill === 'function' && canRecordOwnBossClear) {
       if (Store.unlockSkill(leadDef.unlocksSkillId)) {
         newlyUnlockedSkill = SKILLS.find((s) => s.id === leadDef.unlocksSkillId) || null;
       }
@@ -2470,15 +2495,24 @@
     updateStaticHud();
   });
 
-  document.getElementById('btn-coop-invite').addEventListener('click', async () => {
-    if (!coopSync) return;
-    const url = coopSync.getInviteUrl(I18N.getLang());
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch (_) {}
-    coopInviteCopiedUntil = Date.now() + 1800;
-    renderCoopPanel();
-    setTimeout(() => renderCoopPanel(), 1850);
+  document.getElementById('btn-coop-invite').addEventListener('click', () => {
+    if (isCompactTouchUi && coopDrawerOpen) {
+      setCoopDrawerOpen(false);
+    }
+    window.GHIBLI_RPG?.CoopInviteUI?.openInviteModal?.({
+      mode: 'in-battle',
+      battleId: coopSync?.getBattleId?.() || reqBattleId,
+      waitForBattleId: coopSync?.waitForBattleId,
+      beastId,
+      instanceId,
+      isBoss: isBossBattle,
+      worldId: battleSceneId,
+      battlePage: currentBattlePage,
+      returnPage,
+      partyIds: syncedParty.map((m) => m && m.playerId).filter(Boolean),
+      onOpen: () => { coopInviteModalOpen = true; },
+      onClose: () => { coopInviteModalOpen = false; }
+    });
   });
 
   window.addEventListener('beforeunload', () => {
@@ -2490,6 +2524,9 @@
         roomCode: Store.getState().roomCode || 'wind-valley',
         beastId,
         instanceId,
+        isBoss: isBossBattle,
+        worldId: battleSceneId,
+        battlePage: currentBattlePage,
         battleId: reqBattleId,
         getPlayerSnapshot: () => {
           const st = Store.getState();
@@ -2606,7 +2643,7 @@
   document.getElementById('combat-log')?.remove();
   buildSkillBarOnce();
   const isPreviewBattle = params.get('preview') === '1';
-  if (!isPreviewBattle && leadDef.isMidBoss && typeof Store.canChallengeBoss === 'function' && !Store.canChallengeBoss(instanceId, { maxClears: leadDef.maxClears || 3, portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3, requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds), requiredClueIds })) {
+  if (!isPreviewBattle && !isCoopAssistJoin && leadDef.isMidBoss && typeof Store.canChallengeBoss === 'function' && !Store.canChallengeBoss(instanceId, { maxClears: leadDef.maxClears || 3, portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3, requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds), requiredClueIds })) {
     battleEnded = true;
     outcome = 'locked';
     document.getElementById('result-modal').classList.add('active');
@@ -2735,7 +2772,7 @@
 
     arenaCtrl?.update?.(dt, elapsed);
 
-    if (!battleEnded && !cgPlaying) {
+    if (!battleEnded && !cgPlaying && !coopInviteModalOpen) {
       if (playerTurnWaiting) {
         turnWaitRemainingSec = Math.max(0, turnWaitRemainingSec - dt);
         if (turnWaitRemainingSec <= 0) {

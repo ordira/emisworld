@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS battle_rooms (
   room_code TEXT NOT NULL DEFAULT 'wind-valley',
   beast_id TEXT NOT NULL,
   instance_id TEXT NOT NULL,
+  world_id TEXT NOT NULL DEFAULT 'ghibli-valley',
+  battle_page TEXT NOT NULL DEFAULT 'battles/battle-ghibli.html',
+  is_boss INTEGER NOT NULL DEFAULT 0,
   host_id TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'active',
   enemies_json TEXT NOT NULL DEFAULT '[]',
@@ -62,6 +65,32 @@ CREATE TABLE IF NOT EXISTS battle_rooms (
 );
 
 CREATE INDEX IF NOT EXISTS idx_battle_rooms_room_status ON battle_rooms (room_code, status, updated_at);
+CREATE INDEX IF NOT EXISTS idx_battle_rooms_room_world ON battle_rooms (room_code, world_id, status, updated_at);
+
+-- 好友组队打 Boss 实时直邀记录（仅限同区互为好友，绝不存储或暴露 unique_id）
+CREATE TABLE IF NOT EXISTS battle_invites (
+  invite_id TEXT PRIMARY KEY,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  battle_id TEXT NOT NULL,
+  beast_id TEXT NOT NULL,
+  instance_id TEXT NOT NULL,
+  world_id TEXT NOT NULL DEFAULT 'ghibli-valley',
+  battle_page TEXT NOT NULL DEFAULT 'battles/battle-ghibli.html',
+  return_page TEXT NOT NULL DEFAULT 'ghibli-valley.html',
+  host_player_id TEXT NOT NULL,
+  host_handle TEXT NOT NULL,
+  host_nickname TEXT NOT NULL,
+  host_level INTEGER NOT NULL DEFAULT 1,
+  target_player_id TEXT NOT NULL,
+  target_handle TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  responded_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_battle_invites_target ON battle_invites (target_player_id, status, expires_at DESC);
+CREATE INDEX IF NOT EXISTS idx_battle_invites_battle ON battle_invites (battle_id, target_player_id);
 
 -- 好友关系（仅联表读取 public_handle 与 nickname，严禁对外暴露 unique_id）
 CREATE TABLE IF NOT EXISTS friendships (

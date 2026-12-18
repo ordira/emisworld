@@ -27,19 +27,26 @@
     } catch (_) {}
   }
 
-  function listLocalActiveBattles(roomCode) {
+  function listLocalActiveBattles(roomCode, worldId) {
     const rooms = readLocalRooms();
     const out = [];
     for (const r of Object.values(rooms)) {
-      if (!roomCode || r.roomCode === roomCode) {
+      const rIsBoss = Boolean(r.isBoss || String(r.instanceId || '').toLowerCase().startsWith('boss_'));
+      if (!rIsBoss) continue;
+      if ((!roomCode || r.roomCode === roomCode) && (!worldId || !r.worldId || r.worldId === worldId)) {
         const party = Array.isArray(r.party) ? r.party : [];
         const host = party.find((p) => p.playerId === r.hostId) || party[0];
         out.push({
           battleId: r.battleId,
           beastId: r.beastId,
           instanceId: r.instanceId,
+          worldId: r.worldId || 'ghibli-valley',
+          battlePage: r.battlePage || 'battles/battle-ghibli.html',
+          isBoss: true,
+          isFriend: true,
           hostId: r.hostId,
           hostName: host ? host.nickname : (r.hostName || '旅人'),
+          hostLevel: host ? (host.level || 1) : 1,
           partyCount: party.length,
           updatedAt: r.updatedAt
         });
@@ -52,12 +59,20 @@
     roomCode,
     beastId,
     instanceId,
+    worldId,
+    battlePage,
+    isBoss,
     battleId: requestedBattleId,
     getPlayerSnapshot,
     getInitialEnemies,
     onSyncState
   }) {
     const cleanRoom = String(roomCode || 'wind-valley').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'wind-valley';
+    const cleanWorld = String(worldId || 'ghibli-valley').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 48) || 'ghibli-valley';
+    const cleanBattlePage = /^battles\/battle-[a-z0-9-]+\.html$/i.test(String(battlePage || ''))
+      ? String(battlePage).trim()
+      : 'battles/battle-ghibli.html';
+    const isBossFlag = Boolean(isBoss || String(instanceId || '').toLowerCase().startsWith('boss_'));
     const isFile = typeof location !== 'undefined' && location.protocol === 'file:';
     let mode = isFile ? 'local-coop' : 'connecting';
     let battleId = requestedBattleId || '';
@@ -65,6 +80,10 @@
     let pollTimer = null;
     const seenEventIds = new Set();
     let bc = null;
+    let resolveReady = null;
+    const readyPromise = new Promise((res) => {
+      resolveReady = res;
+    });
 
     try {
       if (typeof BroadcastChannel === 'function') {
@@ -134,6 +153,9 @@
         room = {
           battleId,
           roomCode: cleanRoom,
+          worldId: cleanWorld,
+          battlePage: cleanBattlePage,
+          isBoss: isBossFlag,
           beastId,
           instanceId,
           hostId: snap.playerId,
@@ -146,6 +168,9 @@
         };
       } else {
         battleId = room.battleId;
+        if ((!Array.isArray(room.enemies) || room.enemies.length === 0)) {
+          room.enemies = getInitialEnemies();
+        }
       }
       upsertLocalMember(room, snap, now);
       room.updatedAt = now;
@@ -153,6 +178,10 @@
       writeLocalRooms(rooms);
       bc?.postMessage({ type: 'room_update', battleId, room });
       emitSynced(room);
+      if (resolveReady) {
+        resolveReady(battleId);
+        resolveReady = null;
+      }
     }
 
     function localPoll() {
@@ -218,6 +247,9 @@
         const data = await apiCall({
           action: 'join_or_create',
           roomCode: cleanRoom,
+          worldId: cleanWorld,
+          battlePage: cleanBattlePage,
+          isBoss: isBossFlag,
           beastId,
           instanceId,
           battleId: battleId || undefined,
@@ -227,6 +259,10 @@
         if (!data || !data.ok) throw new Error('BAD_RESP');
         mode = 'online';
         battleId = data.battleId;
+        if (resolveReady) {
+          resolveReady(battleId);
+          resolveReady = null;
+        }
         emitSynced(data);
         pollTimer = setInterval(async () => {
           if (disposed || mode !== 'online' || !battleId) return;
@@ -372,6 +408,7 @@
     return {
       getMode: () => mode,
       getBattleId: () => battleId,
+      waitForBattleId: () => readyPromise,
       getInviteUrl,
       broadcastHit,
       leave

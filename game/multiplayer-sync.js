@@ -519,7 +519,14 @@
         backoffMs = 3000;
         status = 'online';
 
-        onBattlesUpdate?.(Array.isArray(data.activeBattles) ? data.activeBattles : [], status);
+        const nextBattles = Array.isArray(data.activeBattles) ? data.activeBattles : [];
+        const nextInvites = Array.isArray(data.pendingBattleInvites) ? data.pendingBattleInvites : [];
+        onBattlesUpdate?.(nextBattles, status);
+        global.GHIBLI_RPG?.CoopInviteUI?.onPresencePayload?.({
+          worldId: resolvedWorldId,
+          activeBattles: nextBattles,
+          pendingBattleInvites: nextInvites
+        });
         const list = Array.isArray(data.peers) ? data.peers : [];
         const activeIds = new Set();
 

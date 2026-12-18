@@ -4,6 +4,8 @@ import {
   getActiveRoom,
   sanitizeRoomCode
 } from '../../cloudflare/room-lib.js';
+import { ensureSocialChatSchema } from '../../cloudflare/social-chat-lib.js';
+import { ensureBattleSchema, queryFriendCoopFeed } from './battle.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -235,25 +237,22 @@ export async function onRequestPost(context) {
   }));
 
   let activeBattles = [];
+  let pendingBattleInvites = [];
   try {
-    const bRes = await env.DB.prepare(
-      "SELECT battle_id AS battleId, beast_id AS beastId, instance_id AS instanceId, host_id AS hostId, party_json AS partyJson, updated_at AS updatedAt FROM battle_rooms WHERE room_code = ? AND status = 'active' AND updated_at >= ? ORDER BY updated_at DESC LIMIT 8"
-    ).bind(roomCode, staleBefore).all();
-    activeBattles = (bRes.results || []).map((b) => {
-      let party = [];
-      try { party = JSON.parse(b.partyJson || '[]'); } catch {}
-      const host = party.find((p) => p.playerId === b.hostId) || party[0];
-      return {
-        battleId: b.battleId,
-        beastId: b.beastId,
-        instanceId: b.instanceId,
-        hostName: host ? host.nickname : '旅人',
-        partyCount: party.length,
-        updatedAt: b.updatedAt
-      };
+    await ensureSocialChatSchema(env.DB);
+    await ensureBattleSchema(env.DB);
+    const feed = await queryFriendCoopFeed(env.DB, {
+      playerId,
+      roomCode,
+      worldId,
+      now,
+      limit: 8
     });
+    activeBattles = feed.activeBattles;
+    pendingBattleInvites = feed.pendingInvites;
   } catch {
     activeBattles = [];
+    pendingBattleInvites = [];
   }
 
   return jsonResponse({
@@ -261,6 +260,7 @@ export async function onRequestPost(context) {
     roomCode,
     worldId,
     peers,
-    activeBattles
+    activeBattles,
+    pendingBattleInvites
   });
 }

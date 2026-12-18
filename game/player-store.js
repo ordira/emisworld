@@ -8358,6 +8358,12 @@
         cu.src = root + 'game/chat-ui.js?v=20261216-drag2';
         (doc.head || doc.documentElement).appendChild(cu);
       }
+      if (!global.GHIBLI_RPG.CoopInviteUI && !doc.getElementById('emi-coop-invite-ui-js')) {
+        const ci = doc.createElement('script');
+        ci.id = 'emi-coop-invite-ui-js';
+        ci.src = root + 'game/coop-invite-ui.js?v=20261218-coop2';
+        (doc.head || doc.documentElement).appendChild(ci);
+      }
     }
   } catch (_) {}
 })(window);

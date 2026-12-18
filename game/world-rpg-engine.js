@@ -952,7 +952,7 @@
       return false;
     }
 
-    function launchBattle(beastId, instanceId, isBoss) {
+    function launchBattle(beastId, instanceId, isBoss, forcedBattleId) {
       if (isEnteringBattle) return;
       const isFinaleTarget = Boolean(cfg.finaleBoss && instanceId === cfg.finaleBoss.instanceId);
       if (isBoss) {
@@ -1009,6 +1009,7 @@
         qs.set('clues', cfg.clueIds.join(','));
       }
       if (isBoss) qs.set('coop', '1');
+      if (forcedBattleId) qs.set('battle', String(forcedBattleId));
       const battlePage = (NAV && typeof NAV.getBattlePage === 'function')
         ? NAV.getBattlePage(cfg.pageFile || mapId, { beastId, instanceId, isBoss, isFinale: isFinaleTarget })
         : 'battles/battle-ghibli.html';
@@ -2073,7 +2074,10 @@
                 : (mapId === 'oriental-cyberpunk-world'
                   ? (isEn ? '🔒 Unlock Underground Library & HH Vault First' : '🔒 需先开启密盒并破译 U of T 地下图书馆')
                   : (isEn ? '🔒 Complete World Story Step to Awaken Boss' : '🔒 需完成当前剧情指引以唤醒大Boss'))));
-          bossBtnHtml = `<button type="button" class="wrpg-boss-btn ${pRec.canChallenge ? '' : 'locked'}" id="wrpg-boss-trigger">${pRec.canChallenge ? (isEn ? `${bossIcon} Challenge ${bossName} (${bossLv})` : `${bossIcon} 挑战 ${bossName} (${bossLv})`) : lockedLabel}</button>`;
+          bossBtnHtml = `<button type="button" class="wrpg-boss-btn ${pRec.canChallenge ? '' : 'locked'}" id="wrpg-boss-trigger">${pRec.canChallenge ? (isEn ? `${bossIcon} Challenge ${bossName} (${bossLv})` : `${bossIcon} 挑战 ${bossName} (${bossLv})`) : lockedLabel}</button>`
+            + (pRec.canChallenge
+              ? `<button type="button" class="wrpg-boss-btn" id="wrpg-boss-coop-trigger" style="margin-top:5px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fffdf8;">🤝 ${isEn ? 'Invite Friend (Co-op Boss)' : '邀好友组队打Boss'}</button>`
+              : '');
         }
 
         let finaleLine = '';
@@ -2112,7 +2116,8 @@
               ? (isEn ? `<div style="color:#ffe28a;">🌟 Finale Trio: <strong>Cleared (${fRec.count}/3)</strong></div>` : `<div style="color:#ffe28a;">🌟 终局三巨头：<strong>已圆满 (${fRec.count}/3)</strong></div>`)
               : (isEn ? `<div style="color:#ffe28a;">🌟 Finale Harmony: <strong>${fRem} left</strong> (${fRec.count}/3)</div>` : `<div style="color:#ffe28a;">🌟 终局共鸣期：<strong>剩${fRem}</strong> (${fRec.count}/3)</div>`);
           } else {
-            finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-trigger" style="background:linear-gradient(135deg,#b5334a,#e29b29);">${isEn ? '⚡ Challenge Finale Trio · Darry Aurt (Lv.110 ×3)' : '⚡ 决战终局三巨头 · 达里·奥尔特等 (Lv.110 ×3)'}</button>`;
+            finaleBtnHtml = `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-trigger" style="background:linear-gradient(135deg,#b5334a,#e29b29);">${isEn ? '⚡ Challenge Finale Trio · Darry Aurt (Lv.110 ×3)' : '⚡ 决战终局三巨头 · 达里·奥尔特等 (Lv.110 ×3)'}</button>`
+              + `<button type="button" class="wrpg-boss-btn" id="wrpg-finale-coop-trigger" style="margin-top:5px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fffdf8;">🤝 ${isEn ? 'Invite Friend (Co-op Finale)' : '邀好友组队打终局Boss'}</button>`;
           }
         }
 
@@ -2184,6 +2189,24 @@
         if (bBtn && bossInstance) {
           bBtn.onclick = () => launchBattle(bossInstance.spawn.beastId, bossInstance.spawn.instanceId, true);
         }
+        const bCoopBtn = document.getElementById('wrpg-boss-coop-trigger');
+        if (bCoopBtn && bossInstance) {
+          bCoopBtn.onclick = () => {
+            const bPage = (NAV && typeof NAV.getBattlePage === 'function')
+              ? NAV.getBattlePage(cfg.pageFile || mapId, { beastId: bossInstance.spawn.beastId, instanceId: bossInstance.spawn.instanceId, isBoss: true })
+              : 'battles/battle-ghibli.html';
+            global.GHIBLI_RPG?.CoopInviteUI?.openInviteModal?.({
+              mode: 'pre-battle',
+              beastId: bossInstance.spawn.beastId,
+              instanceId: bossInstance.spawn.instanceId,
+              isBoss: true,
+              worldId: mapId,
+              battlePage: bPage,
+              returnPage: cfg.pageFile,
+              onLaunchBattle: (bid) => launchBattle(bossInstance.spawn.beastId, bossInstance.spawn.instanceId, true, bid)
+            });
+          };
+        }
         const dMakerBtn = document.getElementById('wrpg-dragon-maker-guide');
         if (dMakerBtn) {
           dMakerBtn.onclick = () => {
@@ -2216,6 +2239,24 @@
         const fBtn = document.getElementById('wrpg-finale-trigger');
         if (fBtn && finaleBossInstance) {
           fBtn.onclick = () => launchBattle(finaleBossInstance.spawn.beastId, finaleBossInstance.spawn.instanceId, true);
+        }
+        const fCoopBtn = document.getElementById('wrpg-finale-coop-trigger');
+        if (fCoopBtn && finaleBossInstance) {
+          fCoopBtn.onclick = () => {
+            const fPage = (NAV && typeof NAV.getBattlePage === 'function')
+              ? NAV.getBattlePage(cfg.pageFile || mapId, { beastId: finaleBossInstance.spawn.beastId, instanceId: finaleBossInstance.spawn.instanceId, isBoss: true, isFinale: true })
+              : 'battles/battle-cyberpunk-bunker.html';
+            global.GHIBLI_RPG?.CoopInviteUI?.openInviteModal?.({
+              mode: 'pre-battle',
+              beastId: finaleBossInstance.spawn.beastId,
+              instanceId: finaleBossInstance.spawn.instanceId,
+              isBoss: true,
+              worldId: mapId,
+              battlePage: fPage,
+              returnPage: cfg.pageFile,
+              onLaunchBattle: (bid) => launchBattle(finaleBossInstance.spawn.beastId, finaleBossInstance.spawn.instanceId, true, bid)
+            });
+          };
         }
         const fBunkerBtn = document.getElementById('wrpg-finale-bunker-btn');
         if (fBunkerBtn) {
