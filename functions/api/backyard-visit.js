@@ -54,23 +54,40 @@ function extractBackyard(row) {
   return by;
 }
 
+let stealsTablePromise = null;
+let stealsTableDb = null;
+
 async function ensureBackyardStealsTable(db) {
-  await db.prepare(`
-    CREATE TABLE IF NOT EXISTS backyard_steals (
-      steal_id TEXT PRIMARY KEY,
-      thief_handle TEXT NOT NULL,
-      owner_handle TEXT NOT NULL,
-      zone TEXT NOT NULL,
-      slot_idx INTEGER NOT NULL,
-      planted_at INTEGER NOT NULL,
-      day_key TEXT NOT NULL,
-      crop_id TEXT NOT NULL,
-      created_at INTEGER NOT NULL
-    )
-  `).run();
-  await db.prepare('DROP INDEX IF EXISTS idx_steal_daily_zone').run();
-  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_plot ON backyard_steals (thief_handle, owner_handle, zone, slot_idx, day_key)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at)').run();
+  if (!db) return;
+  if (stealsTablePromise && stealsTableDb === db) {
+    return stealsTablePromise;
+  }
+  stealsTableDb = db;
+  stealsTablePromise = (async () => {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS backyard_steals (
+        steal_id TEXT PRIMARY KEY,
+        thief_handle TEXT NOT NULL,
+        owner_handle TEXT NOT NULL,
+        zone TEXT NOT NULL,
+        slot_idx INTEGER NOT NULL,
+        planted_at INTEGER NOT NULL,
+        day_key TEXT NOT NULL,
+        crop_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('DROP INDEX IF EXISTS idx_steal_daily_zone').run();
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_plot ON backyard_steals (thief_handle, owner_handle, zone, slot_idx, day_key)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at)').run();
+  })().catch((err) => {
+    if (stealsTableDb === db) {
+      stealsTablePromise = null;
+      stealsTableDb = null;
+    }
+    throw err;
+  });
+  return stealsTablePromise;
 }
 
 async function resolveCaller(context, bodyPlayerId = '') {

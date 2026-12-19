@@ -13,6 +13,7 @@ export const CHAT_RECALL_WINDOW_MS = 5 * 60 * 1000;
 
 const PURGE_THROTTLE_MS = 10 * 60 * 1000;
 const lastPurgeAtByDb = new WeakMap();
+let lastPurgeAtGlobal = 0;
 
 let socialSchemaPromise = null;
 let socialSchemaDb = null;
@@ -227,11 +228,12 @@ export async function purgeExpiredChatMessages(db, nowMs = Date.now(), { force =
   if (!db) return { ran: false, deletedMessages: 0, cutoff: getChatRetentionCutoff(nowMs) };
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
   const cutoff = getChatRetentionCutoff(now);
-  const lastRun = lastPurgeAtByDb.get(db) || 0;
+  const lastRun = Math.max(lastPurgeAtByDb.get(db) || 0, lastPurgeAtGlobal);
   if (!force && (now - lastRun) < PURGE_THROTTLE_MS) {
     return { ran: false, deletedMessages: 0, cutoff };
   }
   lastPurgeAtByDb.set(db, now);
+  lastPurgeAtGlobal = now;
   const msgDel = await db.prepare('DELETE FROM chat_messages WHERE created_at < ?').bind(cutoff).run();
   await db.prepare('DELETE FROM chat_reads WHERE updated_at < ?').bind(cutoff).run();
   await db.prepare('DELETE FROM chat_message_reactions WHERE created_at < ?').bind(cutoff).run();

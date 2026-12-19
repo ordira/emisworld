@@ -400,6 +400,296 @@ async function buildGroupPayload(db, groupId, callerPlayerId, callerHandle, incl
   };
 }
 
+async function runDbBatch(db, stmts) {
+  if (!stmts || !stmts.length) return [];
+  const CHUNK_SIZE = 45;
+  const out = [];
+  if (typeof db.batch === 'function') {
+    for (let i = 0; i < stmts.length; i += CHUNK_SIZE) {
+      const chunk = stmts.slice(i, i + CHUNK_SIZE);
+      const res = await db.batch(chunk);
+      if (Array.isArray(res)) {
+        for (const r of res) out.push(r);
+      }
+    }
+    return out;
+  }
+  for (const s of stmts) {
+    out.push(await s.all());
+  }
+  return out;
+}
+
+function buildStatsObject(lastMsgRow, lastReactionRow, unreadMsgCount, unreadReactionCount, unreadMentionCount, selfHandle) {
+  const lastReaction = lastReactionRow ? {
+    id: Number(lastReactionRow.reaction_id) || 0,
+    messageId: Number(lastReactionRow.message_id) || 0,
+    emoji: lastReactionRow.emoji,
+    actorHandle: lastReactionRow.player_handle || '',
+    actorNickname: lastReactionRow.player_nickname || '',
+    createdAt: Number(lastReactionRow.created_at) || 0,
+    isSelf: Boolean(selfHandle && lastReactionRow.player_handle === selfHandle)
+  } : null;
+  return {
+    lastMessage: lastMsgRow ? serializeMessage(lastMsgRow, selfHandle) : null,
+    lastReaction,
+    unreadCount: (Number(unreadMsgCount) || 0) + (Number(unreadReactionCount) || 0),
+    unreadReactionCount: Number(unreadReactionCount) || 0,
+    unreadMentionCount: Number(unreadMentionCount) || 0
+  };
+}
+
+async function getChannelsSummaryStatsBatch(db, channels, playerId, selfHandle) {
+  const statsMap = new Map();
+  if (!db || !Array.isArray(channels) || !channels.length) return statsMap;
+
+  const cutoff = getChatRetentionCutoff();
+  const readMap = new Map();
+  const keys = channels.map((c) => c.channelKey);
+  const READ_CHUNK = 40;
+  const readStmts = [];
+  for (let i = 0; i < keys.length; i += READ_CHUNK) {
+    const slice = keys.slice(i, i + READ_CHUNK);
+    const placeholders = slice.map(() => '?').join(', ');
+    readStmts.push(
+      db.prepare(`
+        SELECT channel_key, last_read_msg_id, last_read_reaction_id
+        FROM chat_reads
+        WHERE player_id = ? AND channel_key IN (${placeholders})
+      `).bind(playerId, ...slice)
+    );
+  }
+  const readResults = await runDbBatch(db, readStmts);
+  for (const res of readResults) {
+    for (const r of ((res && res.results) || [])) {
+      if (r && r.channel_key) {
+        readMap.set(r.channel_key, {
+          lastReadId: Number(r.last_read_msg_id) || 0,
+          lastReadReactionId: Number(r.last_read_reaction_id) || 0
+        });
+      }
+    }
+  }
+
+  const stmts = [];
+  const meta = [];
+  for (const ch of channels) {
+    const channelKey = ch.channelKey;
+    const includeMentions = Boolean(ch.includeMentions && selfHandle);
+    const readInfo = readMap.get(channelKey) || { lastReadId: 0, lastReadReactionId: 0 };
+    const startIdx = stmts.length;
+
+    stmts.push(
+      db.prepare(`
+        SELECT message_id, channel_type, sender_handle, sender_nickname, sender_level, content, kind, recalled_at, mentions_json, created_at
+        FROM chat_messages
+        WHERE channel_key = ? AND created_at >= ?
+          AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+        ORDER BY message_id DESC
+        LIMIT 1
+      `).bind(channelKey, cutoff, playerId, channelKey),
+      db.prepare(`
+        SELECT COUNT(*) AS cnt
+        FROM chat_messages
+        WHERE channel_key = ?
+          AND message_id > ?
+          AND sender_player_id != ?
+          AND kind != 'system'
+          AND recalled_at = 0
+          AND created_at >= ?
+          AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+      `).bind(channelKey, readInfo.lastReadId, playerId, cutoff, playerId, channelKey),
+      db.prepare(`
+        SELECT COUNT(*) AS cnt
+        FROM chat_message_reactions r
+        JOIN chat_messages m ON m.message_id = r.message_id
+        WHERE r.channel_key = ?
+          AND COALESCE(NULLIF(r.reaction_id, 0), r.rowid) > ?
+          AND r.player_id != ?
+          AND r.created_at >= ?
+          AND m.recalled_at = 0
+          AND r.message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+      `).bind(channelKey, readInfo.lastReadReactionId, playerId, cutoff, playerId, channelKey),
+      db.prepare(`
+        SELECT COALESCE(NULLIF(r.reaction_id, 0), r.rowid) AS reaction_id, r.message_id, r.emoji, r.player_handle, r.player_nickname, r.created_at
+        FROM chat_message_reactions r
+        JOIN chat_messages m ON m.message_id = r.message_id
+        WHERE r.channel_key = ?
+          AND r.created_at >= ?
+          AND m.recalled_at = 0
+          AND r.message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+        ORDER BY COALESCE(NULLIF(r.reaction_id, 0), r.rowid) DESC
+        LIMIT 1
+      `).bind(channelKey, cutoff, playerId, channelKey)
+    );
+
+    if (includeMentions) {
+      stmts.push(
+        db.prepare(`
+          SELECT mentions_json
+          FROM chat_messages
+          WHERE channel_key = ?
+            AND message_id > ?
+            AND sender_player_id != ?
+            AND kind != 'system'
+            AND recalled_at = 0
+            AND mentions_json != '[]'
+            AND created_at >= ?
+            AND message_id NOT IN (SELECT message_id FROM chat_hidden_messages WHERE player_id = ? AND channel_key = ?)
+          ORDER BY message_id DESC
+          LIMIT 50
+        `).bind(channelKey, readInfo.lastReadId, playerId, cutoff, playerId, channelKey)
+      );
+    }
+
+    meta.push({ channelKey, startIdx, includeMentions });
+  }
+
+  const batchResults = await runDbBatch(db, stmts);
+  const firstRow = (res) => {
+    const arr = (res && res.results) || [];
+    return arr.length > 0 ? arr[0] : null;
+  };
+
+  for (const m of meta) {
+    const lastMsgRow = firstRow(batchResults[m.startIdx]);
+    const unreadRow = firstRow(batchResults[m.startIdx + 1]);
+    const unreadReactionRow = firstRow(batchResults[m.startIdx + 2]);
+    const lastReactionRow = firstRow(batchResults[m.startIdx + 3]);
+
+    let unreadMentionCount = 0;
+    if (m.includeMentions) {
+      const mentionRows = (batchResults[m.startIdx + 4] && batchResults[m.startIdx + 4].results) || [];
+      for (const mr of mentionRows) {
+        const mList = parseMentionsJson(mr.mentions_json);
+        if (mList.some((x) => x.handle === selfHandle)) {
+          unreadMentionCount += 1;
+        }
+      }
+    }
+
+    statsMap.set(
+      m.channelKey,
+      buildStatsObject(
+        lastMsgRow,
+        lastReactionRow,
+        Number(unreadRow && unreadRow.cnt) || 0,
+        Number(unreadReactionRow && unreadReactionRow.cnt) || 0,
+        unreadMentionCount,
+        selfHandle
+      )
+    );
+  }
+
+  return statsMap;
+}
+
+async function buildGroupsSummaryBatch(db, groupIds, callerPlayerId, callerHandle, onlineSet, statsMap) {
+  if (!db || !Array.isArray(groupIds) || !groupIds.length) return [];
+
+  const CHUNK = 40;
+  const stmts = [];
+  const chunkCount = Math.ceil(groupIds.length / CHUNK);
+  for (let i = 0; i < groupIds.length; i += CHUNK) {
+    const slice = groupIds.slice(i, i + CHUNK);
+    const placeholders = slice.map(() => '?').join(', ');
+    stmts.push(
+      db.prepare(`
+        SELECT g.group_id, g.room_code, g.name, g.owner_player_id, g.max_members, g.created_at, g.updated_at,
+               op.public_handle AS owner_handle
+        FROM chat_groups g
+        LEFT JOIN players op ON op.player_id = g.owner_player_id
+        WHERE g.group_id IN (${placeholders})
+      `).bind(...slice),
+      db.prepare(`
+        SELECT m.group_id, m.player_id AS playerId, m.role, m.joined_at, p.public_handle AS publicHandle, p.nickname, p.level
+        FROM chat_group_members m
+        JOIN players p ON p.player_id = m.player_id
+        WHERE m.group_id IN (${placeholders})
+        ORDER BY CASE WHEN m.role = 'owner' THEN 0 ELSE 1 END, m.joined_at ASC
+      `).bind(...slice),
+      db.prepare(`
+        SELECT r.group_id, r.request_id AS requestId, r.inviter_player_id AS inviterPlayerId, r.created_at AS createdAt,
+               inv.public_handle AS inviterHandle, inv.nickname AS inviterNickname,
+               tar.public_handle AS inviteeHandle, tar.nickname AS inviteeNickname, tar.level AS inviteeLevel
+        FROM chat_group_invite_requests r
+        JOIN players inv ON inv.player_id = r.inviter_player_id
+        JOIN players tar ON tar.player_id = r.invitee_player_id
+        WHERE r.group_id IN (${placeholders}) AND r.status = 'pending'
+        ORDER BY r.created_at DESC
+      `).bind(...slice)
+    );
+  }
+
+  const results = await runDbBatch(db, stmts);
+  const groupRowMap = new Map();
+  const membersMap = new Map();
+  const invitesMap = new Map();
+
+  for (let c = 0; c < chunkCount; c++) {
+    const gRes = results[c * 3];
+    const mRes = results[c * 3 + 1];
+    const rRes = results[c * 3 + 2];
+
+    for (const g of ((gRes && gRes.results) || [])) {
+      if (g && g.group_id) groupRowMap.set(g.group_id, g);
+    }
+    for (const m of ((mRes && mRes.results) || [])) {
+      if (!m || !m.group_id) continue;
+      if (!membersMap.has(m.group_id)) membersMap.set(m.group_id, []);
+      membersMap.get(m.group_id).push({
+        publicHandle: m.publicHandle,
+        nickname: m.nickname,
+        level: Number(m.level) || 1,
+        role: m.role === 'owner' ? 'owner' : 'member',
+        isOnline: Boolean(onlineSet && onlineSet.has(m.playerId))
+      });
+    }
+    for (const r of ((rRes && rRes.results) || [])) {
+      if (!r || !r.group_id) continue;
+      if (!invitesMap.has(r.group_id)) invitesMap.set(r.group_id, []);
+      invitesMap.get(r.group_id).push(r);
+    }
+  }
+
+  const emptyStats = { lastMessage: null, lastReaction: null, unreadCount: 0, unreadReactionCount: 0, unreadMentionCount: 0 };
+  const groups = [];
+  for (const groupId of groupIds) {
+    const grp = groupRowMap.get(groupId);
+    if (!grp) continue;
+    const members = membersMap.get(groupId) || [];
+    const isOwner = grp.owner_player_id === callerPlayerId;
+    const rawInvites = invitesMap.get(groupId) || [];
+    const pendingInvites = rawInvites
+      .filter((r) => isOwner || r.inviterPlayerId === callerPlayerId)
+      .slice(0, 40)
+      .map((r) => ({
+        requestId: r.requestId,
+        inviterHandle: r.inviterHandle,
+        inviterNickname: r.inviterNickname,
+        inviteeHandle: r.inviteeHandle,
+        inviteeNickname: r.inviteeNickname,
+        inviteeLevel: Number(r.inviteeLevel) || 1,
+        createdAt: Number(r.createdAt) || 0
+      }));
+    const stats = (statsMap && statsMap.get(groupChannelKey(groupId))) || emptyStats;
+    groups.push({
+      groupId: grp.group_id,
+      name: grp.name,
+      ownerHandle: grp.owner_handle || '',
+      isOwner,
+      memberCount: members.length,
+      maxMembers: Number(grp.max_members) || MAX_GROUP_MEMBERS,
+      members,
+      pendingInvites,
+      pendingInviteCount: isOwner ? pendingInvites.length : 0,
+      updatedAt: Number(grp.updated_at) || Number(grp.created_at) || 0,
+      ...stats
+    });
+  }
+  return groups;
+}
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
@@ -504,23 +794,49 @@ export async function onRequestGet(context) {
   }
 
   // mode === 'summary'
-  const onlineSet = await getOnlinePlayerIdSet(env.DB, caller.roomCode);
-  const { results: friendRows } = await env.DB.prepare(`
-    SELECT p.player_id AS playerId, p.public_handle AS publicHandle, p.nickname, p.level
-    FROM friendships f1
-    JOIN friendships f2
-      ON f2.owner_player_id = f1.friend_player_id
-     AND f2.friend_player_id = f1.owner_player_id
-    JOIN players p ON p.player_id = f1.friend_player_id
-    WHERE f1.owner_player_id = ? AND p.room_code = ?
-    ORDER BY p.nickname ASC
-  `).bind(caller.playerId, caller.roomCode).all();
+  const [onlineSet, friendRes, grpRes, pendingRow] = await Promise.all([
+    getOnlinePlayerIdSet(env.DB, caller.roomCode),
+    env.DB.prepare(`
+      SELECT p.player_id AS playerId, p.public_handle AS publicHandle, p.nickname, p.level
+      FROM friendships f1
+      JOIN friendships f2
+        ON f2.owner_player_id = f1.friend_player_id
+       AND f2.friend_player_id = f1.owner_player_id
+      JOIN players p ON p.player_id = f1.friend_player_id
+      WHERE f1.owner_player_id = ? AND p.room_code = ?
+      ORDER BY p.nickname ASC
+    `).bind(caller.playerId, caller.roomCode).all(),
+    env.DB.prepare(`
+      SELECT g.group_id AS groupId
+      FROM chat_group_members m
+      JOIN chat_groups g ON g.group_id = m.group_id
+      WHERE m.player_id = ? AND g.room_code = ?
+      ORDER BY g.updated_at DESC
+      LIMIT 40
+    `).bind(caller.playerId, caller.roomCode).all(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM friend_requests WHERE to_player_id = ? AND room_code = ? AND status = 'pending'"
+    ).bind(caller.playerId, caller.roomCode).first()
+  ]);
+
+  const friendRows = (friendRes && friendRes.results) || [];
+  const grpRows = (grpRes && grpRes.results) || [];
+  const groupIds = grpRows.map((r) => r.groupId).filter(Boolean);
+
+  const channelDefs = [
+    ...friendRows.map((fr) => ({ channelKey: dmChannelKey(caller.playerId, fr.playerId), includeMentions: false })),
+    ...groupIds.map((gid) => ({ channelKey: groupChannelKey(gid), includeMentions: Boolean(caller.publicHandle) }))
+  ];
+
+  const emptyStats = { lastMessage: null, lastReaction: null, unreadCount: 0, unreadReactionCount: 0, unreadMentionCount: 0 };
+  const statsMap = await getChannelsSummaryStatsBatch(env.DB, channelDefs, caller.playerId, caller.publicHandle);
+  const builtGroups = await buildGroupsSummaryBatch(env.DB, groupIds, caller.playerId, caller.publicHandle, onlineSet, statsMap);
 
   const dms = [];
   let totalUnread = 0;
-  for (const fr of (friendRows || [])) {
+  for (const fr of friendRows) {
     const cKey = dmChannelKey(caller.playerId, fr.playerId);
-    const stats = await getChannelSummaryStats(env.DB, caller.playerId, cKey, caller.publicHandle);
+    const stats = statsMap.get(cKey) || emptyStats;
     totalUnread += stats.unreadCount;
     dms.push({
       publicHandle: fr.publicHandle,
@@ -540,35 +856,18 @@ export async function onRequestGet(context) {
     return String(a.nickname || '').localeCompare(String(b.nickname || ''));
   });
 
-  const { results: grpRows } = await env.DB.prepare(`
-    SELECT g.group_id AS groupId
-    FROM chat_group_members m
-    JOIN chat_groups g ON g.group_id = m.group_id
-    WHERE m.player_id = ? AND g.room_code = ?
-    ORDER BY g.updated_at DESC
-    LIMIT 40
-  `).bind(caller.playerId, caller.roomCode).all();
-
-  const groups = [];
-  for (const gRow of (grpRows || [])) {
-    const g = await buildGroupPayload(env.DB, gRow.groupId, caller.playerId, caller.publicHandle, true, onlineSet);
-    if (!g) continue;
+  for (const g of builtGroups) {
     totalUnread += g.unreadCount || 0;
-    groups.push(g);
   }
-  groups.sort((a, b) => {
+  builtGroups.sort((a, b) => {
     const ta = Math.max((a.lastMessage && a.lastMessage.createdAt) || 0, (a.lastReaction && a.lastReaction.createdAt) || 0, a.updatedAt || 0);
     const tb = Math.max((b.lastMessage && b.lastMessage.createdAt) || 0, (b.lastReaction && b.lastReaction.createdAt) || 0, b.updatedAt || 0);
     return tb - ta;
   });
 
-  const pendingRow = await env.DB.prepare(
-    "SELECT COUNT(*) AS cnt FROM friend_requests WHERE to_player_id = ? AND room_code = ? AND status = 'pending'"
-  ).bind(caller.playerId, caller.roomCode).first();
   const pendingRequestCount = Number(pendingRow && pendingRow.cnt) || 0;
-
-  const pendingGroupInviteCount = groups.reduce((s, g) => s + (Number(g.pendingInviteCount) || 0), 0);
-  const totalUnreadMentions = groups.reduce((s, g) => s + (Number(g.unreadMentionCount) || 0), 0);
+  const pendingGroupInviteCount = builtGroups.reduce((s, g) => s + (Number(g.pendingInviteCount) || 0), 0);
+  const totalUnreadMentions = builtGroups.reduce((s, g) => s + (Number(g.unreadMentionCount) || 0), 0);
 
   return jsonResponse({
     ok: true,
@@ -579,7 +878,7 @@ export async function onRequestGet(context) {
     totalUnread,
     totalUnreadMentions,
     dms,
-    groups
+    groups: builtGroups
   });
 }
 

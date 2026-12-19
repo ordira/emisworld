@@ -321,8 +321,72 @@
     launcherEl: null,
     drawerEl: null,
     lastSendAt: 0,
-    threadLoadSeq: 0
+    threadLoadSeq: 0,
+    threadLoading: false,
+    threadError: false,
+    threadInflightKey: '',
+    threadAbortCtrl: null,
+    summaryInflight: false,
+    summaryLoadedOnce: false,
+    summaryError: false,
+    channelCache: new Map(),
+    lastCacheOwnerKey: ''
   };
+
+  function getCacheOwnerKey() {
+    const Store = getStore();
+    const st = Store && Store.getState ? Store.getState() : {};
+    return `${st.playerId || 'local'}:${st.roomCode || 'wind-valley'}`;
+  }
+
+  function ensureCacheOwner() {
+    const ownerKey = getCacheOwnerKey();
+    if (ownerKey !== ui.lastCacheOwnerKey) {
+      ui.lastCacheOwnerKey = ownerKey;
+      ui.channelCache.clear();
+      ui.summaryLoadedOnce = false;
+      ui.summaryError = false;
+      ui.threadLoading = false;
+      ui.threadError = false;
+      ui.messages = [];
+      ui.lastFeedDigest = '';
+      if (ui.threadAbortCtrl) {
+        try { ui.threadAbortCtrl.abort(); } catch (_) {}
+        ui.threadAbortCtrl = null;
+      }
+      ui.threadInflightKey = '';
+    }
+  }
+
+  function getChannelSnap(ch) {
+    if (!ch) return '';
+    return ch.type === 'dm' ? ('dm:' + ch.targetHandle) : ('grp:' + ch.groupId);
+  }
+
+  function saveChannelCache(ch, messages, group) {
+    if (!ch || !isOnlineChatMode()) return;
+    ensureCacheOwner();
+    const key = getChannelSnap(ch);
+    if (!key) return;
+    ui.channelCache.set(key, {
+      messages: Array.isArray(messages) ? messages.slice(-60) : [],
+      group: group || null,
+      fetchedAt: Date.now()
+    });
+  }
+
+  function getChannelCache(ch) {
+    if (!ch || !isOnlineChatMode()) return null;
+    ensureCacheOwner();
+    const key = getChannelSnap(ch);
+    return key ? (ui.channelCache.get(key) || null) : null;
+  }
+
+  function deleteChannelCache(ch) {
+    if (!ch) return;
+    const key = getChannelSnap(ch);
+    if (key) ui.channelCache.delete(key);
+  }
 
   function showToast(msg) {
     ui.toastMsg = String(msg || '');
@@ -381,65 +445,119 @@
   }
 
   async function chatFetchJson(url, opts = {}) {
+    const timeoutMs = Number(opts && opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 10000;
+    const extSignal = opts && opts.signal;
+    const fetchOpts = Object.assign({ credentials: 'same-origin' }, opts);
+    delete fetchOpts.timeoutMs;
+    delete fetchOpts.signal;
+
+    let ctrl = null;
+    let timer = null;
+    let timedOut = false;
+    let onExtAbort = null;
+
+    if (typeof AbortController === 'function') {
+      ctrl = new AbortController();
+      fetchOpts.signal = ctrl.signal;
+      if (extSignal) {
+        if (extSignal.aborted) {
+          return { ok: false, offline: false, aborted: true, networkError: false, status: 0, data: null };
+        }
+        onExtAbort = () => {
+          try { ctrl.abort(); } catch (_) {}
+        };
+        extSignal.addEventListener('abort', onExtAbort, { once: true });
+      }
+      timer = setTimeout(() => {
+        timedOut = true;
+        try { ctrl.abort(); } catch (_) {}
+      }, timeoutMs);
+    }
+
     try {
-      const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts));
+      const res = await fetch(url, fetchOpts);
       const data = await res.json().catch(() => null);
       if (res.status === 405 || (res.status === 404 && (!data || typeof data.error !== 'string'))) {
         chatCloudUnavailable = true;
-        return { ok: false, offline: true, status: res.status, data: null };
+        return { ok: false, offline: true, aborted: false, networkError: false, status: res.status, data: null };
       }
       if (res.status === 401 || res.status === 403) {
         if (data && data.error === 'SESSION_REPLACED') {
           getStore()?.handleSessionReplacedRedirect?.('kicked');
         }
-        return { ok: false, offline: false, status: res.status, data };
+        return { ok: false, offline: false, aborted: false, networkError: false, status: res.status, data };
       }
-      return { ok: res.ok, offline: false, status: res.status, data };
+      return { ok: res.ok, offline: false, aborted: false, networkError: false, status: res.status, data };
     } catch (_) {
-      return { ok: false, offline: false, status: 0, data: null };
+      const aborted = Boolean((extSignal && extSignal.aborted) || (ctrl && ctrl.signal.aborted && !timedOut));
+      return { ok: false, offline: false, aborted, networkError: !aborted, status: 0, data: null };
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (extSignal && onExtAbort) {
+        try { extSignal.removeEventListener('abort', onExtAbort); } catch (_) {}
+      }
     }
   }
 
   async function refreshSummary() {
+    ensureCacheOwner();
     if (!canShowOnCurrentPage()) {
       updateLauncherVisibility();
       return;
     }
     if (!isOnlineChatMode()) {
       ui.summary = getOfflineSummary();
+      ui.summaryLoadedOnce = true;
+      ui.summaryError = false;
       renderLauncher();
       if (ui.open) renderRailAndHeader();
       return;
     }
-    const r = await chatFetchJson('/api/chat?mode=summary', { method: 'GET' });
-    if (r.offline) {
-      ui.summary = getOfflineSummary();
-      renderLauncher();
-      if (ui.open) renderRailAndHeader();
-      return;
-    }
-    if (r.ok && r.data && r.data.ok) {
-      ui.summary = {
-        selfHandle: r.data.selfHandle || '',
-        pendingRequestCount: Number(r.data.pendingRequestCount) || 0,
-        pendingGroupInviteCount: Number(r.data.pendingGroupInviteCount) || 0,
-        totalUnread: Number(r.data.totalUnread) || 0,
-        dms: Array.isArray(r.data.dms) ? r.data.dms : [],
-        groups: Array.isArray(r.data.groups) ? r.data.groups : []
-      };
-      if (ui.activeChannel && ui.activeChannel.type === 'group') {
-        const refreshedGrp = ui.summary.groups.find((g) => g.groupId === ui.activeChannel.groupId);
-        if (refreshedGrp) ui.activeGroup = refreshedGrp;
+    if (ui.summaryInflight) return;
+    ui.summaryInflight = true;
+    try {
+      const r = await chatFetchJson('/api/chat?mode=summary', { method: 'GET', timeoutMs: 10000 });
+      if (r.offline) {
+        ui.summary = getOfflineSummary();
+        ui.summaryLoadedOnce = true;
+        ui.summaryError = false;
+        renderLauncher();
+        if (ui.open) renderRailAndHeader();
+        return;
       }
-      renderLauncher();
-      if (ui.open) {
-        renderRailAndHeader();
-        syncOnlineDotsInPane();
+      if (r.ok && r.data && r.data.ok) {
+        ui.summaryLoadedOnce = true;
+        ui.summaryError = false;
+        ui.summary = {
+          selfHandle: r.data.selfHandle || '',
+          pendingRequestCount: Number(r.data.pendingRequestCount) || 0,
+          pendingGroupInviteCount: Number(r.data.pendingGroupInviteCount) || 0,
+          totalUnread: Number(r.data.totalUnread) || 0,
+          totalUnreadMentions: Number(r.data.totalUnreadMentions) || 0,
+          dms: Array.isArray(r.data.dms) ? r.data.dms : [],
+          groups: Array.isArray(r.data.groups) ? r.data.groups : []
+        };
+        if (ui.activeChannel && ui.activeChannel.type === 'group') {
+          const refreshedGrp = ui.summary.groups.find((g) => g.groupId === ui.activeChannel.groupId);
+          if (refreshedGrp) ui.activeGroup = refreshedGrp;
+        }
+        renderLauncher();
+        if (ui.open) {
+          renderRailAndHeader();
+          syncOnlineDotsInPane();
+        }
+      } else if (r.status === 401) {
+        chatAuthBlocked = true;
+        updateLauncherVisibility();
+        stopPolling();
+      } else if (!r.aborted) {
+        ui.summaryError = true;
+        if (!ui.summaryLoadedOnce && ui.open) {
+          renderRailAndHeader();
+        }
       }
-    } else if (r.status === 401) {
-      chatAuthBlocked = true;
-      updateLauncherVisibility();
-      stopPolling();
+    } finally {
+      ui.summaryInflight = false;
     }
   }
 
@@ -466,16 +584,29 @@
   }
 
   async function loadThreadMessages(incremental = false) {
+    ensureCacheOwner();
     if (!ui.activeChannel) return;
     const ch = ui.activeChannel;
+    const chSnap = getChannelSnap(ch);
+
+    if (isOnlineChatMode()) {
+      if (incremental && ui.threadInflightKey === chSnap) {
+        return;
+      }
+      if (!incremental && ui.threadAbortCtrl) {
+        try { ui.threadAbortCtrl.abort(); } catch (_) {}
+        ui.threadAbortCtrl = null;
+      }
+    }
+
     const seq = ++ui.threadLoadSeq;
-    const chSnap = ch.type === 'dm' ? ('dm:' + ch.targetHandle) : ('grp:' + ch.groupId);
     const isStale = () => {
       if (seq !== ui.threadLoadSeq || !ui.activeChannel) return true;
-      const curSnap = ui.activeChannel.type === 'dm' ? ('dm:' + ui.activeChannel.targetHandle) : ('grp:' + ui.activeChannel.groupId);
-      return curSnap !== chSnap;
+      return getChannelSnap(ui.activeChannel) !== chSnap;
     };
     if (!isOnlineChatMode()) {
+      ui.threadLoading = false;
+      ui.threadError = false;
       const Store = getStore();
       const friends = Store && Store.getFriendsList ? Store.getFriendsList() : [];
       const db = loadOfflineDb();
@@ -521,30 +652,62 @@
       return;
     }
 
+    ui.threadInflightKey = chSnap;
+    ui.threadError = false;
+    if (!incremental && ui.messages.length === 0) {
+      ui.threadLoading = true;
+      renderMessagesList(false, false);
+    }
+
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    ui.threadAbortCtrl = ctrl;
+
     const qs = ch.type === 'dm'
       ? `mode=messages&channelType=dm&targetHandle=${encodeURIComponent(ch.targetHandle)}&afterId=0`
       : `mode=messages&channelType=group&groupId=${encodeURIComponent(ch.groupId)}&afterId=0`;
-    const r = await chatFetchJson('/api/chat?' + qs, { method: 'GET' });
-    if (isStale()) return;
+
+    let r;
+    try {
+      r = await chatFetchJson('/api/chat?' + qs, {
+        method: 'GET',
+        signal: ctrl ? ctrl.signal : undefined,
+        timeoutMs: 10000
+      });
+    } finally {
+      if (ui.threadAbortCtrl === ctrl) ui.threadAbortCtrl = null;
+      if (ui.threadInflightKey === chSnap) ui.threadInflightKey = '';
+    }
+
+    if (isStale() || r.aborted) return;
     if (r.offline) {
       return loadThreadMessages(false);
     }
     if (!r.ok || !r.data || !r.data.ok) {
+      ui.threadLoading = false;
       if (r.data && (r.data.error === 'MUTUAL_FRIENDS_ONLY' || r.data.error === 'NOT_GROUP_MEMBER' || r.data.error === 'GROUP_NOT_FOUND')) {
+        deleteChannelCache(ch);
         showToast(mapChatError(r.data.error));
         ui.subView = 'empty';
         ui.activeChannel = null;
         await refreshSummary();
         renderDrawerBody();
+        return;
+      }
+      if (ui.messages.length === 0) {
+        ui.threadError = true;
+        renderMessagesList(false, false);
       }
       return;
     }
 
+    ui.threadLoading = false;
+    ui.threadError = false;
     const incoming = Array.isArray(r.data.messages) ? r.data.messages : [];
     if (r.data.group) ui.activeGroup = r.data.group;
     const prevMaxId = ui.messages.length ? ui.messages[ui.messages.length - 1].id : 0;
     const nextMaxId = incoming.length ? incoming[incoming.length - 1].id : 0;
     const digest = computeMessagesDigest(incoming);
+    saveChannelCache(ch, incoming, r.data.group || ui.activeGroup);
     if (incremental && digest === ui.lastFeedDigest) {
       return;
     }
@@ -747,6 +910,9 @@
       const seen = new Set(ui.messages.map((m) => m.id));
       if (!seen.has(r.data.message.id)) ui.messages.push(r.data.message);
       ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      ui.threadLoading = false;
+      ui.threadError = false;
+      saveChannelCache(ch, ui.messages, ui.activeGroup);
       renderMessagesList(true, true);
       refreshSummary();
     }
@@ -808,6 +974,7 @@
         target.reactions = Array.isArray(r.data.reactions) ? r.data.reactions : [];
       }
       ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      saveChannelCache(ui.activeChannel, ui.messages, ui.activeGroup);
       renderMessagesList(false, false);
     } else {
       showToast(mapChatError((r.data && r.data.error) || ''));
@@ -886,6 +1053,7 @@
         renderComposeAssistSlots();
       }
       ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      saveChannelCache(ui.activeChannel, ui.messages, ui.activeGroup);
       renderMessagesList(false, false);
       refreshSummary();
     } else {
@@ -934,6 +1102,7 @@
         renderComposeAssistSlots();
       }
       ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      saveChannelCache(ui.activeChannel, ui.messages, ui.activeGroup);
       renderMessagesList(false, false);
       refreshSummary();
     } else {
@@ -2365,6 +2534,19 @@
     if (ui.railTab === 'dm') {
       const dms = ui.summary.dms || [];
       if (!dms.length) {
+        if (online && !ui.summaryLoadedOnce) {
+          if (ui.summaryError && !ui.summaryInflight) {
+            listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.8;line-height:1.5;">
+              ${en ? 'Failed to load friends list.' : '好友列表加载失败，请重试。'}
+              <div style="margin-top:8px;"><button type="button" class="ec-btn is-primary" data-ec-retry-summary>${en ? '🔄 Retry' : '🔄 点击重试'}</button></div>
+            </div>`;
+            const retryBtn = listEl.querySelector('[data-ec-retry-summary]');
+            if (retryBtn) retryBtn.onclick = () => { refreshSummary().then(() => { if (ui.open) renderRailAndHeader(); }); };
+            return;
+          }
+          listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.7;line-height:1.5;">${en ? '⏳ Loading…' : '⏳ 正在加载列表…'}</div>`;
+          return;
+        }
         listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.7;line-height:1.5;">
           ${en ? 'No mutual friends yet. Add & verify friends in Backpack → Friends!' : '暂无互为好友的小伙伴，请先在「背包 → 好友」中验证添加好友吧！'}
           <div style="margin-top:8px;"><button type="button" class="ec-btn is-primary" data-ec-go-friends>${en ? 'Open Friends' : '去好友列表'}</button></div>
@@ -2398,6 +2580,19 @@
     } else {
       const groups = ui.summary.groups || [];
       if (!groups.length) {
+        if (online && !ui.summaryLoadedOnce) {
+          if (ui.summaryError && !ui.summaryInflight) {
+            listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.8;line-height:1.5;">
+              ${en ? 'Failed to load groups.' : '群聊列表加载失败，请重试。'}
+              <div style="margin-top:8px;"><button type="button" class="ec-btn is-primary" data-ec-retry-summary>${en ? '🔄 Retry' : '🔄 点击重试'}</button></div>
+            </div>`;
+            const retryBtn = listEl.querySelector('[data-ec-retry-summary]');
+            if (retryBtn) retryBtn.onclick = () => { refreshSummary().then(() => { if (ui.open) renderRailAndHeader(); }); };
+            return;
+          }
+          listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.7;line-height:1.5;">${en ? '⏳ Loading…' : '⏳ 正在加载列表…'}</div>`;
+          return;
+        }
         listEl.innerHTML = `<div style="padding:12px;font-size:12px;opacity:0.7;line-height:1.5;">
           ${en ? 'No groups yet. Create a friend group (up to 20 mutual friends)!' : '还没有加入任何群聊，快创建一个好友群（最多 20 人）吧！'}
         </div>`;
@@ -2556,6 +2751,21 @@
     if (!feed) return;
     const en = isEnLang();
     if (!ui.messages.length) {
+      if (ui.threadLoading) {
+        feed.innerHTML = `<div style="margin:auto;text-align:center;font-size:12.5px;opacity:0.72;">
+          ${en ? '⏳ Loading messages…' : '⏳ 正在加载消息…'}
+        </div>`;
+        return;
+      }
+      if (ui.threadError) {
+        feed.innerHTML = `<div style="margin:auto;text-align:center;font-size:12.5px;opacity:0.85;display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span>${en ? 'Failed to load messages. Please try again.' : '消息加载失败，请点击重试。'}</span>
+          <button type="button" class="ec-btn is-primary" data-ec-retry-thread>${en ? '🔄 Retry' : '🔄 点击重试'}</button>
+        </div>`;
+        const retryBtn = feed.querySelector('[data-ec-retry-thread]');
+        if (retryBtn) retryBtn.onclick = () => loadThreadMessages(false);
+        return;
+      }
       feed.innerHTML = `<div style="margin:auto;text-align:center;font-size:12.5px;opacity:0.65;">
         ${en ? 'No messages yet — send a quick phrase or say hi! 👋' : '还没有消息哦，发句快捷问候或表情开启对话吧！👋'}
       </div>`;
@@ -3251,18 +3461,35 @@
 
   async function openDM(publicHandle) {
     ensureMounted();
+    ensureCacheOwner();
+    stopPolling();
     if (!ui.open) {
       ui.open = true;
       ui.drawerEl.classList.add('is-open');
       scheduleDrawerClamp();
       await refreshSummary();
     }
+    const nextChannel = { type: 'dm', targetHandle: publicHandle };
+    const sameChannel = ui.activeChannel && getChannelSnap(ui.activeChannel) === getChannelSnap(nextChannel);
+    const cached = getChannelCache(nextChannel);
     ui.railTab = 'dm';
     ui.subView = 'thread';
-    ui.activeChannel = { type: 'dm', targetHandle: publicHandle };
+    ui.activeChannel = nextChannel;
     ui.activeGroup = null;
-    ui.messages = [];
-    ui.lastFeedDigest = '';
+    if (sameChannel && ui.messages.length > 0) {
+      ui.threadLoading = false;
+      ui.threadError = false;
+    } else if (cached && Array.isArray(cached.messages)) {
+      ui.messages = cached.messages.slice();
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      ui.threadLoading = false;
+      ui.threadError = false;
+    } else {
+      ui.messages = [];
+      ui.lastFeedDigest = '';
+      ui.threadLoading = isOnlineChatMode();
+      ui.threadError = false;
+    }
     clearComposeAssist(false);
     ui.showEmoji = false;
     ui.showQuick = false;
@@ -3273,22 +3500,39 @@
 
   async function openGroup(groupId) {
     ensureMounted();
+    ensureCacheOwner();
+    stopPolling();
     if (!ui.open) {
       ui.open = true;
       ui.drawerEl.classList.add('is-open');
       scheduleDrawerClamp();
       await refreshSummary();
     }
+    const nextChannel = { type: 'group', groupId };
+    const sameChannel = ui.activeChannel && getChannelSnap(ui.activeChannel) === getChannelSnap(nextChannel);
+    const cached = getChannelCache(nextChannel);
     ui.railTab = 'group';
     ui.subView = 'thread';
-    ui.activeChannel = { type: 'group', groupId };
-    ui.activeGroup = (ui.summary.groups || []).find((g) => g.groupId === groupId) || null;
+    ui.activeChannel = nextChannel;
+    ui.activeGroup = (ui.summary.groups || []).find((g) => g.groupId === groupId) || (cached && cached.group) || null;
     if (!ui.activeGroup) {
       await refreshSummary();
       ui.activeGroup = (ui.summary.groups || []).find((g) => g.groupId === groupId) || null;
     }
-    ui.messages = [];
-    ui.lastFeedDigest = '';
+    if (sameChannel && ui.messages.length > 0) {
+      ui.threadLoading = false;
+      ui.threadError = false;
+    } else if (cached && Array.isArray(cached.messages)) {
+      ui.messages = cached.messages.slice();
+      ui.lastFeedDigest = computeMessagesDigest(ui.messages);
+      ui.threadLoading = false;
+      ui.threadError = false;
+    } else {
+      ui.messages = [];
+      ui.lastFeedDigest = '';
+      ui.threadLoading = isOnlineChatMode();
+      ui.threadError = false;
+    }
     clearComposeAssist(false);
     ui.showEmoji = false;
     ui.showQuick = false;

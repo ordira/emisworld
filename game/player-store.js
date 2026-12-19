@@ -1701,6 +1701,51 @@
   let syncTimer = null;
   let hasPendingCloudSync = false;
   let localStateRevision = 0;
+  let cloudRetryTimer = null;
+  let cloudRetryAttempt = 0;
+  const CLOUD_RETRY_DELAYS = [3000, 6000, 12000, 20000];
+
+  function clearCloudRetry() {
+    if (cloudRetryTimer) {
+      clearTimeout(cloudRetryTimer);
+      cloudRetryTimer = null;
+    }
+    cloudRetryAttempt = 0;
+  }
+
+  function scheduleCloudRetry(mode = 'push') {
+    if (isSyncFrozen() || cloudDisabled || typeof fetch !== 'function') return;
+    if (cloudRetryTimer) return;
+    const delay = CLOUD_RETRY_DELAYS[Math.min(cloudRetryAttempt, CLOUD_RETRY_DELAYS.length - 1)];
+    cloudRetryAttempt += 1;
+    cloudRetryTimer = setTimeout(() => {
+      cloudRetryTimer = null;
+      if (isSyncFrozen() || cloudDisabled) return;
+      if (hasPendingCloudSync || mode === 'push') {
+        syncToCloud().catch(() => {});
+      } else {
+        syncFromCloud(false).catch(() => {});
+      }
+    }, delay);
+  }
+
+  async function fetchWithTimeout(url, opts = {}, timeoutMs = 12000) {
+    if (opts && opts.keepalive) {
+      return fetch(url, opts);
+    }
+    if (typeof AbortController !== 'function' || !timeoutMs || timeoutMs <= 0) {
+      return fetch(url, opts);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      try { ctrl.abort(); } catch (_) {}
+    }, timeoutMs);
+    try {
+      return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   function isDirectConsoleCall() {
     if (IS_OFFLINE_LOCAL || cloudDisabled) return false;
@@ -4535,6 +4580,7 @@
     state.gold -= price;
     state.backyard[meta.countKey] = owned + 1;
     commit(true);
+    if (!cloudDisabled && !isSyncFrozen()) syncToCloud().catch(() => {});
     return { ok: true, owned: owned + 1, gold: state.gold, price };
   }
 
@@ -4607,6 +4653,7 @@
       durationMs: crop.durationMs
     };
     commit(true);
+    if (!cloudDisabled && !isSyncFrozen()) syncToCloud().catch(() => {});
     return { ok: true, slotIdx, crop, qty: q };
   }
 
@@ -4634,6 +4681,7 @@
       durationMs: crop.durationMs
     };
     commit(true);
+    if (!cloudDisabled && !isSyncFrozen()) syncToCloud().catch(() => {});
     return { ok: true, slotIdx, crop, qty: q };
   }
 
@@ -4758,6 +4806,7 @@
       if (zone === 'crystal') markItemUnsortedIfNonHerb(rec.cropId);
       else state.battleStats.totalHerbs = (state.battleStats.totalHerbs || 0) + qty;
       commit(true);
+      if (!cloudDisabled && !isSyncFrozen()) syncToCloud().catch(() => {});
       const itemDef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS && global.GHIBLI_RPG.DATA.ITEMS[rec.cropId];
       return { ok: true, zone, itemId: rec.cropId, qty, origQty, stolenCount: origQty - qty, item: itemDef };
     }
@@ -4790,6 +4839,7 @@
     if (!meta || slotIdx < 0 || slotIdx >= 5) return false;
     state.backyard[meta.slotsKey][slotIdx] = null;
     commit(true);
+    if (!cloudDisabled && !isSyncFrozen()) syncToCloud().catch(() => {});
     return true;
   }
 
@@ -5863,7 +5913,7 @@
 
   async function friendsFetchJson(url, opts = {}) {
     try {
-      const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts));
+      const res = await fetchWithTimeout(url, Object.assign({ credentials: 'same-origin' }, opts), 10000);
       const data = await res.json().catch(() => null);
       if (res.status === 405 || (res.status === 404 && (!data || typeof data.error !== 'string'))) {
         friendsCloudUnavailable = true;
@@ -5886,7 +5936,7 @@
       }
       return { ok: res.ok, offline: false, status: res.status, data };
     } catch (_) {
-      return { ok: false, offline: false, status: 0, data: null };
+      return { ok: false, offline: false, networkError: true, status: 0, data: null };
     }
   }
 
@@ -6339,9 +6389,27 @@
     });
   }
 
+  const FRIEND_BACKYARD_TTL_MS = 5000;
+  const FRIEND_BACKYARD_ERROR_COOLDOWN_MS = 5000;
   const onlineBackyardCache = new Map();
   const onlineCottageCache = new Map();
   const onlineMyGuestbookCache = { loaded: false, loading: false, messages: [], fetchedAt: 0 };
+
+  function resetSocialCaches() {
+    onlineFriendsCache.loaded = false;
+    onlineFriendsCache.friends = [];
+    onlineFriendsCache.incoming = [];
+    onlineFriendsCache.outgoing = [];
+    onlineFriendsCache.myCottageOtherTimes = [];
+    onlineFriendsCache.lastFetchedAt = 0;
+    onlineFriendsCache.inflight = null;
+    onlineBackyardCache.clear();
+    onlineCottageCache.clear();
+    onlineMyGuestbookCache.loaded = false;
+    onlineMyGuestbookCache.loading = false;
+    onlineMyGuestbookCache.messages = [];
+    onlineMyGuestbookCache.fetchedAt = 0;
+  }
 
   function getFriendCottage(publicHandle) {
     ensureSocialContainers();
@@ -6984,6 +7052,32 @@
     return entry ? entry.status : 'idle';
   }
 
+  function getFriendBackyardMeta(publicHandle) {
+    if (!isCloudFriendsActive()) {
+      return {
+        status: getFriendBackyard(publicHandle) ? 'ready' : 'error',
+        fetchedAt: Date.now(),
+        error: '',
+        permanent: false,
+        refreshing: false,
+        isStale: false
+      };
+    }
+    const entry = onlineBackyardCache.get(publicHandle);
+    if (!entry) {
+      return { status: 'idle', fetchedAt: 0, error: '', permanent: false, refreshing: false, isStale: true };
+    }
+    const fetchedAt = Number(entry.fetchedAt) || 0;
+    return {
+      status: entry.status,
+      fetchedAt,
+      error: entry.error || '',
+      permanent: Boolean(entry.permanent),
+      refreshing: Boolean(entry.refreshing || entry.inflight),
+      isStale: entry.status === 'ready' && (Date.now() - fetchedAt) >= FRIEND_BACKYARD_TTL_MS
+    };
+  }
+
   async function fetchFriendBackyardAsync(publicHandle, force = false) {
     ensureSocialContainers();
     const h = String(publicHandle || '').trim();
@@ -6994,31 +7088,77 @@
     }
     const existing = onlineBackyardCache.get(h);
     const now = Date.now();
-    if (!force && existing && existing.status === 'ready' && (now - existing.fetchedAt) < 4000) {
+    if (!force && existing && existing.status === 'ready' && (now - existing.fetchedAt) < FRIEND_BACKYARD_TTL_MS) {
       return { ok: true, data: existing.data };
+    }
+    if (!force && existing && existing.status === 'error' && !existing.permanent && (now - existing.fetchedAt) < FRIEND_BACKYARD_ERROR_COOLDOWN_MS) {
+      return { ok: false, error: existing.error || 'ERROR' };
     }
     if (existing && existing.inflight) return existing.inflight;
 
+    const hasPrevData = Boolean(existing && existing.data && existing.data.gardenView);
+    const prevData = hasPrevData ? existing.data : null;
+    const prevFetchedAt = hasPrevData ? (Number(existing.fetchedAt) || 0) : 0;
+
+    const nextEntry = {
+      status: hasPrevData ? 'ready' : 'loading',
+      data: prevData,
+      error: '',
+      permanent: false,
+      fetchedAt: prevFetchedAt,
+      refreshing: true,
+      inflight: null
+    };
+    onlineBackyardCache.set(h, nextEntry);
+
     const inflight = (async () => {
-      onlineBackyardCache.set(h, { status: 'loading', data: existing ? existing.data : null, fetchedAt: 0, inflight: null });
       const r = await friendsFetchJson(`/api/backyard-visit?visit=${encodeURIComponent(h)}`, { method: 'GET' });
       if (r.offline) {
+        onlineBackyardCache.delete(h);
         const local = getFriendBackyard(h);
         return local ? { ok: true, garden: local } : { ok: false, error: 'NOT_FOUND' };
       }
       if (r.ok && r.data && r.data.ok && r.data.gardenView) {
-        onlineBackyardCache.set(h, { status: 'ready', data: r.data, fetchedAt: Date.now(), inflight: null });
+        onlineBackyardCache.set(h, {
+          status: 'ready',
+          data: r.data,
+          error: '',
+          permanent: false,
+          fetchedAt: Date.now(),
+          refreshing: false,
+          inflight: null
+        });
         notify();
         return { ok: true, data: r.data };
       }
-      onlineBackyardCache.set(h, { status: 'error', data: null, error: (r.data && r.data.error) || 'ERROR', fetchedAt: Date.now(), inflight: null });
+      const errCode = (r.data && r.data.error) || (r.networkError ? 'NETWORK_ERROR' : 'ERROR');
+      const permanent = r.status === 403 || r.status === 404;
+      if (hasPrevData && !permanent) {
+        onlineBackyardCache.set(h, {
+          status: 'ready',
+          data: prevData,
+          error: errCode,
+          permanent: false,
+          fetchedAt: Date.now(),
+          refreshing: false,
+          inflight: null
+        });
+      } else {
+        onlineBackyardCache.set(h, {
+          status: 'error',
+          data: null,
+          error: errCode,
+          permanent,
+          fetchedAt: Date.now(),
+          refreshing: false,
+          inflight: null
+        });
+      }
       notify();
-      return { ok: false, error: (r.data && r.data.error) || 'ERROR' };
+      return { ok: false, error: errCode };
     })();
 
-    const prev = onlineBackyardCache.get(h) || { status: 'loading', data: null, fetchedAt: 0 };
-    prev.inflight = inflight;
-    onlineBackyardCache.set(h, prev);
+    nextEntry.inflight = inflight;
     return inflight;
   }
 
@@ -7119,7 +7259,10 @@
       onlineBackyardCache.set(publicHandle, {
         status: 'ready',
         data: { ok: true, gardenView: r.data.gardenView, quota: r.data.quota, mySteals: r.data.mySteals || [] },
+        error: '',
+        permanent: false,
         fetchedAt: Date.now(),
+        refreshing: false,
         inflight: null
       });
     }
@@ -7294,6 +7437,8 @@
       hasPendingCloudSync = false;
       clearTimeout(syncTimer);
       syncTimer = null;
+      clearCloudRetry();
+      resetSocialCaches();
       try {
         if (global.sessionStorage) global.sessionStorage.removeItem(VO_COLLAPSED_SESSION_KEY);
       } catch (_) {}
@@ -7348,6 +7493,8 @@
     hasPendingCloudSync = false;
     clearTimeout(syncTimer);
     syncTimer = null;
+    clearCloudRetry();
+    resetSocialCaches();
     try {
       if (localStorage.getItem(activeStorageKey)) {
         persistLastGender(getPlayerGender());
@@ -7430,12 +7577,12 @@
     notify();
     try {
       const payload = buildCloudPayload();
-      const res = await fetch('/api/player', {
+      const res = await fetchWithTimeout('/api/player', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify(payload)
-      });
+      }, 12000);
       if (!res.ok) {
         if (res.status === 401 && typeof global.location !== 'undefined') {
           const errData = await res.json().catch(() => null);
@@ -7460,15 +7607,23 @@
           const errData = await res.json().catch(() => null);
           if (errData && errData.error === 'INVALID_NICKNAME') {
             hasPendingCloudSync = false;
+            clearCloudRetry();
             cloudStatus = 'rejected';
             notify();
             return { ok: false, status: 'invalid_nickname', message: errData.message || '' };
           }
         }
-        if (res.status === 404 || res.status === 405) cloudDisabled = true;
+        if (res.status === 404 || res.status === 405) {
+          cloudDisabled = true;
+          clearCloudRetry();
+          cloudStatus = 'offline-local';
+          notify();
+          return { ok: false, status: cloudStatus };
+        }
         if (res.status === 409) {
           const errData = await res.json().catch(() => null);
           hasPendingCloudSync = false;
+          clearCloudRetry();
           cloudStatus = 'rejected';
           notify();
           return { ok: false, status: 'nickname_taken', message: (errData && errData.message) || '' };
@@ -7479,16 +7634,20 @@
             console.warn('[PlayerStore] Cloud save rejected (422):', (errData && errData.reason) || errData);
           }
           hasPendingCloudSync = false;
+          clearCloudRetry();
           cloudStatus = 'rejected';
           notify();
           await syncFromCloud(true);
           return { ok: false, status: 'rejected', reason: (errData && errData.reason) || '' };
         }
-        cloudStatus = 'offline-local';
+        hasPendingCloudSync = true;
+        cloudStatus = 'reconnecting';
         notify();
+        scheduleCloudRetry('push');
         return { ok: false, status: cloudStatus };
       }
       const saveData = await res.json().catch(() => null);
+      clearCloudRetry();
       const upToDate = (localStateRevision === sentRev);
       if (upToDate) {
         hasPendingCloudSync = false;
@@ -7507,9 +7666,10 @@
       notify();
       return { ok: true, status: cloudStatus };
     } catch (_) {
-      cloudDisabled = true;
-      cloudStatus = 'offline-local';
+      hasPendingCloudSync = true;
+      cloudStatus = 'reconnecting';
       notify();
+      scheduleCloudRetry('push');
       return { ok: false, status: cloudStatus };
     }
   }
@@ -7526,9 +7686,9 @@
     cloudStatus = 'syncing';
     notify();
     try {
-      const res = await fetch('/api/player?id=' + encodeURIComponent(state.playerId), {
+      const res = await fetchWithTimeout('/api/player?id=' + encodeURIComponent(state.playerId), {
         credentials: 'same-origin'
-      });
+      }, 12000);
       if (!res.ok) {
         if (res.status === 401 && typeof global.location !== 'undefined') {
           const errData = await res.json().catch(() => null);
@@ -7553,21 +7713,30 @@
           const errData = await res.json().catch(() => null);
           if (errData && errData.error === 'INVALID_NICKNAME') {
             hasPendingCloudSync = false;
+            clearCloudRetry();
             cloudStatus = 'rejected';
             notify();
             return { ok: false, status: 'invalid_nickname', message: errData.message || '' };
           }
         }
-        if (res.status === 404 || res.status === 405) cloudDisabled = true;
-        cloudStatus = 'offline-local';
+        if (res.status === 404 || res.status === 405) {
+          cloudDisabled = true;
+          clearCloudRetry();
+          cloudStatus = 'offline-local';
+          notify();
+          return { ok: false, status: cloudStatus };
+        }
+        cloudStatus = 'reconnecting';
         notify();
+        scheduleCloudRetry('pull');
         return { ok: false, status: cloudStatus };
       }
       const data = await res.json();
+      clearCloudRetry();
       const remotePlayer = data && data.player;
       if (remotePlayer) {
         if (!forceOverwrite && (hasPendingCloudSync || localStateRevision !== startRev)) {
-          cloudStatus = prevCloudStatus === 'syncing' ? 'synced' : prevCloudStatus;
+          cloudStatus = (prevCloudStatus === 'syncing' || prevCloudStatus === 'reconnecting') ? 'synced' : prevCloudStatus;
           notify();
           return { ok: true, status: cloudStatus, skippedStaleRemote: true };
         }
@@ -7597,9 +7766,9 @@
       notify();
       return { ok: true, status: cloudStatus };
     } catch (_) {
-      cloudDisabled = true;
-      cloudStatus = 'offline-local';
+      cloudStatus = 'reconnecting';
       notify();
+      scheduleCloudRetry('pull');
       return { ok: false, status: cloudStatus };
     }
   }
@@ -7631,6 +7800,15 @@
     global.addEventListener('pageshow', (e) => {
       if (tabSuperseded) return;
       if (e && e.persisted) reloadFromLocal();
+    });
+    global.addEventListener('online', () => {
+      if (isSyncFrozen() || cloudDisabled) return;
+      clearCloudRetry();
+      if (hasPendingCloudSync) {
+        syncToCloud().catch(() => {});
+      } else if (cloudStatus === 'reconnecting') {
+        syncFromCloud(false).catch(() => {});
+      }
     });
     global.addEventListener('pagehide', () => {
       if (!isSyncFrozen() && hasPendingCloudSync && !cloudDisabled && typeof fetch === 'function') {
@@ -7840,6 +8018,8 @@
     hasPendingCloudSync = false;
     clearTimeout(syncTimer);
     syncTimer = null;
+    clearCloudRetry();
+    resetSocialCaches();
     if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
       try {
         global.dispatchEvent(new global.CustomEvent('emi:tab-superseded', { detail: { tabId: TAB_ID } }));
@@ -8269,6 +8449,7 @@
     getFriendStealDailyQuota,
     getFriendBackyard,
     getFriendBackyardStatus,
+    getFriendBackyardMeta,
     fetchFriendBackyardAsync,
     stealFromFriendGarden,
     stealFromFriendGardenAsync
@@ -8438,7 +8619,7 @@
       if (!global.GHIBLI_RPG.ChatUI && !doc.getElementById('emi-chat-ui-js')) {
         const cu = doc.createElement('script');
         cu.id = 'emi-chat-ui-js';
-        cu.src = root + 'game/chat-ui.js?v=20261216-drag2';
+        cu.src = root + 'game/chat-ui.js?v=20261218-sync1';
         (doc.head || doc.documentElement).appendChild(cu);
       }
       if (!global.GHIBLI_RPG.CoopInviteUI && !doc.getElementById('emi-coop-invite-ui-js')) {

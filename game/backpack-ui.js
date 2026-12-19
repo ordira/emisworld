@@ -1343,18 +1343,54 @@
           el.innerHTML = `<div class="ui-card" style="padding:16px;text-align:center;">🌱 ${isEn ? 'Loading friend garden...' : '正在加载好友后花园数据...'}</div>`;
           return;
         }
+        const meta = (isOnlineFriends && Store.getFriendBackyardMeta)
+          ? Store.getFriendBackyardMeta(fr.publicHandle)
+          : null;
         if (isOnlineFriends && Store.fetchFriendBackyardAsync) {
-          const gStat = Store.getFriendBackyardStatus ? Store.getFriendBackyardStatus(fr.publicHandle) : 'idle';
-          if (gStat === 'idle') {
+          const gStat = meta ? meta.status : (Store.getFriendBackyardStatus ? Store.getFriendBackyardStatus(fr.publicHandle) : 'idle');
+          const shouldFetch = meta
+            ? (meta.status === 'idle' || (meta.status === 'ready' && meta.isStale && !meta.refreshing))
+            : (gStat === 'idle');
+          if (shouldFetch) {
             Store.fetchFriendBackyardAsync(fr.publicHandle, false).then(() => {
               if (el && el.isConnected && visitingFriendGardenHandle === fr.publicHandle) ctx.rerender();
             }).catch(() => {});
           }
         }
-        const gStatNow = Store.getFriendBackyardStatus ? Store.getFriendBackyardStatus(fr.publicHandle) : 'ready';
+        const gStatNow = meta ? meta.status : (Store.getFriendBackyardStatus ? Store.getFriendBackyardStatus(fr.publicHandle) : 'ready');
         const garden = Store.getFriendBackyard ? Store.getFriendBackyard(fr.publicHandle, now) : null;
         if (isOnlineFriends && !garden && (gStatNow === 'idle' || gStatNow === 'loading')) {
           el.innerHTML = `<div class="ui-card" style="padding:18px;text-align:center;">🌱 ${isEn ? `Loading ${esc(fr.nickname)}’s backyard...` : `正在加载「${esc(fr.nickname)}」的后花园数据...`}</div>`;
+          return;
+        }
+        if (isOnlineFriends && !garden && gStatNow === 'error') {
+          const isMutualOnly = Boolean(meta && meta.error === 'MUTUAL_FRIENDS_ONLY');
+          const errMsg = isMutualOnly
+            ? (isEn ? 'Mutual friends only — please make sure you are still mutual friends.' : '仅限互为好友才可以查看对方后花园哦，请确认双方仍为好友。')
+            : (isEn ? `Failed to load ${esc(fr.nickname)}’s backyard. Please check your connection and try again.` : `加载「${esc(fr.nickname)}」的后花园失败，请检查网络后重试。`);
+          el.innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="ui-card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="ui-btn is-sm" data-fg-back>← ${isEn ? 'Back' : '返回好友列表'}</button>
+                  <span style="font-size:15px;font-weight:900;">🌿 ${esc(fr.nickname)} ${isEn ? '’s Backyard' : '的后花园'}</span>
+                </div>
+              </div>
+              <div class="ui-card" style="padding:20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                <div style="font-size:13.5px;color:var(--ui-text-soft);">${errMsg}</div>
+                ${isMutualOnly ? '' : `<button type="button" class="ui-btn is-primary is-sm" data-fg-retry>🔄 ${isEn ? 'Retry' : '点击重试'}</button>`}
+              </div>
+            </div>
+          `;
+          el.querySelector('[data-fg-back]').onclick = () => { visitingFriendGardenHandle = null; ctx.rerender(); };
+          const retryBtn = el.querySelector('[data-fg-retry]');
+          if (retryBtn) {
+            retryBtn.onclick = async () => {
+              retryBtn.disabled = true;
+              if (Store.fetchFriendBackyardAsync) await Store.fetchFriendBackyardAsync(fr.publicHandle, true).catch(() => {});
+              if (el && el.isConnected && visitingFriendGardenHandle === fr.publicHandle) ctx.rerender();
+            };
+          }
           return;
         }
         const quota = garden ? garden.quota : (Store.getFriendStealDailyQuota ? Store.getFriendStealDailyQuota() : { crystalUsed: 0, herbUsed: 0, perPlotDailyLimit: 1 });
@@ -1373,6 +1409,7 @@
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span class="ui-chip is-gold">💎 ${isEn ? `Crystals picked today: ${quota.crystalUsed}` : `今日已采晶石: ${quota.crystalUsed} 处`}</span>
                 <span class="ui-chip is-good">🌿 ${isEn ? `Herbs picked today: ${quota.herbUsed}` : `今日已采草药: ${quota.herbUsed} 处`}</span>
+                ${isOnlineFriends ? `<button type="button" class="ui-btn is-sm" data-fg-refresh>🔄 ${isEn ? 'Refresh' : '刷新'}</button>` : ''}
                 <a class="ui-btn is-primary is-sm" href="${esc(visitHref(fr.publicHandle))}">🏠 ${isEn ? 'Cottage' : '参观小屋'}</a>
               </div>
             </div>
@@ -1445,6 +1482,23 @@
         `;
 
         el.querySelector('[data-fg-back]').onclick = () => { visitingFriendGardenHandle = null; ctx.rerender(); };
+        const fgRefreshBtn = el.querySelector('[data-fg-refresh]');
+        if (fgRefreshBtn) {
+          fgRefreshBtn.onclick = async () => {
+            fgRefreshBtn.disabled = true;
+            try {
+              const r = Store.fetchFriendBackyardAsync
+                ? await Store.fetchFriendBackyardAsync(fr.publicHandle, true)
+                : null;
+              if (r && !r.ok) {
+                ctx.toast(isEn ? 'Refresh failed, please try again.' : '刷新失败，请稍后重试');
+              }
+            } finally {
+              fgRefreshBtn.disabled = false;
+              if (el && el.isConnected && visitingFriendGardenHandle === fr.publicHandle) ctx.rerender();
+            }
+          };
+        }
         el.querySelectorAll('[data-fg-zone]').forEach((b) => {
           b.onclick = () => { visitingGardenZone = b.dataset.fgZone; ctx.rerender(); };
         });
@@ -1850,6 +1904,12 @@
         visitingGardenZone = visitingFriendGardenHandle === '__self__'
           ? (ownSummary.firstReadyZone || 'crystal')
           : 'crystal';
+        if (visitingFriendGardenHandle !== '__self__' && isOnlineFriends && Store.fetchFriendBackyardAsync) {
+          const targetH = visitingFriendGardenHandle;
+          Store.fetchFriendBackyardAsync(targetH, true).then(() => {
+            if (el && el.isConnected && visitingFriendGardenHandle === targetH) ctx.rerender();
+          }).catch(() => {});
+        }
         ctx.rerender();
       };
     });

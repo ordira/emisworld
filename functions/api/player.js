@@ -419,6 +419,62 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   return { level, xp, hp, maxHp, mp, maxMp, gold, inventory, clues, completedNpcs, defeatedBeasts, battleStats, backyard, cottage };
 }
 
+function mergeServerBackyardSteals(incomingBackyard, existingRow) {
+  const out = asPlainObject(incomingBackyard);
+  if (!existingRow) return out;
+
+  const rawServerBy = safeParseJson(existingRow.backyard_json, {});
+  const hasTopSlots = (Array.isArray(rawServerBy.crystalSlots) && rawServerBy.crystalSlots.some(Boolean))
+    || (Array.isArray(rawServerBy.herbSlots) && rawServerBy.herbSlots.some(Boolean));
+  const serverBs = safeParseJson(existingRow.battle_stats_json, {});
+  const serverBy = hasTopSlots
+    ? rawServerBy
+    : (serverBs && serverBs.backyard && typeof serverBs.backyard === 'object' ? serverBs.backyard : rawServerBy);
+
+  for (const slotsKey of ['crystalSlots', 'herbSlots']) {
+    const incSlots = Array.isArray(out[slotsKey]) ? out[slotsKey] : null;
+    const srvSlots = Array.isArray(serverBy[slotsKey]) ? serverBy[slotsKey] : null;
+    if (!incSlots || !srvSlots) continue;
+
+    const mergedSlots = incSlots.slice();
+    for (let i = 0; i < Math.min(5, mergedSlots.length, srvSlots.length); i++) {
+      const inc = mergedSlots[i];
+      const srv = srvSlots[i];
+      if (!inc || typeof inc !== 'object' || !srv || typeof srv !== 'object') continue;
+      const incPlantedAt = Number(inc.plantedAt) || 0;
+      const srvPlantedAt = Number(srv.plantedAt) || 0;
+      if (incPlantedAt <= 0 || incPlantedAt !== srvPlantedAt) continue;
+      if (!inc.cropId || inc.cropId !== srv.cropId) continue;
+
+      const srvStolen = Math.max(0, Math.floor(Number(srv.stolenCount) || 0));
+      const incStolen = Math.max(0, Math.floor(Number(inc.stolenCount) || 0));
+      const nextStolen = Math.max(srvStolen, incStolen);
+      if (nextStolen === incStolen && srvStolen === 0) continue;
+
+      const srvBy = Array.isArray(srv.stolenBy) ? srv.stolenBy.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      const incBy = Array.isArray(inc.stolenBy) ? inc.stolenBy.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      let nextBy;
+      if (srvBy.length >= incBy.length) {
+        nextBy = srvBy.slice(0, 10);
+      } else {
+        const seen = new Set(incBy);
+        nextBy = incBy.slice(0, 10);
+        for (const name of srvBy) {
+          if (nextBy.length >= 10) break;
+          if (!seen.has(name)) {
+            seen.add(name);
+            nextBy.push(name);
+          }
+        }
+      }
+      mergedSlots[i] = { ...inc, stolenCount: nextStolen, stolenBy: nextBy };
+    }
+    out[slotsKey] = mergedSlots;
+  }
+
+  return out;
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   if (!env || !env.DB) {
@@ -503,6 +559,13 @@ export async function onRequestPost(context) {
   const checked = validateAndSanitizePlayerWrite(body, existing, now, { bazaarClaimedGold, bazaarBoughtRefines });
   if (checked.error) {
     return jsonResponse({ ok: false, error: 'INVALID_STATE_DELTA', reason: checked.error }, 422);
+  }
+
+  if (existing) {
+    checked.backyard = mergeServerBackyardSteals(checked.backyard, existing);
+    if (checked.battleStats && checked.battleStats.backyard && typeof checked.battleStats.backyard === 'object') {
+      checked.battleStats.backyard = checked.backyard;
+    }
   }
 
   const prevStats = existing ? safeParseJson(existing.battle_stats_json, {}) : {};
@@ -628,4 +691,4 @@ export async function onRequestPost(context) {
   });
 }
 
-export { ITEM_SELL_PRICES, computeSoldGoldAllowance, validateAndSanitizePlayerWrite };
+export { ITEM_SELL_PRICES, computeSoldGoldAllowance, mergeServerBackyardSteals, validateAndSanitizePlayerWrite };
