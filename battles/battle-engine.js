@@ -603,7 +603,13 @@
       };
 
   const memberIds = packDef.members || [leadDef.id];
-  const slots = FORMATIONS[Math.min(3, memberIds.length)] || FORMATIONS[1];
+  const isMultiBossPack = memberIds.length >= 2 && memberIds.every((id) => Boolean(DATA.BEASTS[id] && DATA.BEASTS[id].isMidBoss));
+  const MULTI_BOSS_FORMATIONS = {
+    2: [[4.6, 0, -2.0], [4.2, 0, 2.8]],
+    3: [[4.6, 0, -1.2], [2.0, 0, -3.4], [5.4, 0, 3.2]]
+  };
+  const activeFormations = isMultiBossPack ? MULTI_BOSS_FORMATIONS : FORMATIONS;
+  const slots = activeFormations[Math.min(3, memberIds.length)] || FORMATIONS[1];
   const startAtbs = [32, 54, 72];
   const enemies = [];
   const enemyHitMeshes = [];
@@ -612,10 +618,16 @@
     const def = DATA.BEASTS[mId] || (DATA.MINIONS && DATA.MINIONS[mId]) || leadDef;
     const posArr = slots[idx % slots.length];
     const basePos = new THREE.Vector3(posArr[0], posArr[1], posArr[2]);
-    const MonsterModels = (window.GHIBLI_RPG && window.GHIBLI_RPG.MonsterModels) || window.GHIBLI_MONSTER_MODELS;
-    const monsterBuilt = (MonsterModels && typeof MonsterModels.hasMonster === 'function' && MonsterModels.hasMonster(def.id))
-      ? MonsterModels.buildMonster(THREE, def, { isBoss: Boolean(def.isBoss) })
+    const BossModels = (window.GHIBLI_RPG && window.GHIBLI_RPG.BossModels) || window.GHIBLI_BOSS_MODELS;
+    const bossBuilt = (BossModels && typeof BossModels.hasBoss === 'function' && BossModels.hasBoss(def.id))
+      ? BossModels.buildBoss(THREE, def, { isBoss: Boolean(def.isBoss), isMidBoss: Boolean(def.isMidBoss) })
       : null;
+    const MonsterModels = (window.GHIBLI_RPG && window.GHIBLI_RPG.MonsterModels) || window.GHIBLI_MONSTER_MODELS;
+    const monsterBuilt = bossBuilt || (
+      (MonsterModels && typeof MonsterModels.hasMonster === 'function' && MonsterModels.hasMonster(def.id))
+        ? MonsterModels.buildMonster(THREE, def, { isBoss: Boolean(def.isBoss) })
+        : null
+    );
     const BeastVisuals = window.GHIBLI_RPG && window.GHIBLI_RPG.BeastVisuals;
     const customBuilt = monsterBuilt || (
       (BeastVisuals && BeastVisuals.hasCustomBeast && BeastVisuals.hasCustomBeast(def.id))
