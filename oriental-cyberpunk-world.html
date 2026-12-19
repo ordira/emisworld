@@ -10534,28 +10534,34 @@
         this.portalAutoEntry?.update();
         const curPlayerPos = this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position;
         this.bunkerPortalCtrl?.update?.(dt, elapsed, curPlayerPos);
-        const storeRef = window.GHIBLI_RPG?.PlayerStore;
-        const csNow = storeRef?.getCyberStory?.() || {};
-        if (this.hongyadongGate) {
-          this.hongyadongGate.group.visible = Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
-          if (this.hongyadongGate.group.visible) {
-            this.hongyadongGate.group.rotation.y = (this.hongyadongGate.baseYaw || 0) + Math.sin(elapsed * 0.45) * 0.04;
+        const nowMs = performance.now();
+        if (!this._gateSyncLastMs || nowMs - this._gateSyncLastMs >= 500) {
+          this._gateSyncLastMs = nowMs;
+          const storeRef = window.GHIBLI_RPG?.PlayerStore;
+          const csNow = storeRef?.getCyberStory?.() || {};
+          if (this.hongyadongGate) {
+            this.hongyadongGate.group.visible = Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
+          }
+          if (this.libraryGate) {
+            const libVis = Boolean(csNow.libraryUnlocked);
+            this.libraryGate.group.visible = libVis;
+            if (libVis) {
+              const libReady = Boolean(window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.());
+              this.libraryGate.setGateReady(libReady, this.lang);
+            }
           }
         }
-        if (this.libraryGate) {
-          this.libraryGate.group.visible = Boolean(csNow.libraryUnlocked);
-          if (this.libraryGate.group.visible) {
-            const libReady = Boolean(window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.());
-            this.libraryGate.setGateReady(libReady, this.lang);
-            this.libraryGate.group.rotation.y = (this.libraryGate.baseYaw || 0) + Math.sin(elapsed * 0.65) * 0.04;
-          }
+        if (this.hongyadongGate && this.hongyadongGate.group.visible) {
+          this.hongyadongGate.group.rotation.y = (this.hongyadongGate.baseYaw || 0) + Math.sin(elapsed * 0.45) * 0.04;
+        }
+        if (this.libraryGate && this.libraryGate.group.visible) {
+          this.libraryGate.group.rotation.y = (this.libraryGate.baseYaw || 0) + Math.sin(elapsed * 0.65) * 0.04;
         }
         this.cyberStoryCtrl?.update(dt, elapsed);
         this.worldRpg?.update(dt, elapsed);
         this.fx.update(dt, elapsed, this.atmosphere.targetMood);
         this._updateFloatingLabels();
 
-        const nowMs = performance.now();
         if (this.perfGov) this.perfGov.tick(nowMs);
         this.bloomPass.enabled = this.useBloom && this.highQuality;
         if (this.perfGov ? this.perfGov.shouldUseComposer(this.bloomPass.enabled) : (this.bloomPass.enabled && (!this.bloomPass || this.bloomPass.strength > 0.01))) {
@@ -10600,7 +10606,7 @@
   <script src="minigames/minigame-host.js"></script>
   <script src="game/npc-manager.js?v=20261217-lv30a"></script>
   <script src="game/world-rpg-engine.js?v=20261218-vg1"></script>
-  <script src="game/cyber-story-system.js?v=20261212-ayc1"></script>
+  <script src="game/cyber-story-system.js?v=20261218-perf1"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>

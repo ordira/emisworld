@@ -203,32 +203,32 @@
     legL.position.set(-0.14, 0.52, 0);
     legR.position.set(0.14, 0.52, 0);
     const legGeo = new THREE.CapsuleGeometry(0.08, 0.34, 4, 8);
-    const legMat = new THREE.MeshStandardMaterial({ color: spec.pantsColor || 0x1e293b, roughness: 0.7 });
+    const legMat = new THREE.MeshLambertMaterial({ color: spec.pantsColor || 0x1e293b });
     const lMesh = new THREE.Mesh(legGeo, legMat); lMesh.position.y = -0.22; legL.add(lMesh);
     const rMesh = new THREE.Mesh(legGeo, legMat); rMesh.position.y = -0.22; legR.add(rMesh);
 
+    const coatMat = new THREE.MeshLambertMaterial({ color: spec.coatColor });
     const torso = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.28, 0.62, 12),
-      new THREE.MeshStandardMaterial({ color: spec.coatColor, roughness: 0.55 })
+      coatMat
     );
     torso.position.y = 0.85;
-    torso.castShadow = true;
 
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.22, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xfde2c8, roughness: 0.6 })
+      new THREE.MeshLambertMaterial({ color: 0xfde2c8 })
     );
     head.position.y = 1.38;
 
     const cap = new THREE.Mesh(
       new THREE.ConeGeometry(0.26, 0.24, 12),
-      new THREE.MeshStandardMaterial({ color: spec.accentColor, emissive: spec.accentColor, emissiveIntensity: 0.22, roughness: 0.4 })
+      new THREE.MeshLambertMaterial({ color: spec.accentColor, emissive: spec.accentColor, emissiveIntensity: 0.28 })
     );
     cap.position.y = 1.6;
 
     const armL = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.065, 0.32, 4, 8),
-      new THREE.MeshStandardMaterial({ color: spec.coatColor, roughness: 0.6 })
+      coatMat
     );
     armL.position.set(-0.3, 0.86, 0);
     const armR = armL.clone();
@@ -249,7 +249,11 @@
       texZh: tagZh.tex,
       texEn: tagEn.tex,
       curPos: new THREE.Vector3(),
-      initialized: false
+      initialized: false,
+      lastGroundX: NaN,
+      lastGroundZ: NaN,
+      lastGroundRefY: NaN,
+      cachedGroundY: NaN
     };
   }
 
@@ -301,21 +305,40 @@
       obj.userData.wacAvatar = true;
     });
 
-    function update(dt, elapsed) {
+    let visible = false;
+    let visDirty = true;
+    let lastVisCheckMs = 0;
+
+    function syncVisibility() {
       const { Store } = getRefs();
-      const cs = Store && Store.getCyberStory ? Store.getCyberStory() : {};
-      const st = Store && Store.getState ? Store.getState() : null;
+      const cs = Store && Store.getCyberStory ? Store.getCyberStory() : null;
       const isYouthDone = Boolean(
         Store && (
-          (typeof Store.isNpcDone === 'function' && Store.isNpcDone('npc_cyb_youth_duo'))
-          || (st && st.completedNpcs && st.completedNpcs.npc_cyb_youth_duo)
+          typeof Store.isNpcDone === 'function'
+            ? Store.isNpcDone('npc_cyb_youth_duo')
+            : (Store.getState && Store.getState().completedNpcs && Store.getState().completedNpcs.npc_cyb_youth_duo)
         )
       );
-      if (isYouthDone && !cs.partyJoined && Store && typeof Store.updateCyberStory === 'function') {
+      if (isYouthDone && cs && !cs.partyJoined && typeof Store.updateCyberStory === 'function') {
         Store.updateCyberStory({ partyJoined: true });
       }
-      const visible = Boolean(cs.partyJoined || isYouthDone);
+      visible = Boolean((cs && cs.partyJoined) || isYouthDone);
       group.visible = visible;
+      visDirty = false;
+    }
+
+    const { Store: initStore } = getRefs();
+    if (initStore && typeof initStore.subscribe === 'function') {
+      initStore.subscribe(() => { visDirty = true; });
+    }
+    syncVisibility();
+
+    function update(dt, elapsed) {
+      const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (visDirty || nowMs - lastVisCheckMs >= 500) {
+        lastVisCheckMs = nowMs;
+        syncVisibility();
+      }
       if (!visible) return;
 
       const lang = typeof getLang === 'function' ? getLang() : 'zh';
@@ -340,10 +363,24 @@
 
         const targetX = pPos.x - fwdX * comp.offsetBack + rightX * comp.offsetSide;
         const targetZ = pPos.z - fwdZ * comp.offsetBack + rightZ * comp.offsetSide;
-        let targetY = Number.isFinite(pPos.y) ? pPos.y : 0;
+        const refY = Number.isFinite(pPos.y) ? pPos.y : 0;
+        let targetY = refY;
         if (typeof getGroundY === 'function') {
-          const gy = getGroundY(targetX, targetZ, targetY);
-          if (Number.isFinite(gy) && Math.abs(gy - targetY) < 2.2) targetY = gy;
+          const movedH = !f.initialized
+            || !Number.isFinite(f.cachedGroundY)
+            || Math.abs(targetX - f.lastGroundX) > 0.15
+            || Math.abs(targetZ - f.lastGroundZ) > 0.15
+            || Math.abs(refY - f.lastGroundRefY) > 0.5;
+          if (movedH) {
+            const gy = getGroundY(targetX, targetZ, refY);
+            f.lastGroundX = targetX;
+            f.lastGroundZ = targetZ;
+            f.lastGroundRefY = refY;
+            f.cachedGroundY = Number.isFinite(gy) ? gy : NaN;
+          }
+          if (Number.isFinite(f.cachedGroundY) && Math.abs(f.cachedGroundY - refY) < 2.2) {
+            targetY = f.cachedGroundY;
+          }
         }
 
         if (!f.initialized) {
@@ -572,10 +609,10 @@
   function getCyberNpcCompletion() {
     const { Store } = getRefs();
     if (!Store) return { done: 0, total: CYBER_REQUIRED_NPC_IDS.length, allDone: false, missingIds: CYBER_REQUIRED_NPC_IDS.slice() };
-    const st = Store.getState ? Store.getState() : {};
-    const completed = (st && st.completedNpcs) || {};
+    const hasFastCheck = typeof Store.isNpcDone === 'function';
+    const completed = (!hasFastCheck && Store.getState) ? ((Store.getState() && Store.getState().completedNpcs) || {}) : {};
     const missingIds = CYBER_REQUIRED_NPC_IDS.filter((id) => {
-      const done = (typeof Store.isNpcDone === 'function' && Store.isNpcDone(id)) || Boolean(completed[id]);
+      const done = hasFastCheck ? Store.isNpcDone(id) : Boolean(completed[id]);
       return !done;
     });
     const done = CYBER_REQUIRED_NPC_IDS.length - missingIds.length;
@@ -1018,10 +1055,27 @@
     }
     el.onclick = null;
 
+    let bannerDirty = true;
+    let lastBannerCheckMs = 0;
+    let lastBannerText = '';
+    let lastBannerVisible = false;
+    const { Store: initStore } = getRefs();
+    if (initStore && typeof initStore.subscribe === 'function') {
+      initStore.subscribe(() => { bannerDirty = true; });
+    }
+
     function update() {
+      const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (!bannerDirty && nowMs - lastBannerCheckMs < 500) return;
+      bannerDirty = false;
+      lastBannerCheckMs = nowMs;
+
       const { Store } = getRefs();
       if (!Store || typeof Store.getBossClearRecord !== 'function') {
-        el.style.display = 'none';
+        if (lastBannerVisible) {
+          el.style.display = 'none';
+          lastBannerVisible = false;
+        }
         return;
       }
       const rec = Store.getBossClearRecord('boss_cyber_overlord', {
@@ -1031,7 +1085,10 @@
         requiresNpcs: false
       });
       if (!rec.portalOpen || rec.permanentUnlocked || !rec.pendingEscapeCount || !Number.isFinite(rec.remainingMs)) {
-        el.style.display = 'none';
+        if (lastBannerVisible) {
+          el.style.display = 'none';
+          lastBannerVisible = false;
+        }
         return;
       }
       const lang = typeof getLang === 'function' ? getLang() : 'zh';
@@ -1039,10 +1096,17 @@
       const totalSec = Math.max(0, Math.ceil(rec.remainingMs / 1000));
       const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
       const ss = String(totalSec % 60).padStart(2, '0');
-      el.style.display = 'block';
-      el.textContent = isEn
+      const nextText = isEn
         ? `⏳ ESCAPE PORTAL TO EGYPT: ${mm}:${ss} left (Run into the Egypt Time Portal arch before Unit Zero respawns!)`
         : `🚨 逃生时空隧道倒计时：剩余 ${mm}:${ss}（请尽快前往并穿过场景中的埃及吉萨时空隧道，超时零号机皇将再次出现）`;
+      if (!lastBannerVisible) {
+        el.style.display = 'block';
+        lastBannerVisible = true;
+      }
+      if (nextText !== lastBannerText) {
+        el.textContent = nextText;
+        lastBannerText = nextText;
+      }
     }
 
     return { update };
