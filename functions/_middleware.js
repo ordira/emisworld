@@ -177,7 +177,8 @@ export async function onRequest(context) {
         { 'Set-Cookie': clearCookie }
       );
     }
-    const target = new URL(`/?auth=anti_addiction&cooldownUntil=${blockedCooldownUntil}`, url.origin);
+    const nickParam = session && session.nickname ? `&nick=${encodeURIComponent(String(session.nickname).trim())}` : '';
+    const target = new URL(`/?auth=anti_addiction&cooldownUntil=${blockedCooldownUntil}${nickParam}`, url.origin);
     return new Response(null, {
       status: 302,
       headers: { Location: target.toString(), 'Set-Cookie': clearCookie }

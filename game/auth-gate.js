@@ -211,6 +211,7 @@
     }
   `;
 
+  const LAST_AUTH_NICK_KEY = 'emi_last_auth_nick_v1';
   let langOverride = null;
   let currentAccount = null;
   let currentRooms = [];
@@ -218,13 +219,61 @@
   let currentSessionExpiresAt = 0;
   let autoLogoutTimer = null;
   let cooldownDisplayTimer = null;
+  let cooldownVerifyTimer = null;
+  let cooldownVerifyFocusHandler = null;
+  let cooldownVerifyVisHandler = null;
   let openModalType = null;
   let openModalArgs = null;
+
+  function saveLastAuthNickname(nick) {
+    try {
+      const clean = String(nick || '').trim();
+      if (clean && global.localStorage) {
+        global.localStorage.setItem(LAST_AUTH_NICK_KEY, clean);
+      }
+    } catch (_) {}
+  }
+
+  function getLastAuthNickname() {
+    try {
+      return String((global.localStorage && global.localStorage.getItem(LAST_AUTH_NICK_KEY)) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function clearCooldownUrlParams() {
+    try {
+      if (typeof history === 'undefined' || !history.replaceState) return;
+      if (!location.search.includes('auth=anti_addiction') && !location.search.includes('cooldownUntil=') && !location.search.includes('nick=')) {
+        return;
+      }
+      const cleanUrl = new URL(location.href);
+      if (cleanUrl.searchParams.get('auth') === 'anti_addiction') {
+        cleanUrl.searchParams.delete('auth');
+      }
+      cleanUrl.searchParams.delete('cooldownUntil');
+      cleanUrl.searchParams.delete('nick');
+      history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    } catch (_) {}
+  }
 
   function clearCooldownDisplayTimer() {
     if (cooldownDisplayTimer) {
       clearInterval(cooldownDisplayTimer);
       cooldownDisplayTimer = null;
+    }
+    if (cooldownVerifyTimer) {
+      clearInterval(cooldownVerifyTimer);
+      cooldownVerifyTimer = null;
+    }
+    if (cooldownVerifyFocusHandler && typeof global.removeEventListener === 'function') {
+      global.removeEventListener('focus', cooldownVerifyFocusHandler);
+      cooldownVerifyFocusHandler = null;
+    }
+    if (cooldownVerifyVisHandler && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', cooldownVerifyVisHandler);
+      cooldownVerifyVisHandler = null;
     }
   }
 
@@ -236,9 +285,25 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
-  function startCooldownCountdownInMsg(msgNode, cooldownUntil) {
+  function startCooldownCountdownInMsg(msgNode, cooldownUntil, nickOpt) {
     clearCooldownDisplayTimer();
-    const until = Number(cooldownUntil) || 0;
+    let until = Number(cooldownUntil) || 0;
+    const nick = String(nickOpt || getLastAuthNickname() || '').trim();
+    const showCleared = (clearedByAdmin) => {
+      clearCooldownDisplayTimer();
+      clearCooldownUrlParams();
+      if (!msgNode) return;
+      msgNode.className = 'emi-auth-msg ok';
+      msgNode.textContent = clearedByAdmin
+        ? txt(
+            '防沉迷冷冻已解除，现在可以重新登录游玩啦！',
+            'Your rest cooldown has been cleared. You may sign in now!'
+          )
+        : txt(
+            '6 小时防沉迷冷冻时间已结束，现在可以重新登录游玩啦！',
+            'Your 6-hour rest cooldown has ended. You may sign in again now!'
+          );
+    };
     const render = () => {
       if (!msgNode || !msgNode.isConnected) {
         clearCooldownDisplayTimer();
@@ -246,12 +311,7 @@
       }
       const rem = Math.max(0, until - Date.now());
       if (rem <= 0) {
-        clearCooldownDisplayTimer();
-        msgNode.className = 'emi-auth-msg ok';
-        msgNode.textContent = txt(
-          '6 小时防沉迷冷冻时间已结束，现在可以重新登录游玩啦！',
-          'Your 6-hour rest cooldown has ended. You may sign in again now!'
-        );
+        showCleared(false);
         return;
       }
       msgNode.className = 'emi-auth-msg warn';
@@ -262,6 +322,43 @@
     };
     render();
     cooldownDisplayTimer = setInterval(render, 1000);
+
+    if (nick && typeof fetch === 'function') {
+      const verifyWithServer = async () => {
+        if (!msgNode || !msgNode.isConnected) {
+          clearCooldownDisplayTimer();
+          return;
+        }
+        try {
+          const res = await fetch('/api/auth/me?checkCooldownNick=' + encodeURIComponent(nick), {
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          if (!res.ok) return;
+          const data = await res.json().catch(() => null);
+          if (!data || !data.cooldownChecked) return;
+          if (!data.cooldownActive) {
+            showCleared(true);
+            return;
+          }
+          if (Number(data.cooldownUntil) > Date.now()) {
+            until = Number(data.cooldownUntil);
+            render();
+          }
+        } catch (_) {}
+      };
+      cooldownVerifyTimer = setInterval(verifyWithServer, 20000);
+      cooldownVerifyFocusHandler = () => verifyWithServer();
+      cooldownVerifyVisHandler = () => {
+        if (!document.hidden) verifyWithServer();
+      };
+      if (typeof global.addEventListener === 'function') {
+        global.addEventListener('focus', cooldownVerifyFocusHandler);
+      }
+      if (typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', cooldownVerifyVisHandler);
+      }
+    }
   }
 
   function getLang() {
@@ -788,14 +885,17 @@
       );
     } else if (noticeCode === 'anti_addiction') {
       const qsUntil = Number((extraArgs && extraArgs.cooldownUntil) || new URLSearchParams(location.search).get('cooldownUntil') || 0);
+      const cdNick = String((extraArgs && extraArgs.nick) || new URLSearchParams(location.search).get('nick') || getLastAuthNickname() || '').trim();
       if (qsUntil > Date.now()) {
-        startCooldownCountdownInMsg(globalMsg, qsUntil);
-      } else {
+        startCooldownCountdownInMsg(globalMsg, qsUntil, cdNick);
+      } else if (extraArgs && extraArgs.serverBlocked) {
         globalMsg.className = 'emi-auth-msg warn';
         globalMsg.textContent = txt(
           '本次单次在线累积时长已达上限，系统已自动登出并进入 6 小时休息冷冻期。',
           'Your single-session online limit was reached. You have been signed out for a 6-hour rest cooldown.'
         );
+      } else {
+        clearCooldownUrlParams();
       }
     }
 
@@ -821,13 +921,15 @@
     tabRecover.addEventListener('click', () => setTab('recover'));
 
     function finishLogin(account, nextRooms, sessionExpiresAt, antiAddiction) {
-      if (history.replaceState && (location.search.includes('auth=') || location.search.includes('cooldownUntil='))) {
+      if (history.replaceState && (location.search.includes('auth=') || location.search.includes('cooldownUntil=') || location.search.includes('nick='))) {
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('auth');
         cleanUrl.searchParams.delete('cooldownUntil');
+        cleanUrl.searchParams.delete('nick');
         history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
       }
       clearCooldownDisplayTimer();
+      saveLastAuthNickname(account && account.nickname);
       openModalType = null;
       openModalArgs = null;
       try {
@@ -882,7 +984,9 @@
           });
           if (!res.ok || !data.ok) {
             if (res.status === 403 && data.error === 'ANTI_ADDICTION_COOLDOWN' && data.cooldownUntil) {
-              startCooldownCountdownInMsg(msg, data.cooldownUntil);
+              const triedNick = nickIn.value.trim();
+              saveLastAuthNickname(triedNick);
+              startCooldownCountdownInMsg(msg, data.cooldownUntil, triedNick);
             } else {
               msg.className = 'emi-auth-msg err';
               msg.textContent = data.message || txt('登录失败', 'Login failed');
@@ -1213,7 +1317,14 @@
 
   async function boot() {
     try {
-      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      const params = new URLSearchParams(location.search);
+      const authNotice = params.get('auth');
+      const qsUntil = Number(params.get('cooldownUntil') || 0);
+      const checkNick = String(params.get('nick') || getLastAuthNickname() || '').trim();
+      const meUrl = (authNotice === 'anti_addiction' && checkNick)
+        ? '/api/auth/me?checkCooldownNick=' + encodeURIComponent(checkNick)
+        : '/api/auth/me';
+      const res = await fetch(meUrl, { credentials: 'same-origin', cache: 'no-store' });
       // Local static HTTP server (e.g., start.bat) returns 404/405 for /api/* -> keep offline local mode.
       if (res.status === 404 || res.status === 405) return;
       const data = await res.json().catch(() => null);
@@ -1223,10 +1334,9 @@
       currentQuestions = Array.isArray(data.questions) ? data.questions : [];
       currentRooms = Array.isArray(data.rooms) ? data.rooms : [];
 
-      const params = new URLSearchParams(location.search);
-      const authNotice = params.get('auth');
-
       if (data.authenticated && data.account) {
+        saveLastAuthNickname(data.account.nickname);
+        clearCooldownUrlParams();
         const PS = global.GHIBLI_RPG && global.GHIBLI_RPG.PlayerStore;
         if (PS && typeof PS.applyAuthenticatedAccount === 'function') {
           PS.applyAuthenticatedAccount(data.account);
@@ -1249,12 +1359,32 @@
         }
       }
 
-      const notice = data.suspended
+      let resolvedNotice = data.suspended
         ? 'suspended'
         : (data.antiAddictionCooldown
           ? 'anti_addiction'
           : (data.replaced ? 'kicked' : (data.expired ? 'expired' : authNotice)));
-      showAuthModal(currentQuestions, notice, currentRooms, 'login', data.antiAddictionCooldown ? { cooldownUntil: data.cooldownUntil } : null);
+      let extraArgs = null;
+
+      if (data.antiAddictionCooldown) {
+        extraArgs = { cooldownUntil: data.cooldownUntil, serverBlocked: true, nick: checkNick };
+      } else if (resolvedNotice === 'anti_addiction') {
+        if (data.cooldownChecked) {
+          if (data.cooldownActive && Number(data.cooldownUntil) > Date.now()) {
+            extraArgs = { cooldownUntil: data.cooldownUntil, serverBlocked: true, nick: checkNick };
+          } else {
+            clearCooldownUrlParams();
+            resolvedNotice = null;
+          }
+        } else if (qsUntil > Date.now()) {
+          extraArgs = { cooldownUntil: qsUntil, nick: checkNick };
+        } else {
+          clearCooldownUrlParams();
+          resolvedNotice = null;
+        }
+      }
+
+      showAuthModal(currentQuestions, resolvedNotice, currentRooms, 'login', extraArgs);
     } catch (_) {
       // Network unreachable -> allow offline local fallback
     }

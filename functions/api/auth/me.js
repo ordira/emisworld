@@ -42,13 +42,29 @@ export async function onRequestGet(context) {
     const headers = hadCookie
       ? { 'Set-Cookie': clearCookieHeader(PLAYER_COOKIE, { secure: isSecureRequest(request), sameSite: 'Lax' }) }
       : {};
+    const url = new URL(request.url);
+    const checkCooldownNick = String(url.searchParams.get('checkCooldownNick') || '').trim();
+    let cooldownExtra = {};
+    if (checkCooldownNick && checkCooldownNick.length <= 32) {
+      const cdRow = await env.DB.prepare(
+        'SELECT anti_addiction_cooldown_until FROM player_accounts WHERE nickname_lower = ? LIMIT 1'
+      ).bind(checkCooldownNick.toLowerCase()).first();
+      const until = Math.max(0, Number(cdRow && cdRow.anti_addiction_cooldown_until) || 0);
+      const active = until > Date.now();
+      cooldownExtra = {
+        cooldownChecked: true,
+        cooldownActive: active,
+        cooldownUntil: active ? until : 0
+      };
+    }
     return jsonResponse(
       {
         authenticated: false,
         expired: hadCookie,
         configured,
         rooms,
-        questions: SECURITY_QUESTIONS
+        questions: SECURITY_QUESTIONS,
+        ...cooldownExtra
       },
       200,
       headers
