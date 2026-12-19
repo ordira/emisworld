@@ -837,21 +837,33 @@
     || String(beastId || '').startsWith('cyber_')
   );
   const useCyberYouthAllies = Boolean(isCyberBattle && youthDuoDone);
+  const celestialBossDefeated = Boolean(
+    Store && (
+      (typeof Store.getBossClearRecord === 'function' && Number(Store.getBossClearRecord('boss_celestial_guardian', {
+        maxClears: 3,
+        portalPermanentClears: 3,
+        requiresClues: false,
+        requiresNpcs: false
+      })?.count || 0) >= 1)
+      || (typeof Store.getState === 'function' && Number(Store.getState()?.bossClears?.boss_celestial_guardian?.count || 0) >= 1)
+    )
+  );
+  const cyberYouthLv = celestialBossDefeated ? 100 : 50;
   let aiAlliesEnabled = useCyberYouthAllies;
   const aiAllies = useCyberYouthAllies
     ? [
         {
           uid: 'ally_zero7',
-          name: '觉醒少年 · 零七 (Lv.100)',
-          nameEn: 'Youth · Zero-7 (Lv.100)',
-          level: 100,
+          name: `觉醒少年 · 零七 (Lv.${cyberYouthLv})`,
+          nameEn: `Youth · Zero-7 (Lv.${cyberYouthLv})`,
+          level: cyberYouthLv,
           color: 0x1d4ed8,
           hatColor: 0x22d3ee,
-          atk: 860,
-          speed: 2.35,
+          atk: celestialBossDefeated ? 860 : 260,
+          speed: celestialBossDefeated ? 2.35 : 1.55,
           atb: 65,
-          hp: 2350,
-          maxHp: 2350,
+          hp: celestialBossDefeated ? 2350 : 1150,
+          maxHp: celestialBossDefeated ? 2350 : 1150,
           totalDmg: 0,
           skillName: '苍岚反算法破盾斩',
           skillNameEn: 'Rift Counter-Algo Slash',
@@ -863,16 +875,16 @@
         },
         {
           uid: 'ally_xiaokui',
-          name: '觉醒少女 · 小葵 (Lv.100)',
-          nameEn: 'Youth · Xiao Kui (Lv.100)',
-          level: 100,
+          name: `觉醒少女 · 小葵 (Lv.${cyberYouthLv})`,
+          nameEn: `Youth · Xiao Kui (Lv.${cyberYouthLv})`,
+          level: cyberYouthLv,
           color: 0xe11d48,
           hatColor: 0xfbbf24,
-          atk: 780,
-          speed: 2.55,
+          atk: celestialBossDefeated ? 780 : 235,
+          speed: celestialBossDefeated ? 2.55 : 1.68,
           atb: 40,
-          hp: 2280,
-          maxHp: 2280,
+          hp: celestialBossDefeated ? 2280 : 1100,
+          maxHp: celestialBossDefeated ? 2280 : 1100,
           totalDmg: 0,
           skillName: '翠灵自由星火矢',
           skillNameEn: 'Sylvan Spark Volley',
@@ -881,7 +893,7 @@
           aoeSkillName: '星火连珠齐射',
           aoeSkillNameEn: 'Starfire Multi-Volley',
           supportHealChance: 0.28,
-          supportHealAmt: 210,
+          supportHealAmt: celestialBossDefeated ? 210 : 95,
           fxColor: 0xfbbf24
         }
       ]

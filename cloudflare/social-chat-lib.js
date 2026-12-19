@@ -10,6 +10,37 @@ export const CHAT_RETENTION_MS = CHAT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 export const ONLINE_WINDOW_MS = 45 * 1000;
 export const CHAT_REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥', '💯'];
 export const CHAT_RECALL_WINDOW_MS = 5 * 60 * 1000;
+export const PLAYER_INVITE_UNLOCK_LEVEL = 15;
+export const PLAYER_INVITE_MAX_USES = 10;
+export const PLAYER_INVITE_REWARD_GOLD = 500;
+export const FIRST_MAP_BIG_BOSS_ID = 'boss_portal_warden';
+
+function safeParseObj(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  if (typeof raw !== 'string' || !raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+export function hasDefeatedFirstMapBoss(battleStatsRaw, defeatedBeastsRaw) {
+  const bs = safeParseObj(battleStatsRaw);
+  const db = safeParseObj(defeatedBeastsRaw);
+  const bc = (bs.bossClears && typeof bs.bossClears === 'object') ? bs.bossClears : {};
+  const rec = bc[FIRST_MAP_BIG_BOSS_ID];
+  if (rec && typeof rec === 'object') {
+    if (Number(rec.count) >= 1 || Number(rec.lastClearedAt) > 0 || Boolean(rec.permanentUnlocked)) {
+      return true;
+    }
+  }
+  if (Number(db[FIRST_MAP_BIG_BOSS_ID]) > 0 || Number(db.portal_warden) > 0) {
+    return true;
+  }
+  return false;
+}
 
 const PURGE_THROTTLE_MS = 10 * 60 * 1000;
 const lastPurgeAtByDb = new WeakMap();
@@ -209,6 +240,48 @@ export async function ensureSocialChatSchema(db) {
     `).run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_cgir_group_status ON chat_group_invite_requests (group_id, status, created_at DESC)').run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_cgir_pair ON chat_group_invite_requests (group_id, invitee_player_id, status)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS invite_codes (
+        code TEXT PRIMARY KEY,
+        label TEXT NOT NULL DEFAULT '',
+        max_uses INTEGER NOT NULL DEFAULT 1,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        expires_at INTEGER,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    for (const alterSql of [
+      "ALTER TABLE invite_codes ADD COLUMN owner_account_id TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE invite_codes ADD COLUMN owner_player_id TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE invite_codes ADD COLUMN owner_room_code TEXT NOT NULL DEFAULT ''"
+    ]) {
+      try {
+        await db.prepare(alterSql).run();
+      } catch (_) {}
+    }
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_invite_codes_owner_player ON invite_codes (owner_player_id)').run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS player_invite_referrals (
+        referral_id TEXT PRIMARY KEY,
+        invite_code TEXT NOT NULL,
+        room_code TEXT NOT NULL DEFAULT 'wind-valley',
+        inviter_account_id TEXT NOT NULL,
+        inviter_player_id TEXT NOT NULL,
+        invitee_account_id TEXT NOT NULL,
+        invitee_player_id TEXT NOT NULL,
+        invitee_handle TEXT NOT NULL DEFAULT '',
+        invitee_nickname TEXT NOT NULL DEFAULT '',
+        reward_gold INTEGER NOT NULL DEFAULT 500,
+        inviter_claimed_at INTEGER NOT NULL DEFAULT 0,
+        invitee_rewarded INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_pir_inviter ON player_invite_referrals (inviter_player_id, created_at DESC)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_pir_inviter_unclaimed ON player_invite_referrals (inviter_player_id, inviter_claimed_at)').run();
   })().catch((err) => {
     if (socialSchemaDb === db) {
       socialSchemaPromise = null;

@@ -2,21 +2,32 @@ import {
   genInviteCode,
   jsonResponse
 } from '../../../cloudflare/auth-lib.js';
+import {
+  ensureSocialChatSchema
+} from '../../../cloudflare/social-chat-lib.js';
 
 export async function onRequestGet(context) {
   const { env } = context;
   if (!env || !env.DB) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
+  await ensureSocialChatSchema(env.DB);
 
   const res = await env.DB.prepare(`
-    SELECT code, label, max_uses AS maxUses, used_count AS usedCount, active, expires_at AS expiresAt, created_at AS createdAt
+    SELECT code, label, max_uses AS maxUses, used_count AS usedCount, active,
+           expires_at AS expiresAt, created_at AS createdAt,
+           owner_player_id AS ownerPlayerId, owner_room_code AS ownerRoomCode
     FROM invite_codes
     ORDER BY created_at DESC
     LIMIT 100
   `).all();
 
-  return jsonResponse({ ok: true, invites: res.results || [] });
+  const invites = (res.results || []).map((r) => ({
+    ...r,
+    isPlayerInvite: Boolean(r.ownerPlayerId)
+  }));
+
+  return jsonResponse({ ok: true, invites });
 }
 
 export async function onRequestPost(context) {
@@ -24,6 +35,7 @@ export async function onRequestPost(context) {
   if (!env || !env.DB) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
+  await ensureSocialChatSchema(env.DB);
 
   let body;
   try {

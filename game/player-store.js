@@ -2175,6 +2175,9 @@
     } else {
       commit(true);
     }
+    if (leveledUp) {
+      scheduleInviteUnlockCheck(650);
+    }
     return { leveledUp, level: state.level, gold: state.gold, xp: state.xp };
   }
 
@@ -3868,6 +3871,9 @@
       state.battleStats.wins = (state.battleStats.wins || 0) + 1;
     }
     commit(true);
+    if (instanceId === 'boss_portal_warden') {
+      scheduleInviteUnlockCheck(650);
+    }
     return getBossClearRecord(instanceId, { maxClears, portalPermanentClears });
   }
 
@@ -5895,8 +5901,10 @@
     incoming: [],
     outgoing: [],
     myCottageOtherTimes: [],
+    personalInvite: null,
     lastFetchedAt: 0,
-    inflight: null
+    inflight: null,
+    claimingInvite: false
   };
 
   function isCloudFriendsActive() {
@@ -6067,15 +6075,22 @@
         onlineFriendsCache.incoming = Array.isArray(r.data.incomingRequests) ? r.data.incomingRequests : [];
         onlineFriendsCache.outgoing = Array.isArray(r.data.outgoingRequests) ? r.data.outgoingRequests : [];
         onlineFriendsCache.myCottageOtherTimes = Array.isArray(r.data.myCottageOtherTimes) ? r.data.myCottageOtherTimes : [];
+        if (r.data.personalInvite && typeof r.data.personalInvite === 'object') {
+          onlineFriendsCache.personalInvite = r.data.personalInvite;
+        }
         onlineFriendsCache.lastFetchedAt = Date.now();
         notify();
         dispatchFriendsUpdated();
+        if (onlineFriendsCache.personalInvite && Number(onlineFriendsCache.personalInvite.unclaimedGold) > 0 && !onlineFriendsCache.claimingInvite) {
+          claimInviteRewardsAsync();
+        }
         return {
           ok: true,
           offline: false,
           friends: onlineFriendsCache.friends.slice(),
           incoming: onlineFriendsCache.incoming.slice(),
-          outgoing: onlineFriendsCache.outgoing.slice()
+          outgoing: onlineFriendsCache.outgoing.slice(),
+          personalInvite: onlineFriendsCache.personalInvite
         };
       }
       return { ok: false, offline: false, friends: getFriendsList(), incoming: [], outgoing: [] };
@@ -7758,6 +7773,11 @@
         hasPendingCloudSync = false;
         cloudStatus = 'synced';
         reconcileValleyOnboardingRetroactive({ fromCloudSync: true });
+        scheduleInviteUnlockCheck(650);
+        maybeShowInviteeWelcomeBonus();
+        if (isCloudFriendsActive() && !onlineFriendsCache.loaded) {
+          setTimeout(() => { try { refreshFriendsAsync(false); } catch (_) {} }, 900);
+        }
       } else {
         await syncToCloud();
         return { ok: true, status: cloudStatus };
@@ -8452,9 +8472,319 @@
     getFriendBackyardMeta,
     fetchFriendBackyardAsync,
     stealFromFriendGarden,
-    stealFromFriendGardenAsync
+    stealFromFriendGardenAsync,
+    hasDefeatedFirstMapBoss,
+    getPersonalInviteEligibility,
+    getPersonalInviteInfo,
+    claimInviteRewardsAsync
   };
   global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
+
+  const PLAYER_INVITE_UNLOCK_LEVEL = 15;
+  const PLAYER_INVITE_MAX_USES = 10;
+  const PLAYER_INVITE_REWARD_GOLD = 500;
+  const INVITE_UNLOCK_SHOWN_PREFIX = 'emi_invite_unlock_shown_v1_';
+
+  function hasDefeatedFirstMapBoss(st = state) {
+    const s = st || {};
+    const bc = (s.bossClears && typeof s.bossClears === 'object') ? s.bossClears : {};
+    const rec = bc.boss_portal_warden;
+    if (rec && typeof rec === 'object') {
+      if (Number(rec.count) >= 1 || Number(rec.lastClearedAt) > 0 || Boolean(rec.permanentUnlocked)) {
+        return true;
+      }
+    }
+    const db = (s.defeatedBeasts && typeof s.defeatedBeasts === 'object') ? s.defeatedBeasts : {};
+    return Number(db.boss_portal_warden) > 0 || Number(db.portal_warden) > 0;
+  }
+
+  function getPersonalInviteEligibility(st = state) {
+    const s = st || {};
+    const currentLevel = Math.max(1, Number(s.level) || 1);
+    const levelOk = currentLevel >= PLAYER_INVITE_UNLOCK_LEVEL;
+    const bossOk = hasDefeatedFirstMapBoss(s);
+    return {
+      eligible: levelOk && bossOk,
+      levelOk,
+      bossOk,
+      currentLevel,
+      unlockLevel: PLAYER_INVITE_UNLOCK_LEVEL,
+      maxUses: PLAYER_INVITE_MAX_USES,
+      rewardGold: PLAYER_INVITE_REWARD_GOLD
+    };
+  }
+
+  function getPersonalInviteInfo() {
+    const elig = getPersonalInviteEligibility(state);
+    if (isCloudFriendsActive() && onlineFriendsCache.personalInvite) {
+      const pi = onlineFriendsCache.personalInvite;
+      return Object.assign({}, elig, pi, {
+        eligible: Boolean(elig.eligible || pi.eligible),
+        levelOk: Boolean(elig.levelOk || pi.levelOk),
+        bossOk: Boolean(elig.bossOk || pi.bossOk),
+        currentLevel: Math.max(elig.currentLevel, Number(pi.currentLevel) || 1),
+        referrals: Array.isArray(pi.referrals) ? pi.referrals : []
+      });
+    }
+    if (!isCloudFriendsActive()) {
+      return Object.assign({}, elig, {
+        unlocked: elig.eligible,
+        code: elig.eligible ? 'INV-DEMO-1500' : '',
+        active: elig.eligible,
+        usedCount: 0,
+        unclaimedCount: 0,
+        unclaimedGold: 0,
+        referrals: [],
+        offlineDemo: true
+      });
+    }
+    return Object.assign({}, elig, {
+      unlocked: false,
+      code: '',
+      active: false,
+      usedCount: 0,
+      unclaimedCount: 0,
+      unclaimedGold: 0,
+      referrals: [],
+      loading: elig.eligible
+    });
+  }
+
+  async function claimInviteRewardsAsync() {
+    if (!isCloudFriendsActive() || onlineFriendsCache.claimingInvite) {
+      return { ok: false, claimedCount: 0, claimedGold: 0 };
+    }
+    onlineFriendsCache.claimingInvite = true;
+    try {
+      const r = await friendsFetchJson('/api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim_invite_rewards' })
+      });
+      if (!r.ok || !r.data || !r.data.ok) {
+        return { ok: false, claimedCount: 0, claimedGold: 0 };
+      }
+      const claimedGold = Math.max(0, Math.floor(Number(r.data.claimedGold) || 0));
+      const claimedCount = Math.max(0, Math.floor(Number(r.data.claimedCount) || 0));
+      if (onlineFriendsCache.personalInvite) {
+        onlineFriendsCache.personalInvite = Object.assign({}, onlineFriendsCache.personalInvite, {
+          unclaimedCount: 0,
+          unclaimedGold: 0,
+          referrals: Array.isArray(r.data.referrals) ? r.data.referrals : (onlineFriendsCache.personalInvite.referrals || [])
+        });
+      }
+      if (claimedGold > 0) {
+        state.gold = Math.max(0, (Number(state.gold) || 0) + claimedGold);
+        commit(false);
+        clearTimeout(syncTimer);
+        await syncToCloud();
+        showInviteBonusModal({
+          titleZh: `🎉 邀请奖励到账 +${claimedGold} 金币！`,
+          titleEn: `🎉 Invite Reward: +${claimedGold} Gold!`,
+          bodyZh: `已有 <strong>${claimedCount}</strong> 位好友通过你的专属邀请码加入冒险并自动与你互为好友，奖励已自动发放至你的背包！`,
+          bodyEn: `<strong>${claimedCount}</strong> friend(s) joined with your personal invite code and were added as mutual friends. <strong>+${claimedGold} Gold</strong> has been added!`
+        });
+      }
+      notify();
+      dispatchFriendsUpdated();
+      return { ok: true, claimedCount, claimedGold };
+    } finally {
+      onlineFriendsCache.claimingInvite = false;
+    }
+  }
+
+  function isInviteUnlockBroadcastShown() {
+    if (state && state.backyard && state.backyard.inviteUnlockBroadcastShown) return true;
+    try {
+      const k = INVITE_UNLOCK_SHOWN_PREFIX + String((state && state.playerId) || 'local');
+      if (global.localStorage && global.localStorage.getItem(k) === '1') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function markInviteUnlockBroadcastShown() {
+    try {
+      const k = INVITE_UNLOCK_SHOWN_PREFIX + String((state && state.playerId) || 'local');
+      if (global.localStorage) global.localStorage.setItem(k, '1');
+    } catch (_) {}
+    if (state && state.backyard && typeof state.backyard === 'object') {
+      state.backyard.inviteUnlockBroadcastShown = true;
+      commit(true);
+    }
+  }
+
+  function ensureBroadcastStyles(doc) {
+    if (!doc || doc.getElementById('invite-broadcast-style')) return;
+    const stEl = doc.createElement('style');
+    stEl.id = 'invite-broadcast-style';
+    stEl.textContent = `
+      #invite-unlock-broadcast-bg, #invite-bonus-broadcast-bg {
+        position: fixed; inset: 0; z-index: 178; display: none;
+        align-items: center; justify-content: center; padding: 16px;
+        background: radial-gradient(circle at center, rgba(24, 52, 62, 0.82), rgba(10, 14, 28, 0.92));
+        backdrop-filter: blur(8px);
+      }
+      #invite-unlock-broadcast-bg.active, #invite-bonus-broadcast-bg.active { display: flex; }
+      .inv-bc-card {
+        width: min(500px, 94vw); border-radius: 20px; padding: 22px 24px;
+        background: linear-gradient(155deg, rgba(22, 46, 62, 0.98), rgba(16, 22, 44, 0.98));
+        border: 1.5px solid rgba(250, 204, 21, 0.78);
+        box-shadow: 0 22px 64px rgba(0, 0, 0, 0.7), inset 0 0 32px rgba(52, 211, 153, 0.14);
+        color: #fffaf0; text-align: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      .inv-bc-badge {
+        display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        background: rgba(52, 211, 153, 0.18); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0;
+        margin-bottom: 10px;
+      }
+      .inv-bc-title { font-size: 20px; font-weight: 900; color: #fef08a; margin-bottom: 10px; }
+      .inv-bc-body {
+        font-size: 14px; line-height: 1.7; color: #f8fafc;
+        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 14px; padding: 13px 15px; margin-bottom: 14px;
+      }
+      .inv-bc-actions { display: flex; flex-direction: column; gap: 8px; }
+      .inv-bc-btn {
+        appearance: none; border-radius: 12px; padding: 11px 14px; font-size: 13.5px; font-weight: 800;
+        cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.1); color: #f1f5f9;
+      }
+      .inv-bc-btn.primary {
+        border: none; background: linear-gradient(135deg, #10b981, #f59e0b); color: #fffdf8;
+        box-shadow: 0 8px 22px rgba(16, 185, 129, 0.35);
+      }
+    `;
+    doc.head.appendChild(stEl);
+  }
+
+  function showInviteBonusModal({ titleZh, titleEn, bodyZh, bodyEn }) {
+    try {
+      const doc = global.document;
+      const pn = String((global.location && global.location.pathname) || '');
+      if (!doc || !doc.body || /\/battles\//i.test(pn) || /^\/admin(\.html)?\/?$/i.test(pn)) return;
+      ensureBroadcastStyles(doc);
+      let bg = doc.getElementById('invite-bonus-broadcast-bg');
+      if (!bg) {
+        bg = doc.createElement('div');
+        bg.id = 'invite-bonus-broadcast-bg';
+        doc.body.appendChild(bg);
+      }
+      const isEn = isLv30EnLang();
+      bg.innerHTML = `
+        <div class="inv-bc-card">
+          <div class="inv-bc-badge">🎁✨ ${isEn ? 'Personal Invite Bonus' : '专属邀请福利'}</div>
+          <div class="inv-bc-title">${isEn ? titleEn : titleZh}</div>
+          <div class="inv-bc-body">${isEn ? bodyEn : bodyZh}</div>
+          <div class="inv-bc-actions">
+            <button type="button" class="inv-bc-btn primary" id="inv-bonus-ok-btn">✨ ${isEn ? 'Awesome!' : '太棒啦！'}</button>
+          </div>
+        </div>
+      `;
+      bg.classList.add('active');
+      const okBtn = doc.getElementById('inv-bonus-ok-btn');
+      if (okBtn) okBtn.onclick = () => bg.classList.remove('active');
+    } catch (_) {}
+  }
+
+  function maybeShowInviteeWelcomeBonus() {
+    try {
+      if (!global.sessionStorage) return;
+      const raw = global.sessionStorage.getItem('emi_new_invitee_bonus_v1');
+      if (!raw) return;
+      global.sessionStorage.removeItem('emi_new_invitee_bonus_v1');
+      const bonus = JSON.parse(raw);
+      if (!bonus || !bonus.rewarded) return;
+      const gold = Number(bonus.rewardGold) || PLAYER_INVITE_REWARD_GOLD;
+      const inviterName = String(bonus.inviterNickname || '').replace(/[<>&"]/g, '');
+      const friendedZh = bonus.autoFriended ? '，并已自动与对方互为好友' : '';
+      const friendedEn = bonus.autoFriended ? ' and you are now mutual friends' : '';
+      showInviteBonusModal({
+        titleZh: `🎉 欢迎加入！获赠 ${gold} 金币！`,
+        titleEn: `🎉 Welcome! +${gold} Bonus Gold!`,
+        bodyZh: inviterName
+          ? `你已通过好友 <strong>${inviterName}</strong> 的个人邀请码注册${friendedZh}！系统已赠送 <strong>+${gold} 金币</strong> 到你的背包！`
+          : `你已通过个人邀请码注册！系统已赠送 <strong>+${gold} 金币</strong> 到你的背包！`,
+        bodyEn: inviterName
+          ? `You joined using <strong>${inviterName}</strong>'s personal invite code${friendedEn}! <strong>+${gold} Gold</strong> has been added to your bag!`
+          : `You joined with a personal invite code! <strong>+${gold} Gold</strong> has been added to your bag!`
+      });
+    } catch (_) {}
+  }
+
+  let inviteUnlockCheckTimer = null;
+  function maybeShowInviteUnlockBroadcast() {
+    try {
+      const doc = global.document;
+      const pn = String((global.location && global.location.pathname) || '');
+      if (!doc || !doc.body) return;
+      if (/\/battles\//i.test(pn) || /^\/admin(\.html)?\/?$/i.test(pn)) return;
+      if (!getPersonalInviteEligibility().eligible || isInviteUnlockBroadcastShown()) return;
+      if (hasBlockingModalForLv30(doc) || doc.getElementById('lv30-congrats-bg')?.classList.contains('active') || doc.getElementById('emi-auth-overlay')) {
+        scheduleInviteUnlockCheck(1000);
+        return;
+      }
+      if (isCloudFriendsActive()) {
+        refreshFriendsAsync(true);
+      }
+      ensureBroadcastStyles(doc);
+      let bg = doc.getElementById('invite-unlock-broadcast-bg');
+      if (!bg) {
+        bg = doc.createElement('div');
+        bg.id = 'invite-unlock-broadcast-bg';
+        doc.body.appendChild(bg);
+      }
+      const isEn = isLv30EnLang();
+      bg.innerHTML = `
+        <div class="inv-bc-card">
+          <div class="inv-bc-badge">🎟️✨ ${isEn ? 'Personal Invite Unlocked' : '专属好友邀请码解锁'}</div>
+          <div class="inv-bc-title">🎉 ${isEn ? 'Your Personal Invite Code Is Ready!' : '恭喜解锁「个人邀请码」！'}</div>
+          <div class="inv-bc-body">
+            ${isEn
+              ? `You reached <strong>Lv.15</strong> and defeated the first map Boss (<strong>Portal Warden · Zephyr Wyrm</strong>)!<br/>You now have a personal invite code in <strong>Backpack → Friends</strong> that can invite up to <strong>10 friends</strong>. Every friend who registers with it automatically becomes your mutual friend, and <strong>both of you earn 500 Gold!</strong>`
+              : `你已达到 <strong>Lv.15</strong> 并击败第一地图大 Boss（<strong>时空守卫 · 苍岚魔龙</strong>）！<br/>现在可以在 <strong>【背包 → 好友】</strong> 查看你的专属个人邀请码（上限 <strong>10 位好友</strong>）。好友使用你的邀请码注册后，双方将<strong>自动互为好友</strong>，并且<strong>各自获得 500 金币奖励！</strong>`}
+          </div>
+          <div class="inv-bc-actions">
+            <button type="button" class="inv-bc-btn primary" id="inv-unlock-go-friends">🤝 ${isEn ? 'Open Friends Tab to View Code' : '前往好友栏查看邀请码'}</button>
+            <button type="button" class="inv-bc-btn" id="inv-unlock-ok-btn">✨ ${isEn ? 'Got It!' : '知道啦！'}</button>
+          </div>
+        </div>
+      `;
+      bg.classList.add('active');
+      const dismiss = () => {
+        bg.classList.remove('active');
+        markInviteUnlockBroadcastShown();
+      };
+      const goBtn = doc.getElementById('inv-unlock-go-friends');
+      if (goBtn) {
+        goBtn.onclick = () => {
+          dismiss();
+          const BUI = global.GHIBLI_RPG && global.GHIBLI_RPG.BackpackUI;
+          if (BUI && typeof BUI.openLite === 'function' && !/backpack\.html/i.test(pn)) {
+            BUI.openLite({ tab: 'friends' });
+          } else {
+            const root = SELF_SCRIPT_SRC ? SELF_SCRIPT_SRC.replace(/game\/player-store\.js(\?.*)?$/i, '') : '';
+            global.location.href = root + 'backpack.html?tab=friends' + (isEn ? '&lang=en' : '');
+          }
+        };
+      }
+      const okBtn = doc.getElementById('inv-unlock-ok-btn');
+      if (okBtn) okBtn.onclick = dismiss;
+    } catch (_) {}
+  }
+
+  function scheduleInviteUnlockCheck(delayMs = 650) {
+    try {
+      const pn = String((global.location && global.location.pathname) || '');
+      if (/\/battles\//i.test(pn) || /^\/admin(\.html)?\/?$/i.test(pn)) return;
+      if (!getPersonalInviteEligibility().eligible || isInviteUnlockBroadcastShown()) return;
+      if (inviteUnlockCheckTimer) clearTimeout(inviteUnlockCheckTimer);
+      inviteUnlockCheckTimer = setTimeout(() => {
+        inviteUnlockCheckTimer = null;
+        maybeShowInviteUnlockBroadcast();
+      }, delayMs);
+    } catch (_) {}
+  }
 
   let lv30CheckTimer = null;
   function hasBlockingModalForLv30(doc) {
@@ -8591,9 +8921,15 @@
 
   if (global.document) {
     if (global.document.readyState === 'loading') {
-      global.document.addEventListener('DOMContentLoaded', () => scheduleLv30CongratsCheck(650));
+      global.document.addEventListener('DOMContentLoaded', () => {
+        scheduleLv30CongratsCheck(650);
+        scheduleInviteUnlockCheck(900);
+        maybeShowInviteeWelcomeBonus();
+      });
     } else {
       scheduleLv30CongratsCheck(650);
+      scheduleInviteUnlockCheck(900);
+      maybeShowInviteeWelcomeBonus();
     }
   }
 

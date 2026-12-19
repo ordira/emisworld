@@ -1616,6 +1616,71 @@
           </div>
         </div>
 
+        ${(() => {
+          const pi = Store.getPersonalInviteInfo ? Store.getPersonalInviteInfo() : null;
+          if (!pi) return '';
+          const lvDone = Boolean(pi.levelOk);
+          const bossDone = Boolean(pi.bossOk);
+          const curLv = Number(pi.currentLevel) || 1;
+          const maxUses = Number(pi.maxUses) || 10;
+          const used = Number(pi.usedCount) || 0;
+          const rewardGold = Number(pi.rewardGold) || 500;
+          const unclaimedGold = Number(pi.unclaimedGold) || 0;
+          const refs = Array.isArray(pi.referrals) ? pi.referrals : [];
+          if (!pi.eligible && !pi.unlocked) {
+            return `
+              <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--ui-inset-bg);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div style="font-weight:800;">🎟️ ${isEn ? 'Personal Invite Code (Locked)' : '我的专属邀请码（未解锁）'}</div>
+                  <span class="ui-chip">🎁 ${isEn ? `Up to ${maxUses} friends · ${rewardGold}g each` : `可邀 ${maxUses} 人 · 双方各得 ${rewardGold} 金币`}</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px;">
+                  <span class="ui-chip ${lvDone ? 'is-good' : ''}">${lvDone ? '✅' : '⏳'} ${isEn ? `Level ${curLv} / 15` : `等级 ${curLv} / 15`}</span>
+                  <span class="ui-chip ${bossDone ? 'is-good' : ''}">${bossDone ? '✅' : '⏳'} ${isEn ? 'Defeat First Map Boss (Portal Warden · Zephyr Wyrm)' : '击败第一地图大 Boss（时空守卫 · 苍岚魔龙）'}</span>
+                </div>
+                <div class="ui-faint" style="font-size:12px;">
+                  ${isEn
+                    ? 'Unlock both milestones to receive your personal invite code (10 uses). Friends who register with it automatically become mutual friends, and both of you earn 500 Gold!'
+                    : '达成以上两个条件后，系统会弹窗广播并在此发放专属邀请码（上限 10 人）。好友使用你的邀请码注册后将自动互为好友，双方各自获得 500 金币！（管理员邀请码不直接加好友）'}
+                </div>
+              </div>
+            `;
+          }
+          const isFull = used >= maxUses;
+          const codeText = pi.code ? esc(pi.code) : (isEn ? 'Generating…' : '生成中…');
+          return `
+            <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;border-color:var(--ui-good);background:var(--ui-good-soft);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-weight:800;">🎟️ ${isEn ? 'My Personal Invite Code' : '我的专属个人邀请码'}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <span class="ui-chip ${isFull ? 'is-gold' : 'is-good'}">${isEn ? `Invited ${used} / ${maxUses}` : `已邀请 ${used} / ${maxUses} 人`}</span>
+                  <span class="ui-chip is-gold">🎁 ${isEn ? `+${rewardGold} Gold Both` : `双方各得 ${rewardGold} 金币`}</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <code style="padding:6px 12px;border-radius:8px;background:var(--ui-inset-bg);font-weight:900;font-size:14px;letter-spacing:1.2px;">${codeText}</code>
+                ${pi.code ? `
+                  <button type="button" class="ui-btn is-sm is-primary" data-fr-inv-copy>${isEn ? '📋 Copy Code' : '📋 复制邀请码'}</button>
+                  <button type="button" class="ui-btn is-sm is-warm" data-fr-inv-link>${isEn ? '🔗 Copy Invite Link' : '🔗 复制邀请链接'}</button>
+                ` : ''}
+                ${unclaimedGold > 0 ? `<button type="button" class="ui-btn is-sm is-primary" data-fr-inv-claim>🎁 ${isEn ? `Claim +${unclaimedGold}g` : `领取 +${unclaimedGold} 金币`}</button>` : ''}
+              </div>
+              <div class="ui-faint" style="font-size:12px;">
+                ${isEn
+                  ? 'Share with friends to register! Only personal invite codes auto-add mutual friends & award 500 Gold to both sides (admin codes do not auto-add friends).'
+                  : '仅限个人邀请码：好友注册成功后双方自动互为好友，各自获得 500 金币！（管理员设置的邀请码不直接加好友）'}
+                ${pi.offlineDemo ? (isEn ? ' (Offline Demo Preview)' : '（单机演示预览）') : ''}
+              </div>
+              ${refs.length > 0 ? `
+                <div style="padding-top:6px;border-top:1px solid rgba(128,128,128,0.2);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <span style="font-size:12px;font-weight:700;">${isEn ? 'Joined Friends:' : '已受邀好友：'}</span>
+                  ${refs.map((rf) => `<span class="ui-chip">${esc(rf.nickname)} <small>Lv.${rf.level || 1}</small>${rf.claimed ? ` · +${rf.rewardGold}g ✓` : ` · ${isEn ? 'Reward Ready' : '待到账'}`}</span>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })()}
+
         <div class="ui-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:800;">🔍 ${isEn ? 'Find & Request Friend (Exact Secret Code)' : '查找并申请好友（输入对方专属密令）'}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1762,6 +1827,48 @@
         ctx.toast(isEn ? 'Click Show 10s to view & copy.' : '请点击「查看 10秒」后手动复制给认识的好友');
       }
     };
+    const invCopyBtn = el.querySelector('[data-fr-inv-copy]');
+    if (invCopyBtn) {
+      invCopyBtn.onclick = async () => {
+        const pi = Store.getPersonalInviteInfo ? Store.getPersonalInviteInfo() : null;
+        if (!pi || !pi.code) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(pi.code);
+          }
+          ctx.toast(isEn ? `✓ Invite code copied: ${pi.code}` : `✓ 个人邀请码已复制：${pi.code}`);
+        } catch (_) {
+          ctx.toast(isEn ? `Code: ${pi.code}` : `请手动复制邀请码：${pi.code}`);
+        }
+      };
+    }
+    const invLinkBtn = el.querySelector('[data-fr-inv-link]');
+    if (invLinkBtn) {
+      invLinkBtn.onclick = async () => {
+        const pi = Store.getPersonalInviteInfo ? Store.getPersonalInviteInfo() : null;
+        if (!pi || !pi.code) return;
+        const origin = (global.location && global.location.origin) || '';
+        const link = `${origin}/?invite=${encodeURIComponent(pi.code)}`;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(link);
+          }
+          ctx.toast(isEn ? '✓ Invite link copied! Send it to your friend.' : '✓ 邀请链接已复制，发给好友点击即可注册！');
+        } catch (_) {
+          ctx.toast(link);
+        }
+      };
+    }
+    const invClaimBtn = el.querySelector('[data-fr-inv-claim]');
+    if (invClaimBtn) {
+      invClaimBtn.onclick = async () => {
+        invClaimBtn.disabled = true;
+        if (Store.claimInviteRewardsAsync) {
+          await Store.claimInviteRewardsAsync();
+        }
+        ctx.rerender();
+      };
+    }
     const openGroupBtn = el.querySelector('[data-fr-open-group]');
     if (openGroupBtn) {
       openGroupBtn.onclick = () => {

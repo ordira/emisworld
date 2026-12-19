@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS player_accounts (
 CREATE INDEX IF NOT EXISTS idx_player_accounts_nick ON player_accounts (nickname_lower);
 CREATE INDEX IF NOT EXISTS idx_player_accounts_status ON player_accounts (status);
 
--- 邀请码表（由管理员后台生成，用于注册门禁）
+-- 邀请码表（由管理员后台生成，或玩家达到 Lv.15 并击败第一地图大 Boss 后自动生成个人邀请码）
 CREATE TABLE IF NOT EXISTS invite_codes (
   code TEXT PRIMARY KEY,
   label TEXT NOT NULL DEFAULT '',
@@ -201,10 +201,34 @@ CREATE TABLE IF NOT EXISTS invite_codes (
   used_count INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1,
   expires_at INTEGER,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  owner_account_id TEXT NOT NULL DEFAULT '',
+  owner_player_id TEXT NOT NULL DEFAULT '',
+  owner_room_code TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_invite_codes_active ON invite_codes (active, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invite_codes_owner_player ON invite_codes (owner_player_id);
+
+-- 玩家个人邀请码使用与奖励记录表（绝不存储或暴露 unique_id）
+CREATE TABLE IF NOT EXISTS player_invite_referrals (
+  referral_id TEXT PRIMARY KEY,
+  invite_code TEXT NOT NULL,
+  room_code TEXT NOT NULL DEFAULT 'wind-valley',
+  inviter_account_id TEXT NOT NULL,
+  inviter_player_id TEXT NOT NULL,
+  invitee_account_id TEXT NOT NULL,
+  invitee_player_id TEXT NOT NULL,
+  invitee_handle TEXT NOT NULL DEFAULT '',
+  invitee_nickname TEXT NOT NULL DEFAULT '',
+  reward_gold INTEGER NOT NULL DEFAULT 500,
+  inviter_claimed_at INTEGER NOT NULL DEFAULT 0,
+  invitee_rewarded INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pir_inviter ON player_invite_referrals (inviter_player_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pir_inviter_unclaimed ON player_invite_referrals (inviter_player_id, inviter_claimed_at);
 
 -- 管理员开启的游戏房间/区服表（默认仅 wind-valley，开启新房间相当于新服）
 CREATE TABLE IF NOT EXISTS rooms (

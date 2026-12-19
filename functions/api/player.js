@@ -311,7 +311,7 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   if (!existing) {
     if (level > 5) return { error: 'Starter level exceeds limit' };
     if (xp > level * 80 + 500) return { error: 'Starter xp exceeds limit' };
-    if (gold > 500) return { error: 'Starter gold exceeds limit' };
+    if (gold > 600) return { error: 'Starter gold exceeds limit' };
     const invErr = validateInventory(body.inventory, {}, true);
     if (invErr) return { error: invErr };
     if (ownedEquip.length > 10) return { error: 'Starter equipment count exceeds limit' };
@@ -542,6 +542,12 @@ export async function onRequestPost(context) {
         "SELECT COALESCE(SUM(ask_price), 0) AS totalClaimed FROM bazaar_listings WHERE seller_player_id = ? AND status = 'claimed' AND claimed_at >= ?"
       ).bind(playerId, recentCutoff).first();
       bazaarClaimedGold = Math.max(0, Number(claimRow && claimRow.totalClaimed) || 0);
+    } catch (_) {}
+    try {
+      const invClaimRow = await env.DB.prepare(
+        'SELECT COALESCE(SUM(reward_gold), 0) AS totalClaimed FROM player_invite_referrals WHERE inviter_player_id = ? AND inviter_claimed_at >= ?'
+      ).bind(playerId, recentCutoff).first();
+      bazaarClaimedGold += Math.max(0, Number(invClaimRow && invClaimRow.totalClaimed) || 0);
     } catch (_) {}
     try {
       const boughtRes = await env.DB.prepare(

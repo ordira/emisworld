@@ -905,9 +905,15 @@
             })
           ]);
 
+          const labelCell = el('td', { className: 'sub' });
+          labelCell.appendChild(document.createTextNode(inv.label || '-'));
+          if (inv.isPlayerInvite) {
+            labelCell.appendChild(document.createTextNode(' '));
+            labelCell.appendChild(el('span', { className: 'pill pill-ok', text: 'Player' }));
+          }
           tbody.appendChild(el('tr', null, [
             el('td', { text: inv.code, className: 'mono', style: 'font-weight:700;' }),
-            el('td', { text: inv.label || '-', className: 'sub' }),
+            labelCell,
             el('td', { text: inv.maxUses === 0 ? `${inv.usedCount} / ∞` : `${inv.usedCount} / ${inv.maxUses}` }),
             el('td', { text: inv.expiresAt ? fmtTime(inv.expiresAt) : 'Never', className: 'sub' }),
             el('td', null, [el('span', { className: 'pill ' + pillCls, text: statusLabel })]),

@@ -27,6 +27,11 @@ import {
   normalizeAge,
   normalizeGender
 } from '../../../cloudflare/anti-addiction-lib.js';
+import {
+  PLAYER_INVITE_REWARD_GOLD,
+  ensureSocialChatSchema,
+  genId
+} from '../../../cloudflare/social-chat-lib.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -79,6 +84,7 @@ export async function onRequestPost(context) {
   await ensureRoomsSchema(env.DB);
   await ensureAntiAddictionSchema(env.DB);
   await ensureSessionSchema(env.DB);
+  await ensureSocialChatSchema(env.DB);
   const playerAge = normalizeAge(body.playerAge) ?? DEFAULT_AGE;
   const playerGender = normalizeGender(body.playerGender) || 'girl';
 
@@ -122,8 +128,13 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'INVALID_INVITE', message: msg }, 400);
   }
 
+  const inviteRow = await env.DB.prepare(
+    'SELECT code, owner_account_id, owner_player_id, owner_room_code FROM invite_codes WHERE code = ? LIMIT 1'
+  ).bind(inviteCode).first();
+
   const accountId = genPlayerId();
   let createdPlayerId = '';
+  let inviteBonus = null;
 
   try {
     const [passwordHash, secA1Hash, secA2Hash] = await Promise.all([
@@ -170,6 +181,56 @@ export async function onRequestPost(context) {
     }
     createdPlayerId = resolved.player.playerId;
 
+    const ownerPlayerId = String((inviteRow && inviteRow.owner_player_id) || '').trim();
+    if (ownerPlayerId) {
+      const inviter = await env.DB.prepare(
+        'SELECT player_id, nickname, room_code FROM players WHERE player_id = ? LIMIT 1'
+      ).bind(ownerPlayerId).first();
+
+      await env.DB.prepare('UPDATE players SET gold = gold + ? WHERE player_id = ?')
+        .bind(PLAYER_INVITE_REWARD_GOLD, createdPlayerId).run();
+
+      let autoFriended = false;
+      if (inviter && inviter.player_id && inviter.player_id !== createdPlayerId && String(inviter.room_code || '') === String(activeRoom.roomCode || '')) {
+        await env.DB.prepare(
+          'INSERT OR IGNORE INTO friendships (owner_player_id, friend_player_id, created_at) VALUES (?, ?, ?)'
+        ).bind(inviter.player_id, createdPlayerId, now).run();
+        await env.DB.prepare(
+          'INSERT OR IGNORE INTO friendships (owner_player_id, friend_player_id, created_at) VALUES (?, ?, ?)'
+        ).bind(createdPlayerId, inviter.player_id, now).run();
+        autoFriended = true;
+      }
+
+      const referralId = genId('ref');
+      await env.DB.prepare(`
+        INSERT INTO player_invite_referrals (
+          referral_id, invite_code, room_code,
+          inviter_account_id, inviter_player_id,
+          invitee_account_id, invitee_player_id, invitee_handle, invitee_nickname,
+          reward_gold, inviter_claimed_at, invitee_rewarded, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
+      `).bind(
+        referralId,
+        inviteCode,
+        activeRoom.roomCode,
+        String((inviteRow && inviteRow.owner_account_id) || ownerPlayerId),
+        ownerPlayerId,
+        accountId,
+        createdPlayerId,
+        resolved.player.publicHandle || '',
+        nickname,
+        PLAYER_INVITE_REWARD_GOLD,
+        now
+      ).run();
+
+      inviteBonus = {
+        rewarded: true,
+        rewardGold: PLAYER_INVITE_REWARD_GOLD,
+        inviterNickname: inviter ? inviter.nickname : '',
+        autoFriended
+      };
+    }
+
     const aa = await evaluateAndAdvanceAntiAddiction(env.DB, accountId, {
       mode: 'login',
       newAge: playerAge,
@@ -211,7 +272,8 @@ export async function onRequestPost(context) {
           status: 'active',
           mustChangePassword: false
         },
-        rooms
+        rooms,
+        ...(inviteBonus ? { inviteBonus } : {})
       },
       200,
       {
@@ -226,6 +288,8 @@ export async function onRequestPost(context) {
     await env.DB.prepare('DELETE FROM player_accounts WHERE player_id = ?').bind(accountId).run().catch(() => {});
     await env.DB.prepare('DELETE FROM account_room_profiles WHERE account_id = ?').bind(accountId).run().catch(() => {});
     if (createdPlayerId) {
+      await env.DB.prepare('DELETE FROM player_invite_referrals WHERE invitee_player_id = ?').bind(createdPlayerId).run().catch(() => {});
+      await env.DB.prepare('DELETE FROM friendships WHERE owner_player_id = ? OR friend_player_id = ?').bind(createdPlayerId, createdPlayerId).run().catch(() => {});
       await env.DB.prepare('DELETE FROM players WHERE player_id = ?').bind(createdPlayerId).run().catch(() => {});
     }
     await env.DB.prepare('DELETE FROM players WHERE player_id = ?').bind(accountId).run().catch(() => {});

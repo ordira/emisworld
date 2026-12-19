@@ -921,11 +921,12 @@
     tabRecover.addEventListener('click', () => setTab('recover'));
 
     function finishLogin(account, nextRooms, sessionExpiresAt, antiAddiction) {
-      if (history.replaceState && (location.search.includes('auth=') || location.search.includes('cooldownUntil=') || location.search.includes('nick='))) {
+      if (history.replaceState && (location.search.includes('auth=') || location.search.includes('cooldownUntil=') || location.search.includes('nick=') || location.search.includes('invite='))) {
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('auth');
         cleanUrl.searchParams.delete('cooldownUntil');
         cleanUrl.searchParams.delete('nick');
+        cleanUrl.searchParams.delete('invite');
         history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
       }
       clearCooldownDisplayTimer();
@@ -1015,7 +1016,15 @@
     }
 
     function renderRegister() {
+      const prefillInvite = String((extraArgs && extraArgs.prefillInvite) || '').trim().toUpperCase();
       const inviteIn = el('input', { type: 'text', placeholder: 'INV-XXXX-XXXX', style: 'text-transform:uppercase;', required: 'true' });
+      if (prefillInvite) inviteIn.value = prefillInvite;
+      const inviteHint = prefillInvite
+        ? el('div', {
+            style: 'margin-top:4px;font-size:12px;color:#6ee7b7;',
+            text: txt('🎁 使用好友的个人邀请码注册，成功后自动互为好友并获赠 500 金币！', '🎁 Registering with a friend’s personal invite code auto-adds both as mutual friends & grants 500 Gold!')
+          })
+        : null;
       const nickIn = el('input', { type: 'text', maxlength: '16', placeholder: txt('2-16 个字符（全服唯一）', '2-16 chars (unique)'), required: 'true' });
       const passIn = el('input', { type: 'password', autocomplete: 'new-password', placeholder: txt('至少 6 位密码', 'At least 6 characters'), required: 'true' });
       const ageSel = el('select');
@@ -1050,7 +1059,7 @@
       const btn = el('button', { type: 'submit', className: 'emi-auth-btn', text: txt('使用邀请码注册并进入 ✦', 'Register & Enter ✦') });
 
       const form = el('form', null, [
-        el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('邀请码', 'Invitation Code') }), inviteIn]),
+        el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('邀请码', 'Invitation Code') }), inviteIn, ...(inviteHint ? [inviteHint] : [])]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('玩家昵称', 'Nickname') }), nickIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('登录密码', 'Password') }), passIn]),
         el('div', { className: 'emi-auth-field' }, [el('label', { text: txt('冒险者年龄', 'Player Age') }), ageSel]),
@@ -1103,6 +1112,11 @@
             msg.className = 'emi-auth-msg err';
             msg.textContent = data.message || txt('注册失败', 'Registration failed');
             return;
+          }
+          if (data.inviteBonus && data.inviteBonus.rewarded && global.sessionStorage) {
+            try {
+              global.sessionStorage.setItem('emi_new_invitee_bonus_v1', JSON.stringify(data.inviteBonus));
+            } catch (_) {}
           }
           finishLogin(data.account, data.rooms, data.sessionExpiresAt, data.antiAddiction);
         } catch (err) {
@@ -1384,7 +1398,12 @@
         }
       }
 
-      showAuthModal(currentQuestions, resolvedNotice, currentRooms, 'login', extraArgs);
+      const urlInvite = String(params.get('invite') || '').trim().toUpperCase().slice(0, 32);
+      const startTab = urlInvite ? 'register' : 'login';
+      if (urlInvite) {
+        extraArgs = Object.assign({}, extraArgs || {}, { prefillInvite: urlInvite });
+      }
+      showAuthModal(currentQuestions, resolvedNotice, currentRooms, startTab, extraArgs);
     } catch (_) {
       // Network unreachable -> allow offline local fallback
     }

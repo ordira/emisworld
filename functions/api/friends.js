@@ -4,10 +4,17 @@ import {
   sanitizeRoomCode
 } from '../../cloudflare/room-lib.js';
 import {
+  genInviteCode
+} from '../../cloudflare/auth-lib.js';
+import {
   MAX_NOTE_LEN,
+  PLAYER_INVITE_MAX_USES,
+  PLAYER_INVITE_REWARD_GOLD,
+  PLAYER_INVITE_UNLOCK_LEVEL,
   ensureSocialChatSchema,
   filterChatText,
   genId,
+  hasDefeatedFirstMapBoss,
   isMutualFriend
 } from '../../cloudflare/social-chat-lib.js';
 
@@ -71,19 +78,124 @@ async function resolveCaller(context, bodyPlayerId = '') {
   if (!playerId) return null;
 
   const selfRow = await env.DB.prepare(
-    'SELECT player_id, unique_id, public_handle, nickname, level, room_code FROM players WHERE player_id = ? LIMIT 1'
+    'SELECT player_id, unique_id, public_handle, nickname, level, room_code, battle_stats_json, defeated_beasts_json FROM players WHERE player_id = ? LIMIT 1'
   ).bind(playerId).first();
   if (!selfRow) return null;
 
   const roomCode = (session && sanitizeRoomCode(session.roomCode)) || sanitizeRoomCode(selfRow.room_code) || DEFAULT_ROOM_CODE;
   return {
+    accountId: (session && session.accountId) ? String(session.accountId).trim() : selfRow.player_id,
     playerId: selfRow.player_id,
     // Keep internal only for secret-leak guard; NEVER serialize uniqueId in any response!
     _ownUniqueId: selfRow.unique_id || '',
     publicHandle: selfRow.public_handle || '',
     nickname: selfRow.nickname || 'WindTraveler',
     level: Number(selfRow.level) || 1,
-    roomCode
+    roomCode,
+    battleStatsJson: selfRow.battle_stats_json || '{}',
+    defeatedBeastsJson: selfRow.defeated_beasts_json || '{}'
+  };
+}
+
+async function fetchReferralList(db, playerId) {
+  const { results } = await db.prepare(`
+    SELECT r.referral_id AS referralId,
+           r.invitee_handle AS publicHandle,
+           COALESCE(p.nickname, r.invitee_nickname) AS nickname,
+           COALESCE(p.level, 1) AS level,
+           r.reward_gold AS rewardGold,
+           r.inviter_claimed_at AS claimedAt,
+           r.created_at AS createdAt
+    FROM player_invite_referrals r
+    LEFT JOIN players p ON p.player_id = r.invitee_player_id
+    WHERE r.inviter_player_id = ?
+    ORDER BY r.created_at DESC
+    LIMIT 20
+  `).bind(playerId).all();
+  return (results || []).map((r) => ({
+    referralId: r.referralId,
+    publicHandle: r.publicHandle || '',
+    nickname: r.nickname || 'Traveler',
+    level: Math.max(1, Number(r.level) || 1),
+    rewardGold: Number(r.rewardGold) || PLAYER_INVITE_REWARD_GOLD,
+    claimed: Number(r.claimedAt) > 0,
+    claimedAt: Number(r.claimedAt) || 0,
+    createdAt: Number(r.createdAt) || 0
+  }));
+}
+
+async function buildPersonalInvitePayload(db, caller) {
+  const levelOk = caller.level >= PLAYER_INVITE_UNLOCK_LEVEL;
+  const bossOk = hasDefeatedFirstMapBoss(caller.battleStatsJson, caller.defeatedBeastsJson);
+  const eligible = levelOk && bossOk;
+
+  let inviteRow = await db.prepare(
+    'SELECT code, active, max_uses, used_count, created_at FROM invite_codes WHERE owner_player_id = ? LIMIT 1'
+  ).bind(caller.playerId).first();
+
+  if (!inviteRow && eligible) {
+    const now = Date.now();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = genInviteCode();
+      try {
+        await db.prepare(`
+          INSERT INTO invite_codes (
+            code, label, max_uses, used_count, active, expires_at, created_at,
+            owner_account_id, owner_player_id, owner_room_code
+          ) VALUES (?, ?, ?, 0, 1, NULL, ?, ?, ?, ?)
+        `).bind(
+          candidate,
+          'Player: ' + String(caller.nickname || 'Hero').slice(0, 40),
+          PLAYER_INVITE_MAX_USES,
+          now,
+          caller.accountId || caller.playerId,
+          caller.playerId,
+          caller.roomCode
+        ).run();
+        inviteRow = {
+          code: candidate,
+          active: 1,
+          max_uses: PLAYER_INVITE_MAX_USES,
+          used_count: 0,
+          created_at: now
+        };
+        break;
+      } catch (err) {
+        const msg = String((err && err.message) || err).toLowerCase();
+        if (!msg.includes('unique') && !msg.includes('constraint')) throw err;
+        inviteRow = await db.prepare(
+          'SELECT code, active, max_uses, used_count, created_at FROM invite_codes WHERE owner_player_id = ? LIMIT 1'
+        ).bind(caller.playerId).first();
+        if (inviteRow) break;
+      }
+    }
+  }
+
+  const referrals = inviteRow ? await fetchReferralList(db, caller.playerId) : [];
+  let unclaimedCount = 0;
+  let unclaimedGold = 0;
+  for (const r of referrals) {
+    if (!r.claimed) {
+      unclaimedCount += 1;
+      unclaimedGold += Number(r.rewardGold) || PLAYER_INVITE_REWARD_GOLD;
+    }
+  }
+
+  return {
+    unlocked: Boolean(inviteRow),
+    eligible,
+    unlockLevel: PLAYER_INVITE_UNLOCK_LEVEL,
+    currentLevel: caller.level,
+    levelOk,
+    bossOk,
+    code: inviteRow ? inviteRow.code : '',
+    active: inviteRow ? Boolean(inviteRow.active) : false,
+    maxUses: inviteRow ? Number(inviteRow.max_uses) : PLAYER_INVITE_MAX_USES,
+    usedCount: inviteRow ? Number(inviteRow.used_count) : 0,
+    rewardGold: PLAYER_INVITE_REWARD_GOLD,
+    unclaimedCount,
+    unclaimedGold,
+    referrals
   };
 }
 
@@ -191,12 +303,15 @@ export async function onRequestGet(context) {
     myCottageOtherTimes = (gbRows || []).map((r) => Number(r.createdAt) || 0).filter((t) => t > 0);
   }
 
+  const personalInvite = await buildPersonalInvitePayload(env.DB, caller);
+
   return jsonResponse({
     ok: true,
     friends,
     incomingRequests,
     outgoingRequests,
-    myCottageOtherTimes
+    myCottageOtherTimes,
+    personalInvite
   });
 }
 
@@ -405,6 +520,32 @@ export async function onRequestPost(context) {
       `).bind(Date.now(), caller.roomCode, caller.playerId, target.player_id, target.player_id, caller.playerId).run();
     }
     return jsonResponse({ ok: true });
+  }
+
+  if (action === 'claim_invite_rewards') {
+    const claimTs = Date.now();
+    const upd = await env.DB.prepare(
+      'UPDATE player_invite_referrals SET inviter_claimed_at = ? WHERE inviter_player_id = ? AND inviter_claimed_at = 0'
+    ).bind(claimTs, caller.playerId).run();
+    const changed = Number(upd && upd.meta && upd.meta.changes) || 0;
+    if (changed <= 0) {
+      const referrals = await fetchReferralList(env.DB, caller.playerId);
+      return jsonResponse({ ok: true, claimedCount: 0, claimedGold: 0, referrals });
+    }
+    const { results: claimedRows } = await env.DB.prepare(
+      'SELECT reward_gold FROM player_invite_referrals WHERE inviter_player_id = ? AND inviter_claimed_at = ?'
+    ).bind(caller.playerId, claimTs).all();
+    let claimedGold = 0;
+    for (const r of (claimedRows || [])) {
+      claimedGold += Number(r.reward_gold) || PLAYER_INVITE_REWARD_GOLD;
+    }
+    const referrals = await fetchReferralList(env.DB, caller.playerId);
+    return jsonResponse({
+      ok: true,
+      claimedCount: (claimedRows || []).length,
+      claimedGold,
+      referrals
+    });
   }
 
   return jsonResponse({ ok: false, error: 'Unknown action' }, 400);
