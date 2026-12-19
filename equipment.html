@@ -275,7 +275,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261218-coop2"></script>
+  <script src="game/player-store.js?v=20261218-forge1"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="skills/wind-slash.js"></script>
@@ -287,7 +287,7 @@
   <script src="skills/dragon-mend.js"></script>
   <script src="skills/artistic-heart.js"></script>
   <script src="skills/cyber-mind.js"></script>
-  <script src="game/market-merchant.js"></script>
+  <script src="game/market-merchant.js?v=20261218-forge1"></script>
 
   <script type="module">
     import * as THREE from 'three';
@@ -318,15 +318,12 @@
         boostTip: '💡 Beat the Cyber Overlord to raise the max to +7',
         pick: '① Pick gear', noRefine: 'No refinable gear yet — get high-tier or boss gear first.',
         buyMats: '🏮 Buy essences & crystals', forge: '🔮 Core Forge',
-        makeCrystal: (n) => `Make ${n}`, makeRelic: (c) => `👑 Forge a ${c} relic`, setDone: (c) => `✅ ${c} set complete`,
-        cost: (core, g) => `${core}🔮 + ${g}💰`,
-        altar: 'Five-Element Altar', unrefined: '+0', crystal: '② Center crystal',
-        roll: (p) => `+${p.minPct}–${p.maxPct}% · ${Math.round((p.critChance || 0) * 100)}% 💥 +${p.critPct}%`,
-        ignite: '⭐ Refine!', maxed: (lv) => `✨ Max (+${lv})`, ready: '✓', missing: '✗',
-        lvl: (a, b) => `Lv.${a}/${b}`, locked: '🔒', power: 'Power', heal: 'Heal', skillLock: (s) => `🔒 Beat ${s}`, levelLock: (lv, cur) => `🔒 Reach Lv.${lv} to unlock (Now Lv.${cur})`,
-        upgrade: (lv) => `⬆️ Level ${lv}`, maxLevel: '✨ Max level',
-        tEquipped: '✓ Equipped!', tRemoved: 'Taken off', tBought: '✓ Bought & equipped!', tSetOn: (n) => `⚡ ${n} set pieces on!`,
+        makeCrystal: (n) => `Make ${n}`, makeRelic: (c) => `👑 Forge a ${c} relic`,
+        makeSpareRelic: (c) => `🎲 Forge Extra ${c} Relic`, setDone: (c) => `✅ ${c} set complete`,
+        setDoneHint: (c) => `✅ ${c} set complete · Keep forging (2 cores) for random extra relics to sell`,
+        spareBadge: (n) => `📦 Extra sellable relics: ×${n}`, goSell: '💰 Sell at Market',
         tCrystal: (a, b) => `✨ ${a} → ${b}`, tRelic: (n) => `👑 Forged ${n}!`,
+        tSpareRelic: (n, cnt) => `🎲 Forged extra ${n} (Spare ×${cnt} · Sell in Market or Bazaar!)`,
         tRefine: (r) => `${r.isCrit ? '💥 Crit! ' : '⭐ '}+${r.level}  (+${r.rollPct}%, total +${r.totalBonusPct}%)`,
         tSkill: (lv) => `✨ Level ${lv}!`, tAvatar: (n) => `Now playing as ${n}`, tGlb: (n) => `Loaded ${n}`,
         alchemyTip: '🧪 Combine lower-tier herbs, monster materials & Gold to brew higher-tier healing & cleansing herbs!',
@@ -351,7 +348,10 @@
         boostTip: '💡 击败零号机皇，炼化上限升到 +7',
         pick: '① 选择装备', noRefine: '还没有可炼化的装备，先获得高阶或 Boss 装备吧。',
         buyMats: '🏮 去集市买精魄和晶石', forge: '🔮 核心工坊',
-        makeCrystal: (n) => `提炼${n}`, makeRelic: (c) => `👑 锻造${c}神器`, setDone: (c) => `✅ ${c}套装已集齐`,
+        makeCrystal: (n) => `提炼${n}`, makeRelic: (c) => `👑 锻造${c}神器`,
+        makeSpareRelic: (c) => `🎲 随机锻造${c}神器（可售）`, setDone: (c) => `✅ ${c}套装已集齐`,
+        setDoneHint: (c) => `✅ ${c}套装已集齐 · 可继续消耗 2 核随机锻造本套神器出售`,
+        spareBadge: (n) => `📦 待售多余神器：×${n}`, goSell: '💰 去商人出售',
         cost: (core, g) => `${core}🔮 + ${g}💰`,
         altar: '五行炼化法阵', unrefined: '+0', crystal: '② 中央晶石',
         roll: (p) => `+${p.minPct}–${p.maxPct}% · ${Math.round((p.critChance || 0) * 100)}% 💥 +${p.critPct}%`,
@@ -360,6 +360,7 @@
         upgrade: (lv) => `⬆️ 升到 Lv.${lv}`, maxLevel: '✨ 已满级',
         tEquipped: '✓ 已穿上！', tRemoved: '已脱下', tBought: '✓ 购买并穿上！', tSetOn: (n) => `⚡ 已穿上 ${n} 件套装`,
         tCrystal: (a, b) => `✨ ${a} → ${b}`, tRelic: (n) => `👑 锻造出「${n}」！`,
+        tSpareRelic: (n, cnt) => `🎲 随机锻造出多余神器「${n}」（余 ×${cnt}，可去集市挂牌或商人处出售！）`,
         tRefine: (r) => `${r.isCrit ? '💥 暴击！' : '⭐ '}+${r.level}（本次 +${r.rollPct}%，累计 +${r.totalBonusPct}%）`,
         tSkill: (lv) => `✨ 升到 Lv.${lv}！`, tAvatar: (n) => `已切换：${n}`, tGlb: (n) => `已加载 ${n}`,
         alchemyTip: '🧪 使用低阶草药 + 怪物战利品 + 金币，即可炼制更高阶的治愈/解控灵草！',
@@ -1004,7 +1005,8 @@
       const tGold = forgeCfg.transmuteGold || 60;
       const fGold = forgeCfg.forgeGold || 120;
       const canTransmuteCore = coreCnt >= 1 && st.gold >= tGold;
-      const canForgeRelic = missingClanRelics.length > 0 && coreCnt >= 2 && st.gold >= fGold;
+      const canForgeRelic = forgeRelics.length > 0 && coreCnt >= 2 && st.gold >= fGold;
+      const spareRelicsTotal = Object.values(st.spareEquipCounts || {}).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
       const forgeTabsHtml = ['dragon', 'celestial', 'elf', 'pyro'].map((cid) => {
         const c = coreCfgs[cid];
         if (!c) return '';
@@ -1032,9 +1034,18 @@
                   </button>
                   <button type="button" class="ui-btn is-relic" id="btn-core-relic" ${canForgeRelic ? '' : 'disabled'}>
                     ${missingClanRelics.length === 0
-                      ? `<span>${esc(T.setDone(clanLabel))}</span>`
+                      ? `<span>${esc(T.makeSpareRelic(clanLabel))}</span><span class="ui-chip">${T.cost(2, fGold)}</span>`
                       : `<span>${esc(T.makeRelic(clanLabel))}</span><span class="ui-chip">${T.cost(2, fGold)}</span>`}
                   </button>
+                  ${missingClanRelics.length === 0
+                    ? `<div class="ui-faint" style="font-size:11px;line-height:1.35;">${esc(T.setDoneHint(clanLabel))}</div>`
+                    : ''}
+                  ${spareRelicsTotal > 0
+                    ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
+                         <span class="ui-chip is-gold">${esc(T.spareBadge(spareRelicsTotal))}</span>
+                         <button type="button" class="ui-btn is-sm is-warm" id="btn-sell-spares">${T.goSell}</button>
+                       </div>`
+                    : ''}
                 </div>
               </div>
             </div>
@@ -1104,14 +1115,24 @@
         showToast(res.ok ? T.tCrystal(coreName, targetCrystalName) : res.reason);
         renderUI();
       };
+      const sellSparesBtn = document.getElementById('btn-sell-spares');
+      if (sellSparesBtn) {
+        sellSparesBtn.onclick = () =>
+          window.GHIBLI_RPG.MarketMerchant?.open(retInfo.sceneId || 'ghibli-valley', { mode: 'sell' });
+      }
       document.getElementById('btn-core-relic').onclick = () => {
         const res = Store.forgeClanRelicFromCore
           ? Store.forgeClanRelicFromCore(selectedForgeClanId)
           : Store.forgeDragonRelicFromCore();
         if (res.ok) {
           const it = EQUIP.getItem(res.itemId);
-          selectedRefineItemId = res.itemId;
-          showToast(T.tRelic(I18N.pick(it, 'name', lang)));
+          const itemName = it ? I18N.pick(it, 'name', lang) : res.itemId;
+          if (res.isSpare) {
+            showToast(T.tSpareRelic(itemName, res.spareCount || 1));
+          } else {
+            selectedRefineItemId = res.itemId;
+            showToast(T.tRelic(itemName));
+          }
         } else {
           showToast(res.reason);
         }

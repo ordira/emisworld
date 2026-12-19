@@ -408,10 +408,18 @@
           const isRelic = Boolean(item.bossDropOnly || item.setId);
           if (isRelic || hasRefine) {
             const ref = hasRefine ? rawRef : { level: 0, bonusPct: 0 };
-            sellableGear.push({ item, ref, isRelic, val: Store.computeEquipMarketValue(eqId, ref) });
+            sellableGear.push({ item, ref, isRelic, fromSpare: false, spareQty: 0, val: Store.computeEquipMarketValue(eqId, ref) });
           }
         }
-        sellableGear.sort((a, b) => ((b.ref.level || 0) - (a.ref.level || 0)) || ((b.val.marketPrice || 0) - (a.val.marketPrice || 0)));
+        for (const [eqId, rawQty] of Object.entries(st.spareEquipCounts || {})) {
+          const spareQty = Math.max(0, Math.floor(Number(rawQty) || 0));
+          if (spareQty <= 0) continue;
+          const item = EQUIP && EQUIP.getItem ? EQUIP.getItem(eqId) : null;
+          if (!item || !EQUIP.isRefinable || !EQUIP.isRefinable(item)) continue;
+          const ref = { level: 0, bonusPct: 0 };
+          sellableGear.push({ item, ref, isRelic: true, fromSpare: true, spareQty, val: Store.computeEquipMarketValue(eqId, ref) });
+        }
+        sellableGear.sort((a, b) => (Number(Boolean(b.fromSpare)) - Number(Boolean(a.fromSpare))) || ((b.ref.level || 0) - (a.ref.level || 0)) || ((b.val.marketPrice || 0) - (a.val.marketPrice || 0)));
         const activeRodId = st.backyard && st.backyard.activeRodId;
         const sellableRods = (st.backyard && st.backyard.ownedRods || [])
           .map((rid) => BD.getRodDef(rid))
@@ -431,13 +439,15 @@
 
         const cards = [];
         for (const g of sellableGear) {
-          const draftKey = 'eq_' + g.item.id;
+          const draftKey = (g.fromSpare ? 'spare_eq_' : 'eq_') + g.item.id;
           const pct = sliderDrafts[draftKey] || 75;
           const ask = Math.max(1, Math.round(g.val.marketPrice * pct / 100));
-          const isRefined = Number(g.ref && g.ref.level) >= 1;
-          const subBadge = isRefined
-            ? `✨ +${g.ref.level} (+${g.ref.bonusPct}%)`
-            : (isEn ? '👑 Relic (Unrefined)' : '👑 原生神器（未炼化）');
+          const isRefined = !g.fromSpare && Number(g.ref && g.ref.level) >= 1;
+          const subBadge = g.fromSpare
+            ? (isEn ? `👑 Extra Relic ×${g.spareQty} (Ready to List)` : `👑 多余神器 ×${g.spareQty}（可直接挂牌，不影响穿戴）`)
+            : isRefined
+              ? `✨ +${g.ref.level} (+${g.ref.bonusPct}%)`
+              : (isEn ? '👑 Relic (Unrefined)' : '👑 原生神器（未炼化）');
           const priceLine = isRefined
             ? (isEn ? `Base ${g.val.baseValue}G + Refine ${g.val.refineCost}G = <b>${g.val.marketPrice}G</b>` : `基础 ${g.val.baseValue}G + 炼化成本 ${g.val.refineCost}G = 市场价 <b>${g.val.marketPrice}G</b>`)
             : (isEn ? `Base Value: <b>${g.val.marketPrice}G</b>` : `基础市场价：<b>${g.val.marketPrice}G</b>`);
@@ -459,7 +469,7 @@
                 <input type="range" min="50" max="95" step="5" value="${pct}" data-bz-slider="${draftKey}" data-bz-mkt="${g.val.marketPrice}" />
               </div>
               <div class="bz-actions">
-                <button type="button" class="ui-btn is-warm" data-bz-list-eq="${g.item.id}" data-bz-dkey="${draftKey}">
+                <button type="button" class="ui-btn is-warm" data-bz-list-eq="${g.item.id}" data-bz-dkey="${draftKey}" data-bz-spare="${g.fromSpare ? '1' : ''}">
                   ${isEn ? 'List on Bazaar' : '确认挂牌'}
                 </button>
               </div>
@@ -814,7 +824,7 @@
         b.disabled = true;
         try {
           const fn = Store.listEquipOnBazaarAsync || Store.listEquipOnBazaar;
-          const res = await fn(b.dataset.bzListEq, pct);
+          const res = await fn(b.dataset.bzListEq, pct, { fromSpare: b.dataset.bzSpare === '1' });
           if (res.ok) {
             if (pct <= 60) {
               flashToast(isEn ? `Listed for auto-buyout at ${res.listing.askPrice}G!` : `✓ 已按 ${pct}% (${res.listing.askPrice}G) 挂牌，约 25 秒自动收购！`);

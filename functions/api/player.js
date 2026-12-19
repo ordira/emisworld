@@ -184,6 +184,8 @@ function computeSoldGoldAllowance({
   nextInv,
   prevOwnedEquip,
   nextOwnedEquip,
+  prevSpareEquips,
+  nextSpareEquips,
   prevBackyard,
   nextBackyard,
   prevCottage,
@@ -210,6 +212,16 @@ function computeSoldGoldAllowance({
     if (!nextEqSet.has(eqId)) removedEquip += 1;
   }
   allowance += removedEquip * 200;
+
+  const pSpares = asPlainObject(prevSpareEquips);
+  const nSpares = asPlainObject(nextSpareEquips);
+  let removedSpares = 0;
+  for (const [eqId, prevCntRaw] of Object.entries(pSpares)) {
+    const prevCnt = Math.max(0, Math.floor(Number(prevCntRaw) || 0));
+    const nextCnt = Math.max(0, Math.floor(Number(nSpares[eqId]) || 0));
+    if (prevCnt > nextCnt) removedSpares += (prevCnt - nextCnt);
+  }
+  allowance += removedSpares * 600;
 
   const pRods = Array.isArray(prevBackyard && prevBackyard.ownedRods) ? prevBackyard.ownedRods : [];
   const nRods = new Set(Array.isArray(nextBackyard && nextBackyard.ownedRods) ? nextBackyard.ownedRods : []);
@@ -331,6 +343,8 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
     nextInv: inventory,
     prevOwnedEquip,
     nextOwnedEquip: ownedEquip,
+    prevSpareEquips: prevStats.spareEquipCounts,
+    nextSpareEquips: battleStats.spareEquipCounts,
     prevBackyard,
     nextBackyard: backyard,
     prevCottage,

@@ -932,6 +932,7 @@
         'acc_wind_cloak',
         'acc_jade_ring'
       ],
+      spareEquipCounts: {},
       equipped: {
         weapon: 'wp_wind_saber',
         top: 'top_linen_vest',
@@ -1265,6 +1266,15 @@
       : (Array.isArray(cloudMirror.ownedEquip) ? cloudMirror.ownedEquip : null);
     if (rawOwned) {
       base.ownedEquip = Array.from(new Set(rawOwned.map(String)));
+    }
+
+    const rawSpare = (raw.spareEquipCounts && typeof raw.spareEquipCounts === 'object')
+      ? raw.spareEquipCounts
+      : (cloudMirror.spareEquipCounts && typeof cloudMirror.spareEquipCounts === 'object' ? cloudMirror.spareEquipCounts : {});
+    base.spareEquipCounts = {};
+    for (const [k, v] of Object.entries(rawSpare || {})) {
+      const cnt = Math.min(99, Math.max(0, Math.floor(Number(v) || 0)));
+      if (cnt > 0 && k) base.spareEquipCounts[String(k)] = cnt;
     }
 
     const rawEquipped = (raw.equipped && typeof raw.equipped === 'object')
@@ -3899,12 +3909,11 @@
     const dataRef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
     const cfg = getBossCoreConfig(clanId);
     const relics = cfg.relicIds || [];
+    if (relics.length === 0) {
+      return { ok: false, reason: isEn ? 'No relics configured for this clan' : '暂无可锻造的套装神器' };
+    }
     const ownedSet = new Set(Array.isArray(state.ownedEquip) ? state.ownedEquip : []);
     const missing = relics.filter((id) => !ownedSet.has(id));
-    const clanLabel = isEn ? cfg.nameEn : cfg.name;
-    if (missing.length === 0) {
-      return { ok: false, reason: isEn ? `All ${relics.length} ${clanLabel} relics already unlocked` : `${clanLabel} ${relics.length} 件套已全部集齐` };
-    }
     const coreDef = dataRef && dataRef.ITEMS && dataRef.ITEMS[cfg.coreId];
     const coreName = coreDef ? (isEn ? coreDef.nameEn : coreDef.name) : cfg.coreId;
     if ((state.inventory[cfg.coreId] || 0) < 2) {
@@ -3919,11 +3928,30 @@
     if (rem <= 0) delete state.inventory[cfg.coreId];
     else state.inventory[cfg.coreId] = rem;
     cleanSortedItemIfEmpty(cfg.coreId);
-    const chosenId = missing[0];
-    if (!Array.isArray(state.ownedEquip)) state.ownedEquip = [];
-    state.ownedEquip.push(chosenId);
+
+    if (missing.length > 0) {
+      const chosenId = missing[0];
+      if (!Array.isArray(state.ownedEquip)) state.ownedEquip = [];
+      state.ownedEquip.push(chosenId);
+      commit(true);
+      return { ok: true, itemId: chosenId, isSpare: false, gold: state.gold, clanId: cfg.clanId };
+    }
+
+    // Set already complete: roll a random relic from this clan set into spareEquipCounts for selling
+    const chosenId = relics[Math.floor(Math.random() * relics.length)];
+    if (!state.spareEquipCounts || typeof state.spareEquipCounts !== 'object' || Array.isArray(state.spareEquipCounts)) {
+      state.spareEquipCounts = {};
+    }
+    state.spareEquipCounts[chosenId] = Math.min(99, (Number(state.spareEquipCounts[chosenId]) || 0) + 1);
     commit(true);
-    return { ok: true, itemId: chosenId, gold: state.gold, clanId: cfg.clanId };
+    return {
+      ok: true,
+      itemId: chosenId,
+      isSpare: true,
+      spareCount: state.spareEquipCounts[chosenId],
+      gold: state.gold,
+      clanId: cfg.clanId
+    };
   }
 
   function transmuteRiftCoreToCrystal() {
@@ -4128,8 +4156,26 @@
     return { ok: true, gold: state.gold, gained, qty: q, unitPrice };
   }
 
-  function sellEquip(itemId) {
+  function sellEquip(itemId, opts = {}) {
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    const eqMgr = global.GHIBLI_EQUIP;
+    const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
+    if (opts && opts.fromSpare) {
+      const curSpare = Math.max(0, Math.floor(Number(state.spareEquipCounts && state.spareEquipCounts[itemId]) || 0));
+      if (!item || curSpare < 1) {
+        return { ok: false, reason: isEn ? 'No spare relic to sell' : '没有可出售的多余神器' };
+      }
+      const baseValue = computeEquipMarketValue(itemId, { level: 0, bonusPct: 0 }).baseValue;
+      if (!baseValue || baseValue <= 0) {
+        return { ok: false, reason: isEn ? 'This relic cannot be sold' : '该专属神器不可出售' };
+      }
+      const gained = Math.max(1, Math.floor(baseValue / 2));
+      if (curSpare <= 1) delete state.spareEquipCounts[itemId];
+      else state.spareEquipCounts[itemId] = curSpare - 1;
+      state.gold += gained;
+      commit(true);
+      return { ok: true, gold: state.gold, gained, item, fromSpare: true };
+    }
     if (!Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
       return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
     }
@@ -4137,8 +4183,6 @@
     if (equippedVals.includes(itemId)) {
       return { ok: false, reason: isEn ? 'Unequip gear before selling' : '请先卸下正在穿戴的装备' };
     }
-    const eqMgr = global.GHIBLI_EQUIP;
-    const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
     if (!item || !item.price || item.price <= 0 || item.bossDropOnly) {
       return { ok: false, reason: isEn ? 'This relic cannot be sold' : '该专属神器不可出售' };
     }
@@ -4829,24 +4873,32 @@
     return 0;
   }
 
-  function listEquipOnBazaar(itemId, discountPct = 75) {
+  function listEquipOnBazaar(itemId, discountPct = 75, opts = {}) {
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const eqMgr = global.GHIBLI_EQUIP;
     const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
-    if (!item || !Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
-      return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
-    }
-    if (Object.values(state.equipped || {}).includes(itemId)) {
-      return { ok: false, reason: isEn ? 'Unequip gear before listing' : '请先卸下正在穿戴的装备再挂牌' };
+    const fromSpare = Boolean(opts && opts.fromSpare);
+    const curSpare = Math.max(0, Math.floor(Number(state.spareEquipCounts && state.spareEquipCounts[itemId]) || 0));
+    if (fromSpare) {
+      if (!item || curSpare < 1) {
+        return { ok: false, reason: isEn ? 'No spare relic to list' : '没有可挂牌的多余神器' };
+      }
+    } else {
+      if (!item || !Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
+        return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
+      }
+      if (Object.values(state.equipped || {}).includes(itemId)) {
+        return { ok: false, reason: isEn ? 'Unequip gear before listing' : '请先卸下正在穿戴的装备再挂牌' };
+      }
     }
     if (!eqMgr.isRefinable || !eqMgr.isRefinable(item)) {
       return { ok: false, reason: isEn ? 'Only refinable gear & relics can be listed' : '仅可炼化高级装备与神器可在此挂牌' };
     }
-    const refineRec = state.equipRefines && state.equipRefines[itemId];
+    const refineRec = !fromSpare && state.equipRefines ? state.equipRefines[itemId] : null;
     const hasRefine = Boolean(refineRec && Number(refineRec.level) >= 1);
     const isRelic = Boolean(item.bossDropOnly || item.setId);
-    if (!isRelic && !hasRefine) {
+    if (!fromSpare && !isRelic && !hasRefine) {
       return { ok: false, reason: isEn ? 'Refine non-relic gear at least once before listing' : '普通可炼化装备需至少炼化 +1 才可挂牌（未穿戴神器可直接挂牌）' };
     }
     const listingRefine = hasRefine ? Object.assign({}, refineRec) : { level: 0, bonusPct: 0 };
@@ -4860,6 +4912,7 @@
       listingId: 'lst_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       kind: 'equip',
       itemId,
+      ...(fromSpare ? { fromSpare: true } : {}),
       refine: listingRefine,
       marketPrice: val.marketPrice,
       discountPct: pct,
@@ -4870,8 +4923,13 @@
       createdAt: now,
       expectedSaleAt: autoSell ? (now + delayMs) : 0
     };
-    state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
-    if (state.equipRefines) delete state.equipRefines[itemId];
+    if (fromSpare) {
+      if (curSpare <= 1) delete state.spareEquipCounts[itemId];
+      else state.spareEquipCounts[itemId] = curSpare - 1;
+    } else {
+      state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
+      if (state.equipRefines) delete state.equipRefines[itemId];
+    }
     state.bazaar.myListings.unshift(listing);
     commit(true);
     return { ok: true, listing };
@@ -4951,8 +5009,13 @@
     if (lst.status !== 'active') return { ok: false, reason: isEn ? 'Already sold or closed' : '该挂牌已成交或关闭' };
     if (lst.kind === 'rod') {
       if (!state.backyard.ownedRods.includes(lst.rodId)) state.backyard.ownedRods.push(lst.rodId);
+    } else if (lst.fromSpare || state.ownedEquip.includes(lst.itemId)) {
+      if (!state.spareEquipCounts || typeof state.spareEquipCounts !== 'object' || Array.isArray(state.spareEquipCounts)) {
+        state.spareEquipCounts = {};
+      }
+      state.spareEquipCounts[lst.itemId] = Math.min(99, (Number(state.spareEquipCounts[lst.itemId]) || 0) + 1);
     } else {
-      if (!state.ownedEquip.includes(lst.itemId)) state.ownedEquip.push(lst.itemId);
+      state.ownedEquip.push(lst.itemId);
       if (lst.refine && Number(lst.refine.level) >= 1) state.equipRefines[lst.itemId] = Object.assign({}, lst.refine);
     }
     state.bazaar.myListings.splice(idx, 1);
@@ -5215,28 +5278,36 @@
     return { ok: true, offline: false, listings: state.bazaar.myListings };
   }
 
-  async function listEquipOnBazaarAsync(itemId, discountPct = 75) {
+  async function listEquipOnBazaarAsync(itemId, discountPct = 75, opts = {}) {
     const pct = Math.max(50, Math.min(95, Math.round((Number(discountPct) || 75) / 5) * 5));
+    const fromSpare = Boolean(opts && opts.fromSpare);
     if (pct <= BAZAAR_AUTO_SELL_MAX_PCT || !isCloudBazaarActive()) {
-      return listEquipOnBazaar(itemId, pct);
+      return listEquipOnBazaar(itemId, pct, opts);
     }
     ensureSocialContainers();
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const eqMgr = global.GHIBLI_EQUIP;
     const item = eqMgr && eqMgr.getItem ? eqMgr.getItem(itemId) : null;
-    if (!item || !Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
-      return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
-    }
-    if (Object.values(state.equipped || {}).includes(itemId)) {
-      return { ok: false, reason: isEn ? 'Unequip gear before listing' : '请先卸下正在穿戴的装备再挂牌' };
+    const curSpare = Math.max(0, Math.floor(Number(state.spareEquipCounts && state.spareEquipCounts[itemId]) || 0));
+    if (fromSpare) {
+      if (!item || curSpare < 1) {
+        return { ok: false, reason: isEn ? 'No spare relic to list' : '没有可挂牌的多余神器' };
+      }
+    } else {
+      if (!item || !Array.isArray(state.ownedEquip) || !state.ownedEquip.includes(itemId)) {
+        return { ok: false, reason: isEn ? 'Equipment not owned' : '尚未拥有该装备' };
+      }
+      if (Object.values(state.equipped || {}).includes(itemId)) {
+        return { ok: false, reason: isEn ? 'Unequip gear before listing' : '请先卸下正在穿戴的装备再挂牌' };
+      }
     }
     if (!eqMgr.isRefinable || !eqMgr.isRefinable(item)) {
       return { ok: false, reason: isEn ? 'Only refinable gear & relics can be listed' : '仅可炼化高级装备与神器可在此挂牌' };
     }
-    const refineRec = state.equipRefines && state.equipRefines[itemId];
+    const refineRec = !fromSpare && state.equipRefines ? state.equipRefines[itemId] : null;
     const hasRefine = Boolean(refineRec && Number(refineRec.level) >= 1);
     const isRelic = Boolean(item.bossDropOnly || item.setId);
-    if (!isRelic && !hasRefine) {
+    if (!fromSpare && !isRelic && !hasRefine) {
       return { ok: false, reason: isEn ? 'Refine non-relic gear at least once before listing' : '普通可炼化装备需至少炼化 +1 才可挂牌（未穿戴神器可直接挂牌）' };
     }
     const listingRefine = hasRefine ? Object.assign({}, refineRec) : { level: 0, bonusPct: 0 };
@@ -5256,7 +5327,7 @@
       })
     });
     if (r.offline) {
-      return listEquipOnBazaar(itemId, pct);
+      return listEquipOnBazaar(itemId, pct, opts);
     }
     if (!r.ok || !r.data || !r.data.ok) {
       return {
@@ -5269,6 +5340,7 @@
       listingId: String(srv.listingId || r.data.listingId),
       kind: 'equip',
       itemId,
+      ...(fromSpare ? { fromSpare: true } : {}),
       refine: listingRefine,
       marketPrice: val.marketPrice,
       discountPct: pct,
@@ -5281,8 +5353,13 @@
       soldAt: 0,
       expectedSaleAt: 0
     };
-    state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
-    if (state.equipRefines) delete state.equipRefines[itemId];
+    if (fromSpare) {
+      if (curSpare <= 1) delete state.spareEquipCounts[itemId];
+      else state.spareEquipCounts[itemId] = curSpare - 1;
+    } else {
+      state.ownedEquip = state.ownedEquip.filter((id) => id !== itemId);
+      if (state.equipRefines) delete state.equipRefines[itemId];
+    }
     state.bazaar.myListings.unshift(listing);
     commit(true);
     await syncToCloud();
@@ -5450,8 +5527,13 @@
     }
     if (lst.kind === 'rod') {
       if (!state.backyard.ownedRods.includes(lst.rodId)) state.backyard.ownedRods.push(lst.rodId);
+    } else if (lst.fromSpare || state.ownedEquip.includes(lst.itemId)) {
+      if (!state.spareEquipCounts || typeof state.spareEquipCounts !== 'object' || Array.isArray(state.spareEquipCounts)) {
+        state.spareEquipCounts = {};
+      }
+      state.spareEquipCounts[lst.itemId] = Math.min(99, (Number(state.spareEquipCounts[lst.itemId]) || 0) + 1);
     } else {
-      if (!state.ownedEquip.includes(lst.itemId)) state.ownedEquip.push(lst.itemId);
+      state.ownedEquip.push(lst.itemId);
       if (lst.refine && Number(lst.refine.level) >= 1) {
         state.equipRefines = Object.assign({}, state.equipRefines || {});
         state.equipRefines[lst.itemId] = Object.assign({}, lst.refine);
@@ -7301,6 +7383,7 @@
         avatarId: state.avatarId,
         avatarExplicitlyChosen: Boolean(state.avatarExplicitlyChosen),
         ownedEquip: state.ownedEquip,
+        spareEquipCounts: state.spareEquipCounts,
         equipped: state.equipped,
         skillLevels: state.skillLevels,
         unlockedSkills: state.unlockedSkills,

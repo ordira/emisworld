@@ -461,8 +461,14 @@
     const sellableEquips = EQUIP
       ? (st.ownedEquip || []).map((id) => EQUIP.getItem(id)).filter((it) => it && it.price > 0 && !it.bossDropOnly && !eqEquippedSet.has(it.id))
       : [];
+    const sellableSpareRelics = EQUIP
+      ? Object.entries(st.spareEquipCounts || {}).map(([id, qty]) => ({
+          item: EQUIP.getItem(id),
+          qty: Math.max(0, Math.floor(Number(qty) || 0))
+        })).filter((x) => x.item && x.qty > 0)
+      : [];
 
-    if (invEntries.length === 0 && sellableEquips.length === 0) {
+    if (invEntries.length === 0 && sellableEquips.length === 0 && sellableSpareRelics.length === 0) {
       gridEl.innerHTML = `<div class="ui-empty gm-wide"><b>🎒</b>${T.nothing}<div class="ui-faint" style="margin-top:4px;">${T.nothingSub}</div></div>`;
       return;
     }
@@ -499,7 +505,25 @@
       `;
     }).join('');
 
-    gridEl.innerHTML = itemCards + equipCards;
+    const spareCards = sellableSpareRelics.map(({ item: it, qty }) => {
+      const baseVal = Store.computeEquipMarketValue
+        ? Store.computeEquipMarketValue(it.id, { level: 0, bonusPct: 0 }).baseValue
+        : (Number(it.price) || 600);
+      const half = Math.max(1, Math.floor(baseVal / 2));
+      return `
+        <div class="ui-card is-hover gm-item" title="${esc(I18N.pick(it, 'desc', lang))}">
+          <span class="ui-qty">${lang === 'en' ? `Spare×${qty}` : `余×${qty}`}</span>
+          <div class="ui-icon">${it.icon}</div>
+          <div class="gm-name">👑 ${esc(I18N.pick(it, 'name', lang))}</div>
+          <div class="gm-price">💰 +${half}</div>
+          <div class="gm-actions">
+            <button type="button" class="ui-btn is-warm" data-selleq="${it.id}" data-sellspare="1">${T.sellGear}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    gridEl.innerHTML = itemCards + spareCards + equipCards;
     gridEl.querySelectorAll('[data-sellitem]').forEach((btn) => {
       btn.onclick = () => {
         const res = Store.sellItem(btn.dataset.sellitem, Number(btn.dataset.qty) || 1);
@@ -509,7 +533,7 @@
     });
     gridEl.querySelectorAll('[data-selleq]').forEach((btn) => {
       btn.onclick = () => {
-        const res = Store.sellEquip(btn.dataset.selleq);
+        const res = Store.sellEquip(btn.dataset.selleq, { fromSpare: btn.dataset.sellspare === '1' });
         flashToast(res.ok ? T.soldGear(res.gained) : res.reason);
         render();
       };
