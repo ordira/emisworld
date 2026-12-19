@@ -303,7 +303,7 @@ export async function onRequestGet(context) {
   const where = [];
   const params = [];
   if (q) {
-    where.push('(a.nickname_lower LIKE ? OR LOWER(COALESCE(p.public_handle, \'\')) LIKE ? OR LOWER(COALESCE(p.unique_id, \'\')) LIKE ? OR LOWER(COALESCE(a.invite_code_used, \'\')) LIKE ?)');
+    where.push('(a.nickname_lower LIKE ? OR LOWER(COALESCE(p.public_handle, \'\')) LIKE ? OR LOWER(COALESCE(p.unique_id, \'\')) LIKE ? OR LOWER(COALESCE(a.invite_code_used, \'\')) LIKE ? OR LOWER(COALESCE(ic.code, \'\')) LIKE ?)');
     const like = `%${q}%`;
     params.push(like, like, like, like, like);
   }
@@ -346,17 +346,64 @@ export async function onRequestGet(context) {
       p.defeated_beasts_json,
       p.battle_stats_json,
       p.backyard_json,
-      p.updated_at
+      p.updated_at,
+      ic.code AS personal_invite_code,
+      ic.used_count AS personal_invite_used,
+      ic.max_uses AS personal_invite_max,
+      ic.active AS personal_invite_active
     FROM player_accounts a
     LEFT JOIN players p ON p.player_id = a.player_id
+    LEFT JOIN invite_codes ic ON ic.owner_player_id = a.player_id
     ${whereSql}
     ORDER BY a.last_login_at DESC, a.created_at DESC
     LIMIT 200
   `;
 
   const res = await env.DB.prepare(sql).bind(...params).all();
+  const rows = res.results || [];
+  for (const r of rows) {
+    if (Number(r.level || 1) >= PLAYER_INVITE_UNLOCK_LEVEL && !r.personal_invite_code) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = genInviteCode();
+        try {
+          await env.DB.prepare(`
+            INSERT INTO invite_codes (
+              code, label, max_uses, used_count, active, expires_at, created_at,
+              owner_account_id, owner_player_id, owner_room_code
+            ) VALUES (?, ?, ?, 0, 1, NULL, ?, ?, ?, ?)
+          `).bind(
+            candidate,
+            'Player: ' + String(r.nickname || 'Hero').slice(0, 40),
+            PLAYER_INVITE_MAX_USES,
+            now,
+            r.player_id,
+            r.player_id,
+            r.room_code || 'wind-valley'
+          ).run();
+          r.personal_invite_code = candidate;
+          r.personal_invite_used = 0;
+          r.personal_invite_max = PLAYER_INVITE_MAX_USES;
+          r.personal_invite_active = 1;
+          break;
+        } catch (err) {
+          const msg = String((err && err.message) || err).toLowerCase();
+          if (!msg.includes('unique') && !msg.includes('constraint')) break;
+          const existingInv = await env.DB.prepare(
+            'SELECT code, used_count, max_uses, active FROM invite_codes WHERE owner_player_id = ? LIMIT 1'
+          ).bind(r.player_id).first();
+          if (existingInv) {
+            r.personal_invite_code = existingInv.code;
+            r.personal_invite_used = existingInv.used_count;
+            r.personal_invite_max = existingInv.max_uses;
+            r.personal_invite_active = existingInv.active;
+            break;
+          }
+        }
+      }
+    }
+  }
   const nowEstDayKey = getEstDayKey(now);
-  const accounts = (res.results || []).map((r) => {
+  const accounts = rows.map((r) => {
     const q1 = getQuestionById(r.sec_q1);
     const q2 = getQuestionById(r.sec_q2);
     const playerAge = normalizeAge(r.player_age) ?? DEFAULT_AGE;
@@ -421,7 +468,6 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
   await ensureAntiAddictionSchema(env.DB);
-  await ensureSocialChatSchema(env.DB);
   await ensureSessionSchema(env.DB);
 
   let body;
