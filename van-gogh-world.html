@@ -6077,7 +6077,11 @@
             return !this.worldRpg || this.worldRpg.isPortalUnlocked();
           }),
           getCheckPoints: () => [this.camera.position],
-          isBusy: () => Boolean(this.camLerp),
+          isBusy: () => Boolean(
+            this.camLerp ||
+            window.GHIBLI_RPG?.VanGoghStory?.isOpen?.() ||
+            window.GHIBLI_RPG?.VanGoghStory?.isPendingAutoOpen?.()
+          ),
           onTrigger: (p) => this._triggerPortalWarp(p)
         });
 
@@ -6253,7 +6257,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261218-inv2"></script>
+  <script src="game/player-store.js?v=20261218-vg2"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js?v=20261218-forge1"></script>
   <script src="game/backpack-ui.js?v=20261218-inv2"></script>
@@ -6263,8 +6267,8 @@
   <script src="game/beast-visuals.js"></script>
   <script src="minigames/minigame-host.js"></script>
   <script src="game/npc-manager.js?v=20261217-lv30a"></script>
-  <script src="game/world-rpg-engine.js?v=20261218-coop2"></script>
-  <script src="game/vangogh-story-system.js?v=20261217-lv30a"></script>
+  <script src="game/world-rpg-engine.js?v=20261218-vg1"></script>
+  <script src="game/vangogh-story-system.js?v=20261218-vg1"></script>
   <script>
     window.GHIBLI_RPG && window.GHIBLI_RPG.MarketMerchant && window.GHIBLI_RPG.MarketMerchant.mountHudButton({ mapId: 'van-gogh-world' });
   </script>

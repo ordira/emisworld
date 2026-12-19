@@ -1322,7 +1322,10 @@
           const celestialAlchemyNote = (instanceId === 'boss_celestial_guardian' && !(Store.isImmortalHerbUnlocked && Store.isImmortalHerbUnlocked()))
             ? `<div style="color:#be185d;font-weight:800;margin-top:4px;">🌺 ${isEn ? 'Return to Celestial Palace to hear the Celestial Guardian’s Enlightenment Dialogue & unlock Tier-11 Supreme Alchemy: Immortal Blossom!' : '返回九霄天宫后，可聆听「穹霄神使」的启迪对话，习得最高炼药心法解锁【十一阶 · 永生花】炼制！'}</div>`
             : '';
-          clearHtml = `<div style="color:#5b2e9c;font-weight:800;margin-bottom:4px;">👑 ${titleLine}</div>${portalBadge}${capNote}${celestialAlchemyNote}`;
+          const vanGoghMuseNote = (instanceId === 'boss_vangogh_spirit' && !(Store.getVanGoghStory && Store.getVanGoghStory().postBossDialogueDone))
+            ? `<div style="color:#d97706;font-weight:800;margin-top:4px;">🌻 ${isEn ? 'The Eastern Qingming Time Portal is now permanently open! Returning to Van Gogh Starry Town will start Starlight Muse’s dialogue (even if you visit Equipment or Backpack first, it will resume when you return).' : '东侧清明上河图时空隧道已永久开放！返回梵高星空小镇将自动进行「星月画灵」战后启迪对话（也可先前往装备页或背包页整理，返回小镇时会自动继续对话）。'}</div>`
+            : '';
+          clearHtml = `<div style="color:#5b2e9c;font-weight:800;margin-bottom:4px;">👑 ${titleLine}</div>${portalBadge}${capNote}${celestialAlchemyNote}${vanGoghMuseNote}`;
         }
       } else if (leadDef.isMidBoss && !lastBossClearRec && isCoopAssistJoin) {
         clearHtml = `<div style="color:#2d6d9c;font-weight:800;margin-bottom:4px;">🤝 ${isEn
@@ -2356,6 +2359,26 @@
     });
   }
 
+  let pendingBattleSyncPromise = null;
+  let leavingBattleNav = false;
+
+  function triggerImmediateBattleSync() {
+    if (typeof Store.syncToCloud !== 'function') return null;
+    pendingBattleSyncPromise = Promise.resolve()
+      .then(() => Store.syncToCloud())
+      .catch(() => null);
+    return pendingBattleSyncPromise;
+  }
+
+  async function flushBattleSyncBeforeLeave(timeoutMs = 2500) {
+    const p = pendingBattleSyncPromise || (outcome ? triggerImmediateBattleSync() : null);
+    if (!p) return;
+    await Promise.race([
+      p,
+      new Promise((resolve) => setTimeout(resolve, timeoutMs))
+    ]);
+  }
+
   function finishVictory() {
     if (battleEnded) return;
     exitPlayerTurnWait();
@@ -2452,6 +2475,7 @@
       if (lvSkill) newlyUnlockedSkill = lvSkill;
     }
     coopSync?.leave();
+    triggerImmediateBattleSync();
     const showVictoryModal = () => {
       window.GHIBLI_RPG?.BgmManager?.setDuck?.(0.4);
       window.GHIBLI_RPG?.BgmManager?.playCue?.('victory');
@@ -2504,6 +2528,7 @@
     const p = Store.getState();
     const eq = EQUIP ? EQUIP.computeStats(p) : { effectiveMaxHp: p.maxHp, effectiveMaxMp: p.maxMp };
     Store.setHpMp(Math.max(40, Math.round(eq.effectiveMaxHp * 0.6)), eq.effectiveMaxMp);
+    triggerImmediateBattleSync();
     document.getElementById('result-modal').classList.add('active');
     updateStaticHud();
     updateDynamicBarsAndCooldowns();
@@ -2518,10 +2543,28 @@
     window.location.href = buildBattleReturnUrl('flee');
   }
 
-  document.getElementById('btn-return-valley').addEventListener('click', () => {
+  document.getElementById('btn-return-valley').addEventListener('click', async () => {
+    if (leavingBattleNav) return;
+    leavingBattleNav = true;
     coopSync?.leave();
+    await flushBattleSyncBeforeLeave();
     const reason = outcome === 'defeat' ? 'defeat' : (outcome || 'victory');
     window.location.href = buildBattleReturnUrl(reason);
+  });
+
+  ['btn-open-equip', 'btn-open-backpack'].forEach((id) => {
+    const link = document.getElementById(id);
+    if (!link) return;
+    link.addEventListener('click', async (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      if (leavingBattleNav) return;
+      leavingBattleNav = true;
+      const targetHref = link.href;
+      coopSync?.leave();
+      await flushBattleSyncBeforeLeave();
+      window.location.href = targetHref;
+    });
   });
 
   document.getElementById('btn-lang').addEventListener('click', () => {

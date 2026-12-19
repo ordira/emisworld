@@ -569,7 +569,7 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261218-inv2"></script>
+  <script src="game/player-store.js?v=20261218-vg2"></script>
   <script src="game/auth-gate.js?v=20261218-inv1"></script>
   <script src="game/story-openings.js?v=20261212-genderlock1"></script>
   <script src="game/bgm-manager.js?v=20261211-auth3"></script>
@@ -1290,18 +1290,6 @@
         return currentLang === 'en'
           ? 'Shrouded in mist! Complete Xuanweizi’s trial in "Oriental Cyberpunk" (38m Sky Garden) to open the Hongyadong Time Tunnel.'
           : '尚未显形！请先在「东方赛博」登上 38m 空中花园完成「玄微子」三阶试炼，方可开启洪崖洞秘道。';
-      }
-      if (stop.id === 'qingming') {
-        const PlayerStore = window.GHIBLI_RPG && window.GHIBLI_RPG.PlayerStore;
-        const stNow = PlayerStore && typeof PlayerStore.getState === 'function' ? PlayerStore.getState() : {};
-        const clears = stNow.bossClears || {};
-        const beatenMuse = Boolean(clears.boss_vangogh_spirit && clears.boss_vangogh_spirit.count >= 1);
-        const vgStory = (stNow.vanGoghStory && typeof stNow.vanGoghStory === 'object') ? stNow.vanGoghStory : {};
-        if (beatenMuse && !vgStory.postBossDialogueDone) {
-          return currentLang === 'en'
-            ? '🌻 You defeated Starlight Muse! Listen to her post-battle awakening dialogue in Van Gogh Town to open Qingming Scroll.'
-            : '🌻 已击败「星月画灵」！请在梵高小镇点击右下角星月画灵完成战后启迪对话，即可开启清明上河图隧道。';
-        }
       }
       if (rule && rule.requireCandyUnlock) {
         return currentLang === 'en'

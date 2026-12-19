@@ -889,11 +889,6 @@
           ? '🍬 Enter the golden Candy-Choco portal left of the Castle & talk with its NPC to unseal Grand Dragon Overlord!'
           : '🍬 请先穿过城堡左侧金色「糖巧世界」隧道与向导 NPC 对话，方可解封驯龙大Boss！';
       }
-      if (rec.needVanGoghMuseDialogue || rec.lockReason === 'need_vangogh_muse_dialogue') {
-        return isEn
-          ? '🌻 Listen to Starlight Muse’s post-battle awakening dialogue to unseal Qingming Scroll!'
-          : '🌻 请先查看「星月画灵」战后启迪对话，即可开启清明上河图时空隧道！';
-      }
       if (rec.permanentUnlocked) {
         return isEn
           ? `${openLabelEn || '❀ Enter Time Portal'} (✨ Permanent ${permC}/${permC})`
@@ -939,10 +934,6 @@
           showToast(isEn
             ? '🍬 Enter the golden Candy-Choco tunnel between Quartermaster & Ignis and speak with its NPC first to awaken Grand Dragon Overlord!'
             : '🍬 请先穿过军需官与炎翼教官之间的金色「糖巧世界」隧道并与向导 NPC 对话，即可唤醒驯龙大Boss！');
-        } else if (rec.needVanGoghMuseDialogue || rec.lockReason === 'need_vangogh_muse_dialogue') {
-          showToast(isEn
-            ? '🌻 Open Starlight Muse’s post-battle enlightenment dialogue (bottom-right button) to open Qingming Scroll!'
-            : '🌻 请先点击右下角「星月画灵 · 战后启迪对话」完成启迪，即可开启清明上河图隧道！');
         } else {
           showToast(isEn
             ? `🔒 Portal Sealed (${rec.count}/${permC})! Defeat ${bossName} (${permC === 1 ? '1 clear = permanent' : `${permC} clears = permanent`}).`
@@ -2032,10 +2023,6 @@
             portalLine = isEn
               ? `<div style="color:#fde68a;">🍬 Maker Sanctuary: <strong>Enter Golden Tunnel & Talk to Guide</strong></div>`
               : `<div style="color:#fde68a;">🍬 创客秘境：<strong>请先穿过金色隧道与糖巧向导对话</strong></div>`;
-          } else if (pRec.needVanGoghMuseDialogue || pRec.lockReason === 'need_vangogh_muse_dialogue') {
-            portalLine = isEn
-              ? `<div style="color:#fde68a;">🌻 Next: <strong>Read Starlight Muse Dialogue</strong></div>`
-              : `<div style="color:#fde68a;">🌻 启迪指引：<strong>请先阅读星月画灵战后对话</strong></div>`;
           } else if (pRec.permanentUnlocked) {
             portalLine = isEn
               ? `<div style="color:#8cf5b8;">✨ Portal: <strong>Permanently Open (${permC}/${permC})</strong></div>`

@@ -661,7 +661,7 @@
             const npcHits = VANGOGH_NPCS.filter((id) => Boolean(st.completedNpcs && st.completedNpcs[id]));
             const bossCount = (st.bossClears && st.bossClears.boss_vangogh_spirit && Number(st.bossClears.boss_vangogh_spirit.count)) || 0;
             const vgs = st.vanGoghStory || {};
-            const portalOpen = Boolean(vgs.postBossDialogueDone);
+            const portalOpen = Boolean(bossCount >= 1 && clueHits.length === 4 && npcHits.length === 4);
             const byNpcTalked = Boolean(st.backyard && (st.backyard.npcTalked || st.backyard.rulesLearned || st.backyard.starterPlotsClaimed));
 
             grid.innerHTML = `
@@ -669,7 +669,7 @@
               <div class="stat-box"><div class="stat-label">${t.goldLbl}</div><div class="stat-val">💰 ${st.gold || 0} · ⭐ ${st.xp || 0} XP</div></div>
               <div class="stat-box"><div class="stat-label">${t.vgClueLbl}</div><div class="stat-val ${clueHits.length === 4 ? 'green' : 'warn'}">${clueHits.length} / 4</div></div>
               <div class="stat-box"><div class="stat-label">${t.vgNpcLbl}</div><div class="stat-val ${npcHits.length === 4 ? 'green' : 'warn'}">${npcHits.length} / 4</div></div>
-              <div class="stat-box"><div class="stat-label">${t.vgBossLbl}</div><div class="stat-val ${bossCount ? 'warn' : 'cyan'}">${bossCount} / 3</div></div>
+              <div class="stat-box"><div class="stat-label">${t.vgBossLbl}</div><div class="stat-val ${bossCount ? 'warn' : 'cyan'}">${bossCount} / 1</div></div>
               <div class="stat-box"><div class="stat-label">${t.vgPortalLbl}</div><div class="stat-val ${portalOpen ? 'warn' : 'cyan'}">${portalOpen ? t.vgPortalOpen : t.vgPortalLocked}</div></div>
             `;
 

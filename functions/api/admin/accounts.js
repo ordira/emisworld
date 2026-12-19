@@ -257,7 +257,7 @@ function computeHighestMap(row) {
     const crystalChakrasReady = worldId !== 'rainbow-crystal-world' || (Math.floor(Number(crystalStory.litChakras) || 0) >= 7);
     const marsStoryReady = worldId !== 'mars-world' || Boolean(marsStory.crystalPortalOpened);
     const dragonCandyReady = worldId !== 'dragon-masters-world' || hasTalkedCandy || bossCleared;
-    const vanGoghMuseReady = worldId !== 'van-gogh-world' || Boolean(vanGoghStory.postBossDialogueDone) || passedVanGoghLegacy;
+    const vanGoghMuseReady = true;
     return Boolean(cluesReady && npcsReady && bossCleared && crystalChakrasReady && marsStoryReady && dragonCandyReady && vanGoghMuseReady);
   };
 

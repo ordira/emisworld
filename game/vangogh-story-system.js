@@ -424,7 +424,7 @@
           <button type="button" class="vg-story-btn primary" id="vg-story-open-portal-btn">
             ${postDone
               ? (isEn ? '✨ Return to Van Gogh Town (Qingming Portal Open)' : '✨ 铭记于心（东侧清明上河图隧道已开启）')
-              : (isEn ? '🎨✨ Take Heart · Open East Qingming Portal!' : '🎨✨ 铭记于心 · 开启东侧「清明上河图」时空隧道！')}
+              : (isEn ? '🎨✨ Take Heart · Head for the East Qingming Portal!' : '🎨✨ 铭记于心 · 前往东侧「清明上河图」时空隧道！')}
           </button>
         `;
       }
@@ -481,7 +481,12 @@
       });
 
       const closeXBtn = card.querySelector('#vg-story-close-x');
-      if (closeXBtn) closeXBtn.onclick = finishMuseDialogue;
+      if (closeXBtn) {
+        closeXBtn.onclick = () => {
+          if (step >= 3) finishMuseDialogue();
+          else closeModal();
+        };
+      }
 
       const confirmBtn = card.querySelector('#vg-story-open-portal-btn');
       if (confirmBtn) {
@@ -505,11 +510,40 @@
 
   let autoTriggeredOnce = false;
   let autoTimer = null;
-  function mountVanGoghWorld(opts = {}) {
-    mountedOpts = opts || {};
-    if (opts && typeof opts.getLang === 'function') {
-      customGetLang = opts.getLang;
+  let storeSubscribed = false;
+  let pageshowBound = false;
+  let pendingAutoOpen = false;
+
+  function isPendingAutoOpen() {
+    return Boolean(pendingAutoOpen);
+  }
+
+  function scheduleAutoOpen() {
+    if (autoTimer) {
+      clearTimeout(autoTimer);
+      autoTimer = null;
     }
+    const startedAt = Date.now();
+    const waitAndOpen = () => {
+      autoTimer = null;
+      const loadingEl = typeof document !== 'undefined' ? document.getElementById('loading-screen') : null;
+      const stillLoading = Boolean(loadingEl && !loadingEl.classList.contains('hidden'));
+      if (stillLoading && (Date.now() - startedAt) < 1200) {
+        autoTimer = setTimeout(waitAndOpen, 120);
+        return;
+      }
+      autoTimer = setTimeout(() => {
+        autoTimer = null;
+        pendingAutoOpen = false;
+        if (!isOpen() && !getVanGoghState().postBossDialogueDone) {
+          openPostBossDialogue();
+        }
+      }, 250);
+    };
+    waitAndOpen();
+  }
+
+  function syncMountState() {
     if (!hasBeatenVanGoghBoss()) return;
     injectStyles();
     let btn = document.getElementById('vangogh-muse-trigger-btn');
@@ -525,12 +559,31 @@
     const vg = getVanGoghState();
     if (!autoTriggeredOnce && !vg.postBossDialogueDone) {
       autoTriggeredOnce = true;
-      if (autoTimer) clearTimeout(autoTimer);
-      autoTimer = setTimeout(() => {
-        autoTimer = null;
-        if (!isOpen()) openPostBossDialogue();
-      }, 750);
+      pendingAutoOpen = true;
+      scheduleAutoOpen();
     }
+  }
+
+  function mountVanGoghWorld(opts = {}) {
+    mountedOpts = opts || {};
+    if (opts && typeof opts.getLang === 'function') {
+      customGetLang = opts.getLang;
+    }
+    const { Store } = getRefs();
+    if (!storeSubscribed && Store && typeof Store.subscribe === 'function') {
+      storeSubscribed = true;
+      Store.subscribe(() => syncMountState());
+    }
+    if (!pageshowBound && typeof global.addEventListener === 'function') {
+      pageshowBound = true;
+      global.addEventListener('pageshow', (e) => {
+        if (e && e.persisted) {
+          autoTriggeredOnce = false;
+        }
+        syncMountState();
+      });
+    }
+    syncMountState();
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
@@ -538,6 +591,7 @@
     hasBeatenVanGoghBoss,
     isCandyPortalOpened,
     isOpen,
+    isPendingAutoOpen,
     openPostBossDialogue,
     mountVanGoghWorld,
     updateTriggerButtonLabel

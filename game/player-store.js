@@ -1700,6 +1700,47 @@
   let cloudDisabled = IS_OFFLINE_LOCAL;
   let syncTimer = null;
   let hasPendingCloudSync = false;
+  const PENDING_SYNC_SUFFIX = ':pending_sync';
+  const PENDING_SYNC_TTL_MS = 60 * 1000;
+
+  function getPendingSyncKey() {
+    return activeStorageKey + PENDING_SYNC_SUFFIX;
+  }
+
+  function markLocalSyncPending() {
+    try {
+      localStorage.setItem(getPendingSyncKey(), JSON.stringify({
+        playerId: state && state.playerId ? String(state.playerId) : '',
+        ts: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function clearLocalSyncPending() {
+    try {
+      localStorage.removeItem(getPendingSyncKey());
+    } catch (_) {}
+  }
+
+  function hasRecentLocalSyncPending() {
+    try {
+      const raw = localStorage.getItem(getPendingSyncKey());
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return false;
+      if (parsed.playerId && state && state.playerId && String(parsed.playerId) !== String(state.playerId)) {
+        return false;
+      }
+      const age = Date.now() - (Number(parsed.ts) || 0);
+      if (age < 0 || age > PENDING_SYNC_TTL_MS) {
+        localStorage.removeItem(getPendingSyncKey());
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
   let localStateRevision = 0;
   let cloudRetryTimer = null;
   let cloudRetryAttempt = 0;
@@ -1827,6 +1868,7 @@
     scheduleLv30CongratsCheck();
     if (scheduleCloud && !cloudDisabled && !isSyncFrozen()) {
       hasPendingCloudSync = true;
+      markLocalSyncPending();
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => { syncToCloud(); }, 500);
     }
@@ -2043,11 +2085,13 @@
     if (!cloudDisabled && opts && opts.deferSync) {
       commit(false);
       hasPendingCloudSync = true;
+      markLocalSyncPending();
       clearTimeout(syncTimer);
       syncTimer = null;
     } else if (!cloudDisabled && profileChanged) {
       commit(false);
       hasPendingCloudSync = true;
+      markLocalSyncPending();
       clearTimeout(syncTimer);
       syncTimer = null;
       syncToCloud();
@@ -2809,11 +2853,7 @@
     const dragonCandyReady = String(worldId || '').trim() !== 'dragon-masters-world' || hasTalkedCandyChocoNpc() || bossCleared;
     const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady && dragonCandyReady);
     const marsStoryReady = String(worldId || '').trim() !== 'mars-world' || Boolean(state.marsStory && state.marsStory.crystalPortalOpened);
-    const passedVanGoghLegacy = Boolean(
-      (state.visitedWorlds && state.visitedWorlds['qingming-shanghe-tu']) ||
-      (state.bossClears && state.bossClears.boss_qingming_qilin && state.bossClears.boss_qingming_qilin.count >= 1)
-    );
-    const vanGoghMuseReady = String(worldId || '').trim() !== 'van-gogh-world' || Boolean(state.vanGoghStory && state.vanGoghStory.postBossDialogueDone) || passedVanGoghLegacy;
+    const vanGoghMuseReady = true;
     return {
       clues,
       cluesReady: clues.allCollected,
@@ -3802,7 +3842,7 @@
       crystalChakrasLit < 7
     );
     const prereqsReady = Boolean(prereqsBaseReady && !needCrystalChakras && !needDragonCandyExplore);
-    const storyBlocked = Boolean(needMarsElder || needVanGoghMuseDialogue);
+    const storyBlocked = Boolean(needMarsElder);
     const permanentUnlocked = Boolean(prereqsReady && rawPermanent && !storyBlocked);
     const remainingMs = (prereqsReady && !storyBlocked) ? rawRemainingMs : 0;
     const portalOpen = Boolean(prereqsReady && rawPassActive && !storyBlocked);
@@ -3813,7 +3853,6 @@
     else if (needCrystalChakras) lockReason = 'need_crystal_chakras';
     else if (needDragonCandyExplore) lockReason = 'need_dragon_candy_explore';
     else if (needMarsElder) lockReason = 'need_mars_elder';
-    else if (needVanGoghMuseDialogue) lockReason = 'need_vangogh_muse_dialogue';
     else if (rawPermanent || count >= maxClears) lockReason = 'max_clears';
     else if (rawRemainingMs > 0) lockReason = 'pass_active';
     return {
@@ -7450,6 +7489,7 @@
     const switched = state.playerId !== account.playerId || state.roomCode !== targetRoom;
     if (switched) {
       hasPendingCloudSync = false;
+      clearLocalSyncPending();
       clearTimeout(syncTimer);
       syncTimer = null;
       clearCloudRetry();
@@ -7506,6 +7546,7 @@
 
   function clearLocalSessionForLogout() {
     hasPendingCloudSync = false;
+    clearLocalSyncPending();
     clearTimeout(syncTimer);
     syncTimer = null;
     clearCloudRetry();
@@ -7622,6 +7663,7 @@
           const errData = await res.json().catch(() => null);
           if (errData && errData.error === 'INVALID_NICKNAME') {
             hasPendingCloudSync = false;
+            clearLocalSyncPending();
             clearCloudRetry();
             cloudStatus = 'rejected';
             notify();
@@ -7630,6 +7672,7 @@
         }
         if (res.status === 404 || res.status === 405) {
           cloudDisabled = true;
+          clearLocalSyncPending();
           clearCloudRetry();
           cloudStatus = 'offline-local';
           notify();
@@ -7638,6 +7681,7 @@
         if (res.status === 409) {
           const errData = await res.json().catch(() => null);
           hasPendingCloudSync = false;
+          clearLocalSyncPending();
           clearCloudRetry();
           cloudStatus = 'rejected';
           notify();
@@ -7649,6 +7693,7 @@
             console.warn('[PlayerStore] Cloud save rejected (422):', (errData && errData.reason) || errData);
           }
           hasPendingCloudSync = false;
+          clearLocalSyncPending();
           clearCloudRetry();
           cloudStatus = 'rejected';
           notify();
@@ -7666,6 +7711,7 @@
       const upToDate = (localStateRevision === sentRev);
       if (upToDate) {
         hasPendingCloudSync = false;
+        clearLocalSyncPending();
         if (saveData && saveData.antiAddiction) {
           applyAntiAddictionSnapshot(saveData.antiAddiction);
         }
@@ -7695,6 +7741,14 @@
         ok: false,
         status: tabSuperseded ? 'tab-superseded' : (sessionEvicted ? 'kicked' : cloudStatus)
       };
+    }
+    if (!forceOverwrite && !hasPendingCloudSync && hasRecentLocalSyncPending()) {
+      hasPendingCloudSync = true;
+      const pushRes = await syncToCloud();
+      if (pushRes && pushRes.ok) {
+        return { ok: true, status: cloudStatus, flushedPendingLocal: true };
+      }
+      return { ok: false, status: cloudStatus, pendingLocalPushFailed: true };
     }
     const startRev = localStateRevision;
     const prevCloudStatus = cloudStatus;
@@ -7771,6 +7825,7 @@
         saveToLocal(state);
         syncDisplayUrlParams();
         hasPendingCloudSync = false;
+        if (forceOverwrite) clearLocalSyncPending();
         cloudStatus = 'synced';
         reconcileValleyOnboardingRetroactive({ fromCloudSync: true });
         scheduleInviteUnlockCheck(650);
@@ -7859,6 +7914,7 @@
     if (isAdmin) return;
     sessionEvicted = true;
     hasPendingCloudSync = false;
+    clearLocalSyncPending();
     clearTimeout(syncTimer);
     syncTimer = null;
     if (sessionExpiryTimer) {
@@ -7892,6 +7948,7 @@
     if (isIndex || isAdmin) return;
     sessionEvicted = true;
     hasPendingCloudSync = false;
+    clearLocalSyncPending();
     clearTimeout(syncTimer);
     syncTimer = null;
     if (sessionExpiryTimer) {
@@ -8036,6 +8093,7 @@
     if (tabSuperseded) return;
     tabSuperseded = true;
     hasPendingCloudSync = false;
+    clearLocalSyncPending();
     clearTimeout(syncTimer);
     syncTimer = null;
     clearCloudRetry();
@@ -8183,6 +8241,14 @@
     const isIndex = pathname === '/' || /^\/index(\.html)?\/?$/i.test(pathname);
     const isAdmin = /^\/admin(\.html)?\/?$/i.test(pathname);
     if (!isIndex && !isAdmin) {
+      if (hasRecentLocalSyncPending()) {
+        setTimeout(() => {
+          if (!isSyncFrozen() && !cloudDisabled && hasRecentLocalSyncPending()) {
+            hasPendingCloudSync = true;
+            syncToCloud().catch(() => {});
+          }
+        }, 150);
+      }
       if (typeof global.addEventListener === 'function') {
         global.addEventListener('focus', () => {
           if (sessionExpiresAt && Date.now() >= sessionExpiresAt) handleSessionExpiredRedirect();
