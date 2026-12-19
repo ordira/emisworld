@@ -19,7 +19,7 @@ export async function onRequestGet(context) {
            owner_player_id AS ownerPlayerId, owner_room_code AS ownerRoomCode
     FROM invite_codes
     ORDER BY created_at DESC
-    LIMIT 100
+    LIMIT 300
   `).all();
 
   const invites = (res.results || []).map((r) => ({

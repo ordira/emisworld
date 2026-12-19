@@ -1,5 +1,6 @@
 import {
   ensureSessionSchema,
+  genInviteCode,
   genTempPassword,
   getQuestionById,
   hashSecret,
@@ -14,6 +15,11 @@ import {
   getLimitMsForAge,
   normalizeAge
 } from '../../../cloudflare/anti-addiction-lib.js';
+import {
+  PLAYER_INVITE_MAX_USES,
+  PLAYER_INVITE_UNLOCK_LEVEL,
+  ensureSocialChatSchema
+} from '../../../cloudflare/social-chat-lib.js';
 
 function safeJsonCount(jsonText, fallbackType = 'obj') {
   try {
@@ -287,6 +293,7 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSocialChatSchema(env.DB);
 
   const url = new URL(request.url);
   const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
@@ -298,7 +305,7 @@ export async function onRequestGet(context) {
   if (q) {
     where.push('(a.nickname_lower LIKE ? OR LOWER(COALESCE(p.public_handle, \'\')) LIKE ? OR LOWER(COALESCE(p.unique_id, \'\')) LIKE ? OR LOWER(COALESCE(a.invite_code_used, \'\')) LIKE ?)');
     const like = `%${q}%`;
-    params.push(like, like, like, like);
+    params.push(like, like, like, like, like);
   }
   if (statusFilter === 'active' || statusFilter === 'suspended') {
     where.push('a.status = ?');
@@ -384,6 +391,10 @@ export async function onRequestGet(context) {
       recoveryLocked: Boolean(r.recovery_locked_until && r.recovery_locked_until > now),
       recoveryLockedUntil: Number(r.recovery_locked_until || 0),
       inviteCodeUsed: r.invite_code_used || '',
+      personalInviteCode: r.personal_invite_code || '',
+      personalInviteUsed: Number(r.personal_invite_used || 0),
+      personalInviteMax: r.personal_invite_code ? Number(r.personal_invite_max || PLAYER_INVITE_MAX_USES) : PLAYER_INVITE_MAX_USES,
+      personalInviteActive: Boolean(r.personal_invite_code && r.personal_invite_active),
       level: Number(r.level || 1),
       xp: Number(r.xp || 0),
       gold: Number(r.gold || 0),
@@ -410,6 +421,7 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'D1 database binding DB is not configured' }, 503);
   }
   await ensureAntiAddictionSchema(env.DB);
+  await ensureSocialChatSchema(env.DB);
   await ensureSessionSchema(env.DB);
 
   let body;

@@ -383,6 +383,7 @@
             <thead>
               <tr>
                 <th>Player / IDs</th>
+                <th>Personal Invite</th>
                 <th>Status</th>
                 <th>Progress</th>
                 <th>Security Questions</th>
@@ -641,7 +642,7 @@
         const tbody = $('accounts-body');
         clearEl(tbody);
         if (!data.accounts.length) {
-          tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: 'No matching accounts found', className: 'sub' })]));
+          tbody.appendChild(el('tr', null, [el('td', { colspan: '7', text: 'No matching accounts found', className: 'sub' })]));
           return;
         }
 
@@ -649,8 +650,38 @@
           const idCell = el('td', null, [
             el('div', { text: acc.nickname, style: 'font-weight:700;' }),
             el('div', { text: `${acc.publicHandle || '-'} · ${acc.uniqueId || '-'}`, className: 'mono sub' }),
-            acc.inviteCodeUsed ? el('div', { text: `Invite: ${acc.inviteCodeUsed}`, className: 'mono sub' }) : null
+            acc.inviteCodeUsed ? el('div', { text: `Joined via: ${acc.inviteCodeUsed}`, className: 'mono sub' }) : null
           ]);
+
+          let inviteCell;
+          if (acc.personalInviteCode) {
+            const used = Number(acc.personalInviteUsed || 0);
+            const max = Number(acc.personalInviteMax || 10);
+            const maxed = max > 0 && used >= max;
+            const pillCls = !acc.personalInviteActive ? 'pill-danger' : (maxed ? 'pill-warn' : 'pill-ok');
+            inviteCell = el('td', null, [
+              el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' }, [
+                el('span', { text: acc.personalInviteCode, className: 'mono', style: 'font-weight:700;font-size:12px;' }),
+                el('button', {
+                  type: 'button',
+                  className: 'btn-sm',
+                  style: 'padding:2px 6px;font-size:11px;',
+                  text: 'Copy',
+                  onclick: async () => {
+                    try { await navigator.clipboard.writeText(acc.personalInviteCode); } catch {}
+                  }
+                })
+              ]),
+              el('div', { style: 'margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;' }, [
+                el('span', { className: 'pill ' + pillCls, text: `Used ${used} / ${max}` }),
+                !acc.personalInviteActive ? el('span', { className: 'pill pill-danger', text: 'Disabled' }) : null
+              ])
+            ]);
+          } else {
+            inviteCell = el('td', null, [
+              el('span', { className: 'pill pill-muted', text: `Locked (Lv.${acc.level || 1}/5)` })
+            ]);
+          }
 
           const statusPills = [
             el('span', {
@@ -768,6 +799,7 @@
 
           tbody.appendChild(el('tr', null, [
             idCell,
+            inviteCell,
             el('td', null, statusPills),
             progCell,
             secCell,
