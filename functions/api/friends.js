@@ -126,8 +126,8 @@ async function fetchReferralList(db, playerId) {
 
 async function buildPersonalInvitePayload(db, caller) {
   const levelOk = caller.level >= PLAYER_INVITE_UNLOCK_LEVEL;
-  const bossOk = hasDefeatedFirstMapBoss(caller.battleStatsJson, caller.defeatedBeastsJson);
-  const eligible = levelOk && bossOk;
+  const bossOk = true;
+  const eligible = levelOk;
 
   let inviteRow = await db.prepare(
     'SELECT code, active, max_uses, used_count, created_at FROM invite_codes WHERE owner_player_id = ? LIMIT 1'

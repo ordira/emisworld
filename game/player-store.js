@@ -8480,7 +8480,7 @@
   };
   global.GHIBLI_RPG.PlayerStore = Object.freeze(publicApi);
 
-  const PLAYER_INVITE_UNLOCK_LEVEL = 15;
+  const PLAYER_INVITE_UNLOCK_LEVEL = 5;
   const PLAYER_INVITE_MAX_USES = 10;
   const PLAYER_INVITE_REWARD_GOLD = 500;
   const INVITE_UNLOCK_SHOWN_PREFIX = 'emi_invite_unlock_shown_v1_';
@@ -8502,9 +8502,9 @@
     const s = st || {};
     const currentLevel = Math.max(1, Number(s.level) || 1);
     const levelOk = currentLevel >= PLAYER_INVITE_UNLOCK_LEVEL;
-    const bossOk = hasDefeatedFirstMapBoss(s);
+    const bossOk = true;
     return {
-      eligible: levelOk && bossOk,
+      eligible: levelOk,
       levelOk,
       bossOk,
       currentLevel,
@@ -8741,8 +8741,8 @@
           <div class="inv-bc-title">🎉 ${isEn ? 'Your Personal Invite Code Is Ready!' : '恭喜解锁「个人邀请码」！'}</div>
           <div class="inv-bc-body">
             ${isEn
-              ? `You reached <strong>Lv.15</strong> and defeated the first map Boss (<strong>Portal Warden · Zephyr Wyrm</strong>)!<br/>You now have a personal invite code in <strong>Backpack → Friends</strong> that can invite up to <strong>10 friends</strong>. Every friend who registers with it automatically becomes your mutual friend, and <strong>both of you earn 500 Gold!</strong>`
-              : `你已达到 <strong>Lv.15</strong> 并击败第一地图大 Boss（<strong>时空守卫 · 苍岚魔龙</strong>）！<br/>现在可以在 <strong>【背包 → 好友】</strong> 查看你的专属个人邀请码（上限 <strong>10 位好友</strong>）。好友使用你的邀请码注册后，双方将<strong>自动互为好友</strong>，并且<strong>各自获得 500 金币奖励！</strong>`}
+              ? `You reached <strong>Lv.5</strong>!<br/>You now have a personal invite code in <strong>Backpack → Friends</strong> that can invite up to <strong>10 friends</strong>. Every friend who registers with it automatically becomes your mutual friend, and <strong>both of you earn 500 Gold!</strong>`
+              : `你已达到 <strong>Lv.5</strong>！<br/>现在可以在 <strong>【背包 → 好友】</strong> 查看你的专属个人邀请码（上限 <strong>10 位好友</strong>）。好友使用你的邀请码注册后，双方将<strong>自动互为好友</strong>，并且<strong>各自获得 500 金币奖励！</strong>`}
           </div>
           <div class="inv-bc-actions">
             <button type="button" class="inv-bc-btn primary" id="inv-unlock-go-friends">🤝 ${isEn ? 'Open Friends Tab to View Code' : '前往好友栏查看邀请码'}</button>

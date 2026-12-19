@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS player_accounts (
 CREATE INDEX IF NOT EXISTS idx_player_accounts_nick ON player_accounts (nickname_lower);
 CREATE INDEX IF NOT EXISTS idx_player_accounts_status ON player_accounts (status);
 
--- 邀请码表（由管理员后台生成，或玩家达到 Lv.15 并击败第一地图大 Boss 后自动生成个人邀请码）
+-- 邀请码表（由管理员后台生成，或玩家达到 Lv.5 后自动生成个人邀请码）
 CREATE TABLE IF NOT EXISTS invite_codes (
   code TEXT PRIMARY KEY,
   label TEXT NOT NULL DEFAULT '',

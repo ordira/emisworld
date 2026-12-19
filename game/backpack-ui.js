@@ -1635,13 +1635,12 @@
                   <span class="ui-chip">🎁 ${isEn ? `Up to ${maxUses} friends · ${rewardGold}g each` : `可邀 ${maxUses} 人 · 双方各得 ${rewardGold} 金币`}</span>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px;">
-                  <span class="ui-chip ${lvDone ? 'is-good' : ''}">${lvDone ? '✅' : '⏳'} ${isEn ? `Level ${curLv} / 15` : `等级 ${curLv} / 15`}</span>
-                  <span class="ui-chip ${bossDone ? 'is-good' : ''}">${bossDone ? '✅' : '⏳'} ${isEn ? 'Defeat First Map Boss (Portal Warden · Zephyr Wyrm)' : '击败第一地图大 Boss（时空守卫 · 苍岚魔龙）'}</span>
+                  <span class="ui-chip ${lvDone ? 'is-good' : ''}">${lvDone ? '✅' : '⏳'} ${isEn ? `Level ${curLv} / 5` : `等级 ${curLv} / 5`}</span>
                 </div>
                 <div class="ui-faint" style="font-size:12px;">
                   ${isEn
-                    ? 'Unlock both milestones to receive your personal invite code (10 uses). Friends who register with it automatically become mutual friends, and both of you earn 500 Gold!'
-                    : '达成以上两个条件后，系统会弹窗广播并在此发放专属邀请码（上限 10 人）。好友使用你的邀请码注册后将自动互为好友，双方各自获得 500 金币！（管理员邀请码不直接加好友）'}
+                    ? 'Reach Lv.5 to receive your personal invite code (10 uses). Friends who register with it automatically become mutual friends, and both of you earn 500 Gold!'
+                    : '达到 5 级后，系统会弹窗广播并在此发放专属邀请码（上限 10 人）。好友使用你的邀请码注册后将自动互为好友，双方各自获得 500 金币！（管理员邀请码不直接加好友）'}
                 </div>
               </div>
             `;
