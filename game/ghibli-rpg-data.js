@@ -4011,7 +4011,7 @@
       maxLevel: 5,
       baseGold: 85,
       materialIds: ['rift_core', 'essence_wood'],
-      healPctPerLv: 16,
+      healPctPerLv: 25,
       cdReducePerLv: 0.8,
       baseCd: 8,
       minCd: 4

@@ -175,7 +175,7 @@
       return check.badge || '';
     }
     const isEn = lang === 'en';
-    if (sk.id === 'dragon-mend') return isEn ? 'MP Heal' : '蓝回血';
+    if (sk.id === 'dragon-mend') return isEn ? 'Party Heal' : '群疗';
     if (sk.targetMode === 'all') return isEn ? 'AoE' : '群攻';
     if (sk.targetMode === 'single') return isEn ? 'Single' : '单体';
     return check.badge || '';
@@ -1893,6 +1893,7 @@
       THREE,
       scene,
       playerPos,
+      allyPositions: Array.from(allyVisuals.values()).map((v) => v && v.basePos).filter(Boolean),
       enemyPos: targetEnemy.basePos,
       targetId: targetEnemy.uid,
       targets: livingEnemies.map((e) => ({ id: e.uid, pos: e.basePos })),
@@ -2021,21 +2022,48 @@
       }
     }
 
+    const freshSt = Store.getState();
+    const partyHealPct = Math.max(0, Math.min(0.6, Number(result.partyHealPct) || 0));
     if (result.heal > 0) {
       showFloatNumber(playerPos, `+${result.heal} HP`, '#80ff9e');
+    } else if (partyHealPct > 0) {
+      showFloatNumber(playerPos, isEn ? '💚 Party Heal' : '💚 群体愈合', '#80ff9e');
+    }
+    if (partyHealPct > 0) {
+      for (const m of syncedParty) {
+        if (!m || m.playerId === freshSt.playerId || !(Number(m.hp) > 0)) continue;
+        const mMax = Math.max(60, Number(m.maxHp) || 100);
+        const healAmt = Math.max(35, Math.round(mMax * partyHealPct));
+        const gained = Math.min(mMax, Number(m.hp) + healAmt) - Number(m.hp);
+        m.hp = Math.min(mMax, Number(m.hp) + healAmt);
+        const vis = allyVisuals.get(m.playerId);
+        if (vis && vis.basePos) {
+          showFloatNumber(vis.basePos, gained > 0 ? `+${gained} HP` : '💚 MAX', '#80ff9e');
+        }
+      }
+      if (aiAlliesEnabled) {
+        const pctInt = Math.round(partyHealPct * 100);
+        for (const a of aiAllies) {
+          const vis = allyVisuals.get(a.uid);
+          if (vis && vis.basePos) {
+            showFloatNumber(vis.basePos, `💚 +${pctInt}%`, '#80ff9e');
+          }
+        }
+      }
+      renderCoopPanel();
     }
     if (result.mpRestore > 0) {
       showFloatNumber(playerPos.clone().add(new THREE.Vector3(0, 0.8, 0)), `+${result.mpRestore} MP`, '#7cd4ff');
     }
 
-    const freshSt = Store.getState();
     if (coopSync) {
       coopSync.broadcastHit({
         hits: sentHits,
         skillName: skill.name,
         skillNameEn: skill.nameEn,
         myHp: freshSt.hp,
-        myMp: freshSt.mp
+        myMp: freshSt.mp,
+        partyHealPct
       });
     }
 
@@ -2557,7 +2585,34 @@
 
           for (const ev of newEvents || []) {
             if (!ev || ev.playerId === myId) continue;
-            remoteDamageApplied = true;
+            if ((Number(ev.totalDmg) || 0) > 0 || (Array.isArray(ev.hits) && ev.hits.length > 0)) {
+              remoteDamageApplied = true;
+            }
+            const evHealPct = Math.max(0, Math.min(0.6, Number(ev.partyHealPct) || 0));
+            if (evHealPct > 0 && !battleEnded) {
+              const stNow = Store.getState();
+              if (Number(stNow.hp) > 0) {
+                const eqNow = EQUIP ? EQUIP.computeStats(stNow) : { effectiveMaxHp: stNow.maxHp || 100 };
+                const myMaxHp = Math.max(60, Number(eqNow.effectiveMaxHp) || Number(stNow.maxHp) || 100);
+                const healAmt = Math.max(35, Math.round(myMaxHp * evHealPct));
+                const nextHp = Math.min(myMaxHp, Number(stNow.hp) + healAmt);
+                const gained = Math.max(0, nextHp - Number(stNow.hp));
+                Store.setHpMp(nextHp, stNow.mp);
+                syncAutoHealLatch(Store.getState());
+                const casterName = ev.nickname || (I18N.getLang() === 'en' ? 'Ally' : '队友');
+                showFloatNumber(
+                  playerPos,
+                  gained > 0 ? `💚 +${gained} HP (${casterName})` : `💚 ${casterName}`,
+                  '#80ff9e'
+                );
+                spawnBurst(playerPos.clone().add(new THREE.Vector3(0, 1.15, 0)), 0x6dffb8, 16);
+                for (const vis of allyVisuals.values()) {
+                  if (vis && vis.basePos) {
+                    spawnBurst(vis.basePos.clone().add(new THREE.Vector3(0, 1.15, 0)), 0x6dffb8, 10);
+                  }
+                }
+              }
+            }
           }
 
           if (Array.isArray(remoteEnemies) && remoteEnemies.length > 0 && !battleEnded) {

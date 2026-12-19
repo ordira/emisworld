@@ -870,6 +870,7 @@ export async function onRequestPost(context) {
 
   if (action === 'action') {
     const hits = Array.isArray(body.hits) ? body.hits : [];
+    const partyHealPct = Math.max(0, Math.min(0.6, Number(body.partyHealPct) || 0));
     let dealtSum = 0;
     for (const h of hits) {
       const uid = String(h.uid || '');
@@ -888,8 +889,16 @@ export async function onRequestPost(context) {
     if (member && dealtSum > 0) {
       member.totalDmg = Math.max(0, Number(member.totalDmg || 0) + dealtSum);
     }
+    if (partyHealPct > 0) {
+      for (const m of party) {
+        if (!m || m.playerId === playerId || !(Number(m.hp) > 0)) continue;
+        const mMax = Math.max(60, Number(m.maxHp) || 100);
+        const healAmt = Math.max(35, Math.round(mMax * partyHealPct));
+        m.hp = Math.min(mMax, Number(m.hp) + healAmt);
+      }
+    }
 
-    if (dealtSum > 0 || body.skillName) {
+    if (dealtSum > 0 || partyHealPct > 0 || body.skillName) {
       events.push({
         id: String(body.eventId || `ev_${now}_${Math.random().toString(36).slice(2, 7)}`),
         at: now,
@@ -898,7 +907,8 @@ export async function onRequestPost(context) {
         skillName: String(body.skillName || '攻击').slice(0, 40),
         skillNameEn: String(body.skillNameEn || body.skillName || 'Attack').slice(0, 40),
         totalDmg: dealtSum,
-        hits
+        hits,
+        ...(partyHealPct > 0 ? { partyHealPct } : {})
       });
       if (events.length > 25) events = events.slice(-25);
     }

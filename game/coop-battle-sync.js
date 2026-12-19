@@ -293,10 +293,11 @@
       };
     }
 
-    async function broadcastHit({ hits, skillName, skillNameEn, myHp, myMp }) {
+    async function broadcastHit({ hits, skillName, skillNameEn, myHp, myMp, partyHealPct = 0 }) {
       const snap = getPlayerSnapshot();
       if (Number.isFinite(myHp)) snap.hp = myHp;
       if (Number.isFinite(myMp)) snap.mp = myMp;
+      const cleanPartyHealPct = Math.max(0, Math.min(0.6, Number(partyHealPct) || 0));
       const eventId = `ev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       seenEventIds.add(eventId);
 
@@ -310,7 +311,8 @@
             hits,
             skillName,
             skillNameEn,
-            eventId
+            eventId,
+            ...(cleanPartyHealPct > 0 ? { partyHealPct: cleanPartyHealPct } : {})
           });
           if (data && data.ok) emitSynced(data);
           return;
@@ -334,6 +336,13 @@
       upsertLocalMember(room, snap, now);
       const m = room.party.find((x) => x.playerId === snap.playerId);
       if (m && dealtSum > 0) m.totalDmg = (m.totalDmg || 0) + dealtSum;
+      if (cleanPartyHealPct > 0) {
+        for (const pm of room.party) {
+          if (!pm || pm.playerId === snap.playerId || !(Number(pm.hp) > 0)) continue;
+          const mMax = Math.max(60, Number(pm.maxHp) || 100);
+          pm.hp = Math.min(mMax, Number(pm.hp) + Math.max(35, Math.round(mMax * cleanPartyHealPct)));
+        }
+      }
       room.events = room.events || [];
       room.events.push({
         id: eventId,
@@ -343,7 +352,8 @@
         skillName: skillName || '攻击',
         skillNameEn: skillNameEn || skillName || 'Attack',
         totalDmg: dealtSum,
-        hits
+        hits,
+        ...(cleanPartyHealPct > 0 ? { partyHealPct: cleanPartyHealPct } : {})
       });
       if (room.events.length > 25) room.events = room.events.slice(-25);
       if (room.enemies && room.enemies.every((e) => !e.alive || e.hp <= 0)) {

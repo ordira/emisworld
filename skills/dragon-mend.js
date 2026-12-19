@@ -103,55 +103,64 @@
     mpCost: 20,
     cooldownSec: 8,
     type: 'heal',
-    targetMode: 'self',
+    targetMode: 'party',
     order: 5.5,
     requiresUnlock: true,
     unlockBossId: 'boss_dragon_master',
     unlockSource: '驯龙大师世界 · 苍穹古龙',
     unlockSourceEn: 'Dragon Masters World · Grand Dragon Overlord',
-    desc: '苍穹古龙秘技（消耗 20 MP）：引动青金龙息环绕周身，恢复大量最大气血比例生命值（升级提升回复量并缩短冷却）。',
-    descEn: 'Ancient Wyrm Mastery (20 MP): Channels emerald-gold dragonbreath to restore a large percentage of Max HP (upgrades boost heal & reduce cooldown).',
+    desc: '苍穹古龙秘技（消耗 20 MP）：引动青金龙息覆盖全队，为自己与全体队友恢复最大气血比例生命值（1级 16%，升至 7级达 40%，升级同时缩短冷却）。',
+    descEn: 'Ancient Wyrm Mastery (20 MP): Sweeps emerald-gold dragonbreath across the entire party, healing yourself and all allies for a % of Max HP (16% at Lv.1, 40% at Lv.7; upgrades reduce cooldown).',
 
     getCooldown(playerState) {
       const lv = (playerState && playerState.skillLevels && playerState.skillLevels[this.id]) || 1;
       return Math.max(4, Math.round((this.cooldownSec - (lv - 1) * 0.8) * 10) / 10);
     },
 
-    getHealAmount(playerState) {
+    getHealPct(playerState) {
+      const lv = Math.max(1, Number(playerState && playerState.skillLevels && playerState.skillLevels[this.id]) || 1);
+      return Math.min(0.60, Math.round((0.16 + (lv - 1) * 0.04) * 100) / 100);
+    },
+
+    getHealAmount(playerState, targetMaxHpOpt) {
       const equipMod = global.GHIBLI_EQUIP;
-      const effectiveMaxHp = (equipMod && typeof equipMod.computeStats === 'function')
-        ? equipMod.computeStats(playerState).effectiveMaxHp
-        : ((playerState && playerState.maxHp) || 100);
-      const lv = (playerState && playerState.skillLevels && playerState.skillLevels[this.id]) || 1;
-      const base = Math.max(60, Math.round(effectiveMaxHp * 0.30));
-      return Math.round(base * (1 + (lv - 1) * 0.16));
+      const effectiveMaxHp = Number.isFinite(Number(targetMaxHpOpt)) && Number(targetMaxHpOpt) > 0
+        ? Number(targetMaxHpOpt)
+        : ((equipMod && typeof equipMod.computeStats === 'function')
+          ? equipMod.computeStats(playerState).effectiveMaxHp
+          : ((playerState && playerState.maxHp) || 100));
+      const pct = this.getHealPct(playerState);
+      return Math.max(35, Math.round(effectiveMaxHp * pct));
     },
 
     canUse(ctx) {
       const isEn = (ctx.lang || 'en') === 'en';
       const cd = this.getCooldown(ctx.playerState);
+      const pctInt = Math.round(this.getHealPct(ctx.playerState) * 100);
       if (!ctx.playerState || ctx.playerState.mp < this.mpCost) {
         return {
           ok: false,
           reason: isEn ? 'Not enough MP (requires 20 MP)' : '灵力不足（需要 20 MP）',
-          badge: isEn ? 'MP 20 · Heal' : 'MP 20 · 回血'
+          badge: isEn ? 'MP 20 · Party Heal' : 'MP 20 · 群疗'
         };
       }
       return {
         ok: true,
-        badge: isEn ? `MP 20 · Heal · ${cd}s` : `MP 20 · 回血 · ${cd}秒`
+        badge: isEn ? `MP 20 · Party ${pctInt}% · ${cd}s` : `MP 20 · 群疗 ${pctInt}% · ${cd}秒`
       };
     },
 
     execute(ctx) {
-      const { THREE, scene, playerPos, store, audioCtx, spawnBurst } = ctx;
+      const { THREE, scene, playerPos, allyPositions, store, audioCtx, spawnBurst } = ctx;
       const isEn = (ctx.lang || 'en') === 'en';
       const curSt = store.getState();
       const equipMod = global.GHIBLI_EQUIP;
       const effectiveMaxHp = (equipMod && typeof equipMod.computeStats === 'function')
         ? equipMod.computeStats(curSt).effectiveMaxHp
         : (curSt.maxHp || 100);
-      const rawHeal = this.getHealAmount(curSt);
+      const healPct = this.getHealPct(curSt);
+      const pctInt = Math.round(healPct * 100);
+      const rawHeal = this.getHealAmount(curSt, effectiveMaxHp);
       const prevHp = curSt.hp;
       store.setHpMp(Math.min(effectiveMaxHp, curSt.hp + rawHeal), curSt.mp);
       const actualGain = Math.max(0, store.getState().hp - prevHp);
@@ -162,10 +171,11 @@
         return Promise.resolve({
           damage: 0,
           heal: actualGain,
+          partyHealPct: healPct,
           mpRestore: 0,
           log: isEn
-            ? `💚 Dragonbreath Mend restored ${actualGain} HP!`
-            : `💚 施展「龙息愈合」，恢复了 ${actualGain} 点气血！`
+            ? `💚 Dragonbreath Mend healed the party (${pctInt}% Max HP, +${actualGain} HP to you)!`
+            : `💚 施展「龙息愈合」群体疗愈（全队 ${pctInt}% 气血，自身恢复 ${actualGain} 点）！`
         });
       }
 
@@ -195,6 +205,20 @@
       runeMesh.position.set(pPos.x, 0.06, pPos.z);
       scene.add(runeMesh);
       temporaryObjs.push(runeMesh);
+
+      const allyRunes = [];
+      const rawAllies = Array.isArray(allyPositions) ? allyPositions : [];
+      rawAllies.forEach((entry) => {
+        const ap = (entry && entry.pos) ? entry.pos : entry;
+        if (!ap || !Number.isFinite(ap.x) || !Number.isFinite(ap.z)) return;
+        const aMesh = new THREE.Mesh(runeGeo, runeMat);
+        aMesh.rotation.x = -Math.PI / 2;
+        aMesh.position.set(ap.x, 0.06, ap.z);
+        scene.add(aMesh);
+        temporaryObjs.push(aMesh);
+        allyRunes.push(aMesh);
+        spawnBurst?.(new THREE.Vector3(ap.x, (ap.y || 0) + 1.15, ap.z), 0x6dffb8, 14);
+      });
 
       const spiralRings = [];
       for (let i = 0; i < 2; i++) {
@@ -288,6 +312,10 @@
           runeMesh.rotation.z += dt * 1.9;
           runeMesh.scale.setScalar(0.55 + Math.min(1, elapsed / 0.2) * 0.55);
           runeMat.opacity = 0.88 * env;
+          allyRunes.forEach((aMesh) => {
+            aMesh.rotation.z += dt * 1.9;
+            aMesh.scale.setScalar(0.48 + Math.min(1, elapsed / 0.2) * 0.44);
+          });
 
           auraMesh.rotation.y += dt * 2.6;
           auraMesh.scale.set(0.85 + env * 0.22, 0.3 + Math.min(1, elapsed / 0.22) * 0.72, 0.85 + env * 0.22);
@@ -336,10 +364,11 @@
             resolve({
               damage: 0,
               heal: actualGain,
+              partyHealPct: healPct,
               mpRestore: 0,
               log: isEn
-                ? `💚 Dragonbreath Mend restored ${actualGain} HP!`
-                : `💚 你施展「龙息愈合」，恢复了 ${actualGain} 点气血！`
+                ? `💚 Dragonbreath Mend healed the party (${pctInt}% Max HP, +${actualGain} HP to you)!`
+                : `💚 你施展「龙息愈合」群体疗愈（全队 ${pctInt}% 气血，自身恢复 ${actualGain} 点）！`
             });
             return false;
           }
