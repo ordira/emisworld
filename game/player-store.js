@@ -7619,6 +7619,9 @@
     });
   }
 
+  let activeSyncPushPromise = null;
+  let activeSyncPushRev = -1;
+
   async function syncToCloud() {
     if (isSyncFrozen() || cloudDisabled || typeof fetch !== 'function') {
       return {
@@ -7626,113 +7629,134 @@
         status: tabSuperseded ? 'tab-superseded' : (sessionEvicted ? 'kicked' : cloudStatus)
       };
     }
+    if (activeSyncPushPromise) {
+      const inFlightRev = activeSyncPushRev;
+      const targetRev = localStateRevision;
+      const prevRes = await activeSyncPushPromise;
+      if (localStateRevision <= inFlightRev || !hasPendingCloudSync) {
+        return prevRes;
+      }
+      if (targetRev > inFlightRev && prevRes && prevRes.ok) {
+        return syncToCloud();
+      }
+      return prevRes;
+    }
     clearTimeout(syncTimer);
     syncTimer = null;
     const sentRev = localStateRevision;
+    activeSyncPushRev = sentRev;
     cloudStatus = 'syncing';
     notify();
-    try {
-      const payload = buildCloudPayload();
-      const res = await fetchWithTimeout('/api/player', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify(payload)
-      }, 12000);
-      if (!res.ok) {
-        if (res.status === 401 && typeof global.location !== 'undefined') {
-          const errData = await res.json().catch(() => null);
-          if (errData && errData.error === 'SESSION_REPLACED') {
-            handleSessionReplacedRedirect('kicked');
-            return { ok: false, status: 'kicked' };
+    const run = (async () => {
+      try {
+        const payload = buildCloudPayload();
+        const res = await fetchWithTimeout('/api/player', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload)
+        }, 12000);
+        if (!res.ok) {
+          if (res.status === 401 && typeof global.location !== 'undefined') {
+            const errData = await res.json().catch(() => null);
+            if (errData && errData.error === 'SESSION_REPLACED') {
+              handleSessionReplacedRedirect('kicked');
+              return { ok: false, status: 'kicked' };
+            }
+            const pn = String(global.location.pathname || '');
+            if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
+              handleSessionExpiredRedirect();
+              return { ok: false, status: 'expired' };
+            }
           }
-          const pn = String(global.location.pathname || '');
-          if (pn !== '/' && !/^\/(index|admin)(\.html)?\/?$/i.test(pn)) {
-            handleSessionExpiredRedirect();
-            return { ok: false, status: 'expired' };
+          if (res.status === 403) {
+            const errData = await res.json().catch(() => null);
+            if (errData && errData.error === 'ANTI_ADDICTION_COOLDOWN') {
+              handleAntiAddictionRedirect(errData.cooldownUntil);
+              return { ok: false, status: 'anti_addiction' };
+            }
           }
-        }
-        if (res.status === 403) {
-          const errData = await res.json().catch(() => null);
-          if (errData && errData.error === 'ANTI_ADDICTION_COOLDOWN') {
-            handleAntiAddictionRedirect(errData.cooldownUntil);
-            return { ok: false, status: 'anti_addiction' };
+          if (res.status === 400) {
+            const errData = await res.json().catch(() => null);
+            if (errData && errData.error === 'INVALID_NICKNAME') {
+              hasPendingCloudSync = false;
+              clearLocalSyncPending();
+              clearCloudRetry();
+              cloudStatus = 'rejected';
+              notify();
+              return { ok: false, status: 'invalid_nickname', message: errData.message || '' };
+            }
           }
-        }
-        if (res.status === 400) {
-          const errData = await res.json().catch(() => null);
-          if (errData && errData.error === 'INVALID_NICKNAME') {
+          if (res.status === 404 || res.status === 405) {
+            cloudDisabled = true;
+            clearLocalSyncPending();
+            clearCloudRetry();
+            cloudStatus = 'offline-local';
+            notify();
+            return { ok: false, status: cloudStatus };
+          }
+          if (res.status === 409) {
+            const errData = await res.json().catch(() => null);
             hasPendingCloudSync = false;
             clearLocalSyncPending();
             clearCloudRetry();
             cloudStatus = 'rejected';
             notify();
-            return { ok: false, status: 'invalid_nickname', message: errData.message || '' };
+            return { ok: false, status: 'nickname_taken', message: (errData && errData.message) || '' };
           }
-        }
-        if (res.status === 404 || res.status === 405) {
-          cloudDisabled = true;
-          clearLocalSyncPending();
-          clearCloudRetry();
-          cloudStatus = 'offline-local';
+          if (res.status === 422) {
+            const errData = await res.json().catch(() => null);
+            if (typeof console !== 'undefined' && console.warn) {
+              console.warn('[PlayerStore] Cloud save rejected (422):', (errData && errData.reason) || errData);
+            }
+            hasPendingCloudSync = false;
+            clearLocalSyncPending();
+            clearCloudRetry();
+            cloudStatus = 'rejected';
+            notify();
+            await syncFromCloud(true);
+            return { ok: false, status: 'rejected', reason: (errData && errData.reason) || '' };
+          }
+          hasPendingCloudSync = true;
+          cloudStatus = 'reconnecting';
           notify();
+          scheduleCloudRetry('push');
           return { ok: false, status: cloudStatus };
         }
-        if (res.status === 409) {
-          const errData = await res.json().catch(() => null);
+        const saveData = await res.json().catch(() => null);
+        clearCloudRetry();
+        const upToDate = (localStateRevision === sentRev);
+        if (upToDate) {
           hasPendingCloudSync = false;
           clearLocalSyncPending();
-          clearCloudRetry();
-          cloudStatus = 'rejected';
-          notify();
-          return { ok: false, status: 'nickname_taken', message: (errData && errData.message) || '' };
-        }
-        if (res.status === 422) {
-          const errData = await res.json().catch(() => null);
-          if (typeof console !== 'undefined' && console.warn) {
-            console.warn('[PlayerStore] Cloud save rejected (422):', (errData && errData.reason) || errData);
+          if (saveData && saveData.antiAddiction) {
+            applyAntiAddictionSnapshot(saveData.antiAddiction);
           }
-          hasPendingCloudSync = false;
-          clearLocalSyncPending();
-          clearCloudRetry();
-          cloudStatus = 'rejected';
-          notify();
-          await syncFromCloud(true);
-          return { ok: false, status: 'rejected', reason: (errData && errData.reason) || '' };
+        } else {
+          hasPendingCloudSync = true;
+          if (saveData && saveData.antiAddiction) {
+            applyAntiAddictionSnapshot(saveData.antiAddiction, { allowAgeOverwrite: false });
+          }
+          clearTimeout(syncTimer);
+          syncTimer = setTimeout(() => { syncToCloud(); }, 500);
         }
+        cloudStatus = 'synced';
+        notify();
+        return { ok: true, status: cloudStatus };
+      } catch (_) {
         hasPendingCloudSync = true;
         cloudStatus = 'reconnecting';
         notify();
         scheduleCloudRetry('push');
         return { ok: false, status: cloudStatus };
-      }
-      const saveData = await res.json().catch(() => null);
-      clearCloudRetry();
-      const upToDate = (localStateRevision === sentRev);
-      if (upToDate) {
-        hasPendingCloudSync = false;
-        clearLocalSyncPending();
-        if (saveData && saveData.antiAddiction) {
-          applyAntiAddictionSnapshot(saveData.antiAddiction);
+      } finally {
+        if (activeSyncPushPromise === run) {
+          activeSyncPushPromise = null;
         }
-      } else {
-        hasPendingCloudSync = true;
-        if (saveData && saveData.antiAddiction) {
-          applyAntiAddictionSnapshot(saveData.antiAddiction, { allowAgeOverwrite: false });
-        }
-        clearTimeout(syncTimer);
-        syncTimer = setTimeout(() => { syncToCloud(); }, 500);
       }
-      cloudStatus = 'synced';
-      notify();
-      return { ok: true, status: cloudStatus };
-    } catch (_) {
-      hasPendingCloudSync = true;
-      cloudStatus = 'reconnecting';
-      notify();
-      scheduleCloudRetry('push');
-      return { ok: false, status: cloudStatus };
-    }
+    })();
+    activeSyncPushPromise = run;
+    return run;
   }
 
   async function syncFromCloud(forceOverwrite = false) {

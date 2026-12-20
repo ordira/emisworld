@@ -351,7 +351,21 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
     nextCottage: cottage
   });
 
-  if (level < prevLevel || (level - prevLevel) > 5) {
+  const hasFreshBossClear = Object.entries(bossClears).some(([bossId, rec]) => {
+    if (!rec || typeof rec !== 'object') return false;
+    const prevRec = prevBossClears[bossId];
+    const nextCount = Math.max(0, Math.floor(Number(rec.count) || 0));
+    const prevCount = Math.max(0, Math.floor(Number(prevRec && prevRec.count) || 0));
+    const nextClearedAt = Number(rec.lastClearedAt) || 0;
+    const prevClearedAt = Number(prevRec && prevRec.lastClearedAt) || 0;
+    const tsSane = nextClearedAt > 0 && nextClearedAt >= (now - 60 * 60 * 1000) && nextClearedAt <= (now + 10 * 60 * 1000);
+    return (nextCount > prevCount) || (tsSane && nextClearedAt > prevClearedAt);
+  });
+  const maxLevelDelta = hasFreshBossClear ? 12 : 5;
+  const burstLevelLimit = hasFreshBossClear ? 12 : 2;
+  const burstGoldLimit = (hasFreshBossClear ? 2200 : 1800) + claimedBonus + soldAllowance;
+
+  if (level < prevLevel || (level - prevLevel) > maxLevelDelta) {
     return { error: 'Level delta exceeds limit' };
   }
   if (xp >= level * 80 + 1000) {
@@ -363,7 +377,7 @@ function validateAndSanitizePlayerWrite(body, existing, now, bazaarCtx = {}) {
   if ((gold - prevGold) > (4500 + claimedBonus + soldAllowance)) {
     return { error: 'Single sync gold gain exceeds limit' };
   }
-  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > (1800 + claimedBonus + soldAllowance) || (level - prevLevel) > 2)) {
+  if ((now - prevUpdatedAt) < 1500 && ((gold - prevGold) > burstGoldLimit || (level - prevLevel) > burstLevelLimit)) {
     return { error: 'Burst state change rejected' };
   }
 
