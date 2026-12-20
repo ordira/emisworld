@@ -172,19 +172,64 @@ html, body {
   cursor: pointer;
 }
 
-.auto-battle-btn {
-  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+.top-center #btn-bgm-toggle {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.15;
+  border-radius: 999px;
+  box-shadow: none;
+  flex-shrink: 0;
 }
 
-.auto-battle-btn:hover {
-  border-color: var(--hud-accent);
+.top-center #btn-bgm-toggle:hover {
+  transform: translateY(-1px) !important;
+}
+
+.auto-battle-btn {
+  pointer-events: auto;
+  min-width: 132px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(28, 118, 224, 0.92), rgba(46, 156, 255, 0.92));
+  border: 1px solid rgba(173, 226, 255, 0.85);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(34, 134, 246, 0.42);
+  backdrop-filter: blur(8px);
+  transition: transform 0.16s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.auto-battle-btn .skill-meta {
+  color: #dff4ff;
+}
+
+.auto-battle-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(38, 132, 242, 0.96), rgba(74, 174, 255, 0.96));
+  border-color: #d6f1ff;
+  box-shadow: 0 6px 20px rgba(46, 156, 255, 0.52);
+  transform: translateY(-2px);
 }
 
 .auto-battle-btn.active {
-  background: linear-gradient(135deg, #2d8a56, #43b677);
-  border-color: rgba(180, 255, 212, 0.72);
+  background: linear-gradient(135deg, #1f8e4d, #36c26f);
+  border-color: rgba(180, 255, 212, 0.9);
   color: #ffffff;
-  box-shadow: 0 0 12px rgba(74, 212, 136, 0.45);
+  box-shadow: 0 4px 18px rgba(54, 194, 111, 0.52);
+}
+
+.auto-battle-btn.active .skill-meta {
+  color: #dcffe9;
+}
+
+.auto-battle-btn.active:hover:not(:disabled) {
+  background: linear-gradient(135deg, #25a159, #42d47e);
+  border-color: #d8ffe8;
+  box-shadow: 0 6px 22px rgba(66, 212, 126, 0.6);
 }
 
 .combat-bottom {
@@ -657,6 +702,15 @@ body.battle-compact-ui .skill-btn {
   padding: 5px 4px;
   border-radius: 9px;
   gap: 1px;
+}
+
+body.battle-compact-ui .auto-battle-btn {
+  width: auto;
+  min-width: 112px;
+  max-width: 160px;
+  padding: 5px 14px;
+  min-height: 36px;
+  border-radius: 9px;
 }
 
 body.battle-compact-ui .skill-btn:hover:not(:disabled) {

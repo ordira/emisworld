@@ -62,13 +62,14 @@
   function syncBgmButtonPlacement() {
     const bgmBtn = document.getElementById('btn-bgm-toggle');
     const topCenter = document.querySelector('.top-center');
-    if (bgmBtn) {
-      if (isCompactTouchUi && topCenter) {
-        if (bgmBtn.parentNode !== topCenter) {
+    const langBtn = document.getElementById('btn-lang');
+    if (bgmBtn && topCenter) {
+      if (bgmBtn.parentNode !== topCenter) {
+        if (langBtn && langBtn.parentNode === topCenter) {
+          topCenter.insertBefore(bgmBtn, langBtn);
+        } else {
           topCenter.appendChild(bgmBtn);
         }
-      } else if (!isCompactTouchUi && document.body && bgmBtn.parentNode !== document.body) {
-        document.body.appendChild(bgmBtn);
       }
     }
     window.GHIBLI_RPG?.BgmManager?.refreshUi?.();
@@ -93,25 +94,6 @@
   (function setupMobileCoopDrawerControls() {
     const topCenter = document.querySelector('.top-center');
     const langBtn = document.getElementById('btn-lang');
-    if (topCenter && !document.getElementById('btn-auto-battle')) {
-      autoBattleBtn = document.createElement('button');
-      autoBattleBtn.type = 'button';
-      autoBattleBtn.id = 'btn-auto-battle';
-      autoBattleBtn.className = 'lang-pill-btn auto-battle-btn';
-      autoBattleBtn.textContent = '🤖 Auto: OFF';
-      autoBattleBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setAutoBattleEnabled(!autoBattleEnabled);
-      });
-      if (langBtn && langBtn.parentNode === topCenter) {
-        topCenter.insertBefore(autoBattleBtn, langBtn);
-      } else {
-        topCenter.appendChild(autoBattleBtn);
-      }
-    } else {
-      autoBattleBtn = document.getElementById('btn-auto-battle');
-    }
-
     if (topCenter && !document.getElementById('btn-coop-toggle')) {
       coopToggleBtn = document.createElement('button');
       coopToggleBtn.type = 'button';
@@ -152,6 +134,25 @@
     if (turnCountdownBar) {
       turnCountdownText = turnCountdownBar.querySelector('.turn-countdown-text');
       turnCountdownFill = turnCountdownBar.querySelector('.turn-countdown-fill');
+    }
+
+    if (combatBottom && !document.getElementById('btn-auto-battle')) {
+      autoBattleBtn = document.createElement('button');
+      autoBattleBtn.type = 'button';
+      autoBattleBtn.id = 'btn-auto-battle';
+      autoBattleBtn.className = 'skill-btn auto-battle-btn';
+      autoBattleBtn.innerHTML = `<span class="skill-name"></span><span class="skill-meta"></span>`;
+      autoBattleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setAutoBattleEnabled(!autoBattleEnabled);
+      });
+      if (skillBarEl && skillBarEl.parentNode === combatBottom) {
+        combatBottom.insertBefore(autoBattleBtn, skillBarEl);
+      } else {
+        combatBottom.appendChild(autoBattleBtn);
+      }
+    } else {
+      autoBattleBtn = document.getElementById('btn-auto-battle');
     }
 
     const coopHead = document.querySelector('#coop-panel .coop-head');
@@ -1639,9 +1640,17 @@
     if (!autoBattleBtn) return;
     const isEn = lang === 'en';
     autoBattleBtn.classList.toggle('active', autoBattleEnabled);
-    autoBattleBtn.textContent = isCompactTouchUi
-      ? (autoBattleEnabled ? (isEn ? '🤖 ON' : '🤖 自动') : (isEn ? '🤖 OFF' : '🤖 手动'))
-      : (autoBattleEnabled ? (isEn ? '🤖 Auto: ON' : '🤖 自动: 开') : (isEn ? '🤖 Auto: OFF' : '🤖 自动: 关'));
+    const nameEl = autoBattleBtn.querySelector('.skill-name');
+    const metaEl = autoBattleBtn.querySelector('.skill-meta');
+    const nextName = isCompactTouchUi
+      ? (isEn ? '🤖 Auto' : '🤖 自动战斗')
+      : (isEn ? '🤖 Auto Battle' : '🤖 自动战斗');
+    const nextMeta = autoBattleEnabled
+      ? (isEn ? 'ON' : (isCompactTouchUi ? '已开' : '已开启'))
+      : (isEn ? 'OFF' : (isCompactTouchUi ? '点击开' : '点击开启'));
+    if (nameEl) nameEl.textContent = nextName;
+    if (metaEl) metaEl.textContent = nextMeta;
+    else if (!nameEl) autoBattleBtn.textContent = `${nextName} · ${nextMeta}`;
     autoBattleBtn.title = isEn
       ? 'Toggle Auto-Battle (1s override window when turn triggers)'
       : '切换自动战斗（行动条满后留1秒可随时手点覆盖）';
