@@ -78,9 +78,9 @@
       tExport: '📤 Save file downloaded', tImport: '📥 Save restored', tImportFail: 'Import failed',
       confirmReset: 'Reset your backpack and level progress?', tReset: 'Progress reset',
       miniProgram: 'Mini Program',
-      miniProgramTip: 'Open standalone Mini Programs hall (Lv.65+)',
-      miniProgramLockedTip: 'Unlocks at Lv.65',
-      miniProgramLocked: (lv) => `🔒 Reach Lv.65 to open Mini Programs (current Lv.${lv})!`
+      miniProgramTip: 'Open standalone Mini Programs hall (Lv.50+)',
+      miniProgramLockedTip: 'Unlocks at Lv.50',
+      miniProgramLocked: (lv) => `🔒 Reach Lv.50 to open Mini Programs (current Lv.${lv})!`
     },
     zh: {
       title: '🎒 背包', market: '🏮 集市', gear: '🛡️ 装备', atlas: '🌍 地图',
@@ -128,9 +128,9 @@
       tExport: '📤 存档已下载', tImport: '📥 存档已恢复', tImportFail: '导入失败',
       confirmReset: '确定要重置背包和等级进度吗？', tReset: '进度已重置',
       miniProgram: '小程序',
-      miniProgramTip: '打开独立小程序游乐室（65级以上可进入）',
-      miniProgramLockedTip: '65级以上解锁',
-      miniProgramLocked: (lv) => `🔒 需要达到 Lv.65 才可开启「小程序」（当前 Lv.${lv}）！`
+      miniProgramTip: '打开独立小程序游乐室（50级以上可进入）',
+      miniProgramLockedTip: '50级以上解锁',
+      miniProgramLocked: (lv) => `🔒 需要达到 Lv.50 才可开启「小程序」（当前 Lv.${lv}）！`
     }
   };
   const TAB_IDS = ['items', 'herbs', 'clues', 'quests', 'habits', 'friends', 'profile'];
@@ -310,10 +310,10 @@
       </button>
     `).join('');
     const lv = Math.max(1, Math.floor(Number(ctx.st && ctx.st.level) || 1));
-    const mpLocked = lv < 65;
+    const mpLocked = lv < 50;
     const mpBtn = `
       <button type="button" class="ui-tab bp-mp-tab ${mpLocked ? 'is-locked' : ''}" data-bp-miniprogram="1" aria-disabled="${mpLocked ? 'true' : 'false'}" title="${esc(mpLocked ? ctx.T.miniProgramLockedTip : ctx.T.miniProgramTip)}">
-        ${mpLocked ? '🔒' : '🎮'} ${ctx.T.miniProgram}${mpLocked ? ' <span class="ui-count">Lv.65</span>' : ''}
+        ${mpLocked ? '🔒' : '🎮'} ${ctx.T.miniProgram}${mpLocked ? ' <span class="ui-count">Lv.50</span>' : ''}
       </button>
     `;
     return tabsMarkup + mpBtn;
@@ -328,7 +328,7 @@
       const latestSt = (Store && typeof Store.getState === 'function') ? Store.getState() : (ctx && ctx.st);
       const lv = Math.max(1, Math.floor(Number(latestSt && latestSt.level) || 1));
       const lang = curLang();
-      if (lv < 65) {
+      if (lv < 50) {
         if (ctx && typeof ctx.toast === 'function') ctx.toast(T(lang).miniProgramLocked(lv));
         return;
       }

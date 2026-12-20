@@ -717,7 +717,7 @@
 
         const lvChip = document.getElementById('mp-lv-chip');
         lvChip.textContent = `Lv.${lv}`;
-        lvChip.className = `ui-chip is-lg ${lv >= 65 ? 'is-good' : ''}`;
+        lvChip.className = `ui-chip is-lg ${lv >= 50 ? 'is-good' : ''}`;
 
         const langBtn = document.getElementById('btn-lang');
         langBtn.textContent = isEn ? '中' : 'EN';
@@ -753,7 +753,7 @@
         const lockedSec = document.getElementById('mp-locked-section');
         const unlockedWrap = document.getElementById('mp-unlocked-content');
 
-        if (lv < 65) {
+        if (lv < 50) {
           destroyCurrentGame();
           lastMountKey = '';
           unlockedWrap.style.display = 'none';
@@ -761,11 +761,11 @@
           lockedSec.innerHTML = `
             <div class="mp-lock-card">
               <div class="mp-lock-icon">🔒</div>
-              <h2 class="ui-h" style="margin:0;">${isEn ? 'Mini Programs Unlock at Lv.65' : '「小程序」游乐室需 65 级以上开启'}</h2>
+              <h2 class="ui-h" style="margin:0;">${isEn ? 'Mini Programs Unlock at Lv.50' : '「小程序」游乐室需 50 级以上开启'}</h2>
               <p class="ui-muted" style="max-width:480px;margin:0;line-height:1.6;">
                 ${isEn
-                  ? `Your current level is Lv.${lv}. Keep exploring worlds, completing quests, and practicing habits to reach Lv.65!`
-                  : `你当前等级为 Lv.${lv}。继续探索世界、完成导师试炼与日常习惯任务，达到 Lv.65 后即可自由畅玩所有益智小程序！`}
+                  ? `Your current level is Lv.${lv}. Keep exploring worlds, completing quests, and practicing habits to reach Lv.50!`
+                  : `你当前等级为 Lv.${lv}。继续探索世界、完成导师试炼与日常习惯任务，达到 Lv.50 后即可自由畅玩所有益智小程序！`}
               </p>
               <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
                 <a class="ui-btn is-primary" href="${bagHref}">${isEn ? '🎒 Back to Backpack' : '🎒 返回背包'}</a>
