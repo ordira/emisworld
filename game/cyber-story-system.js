@@ -424,14 +424,113 @@
     return { group, update };
   }
 
+  function openHongyadongUnlockedModal(opts = {}) {
+    const { bg, card } = ensureModalRoot();
+    const lang = opts.lang === 'zh' ? 'zh' : 'en';
+    const isEn = lang === 'en';
+    const breathingDone = Boolean(opts.breathingCompleted);
+    let done = false;
+
+    const confirmAndFocus = () => {
+      if (done) return;
+      done = true;
+      hongyadongRevealPending = false;
+      closeModal();
+      opts.onToast?.(isEn
+        ? '🏮 Hongyadong Time Portal is open! Camera focused behind Xuanweizi (51.8, -8.6)—walk in or click the arch to enter!'
+        : '🏮 洪崖洞时空通道已开启！镜头已拉至玄微子右后方 (51.8, -8.6)，走近或点击隧道即可前往洪崖洞！');
+      const focusFn = opts.onFocusPortal || registeredOnRevealHongyadong;
+      if (typeof focusFn === 'function') focusFn();
+    };
+
+    bg.classList.add('active');
+    card.classList.remove('alarm', 'hinton-wide');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+        <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.55);color:#fde68a;">
+          ${isEn ? '🏮 Sky Garden Secret Revealed · Hongyadong Portal Open' : '🏮 空中花园秘道显影 · 洪崖洞通道已开启'}
+        </span>
+        <button type="button" class="cs-btn" id="cs-hyd-close-btn" aria-label="Close">✕</button>
+      </div>
+      ${breathingDone ? `
+        <div style="margin-bottom:12px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.48);color:#a7f3d0;font-size:12.5px;font-weight:800;">
+          ${isEn
+            ? '✅ 2-Min Box Breathing Complete · +30% Max MP & +50% Mental Control Active Today'
+            : '✅ 今日 2 分钟箱式呼吸已完成 · 战斗灵力上限 +30% & 精神控制抗性 +50% 已生效'}
+        </div>
+      ` : ''}
+      <div style="padding:14px 16px;border-radius:14px;background:linear-gradient(155deg,rgba(120,53,15,0.38),rgba(30,41,59,0.92));border:1.5px solid rgba(251,191,36,0.48);font-size:14px;line-height:1.72;color:#fef3c7;margin-bottom:14px;">
+        <div style="font-size:15px;font-weight:800;color:#fcd34d;margin-bottom:6px;">
+          ${isEn ? '🌀 The Hidden Hongyadong Tunnel Has Appeared!' : '🌀 洪崖洞时空通道已经正式开启！'}
+        </div>
+        ${isEn
+          ? 'A glowing amber Time Portal to <strong>Hongyadong</strong> has opened behind Master Xuanweizi at <strong>(51.8, -8.6)</strong> in the 38m Sky Garden. Step through to visit old carpenter <strong>Master Mo</strong> beneath Qiansimen Bridge and recover HH’s Bronze Key!'
+          : '玄微子右后方 <strong>(51.8, -8.6)</strong> 的 38m 空中花园空地上，已经显影出通往 <strong>「洪崖洞」</strong> 的金色时空隧道！穿过隧道前往千厮门桥下拜访老木匠 <strong>墨匠</strong>，即可取回 HH 的古铜钥匙。'}
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="cs-btn primary" id="cs-hyd-focus-btn" style="background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fffdf8;">
+          ${isEn ? '🏮 Pan Camera to Hongyadong Portal →' : '🏮 查看洪崖洞通道位置 →'}
+        </button>
+      </div>
+    `;
+
+    card.querySelector('#cs-hyd-close-btn')?.addEventListener('click', confirmAndFocus);
+    card.querySelector('#cs-hyd-focus-btn')?.addEventListener('click', confirmAndFocus);
+  }
+
   function openBoxBreathingModal(opts = {}) {
     const { Store, Habit } = getRefs();
     if (!Store || !Habit) return;
     Store.unlockBoxBreathing?.();
+    const shouldRevealHyd = Boolean(opts.revealHongyadongAfter);
+    if (shouldRevealHyd) hongyadongRevealPending = true;
     const { bg, card } = ensureModalRoot();
     const lang = opts.lang === 'zh' ? 'zh' : 'en';
     const isEn = lang === 'en';
+    let settled = false;
+    let breathingCompleted = false;
+    let autoAdvanceTimer = null;
+
+    const cleanupKey = () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('keydown', onKeyDown);
+      }
+    };
+
+    const finishAndAdvance = (completed) => {
+      if (settled) return;
+      settled = true;
+      if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+      cleanupKey();
+      const w = card.querySelector('#cs-br-widget');
+      if (w && w._brTimer) {
+        clearInterval(w._brTimer);
+        w._brTimer = null;
+      }
+      if (shouldRevealHyd) {
+        openHongyadongUnlockedModal({
+          lang,
+          breathingCompleted: Boolean(completed),
+          onToast: opts.onToast,
+          onFocusPortal: opts.onRevealHongyadong || registeredOnRevealHongyadong
+        });
+      } else {
+        closeModal();
+      }
+    };
+
+    const onKeyDown = (e) => {
+      if (e && e.key === 'Escape') {
+        e.preventDefault();
+        finishAndAdvance(breathingCompleted);
+      }
+    };
+
     bg.classList.add('active');
+    card.classList.remove('alarm', 'hinton-wide');
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <strong style="font-size:16px;color:#67e8f9;">🧘 ${isEn ? 'Xuanweizi · Box Breathing Mini-App' : '玄微子 · 静心箱式呼吸法小程序'}</strong>
@@ -443,20 +542,29 @@
           : '每日完成 2 分钟 4-4-4-4 箱式呼吸练习，即可为今日所有战斗提供 <strong>+30% 灵力上限</strong> 与 <strong>+50% 精神控制抗性</strong>！'}
       </div>
       <div id="cs-br-widget"></div>
+      ${shouldRevealHyd ? `
+        <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+          <button type="button" class="cs-btn" id="cs-br-skip-close">
+            ${isEn ? 'Practice Later · Continue to Portal Notice' : '稍后再练 · 关闭并查看洪崖洞通道'}
+          </button>
+        </div>
+      ` : ''}
     `;
-    card.querySelector('#cs-br-close').onclick = () => {
-      const w = card.querySelector('#cs-br-widget');
-      if (w && w._brTimer) {
-        clearInterval(w._brTimer);
-        w._brTimer = null;
-      }
-      closeModal();
-    };
+    card.querySelector('#cs-br-close').onclick = () => finishAndAdvance(breathingCompleted);
+    card.querySelector('#cs-br-skip-close')?.addEventListener('click', () => finishAndAdvance(breathingCompleted));
+    if (typeof document !== 'undefined') {
+      document.addEventListener('keydown', onKeyDown);
+    }
     Habit.renderWidget(card.querySelector('#cs-br-widget'), 'breathing', {
       lang,
       onToast: opts.onToast,
       onCompleted: () => {
+        breathingCompleted = true;
         if (typeof opts.onCompleted === 'function') opts.onCompleted();
+        if (shouldRevealHyd && !settled) {
+          if (autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+          autoAdvanceTimer = setTimeout(() => finishAndAdvance(true), 600);
+        }
       }
     });
   }
@@ -1162,12 +1270,12 @@
         ? '🤝 Zero-7 & Xiao Kui joined your physical party & combat roster!'
         : '🤝 零七与小葵正式入队！她们将跟随你漫游并并肩作战！');
     } else if (npc.id === 'npc_cyb_xuanweizi') {
-      ctx.showToast?.(ctx.lang === 'en'
-        ? '🌀 A portal to Hongyadong has opened at the back-right of Xuanweizi (51.8, -8.6) in the Sky Garden!'
-        : '🌀 玄微子右后方 (51.8, -8.6) 的空中花园空地已开启前往「洪崖洞」的时空通道！');
+      hongyadongRevealPending = true;
       openBoxBreathingModal({
         lang: ctx.lang,
-        onToast: ctx.showToast
+        onToast: ctx.showToast,
+        revealHongyadongAfter: true,
+        onRevealHongyadong: registeredOnRevealHongyadong
       });
     } else if (npc.id === 'npc_hyd_mo') {
       ctx.showToast?.(ctx.lang === 'en'
@@ -1204,6 +1312,12 @@
 
   let registeredOnEnterLibrary = null;
   let registeredOnRevealBunkerBeams = null;
+  let registeredOnRevealHongyadong = null;
+  let hongyadongRevealPending = false;
+
+  function isHongyadongRevealPending() {
+    return Boolean(hongyadongRevealPending);
+  }
 
   function hasBeatenCelestialBoss() {
     const { Store } = getRefs();
@@ -1807,11 +1921,12 @@
     });
   }
 
-  function mountCyberWorld({ THREE, scene, getPlayerPos, getPlayerYaw, getGroundY, getLang, onLaunchBoss, onEnterLibrary, onRevealBunkerBeams, onToast }) {
+  function mountCyberWorld({ THREE, scene, getPlayerPos, getPlayerYaw, getGroundY, getLang, onLaunchBoss, onEnterLibrary, onRevealBunkerBeams, onRevealHongyadong, onToast }) {
     reconcileCyberStoryFromStore();
     syncBunkerProgressFromStore();
     registeredOnEnterLibrary = typeof onEnterLibrary === 'function' ? onEnterLibrary : null;
     registeredOnRevealBunkerBeams = typeof onRevealBunkerBeams === 'function' ? onRevealBunkerBeams : null;
+    registeredOnRevealHongyadong = typeof onRevealHongyadong === 'function' ? onRevealHongyadong : null;
     const { Store } = getRefs();
     const revisitAhZhe = () => openAhZheDialogueFallback(typeof getLang === 'function' ? getLang() : 'zh', onToast);
     const companionsCtrl = createCompanionsController({
@@ -1871,6 +1986,8 @@
   global.GHIBLI_RPG.CyberStory = {
     createCompanionsController,
     openBoxBreathingModal,
+    openHongyadongUnlockedModal,
+    isHongyadongRevealPending,
     playOligarchBroadcastCg,
     openHeritageBoxModal,
     openUndergroundLibraryModal,

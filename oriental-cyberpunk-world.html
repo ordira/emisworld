@@ -9396,7 +9396,11 @@
           const ease = 1 - Math.pow(1 - k, 3);
           this.camera.position.lerpVectors(this.fly.startPos, this.fly.endPos, ease);
           this.controls.target.lerpVectors(this.fly.startTgt, this.fly.endTgt, ease);
-          if (k >= 1) this.fly = null;
+          if (k >= 1) {
+            const doneCb = this.fly.onDone;
+            this.fly = null;
+            if (typeof doneCb === 'function') doneCb();
+          }
         }
 
         if (this.autoTour) {
@@ -9683,6 +9687,16 @@
             labelZh: '🏮 洪崖洞时空通道 · 墨匠工坊', labelEn: '🏮 Hongyadong Time Portal · Master Mo',
             targetUrl: 'hongyadong.html'
           });
+          this.hongyadongRevealRing = new THREE.Mesh(
+            new THREE.RingGeometry(1.3, 2.1, 40),
+            new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+          );
+          this.hongyadongRevealRing.rotation.x = -Math.PI / 2;
+          this.hongyadongRevealRing.position.set(51.8, 38.08, -8.6);
+          this.hongyadongRevealRing.visible = false;
+          this.scene.add(this.hongyadongRevealRing);
+          this.hongyadongRevealAnim = null;
+          this._hongyadongCamReturnTimer = null;
           this.libraryGate = makeStoryGate({
             x: -28, y: 0.04, z: 18, yaw: Math.PI / 2,
             color: 0x38bdf8, veilColor: 0x67e8f9, borderHex: '#38bdf8',
@@ -10028,6 +10042,68 @@
               };
             }
           };
+          this.revealHongyadongPortal = () => {
+            if (!this.hongyadongGate) return;
+            if (this._hongyadongCamReturnTimer) {
+              clearTimeout(this._hongyadongCamReturnTimer);
+              this._hongyadongCamReturnTimer = null;
+            }
+            this.hongyadongGate.group.visible = true;
+            this.hongyadongGate.setLang?.(this.lang);
+            this.hongyadongGate.setHovered?.(true);
+            this.hongyadongGate.group.scale.setScalar(0.02);
+            this.hongyadongRevealAnim = { elapsed: 0, duration: 1.85 };
+            if (this.hongyadongRevealRing) {
+              this.hongyadongRevealRing.visible = true;
+              this.hongyadongRevealRing.scale.setScalar(0.35);
+              this.hongyadongRevealRing.material.opacity = 0.92;
+            }
+            const scheduleReturn = () => {
+              this._hongyadongCamReturnTimer = setTimeout(() => {
+                this._hongyadongCamReturnTimer = null;
+                if (this.hongyadongRevealAnim) {
+                  scheduleReturn();
+                  return;
+                }
+                if (!this.worldAvatar?.isActive() || !this.cameraCtrl || this.cameraCtrl.fly) {
+                  this.worldAvatar?.controller?.setCameraDetached?.(false);
+                  return;
+                }
+                const p = this.worldAvatar.getPosition();
+                const yawToGate = Math.atan2(51.8 - p.x, -8.6 - p.z);
+                const bx = p.x - Math.sin(yawToGate) * 4.4;
+                const bz = p.z - Math.cos(yawToGate) * 4.4;
+                const by = Math.max(p.y + 2.25, cam.getWalkableGroundY(bx, bz, p.y) + 1.0);
+                this.cameraCtrl.fly = {
+                  startPos: this.camera.position.clone(),
+                  startTgt: this.cameraCtrl.controls.target.clone(),
+                  endPos: new THREE.Vector3(bx, by, bz),
+                  endTgt: new THREE.Vector3(p.x, p.y + 1.38, p.z),
+                  t: 0,
+                  duration: 0.9,
+                  onDone: () => {
+                    this.worldAvatar?.controller?.setCameraDetached?.(false);
+                  }
+                };
+              }, 1600);
+            };
+            this.worldAvatar?.controller?.setCameraDetached?.(true);
+            if (this.cameraCtrl) {
+              this.cameraCtrl.autoTour = false;
+              document.getElementById('btn-tour')?.classList.remove('active');
+              this.cameraCtrl.fly = {
+                startPos: this.camera.position.clone(),
+                startTgt: this.cameraCtrl.controls.target.clone(),
+                endPos: new THREE.Vector3(43.2, 43.4, -6.8),
+                endTgt: new THREE.Vector3(51.8, 41.4, -8.6),
+                t: 0,
+                duration: 1.25,
+                onDone: scheduleReturn
+              };
+            } else {
+              scheduleReturn();
+            }
+          };
           const cam = this.cameraCtrl;
           const urlFromParam = new URLSearchParams(window.location.search).get('from') || '';
           const spawnOverride = urlFromParam === 'hongyadong'
@@ -10054,6 +10130,11 @@
             sprintSpeed: 9.6,
             isBusy: () => Boolean(cam.fly || cam.autoTour),
             onUserMove: () => {
+              if (this._hongyadongCamReturnTimer) {
+                clearTimeout(this._hongyadongCamReturnTimer);
+                this._hongyadongCamReturnTimer = null;
+              }
+              this.worldAvatar?.controller?.setCameraDetached?.(false);
               cam.fly = null;
               cam.autoTour = false;
               document.getElementById('btn-tour')?.classList.remove('active');
@@ -10069,6 +10150,10 @@
             onEnterLibrary: () => this._triggerLibraryWarp?.(),
             onRevealBunkerBeams: () => {
               this.focusBunkerEntrance?.();
+              this.worldRpg?.refreshHud?.();
+            },
+            onRevealHongyadong: () => {
+              this.revealHongyadongPortal?.();
               this.worldRpg?.refreshHud?.();
             },
             onLaunchBoss: () => this.worldRpg?.launchBattle('cyber_overlord', 'boss_cyber_overlord', true),
@@ -10340,7 +10425,7 @@
             }
             return [this.camera.position];
           },
-          isBusy: () => Boolean(this.cameraCtrl?.fly || this.cameraCtrl?.autoTour),
+          isBusy: () => Boolean(this.cameraCtrl?.fly || this.cameraCtrl?.autoTour || this.hongyadongRevealAnim || window.GHIBLI_RPG?.CyberStory?.isOpen?.()),
           graceMs: ['hongyadong', 'library'].includes(new URLSearchParams(window.location.search).get('from') || '') ? 2500 : 1000,
           onTrigger: (p) => {
             if (p === this.hongyadongGate) this._triggerHongyadongWarp();
@@ -10539,8 +10624,9 @@
           this._gateSyncLastMs = nowMs;
           const storeRef = window.GHIBLI_RPG?.PlayerStore;
           const csNow = storeRef?.getCyberStory?.() || {};
+          const hydRevealPending = Boolean(window.GHIBLI_RPG?.CyberStory?.isHongyadongRevealPending?.());
           if (this.hongyadongGate) {
-            this.hongyadongGate.group.visible = Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
+            this.hongyadongGate.group.visible = !hydRevealPending && Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
           }
           if (this.libraryGate) {
             const libVis = Boolean(csNow.libraryUnlocked);
@@ -10549,6 +10635,22 @@
               const libReady = Boolean(window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.());
               this.libraryGate.setGateReady(libReady, this.lang);
             }
+          }
+        }
+        if (this.hongyadongRevealAnim && this.hongyadongGate) {
+          this.hongyadongRevealAnim.elapsed += dt;
+          const p = Math.min(1, this.hongyadongRevealAnim.elapsed / this.hongyadongRevealAnim.duration);
+          const easeOut = 1 - Math.pow(1 - p, 3);
+          this.hongyadongGate.group.scale.setScalar(0.02 + easeOut * 0.98);
+          if (this.hongyadongRevealRing) {
+            this.hongyadongRevealRing.scale.setScalar(0.35 + easeOut * 4.4);
+            this.hongyadongRevealRing.material.opacity = Math.max(0, 0.92 * (1 - p));
+          }
+          if (p >= 1) {
+            this.hongyadongRevealAnim = null;
+            this.hongyadongGate.group.scale.setScalar(1);
+            this.hongyadongGate.setHovered?.(false);
+            if (this.hongyadongRevealRing) this.hongyadongRevealRing.visible = false;
           }
         }
         if (this.hongyadongGate && this.hongyadongGate.group.visible) {
@@ -10606,7 +10708,7 @@
   <script src="minigames/minigame-host.js"></script>
   <script src="game/npc-manager.js?v=20261217-lv30a"></script>
   <script src="game/world-rpg-engine.js?v=20261218-vg1"></script>
-  <script src="game/cyber-story-system.js?v=20261218-perf1"></script>
+  <script src="game/cyber-story-system.js?v=20261219-hyd1"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>
