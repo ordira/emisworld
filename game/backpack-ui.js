@@ -1417,8 +1417,8 @@
             <div class="ui-card" style="padding:10px 14px;background:var(--ui-gold-soft);border-color:var(--ui-gold);font-size:12.5px;line-height:1.5;">
               🤝 <b>${isEn ? 'Friendly Garden Rules:' : '串门采摘规则：'}</b>
               ${isEn
-                ? 'Plots can be visited <b>2 hours after maturity</b> until reset/spoil. Pick <b>1 item per plot per day</b> across every Crystal & Herb plot! Plots with 5 herbs allow up to 2 visitors, while at least <b>50%</b> of your friend’s yield is always protected!'
-                : '对方作物<b>种植成熟满 2 小时后</b>至逾期重置前可串门采摘；<b>每块晶地与药地每天都可以串门采 1 次</b>（种满 5 棵药材的地块最多允许 2 位好友依次来采）！当产量被采至 <b>50% 守护线</b> 时会自动留一半给好朋友！'}
+                ? 'Plots can be visited <b>2 hours after maturity</b> until reset/spoil. Pick <b>1 item per plot per batch</b> (each new harvest cycle can be picked once, e.g. up to 3 times/day for 8h herbs)! Plots with 5 herbs allow up to 2 visitors per batch, while at least <b>50%</b> of your friend’s yield is always protected!'
+                : '对方作物<b>种植成熟满 2 小时后</b>至逾期重置前可串门采摘；<b>每块晶地与药地每个批次均可串门采 1 次</b>（例如 8 小时一熟的草药一天产 3 批，每批都可各采 1 次；种满 5 棵药材的地块每批最多允许 2 位好友依次来采）！当产量被采至 <b>50% 守护线</b> 时会自动留一半给好朋友！'}
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1454,7 +1454,7 @@
                       btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" data-fg-msg="50">${isEn ? '💛 50% Protected' : '💛 留一半给好友 (已达50%)'}</button>`;
                     } else if (s.status === 'already_stole_plot') {
                       statusTag = `<span class="ui-chip is-good">✓ ${isEn ? `Picked (${s.remainingQty}/${s.origQty} left)` : `已采过 (剩${s.remainingQty}/${s.origQty})`}</span>`;
-                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Picked Today' : '今日已从本块采过'}</button>`;
+                      btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Picked This Batch' : '本批次已采过'}</button>`;
                     } else if (s.status === 'spoiled') {
                       statusTag = `<span class="ui-chip is-bad">💨 ${isEn ? 'Expired / Reset' : '已逾期待重置'}</span>`;
                       btnHtml = `<button type="button" class="ui-btn is-sm" style="width:100%;" disabled>${isEn ? 'Expired' : '已逾期无法采'}</button>`;

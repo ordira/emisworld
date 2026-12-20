@@ -7054,7 +7054,7 @@
       stolenCount = baseStolen;
       mySteal = opts.mySteal ? 1 : 0;
     } else {
-      const stealKey = `${today}:${publicHandle}:${zone}:${slotIdx}`;
+      const stealKey = `batch:${publicHandle}:${zone}:${slotIdx}:${Math.floor(plantedAt)}`;
       mySteal = Math.max(0, Math.floor(Number((state.backyard.simFriendSteals && state.backyard.simFriendSteals[stealKey]) || 0)));
       stolenCount = baseStolen + mySteal;
       if (mySteal > 0) {
@@ -7292,8 +7292,8 @@
       const errMap = {
         PROTECT_2H: isEn ? 'This plot matured less than 2 hours ago — wait for the 2h grace period!' : '这块地刚成熟不久，需等种植完成满 2 小时后才能串门采摘哦！',
         PROTECTED_50_PERCENT: isEn ? '💛 Reached 50% Friend Protection Limit!' : '💛 这块地的产量已被采摘至 50% 好友守护线啦，留一半给好朋友吧！',
-        ALREADY_STOLE_PLOT: isEn ? 'You already visited and picked from this plot today!' : '你今天已经拜访并采过这块地啦，明天再来串门吧！',
-        DAILY_LIMIT_REACHED: isEn ? 'You already visited and picked from this plot today!' : '你今天已经拜访并采过这块地啦，明天再来串门吧！',
+        ALREADY_STOLE_PLOT: isEn ? 'You already picked from this batch on this plot — come back when your friend plants a new batch!' : '你已经从这块地这一批作物采过 1 份啦，等好友种下一批再来串门吧！',
+        DAILY_LIMIT_REACHED: isEn ? 'You already picked from this batch on this plot — come back when your friend plants a new batch!' : '你已经从这块地这一批作物采过 1 份啦，等好友种下一批再来串门吧！',
         STILL_GROWING: isEn ? 'Still growing — come back 2 hours after maturity!' : '作物还在生长中，需等成熟满 2 小时后才能采摘哦！',
         SPOILED: isEn ? 'This crop has expired/reset.' : '这块地已经逾期重置啦！',
         MUTUAL_FRIENDS_ONLY: isEn ? 'Mutual friends only!' : '仅限互为好友才可以串门采摘哦！'
@@ -7388,7 +7388,7 @@
       return {
         ok: false,
         code: 'ALREADY_STOLE_PLOT',
-        reason: isEn ? 'You already visited and picked from this plot today!' : '你今天已经从这块地串门采过 1 份啦，明天再来吧！'
+        reason: isEn ? 'You already picked from this batch on this plot — come back when your friend plants a new batch!' : '你已经从这块地这一批作物采过 1 份啦，等好友种下一批再来串门吧！'
       };
     }
     const quota = getFriendStealDailyQuota();
@@ -7402,7 +7402,7 @@
       state.backyard.friendStealHerbUsed = quota.herbUsed + 1;
     }
     state.backyard.friendStealDailyDate = quota.date;
-    const stealKey = `${quota.date}:${publicHandle}:${zone}:${slotIdx}`;
+    const stealKey = `batch:${publicHandle}:${zone}:${slotIdx}:${Math.floor(slot.plantedAt || 0)}`;
     state.backyard.simFriendSteals[stealKey] = 1;
     commit(true);
 

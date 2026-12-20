@@ -530,6 +530,7 @@
 
   const FRIEND_STEAL_RULES = {
     delayAfterMatureMs: 2 * HOUR_MS,
+    perPlotBatchLimit: 1,
     perPlotDailyLimit: 1,
     dailyCrystalLimit: 1,
     dailyHerbLimit: 1,

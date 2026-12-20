@@ -214,7 +214,8 @@ export async function ensureSocialChatSchema(db) {
       )
     `).run();
     await db.prepare('DROP INDEX IF EXISTS idx_steal_daily_zone').run();
-    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_daily_plot ON backyard_steals (thief_handle, owner_handle, zone, slot_idx, day_key)').run();
+    await db.prepare('DROP INDEX IF EXISTS idx_steal_daily_plot').run();
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_steal_batch_plot ON backyard_steals (thief_handle, owner_handle, zone, slot_idx, planted_at)').run();
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_steal_owner_slot ON backyard_steals (owner_handle, zone, slot_idx, planted_at)').run();
 
     await db.prepare(`
