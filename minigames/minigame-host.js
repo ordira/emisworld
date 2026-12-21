@@ -8,7 +8,7 @@
     'chess': 'minigames/chess-game.js',
     'chakra-breathing': 'minigames/chakra-breathing.js?v=20261213-ckui6',
     'sudoku': 'minigames/sudoku-game.js',
-    'pitch-melody': 'minigames/pitch-melody.js',
+    'pitch-melody': 'minigames/pitch-melody.js?v=20261221-pm1',
     'color-tangram': 'minigames/color-tangram.js',
     'klotski-slide': 'minigames/klotski-slide.js',
     'pipe-network': 'minigames/pipe-network.js',

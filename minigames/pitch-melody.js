@@ -628,6 +628,7 @@
         font-size: 10px;
         color: var(--mg-muted);
         font-weight: 700;
+        white-space: nowrap;
       }
       .mg-mus-slot-val {
         font-size: 12.5px;
@@ -949,11 +950,15 @@
         const nid = recorded[idx] || null;
         const st = checkStates[idx] || null;
         const cls = ['mg-mus-slot', nid ? 'filled' : '', st || ''].filter(Boolean).join(' ');
-        const tag = st === 'ok' ? ' ✓' : (st === 'low' ? ' ↑偏低' : (st === 'high' ? ' ↓偏高' : ''));
+        const tag = st === 'ok'
+          ? ' ✓'
+          : (st === 'low'
+            ? (isEn ? ' ↑Too Low' : ' ↑偏低')
+            : (st === 'high' ? (isEn ? ' ↓Too High' : ' ↓偏高') : ''));
         return `
           <div class="${cls}" data-mus-slot="${idx}">
             <div class="mg-mus-slot-idx">#${idx + 1}${tag}</div>
-            <div class="mg-mus-slot-val">${nid ? NOTES[nid].solfege : '？'}</div>
+            <div class="mg-mus-slot-val">${nid ? NOTES[nid].solfege : (isEn ? '?' : '？')}</div>
           </div>
         `;
       }).join('');
