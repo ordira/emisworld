@@ -2,7 +2,7 @@
 
 > **Target Audience**: Ages 11–14 (early adolescence — the golden window for developing independent judgment, critical thinking, and self-governance)  
 > **Core Philosophy**: Use technology wisely without surrendering your mind to algorithms; embrace imperfection and honest mistakes; protect humanity’s pure inner light through mathematics, hands-on craftsmanship, art, empathy, mindfulness, and real-world movement.  
-> **Chinese Edition**: [story-ch.md](file:///c:/Users/angiew/.gemini/antigravity/scratch/hongyadong-3d/story-ch.md)
+> **Chinese Edition**: [story-ch.md](./story-ch.md)
 
 ---
 
@@ -22,7 +22,7 @@
 
 ---
 
-## Part II. 15-World Universe Route Topology
+## Part II. The Original 15 Realms & Three Stops Beyond the Finale
 
 ```text
 [Tier 1 · Nature, Logic & Daily Order]
@@ -54,6 +54,12 @@ Rainbow Crystal World (rainbow-crystal-world.html) — Seven Human Chakras (Root
 [Tier 5 · Endgame Return & Crossing the Wormhole]
 Return to Oriental Cyberpunk (Awaken Citizens as Spiritual Mentors ──► Bunker Showdown vs Semi-AI Oligarch Trio led by Darry Aurt)
    └──► Heart-to-Heart with Benevolent Central AI "Aurora" ──► All 15 Harmony Portals Open ──► Humanity Crosses the Wormhole into an Interstellar Civilization!
+
+[Postgame · Star Voyage: After the Third Beat]
+Aurora’s finale · Wormhole above the Grand Pagoda ──► ① Atlantis · The Silent Continent (Lv.130, recover the route and rhythm)
+                  └──► ② Lava Crystal Cavern (Lv.140, open the wormhole at Earth's heart)
+                         └──► ③ Planet Alpha (Lv.150, make the first two-way call)
+                                └──► Star Gate above the World Tree: Lava Crystal Cavern / Valley of the Wind / Uncharted planet (future)
 ```
 
 ---
@@ -247,6 +253,138 @@ Once purged of the oligarchs’ lockouts, the mainframe’s pure core consciousn
 
 ---
 
+### Postgame · Star Voyage — "After the Third Beat"
+
+**Prologue · The first journey takes us back to Earth.** After `CG-12`, the hero (Emi or Fred, `{hero}` in dialogue) is sitting on a windowsill in Windmill Village and, somehow, looking down from the stars at the very same pair of dangling feet. With all seven faculties awakened, **the hero can travel in spirit to any world and follow their own heartbeat home**. Aurora can mark a course. The choice of whom to visit is the hero’s.
+
+> **Aurora:** “I plotted four thousand routes. Your first one goes … down?”
+>
+> **{hero}:** “When we crossed the wormhole, I heard three knocks from the bottom of the sea. I knocked back. Then it went quiet.”
+
+The ring seen in orbit is the skyward projection of a wormhole at Earth’s heart. Humanity has made its first crossing. Now the hero must find the entrance below and agree on a return route with the people at the far end. **Spirit travel has no level or equipment gate.** The sequence below governs the story and first-clear rewards. There are **12 quest NPCs, four per map**, excluding bosses and Aurora. Visit the four in any order and **observe → try → report back** for each. Reach **4/4** to challenge the local boss for the first time. Wrong guesses and breaks never erase finished steps. Rematches do not require repeating quests.
+
+#### Stop 1 · Atlantis — The Silent Continent | Hero & Boss Lv.130
+
+[Atlantis Trench](./atlantis-world.html) · 750 metres below the sea. On either side of the Jade Gate, two bells still swing. The **Ascended** can come and go, remembering life before and after the sinking. **Memory echoes** have only a few moments of their former lives. By the time the hero meets a young bell mender, she has repaired the same bell ten thousand times.
+
+> **Lanyin, ascended navigator:** “I’d give anything to hear the market bell again. With one note I could lift a whole canal into the air. Children picked oranges from the rooftops without leaving their boats.”
+>
+> **Xiaoxi, bell mender:** “East Bank’s bell is broken. Dad says to wait for West Bank to answer before I ring it. … East Bank’s bell is broken. Dad says …”
+>
+> **Lanyin:** “West Bank did answer. We mistook their light for a strike. Each bank sent back twice what it received. Even the crystal bed holding up our continent shattered. Xiaoxi doesn’t remember the next day. I do.”
+
+| NPC / Location | Three-stage quest | Record on return |
+| :--- | :--- | :--- |
+| **Milo**, ascended canal builder · Coral Reef | Compare the current with the branch tips → trace the three longest branches growing against it → overlay the curve on an old canal map to find the channel both banks shared | *Branches against the Tide* `clue_atlantis_reef` |
+| **Xiaoxi**, memory echo · Jelly Vale | Compare the bell with the pulsing jellies → count three flashes and leave a long pause → let West Bank’s belated chime finish before ringing back together | *Between Two Flashes* `clue_atlantis_jelly` |
+| **Lizhou**, memory of a star carver · Star Temple | Find the stars that disagree with their reflections → turn the rubbing over against the light → help him carve the final star as seen from the seabed | *A Dome in Reflection* `clue_atlantis_temple` |
+| **Lanyin**, ascended navigator · Jade Gate | Compare the first light messages kept by both banks → undo the war engine’s amplification → recognise the same greeting of peace in both and ask Lanyin to sign for both banks | Seal of Reconciliation |
+
+**Jade Gate · One last retaliation.** Apply the Seal of Reconciliation to the three echoes. Lanyin brings the course, pause and destination together. “Alpha,” Aurora whispers. A forest breathes in pulses of light at the far end of the chart. The old defence array reads its reply as an attack. Lanyin teaches this map’s one new combat skill, **Stilltide Echo**, and asks the hero to cancel the retaliation order inside the **Twin-Bank War Engine · Endless Echo**.
+
+- **Battle:** The wings light up in turn, folding into a mirror on beat three. Striking the mirror triggers retaliation. Guard through the pause or cast Stilltide Echo to open it. Below half health the lights reverse order, but the pause stays put. When the array shuts down, both banks finally finish speaking.
+- **Herb:** T12 **Moonwake Kelp**, in the sheltered silver beds at Coral Reef. Restores **900 HP / 520 MP** and clears Silence and Confusion. Xiaoxi points out the silver edges. Harvest leaves, leaving the roots.
+- **First-clear story:** Receive the **Chart of Two Banks** and open the Jade Gate to Lava Crystal Cavern. The three lines on its back converge inside Earth. Lanyin entrusts the hero with a greeting that never reached Alpha.
+
+> **Lanyin:** “You had machines giving everyone orders, too. You were afraid whoever stopped first would lose. Yet you made a partner of your AI and crossed the wormhole even while you were afraid. Oh, I’m glad. That means there was another way for us, too.”
+>
+> **Xiaoxi** (her first new words): “West Bank says the oranges are ripe!”
+
+#### Stop 2 · Lava Crystal Cavern — Lights That Have Never Seen Night | Hero & Boss Lv.140
+
+[Lava Crystal Cavern](./lava-crystal-world.html) · 850 metres underground. Life here has been cut off from the outside for **tens of millions of years**. A single crystal snail can live to see a whole mineral vein grow. Nobody has seen the sun. Every species has evolved light-producing organs for finding paths and greeting friends. When the hero steps through Obsidian Gate, the mine carts stop. One by one the lights of the whole town come running to the bridge.
+
+> **Glim, a gem sprite:** “Which side of the rock did you grow out of? Oh! How do you keep your light on the inside?”
+>
+> **{hero}:** “Where I live we have the sun by day. At night, sometimes, you can see thousands of stars.”
+>
+> **Slowhill, a crystal snail:** “How long is a night? Could I get to the other end of this bridge in one?”
+>
+> Glim decides to throw a night for the town’s first guest. Everyone dims their glow. Five colours of living light arrange themselves into the sky the hero draws.
+
+| NPC / Location | Three-stage quest | Gift on return |
+| :--- | :--- | :--- |
+| **Glim** · Amber Town | Follow a violet crown to a lost hatchling → distinguish a family’s breathing lights from cart lamps → bring the hatchling home and hang the first star lantern on a cart | Welcome Lantern |
+| **Slowhill** · Glow Spring / Western Amethyst Mine | Read mineral growth bands by mint-green shell light → follow the blue wing trails of glow bats to a hollow crystal → match the chart and tap the three beats heard under the sea | Hollow Crystal Rubbing |
+| **Redtail**, a lava newt · Eastern Amber Shaft / Great Forge | Read orange tail markings to find safe footing → use the ember puffs’ gold signals to stop the lift at the right seam → slot three conduits in order while the hammer is raised to vent trapped heat | Return Conduit |
+| **Bluewing**, a glow bat · Crystal Heart | Follow the blue wing lights around the rings → locate the gap where the wingbeats barely echo → turn a tilted crystal mirror so the test beam returns to town | Return Mirror |
+
+**Onyx Throne · The keeper’s question.** The four gifts wake the **Crystal Sovereign · Warden of the Molten Core**. After millions of years at the gate, the Warden has only just learned that someone calls the other side home. The Warden wants to see the visitor off, but first must be sure the gate won’t drain the town of light. The Warden teaches this map’s one new combat skill, **Core Refraction**, and offers a friendly trial.
+
+- **Battle:** Crystal banks feed heat into the Warden’s armour. Follow Redtail’s signal and break the lit conduits to shed the armour. Core Refraction can link adjacent crystals. Below half health the banks take turns charging. With each successful diversion, lamps relight in town. After the trial the Warden kneels and offers a palm to stand on.
+- **Herb:** T13 **Emberheart Reishi**, in obsidian cracks by the forge cooling channel. Restores **1,150 HP / 620 MP** and clears Stun and Root. Pick only mature caps with amber rims.
+- **First-clear story:** Receive the **Sovereign’s Pass**. At the **Crystal Heart**, align the three gold rings with the Chart of Two Banks, present the pass and wait after beat three. An upside-down green leaf appears inside the floating crystal. **This is the wormhole entrance to Planet Alpha.** Not one light in town goes out.
+
+> **Slowhill:** “Could you do me a favour? When you come back, tell me what wind feels like on your face.”
+
+#### Stop 3 · Planet Alpha — A Letter from the Forest | Hero & Boss Lv.150
+
+**Setting:** A breathing forest grows beyond the wormhole. Roots drink from floating beads of water. Seeds hang in the air. Wind turns the silver canopy like the pages of a book. Here people store sound in the veins of leaves. As the hero lands, the trees ask in Xiaoxi’s voice, “West Bank, are you still there?”
+
+> **Reed, listener to the wind:** “We answered every year. Every year the voice that came back was twice as loud. In the end the keeper had to close the ears of the entire forest.”
+>
+> **Aurora:** “I could turn up the transmitter … Wait. You want to hear the rest of that silence, don’t you?”
+
+| NPC / Location | Three-stage quest | Gift on return |
+| :--- | :--- | :--- |
+| **Reed** · Windward Canopy | Listen for the order of three wind leaves → filter out repeating echoes → record the first breath of wind without voices for Slowhill | Wind Alone |
+| **Pip**, seed keeper · Floating Dew Nursery | Study five sleeping seeds → recreate the lantern pattern with the five cavern species’ colours → let the seeds sprout in their own time to read “We’re listening” | Five-Colour Seed Lamp |
+| **Elder Ring**, archivist · Echo Grove | Find the last messages from both banks in the growth rings → use the pauses to separate greetings from automatic retaliation → put Lanyin’s unsent greeting after Xiaoxi’s bell and invite a reply | The Unsent Letter |
+| **Bellfruit**, junior messenger · Beneath the World Tree | Pick her voice out of the echoes → turn the speaking leaf to its listening side → record her question for the children of East Bank and agree to play it when the tree wakes | Single-Note Leaf Whistle |
+
+**Heartwood · The last forest keeper.** The four gifts wake the **Starcrown Elder · Keeper of All Sounds**. To protect the seedlings, the great tree has trapped every incoming sound inside itself. Peel away the layers of echoes until it can hear the forest again.
+
+- **Battle:** Closed silver leaves reflect attacks: wait through beat three or use Stilltide Echo. Dismantle gold root knots in sequence or link them with Core Refraction. Below half health the two signals alternate faster. Victory offers “Send” or “Listen first.” Sending plays back the hero’s voice; choose again without repeating the fight.
+- **Herb:** T14 **Starbreath Bloom**. Collect fallen petals as the canopy opens above the Floating Dew Nursery. Restores **1,500 HP / 800 MP**, clears all debuffs and grants **+25% action speed for 30 seconds**.
+- **First-clear story:** The return portal remains at Heartwood. A second Star Gate opens above the World Tree. Choose “Listen first” to finish the call, then visit Slowhill in Lava Crystal Cavern or go straight home to the Valley of the Wind. The uncharted planet is reserved for later. Both gates share Alpha’s portal timer. This stop tests the two previous skills together; **no third combat skill** is awarded.
+
+**Epilogue · What wind feels like.** The hero chooses “Listen first.” After a long silence, Bellfruit’s small voice comes through the leaf whistle. “East Bank, what do your oranges taste like?” Under the Jade Gate, Xiaoxi cups her empty hands and carefully begins to show them. Aurora’s log of the first interstellar conversation reads: “Both sides finished speaking.”
+
+Back in town the hero plays the wind leaf, then folds a sheet of paper into a fan. Slowhill extends two feelers. When the breeze stops, the snail nudges the fan back towards the hero.
+
+> **Slowhill:** “Again.”
+
+#### Star Voyage · Combat & Rewards
+
+**Boss progression:** Starting with Chapter 8’s individual commander, Darry Aurt, **each boss has twice the preceding boss’s base HP**, with higher ATK and ATB speed. Hero levels are encounter presets, not overwrites of saved progress. An empty gauge takes `4.6 ÷ speed` seconds to fill before modifiers, excluding animations. At or below 50% HP, each boss gains 15% speed once. Pair colour cues with shapes and rhythm.
+
+| Stop / Boss | Hero Lv. | Boss Lv. | HP | ATK | Speed | Base fill |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original baseline · Darry Aurt | — | 120 | 38,000 | 560 | 1.28 | 3.59 s |
+| Atlantis · Endless Echo | 130 | 130 | 76,000 | 640 | 1.55 | 2.97 s |
+| Lava Crystal Cavern · Warden of the Molten Core | 140 | 140 | 152,000 | 740 | 1.85 | 2.49 s |
+| Alpha · Starcrown Elder | 150 | 150 | 304,000 | 860 | 2.20 | 2.09 s |
+
+**Two permanent combat skills** (Lv.1 values). Learn each upon first accepting the keeper’s challenge after the four local quests. Skills survive retries and require no equipment.
+
+| Map / Teacher | Skill | MP / Cooldown | Effect |
+| :--- | :--- | :--- | :--- |
+| Atlantis · Lanyin | Stilltide Echo | 48 / 12 s | Clear Silence and Confusion from the party. Shield each member for 20% of their own max HP for 4 seconds. Cancel the current enemy reflection stance without triggering retaliation. |
+| Lava Crystal Cavern · Warden | Core Refraction | 60 / 10 s | Deal 260% ATK to one target and 130% each to up to two neighbours. Break lit conduits or root knots struck. Reduce primary target DEF by 20% for 6 seconds; repeated hits refresh duration only. |
+
+**Portals and rematches:** Each map tracks its own timer and victories. After the first and second wins, the local portal opens for **3 real days (72 hours)** from victory. During this time the boss rests and travel is unrestricted. At expiry the portal closes and the boss can be challenged again. **The third win permanently opens that portal** and completes the three challenges. Defeat or retreat grants no loot or win and starts no timer. Time passes offline. First-clear story items are awarded only once and survive portal closure.
+
+**Drops on every victory**, including rematches, all three together:
+
+- **Crystal Core Energy artifact ×1:** Prefer an unowned piece from the two listed for that map below. If both are owned, grant one as a spare without replacing upgraded gear. Clearing all three bosses once gives three pieces, not six.
+- **Crystal Core ×1:** Forge a missing set piece using two cores and the forging fee, or spend cores to upgrade Stilltide Echo and Core Refraction. Cores do not directly enhance equipment.
+- **Core Energy Crystal ×1:** Enhance an owned Crystal Core Energy artifact. This crystal does not replace cores for forging or skill upgrades.
+
+**New artifact · Crystal Core Energy Set (水晶核能套装).** Crystals from the two banks store sound, the molten core supplies power, and Alpha’s leaf veins regulate output. Wear pieces individually. They do not count towards the Celestial set from Rainbow Crystal World or the Pyro set from Mars.
+
+| Source | Slot / Piece | Base stats |
+| :--- | :--- | :--- |
+| Atlantis | Accessory · Twin-Bank Echo Pendant | +180 max MP, +18 DEF |
+| Atlantis | Top · Jade Tideplate | +72 DEF, +320 max HP |
+| Lava Crystal Cavern | Weapon · Core Prism Blade | +125 ATK, +55 max MP |
+| Lava Crystal Cavern | Boots · Emberlight Treads | +18% SPD, +24 DEF |
+| Alpha | Pants · Starroot Weave | +60 DEF, +360 max HP |
+| Alpha | Flyer · Canopy Starsail | +25% SPD, +100 max MP |
+
+**Equipped bonuses stack:** **2pc, Hear the Tide:** +80 max MP, +20 DEF. **4pc, Channel the Flame:** +60 ATK, +200 max HP. **6pc, Stars in Chorus:** +90 ATK, +45 DEF, +360 max HP, +160 max MP, +25% SPD. The completed sail bears the five lantern colours of Amber Town. No encounter requires a complete set.
+
+---
+
 ## Part V. Recommended CG Cutscene Index (Future Production Roadmap)
 
 | ID | Trigger Moment | Core Visual & Camera Direction | Target Length |
@@ -263,6 +401,9 @@ Once purged of the oligarchs’ lockouts, the mainframe’s pure core consciousn
 | **`CG-10`** | Meditation Seal in Celestial Palace | Gazing down on neon-wrapped Earth, Emi descends like a warm golden comet cradling a clear heart-lantern | 18s |
 | **`CG-11`** | Freeing `Darry Aurt` & joining `Aurora` | Bunker chains shatter; sunlight and vines reclaim cyber towers as 15 realm portals bloom across the plaza | 25s |
 | **`CG-12`** | Grand Finale: Interstellar Era | Collective human spirit-wings synchronize with Aurora’s starlight trajectory, tearing open a radiant deep-space wormhole | 30–35s |
+| **`CG-13`** | Two banks ring together in Atlantis | A sky canal glides past orange trees; the bells swing and Xiaoxi speaks her first new words | 20s |
+| **`CG-14`** | The Crystal Heart opens the wormhole | Five living lantern colours shine in the rings; a first green leaf appears beyond | 22s |
+| **`CG-15`** | Alpha’s reply and the journey home | A silver canopy ripples; cut to a paper fan and Slowhill’s feelers bending in the breeze | 25s |
 
 ---
 

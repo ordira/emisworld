@@ -106,6 +106,9 @@
     'forest-magic-cottage.html': { zh: '森林魔法小屋', en: 'Forest Magic Cottage', sceneId: 'forest-magic-cottage' },
     'rainbow-crystal-world.html': { zh: '七彩水晶界', en: 'Rainbow Crystal World', sceneId: 'rainbow-crystal-world' },
     'celestial-palace.html': { zh: '九霄天庭', en: 'Celestial Palace', sceneId: 'celestial-palace' },
+    'atlantis-world.html': { zh: '亚特兰蒂斯海沟', en: 'Atlantis Trench', sceneId: 'atlantis-world' },
+    'lava-crystal-world.html': { zh: '熔岩晶洞', en: 'Lava Crystal Cavern', sceneId: 'lava-crystal-world' },
+    'alpha-world.html': { zh: '阿尔法星球', en: 'Planet Alpha', sceneId: 'alpha-world' },
     'index.html': { zh: '首页世界地图', en: 'World Atlas', sceneId: 'ghibli-valley' }
   };
 
@@ -144,6 +147,12 @@
     'rainbow-crystal-world.html': 'battles/battle-rainbow-crystal.html',
     'celestial-palace': 'battles/battle-celestial-palace.html',
     'celestial-palace.html': 'battles/battle-celestial-palace.html',
+    'atlantis-world': 'battles/battle-voyage.html',
+    'atlantis-world.html': 'battles/battle-voyage.html',
+    'lava-crystal-world': 'battles/battle-voyage.html',
+    'lava-crystal-world.html': 'battles/battle-voyage.html',
+    'alpha-world': 'battles/battle-voyage.html',
+    'alpha-world.html': 'battles/battle-voyage.html',
     'index.html': 'battles/battle-ghibli.html'
   };
 
@@ -931,6 +940,54 @@
       rarity: 'legendary',
       desc: '【十一阶神草 · 穹霄最高炼药心法】天上一日、人间一年之境凝炼的永恒神花，可恢复 720 点气血与 420 点灵力，解除全部法术/控制特效，并令自身战斗速度提升 20%（持续 30 秒）。',
       descEn: '[Tier 11 · Supreme Celestial Alchemy] Eternal blossom forged beyond mortal time: restores 720 HP & 420 MP, cleanses ALL spell/debuff effects, and boosts battle speed by +20% (30s).'
+    },
+    herb_moonwake: {
+      id: 'herb_moonwake', name: '十二阶 · 月汐藻', nameEn: 'T12 · Moonwake Kelp', icon: '🌙',
+      category: 'herb', worldId: 'atlantis-world', tier: 12, bossLevel: 130, usable: true,
+      buyPrice: 850, hpRestore: 900, mpRestore: 520, cleanses: ['silence', 'confusion'], rarity: 'legendary',
+      desc: '珊瑚花园背流面的银边海藻。恢复 900 气血、520 灵力，解除沉默与混乱。',
+      descEn: 'Silver-edged kelp from the Coral Garden. Restores 900 HP and 520 MP, clearing Silence and Confusion.'
+    },
+    herb_emberheart: {
+      id: 'herb_emberheart', name: '十三阶 · 烬心灵芝', nameEn: 'T13 · Emberheart Reishi', icon: '🍄',
+      category: 'herb', worldId: 'lava-crystal-world', tier: 13, bossLevel: 140, usable: true,
+      buyPrice: 1050, hpRestore: 1150, mpRestore: 620, cleanses: ['stun', 'root'], rarity: 'legendary',
+      desc: '地心熔炉冷却渠旁的琥珀色菌盖。恢复 1150 气血、620 灵力，解除眩晕与定身。',
+      descEn: 'Amber caps from the forge cooling channel. Restores 1,150 HP and 620 MP, clearing Stun and Root.'
+    },
+    herb_starbreath: {
+      id: 'herb_starbreath', name: '十四阶 · 星息花', nameEn: 'T14 · Starbreath Bloom', icon: '🌸',
+      category: 'herb', worldId: 'alpha-world', tier: 14, bossLevel: 150, usable: true,
+      buyPrice: 1350, hpRestore: 1500, mpRestore: 800, cleanseAll: true,
+      cleanses: ['slow', 'root', 'stun', 'silence', 'confusion'], speedBoostPct: 25, speedBoostSec: 30, rarity: 'legendary',
+      desc: '浮露苗圃自然飘落的花瓣。恢复 1500 气血、800 灵力，清除全部负面状态，战斗速度提升 25%，持续 30 秒。',
+      descEn: 'Fallen petals from the floating nursery. Restores 1,500 HP and 800 MP, clears all debuffs and boosts battle speed by 25% for 30s.'
+    },
+    atlantis_star_chart: {
+      id: 'atlantis_star_chart', name: '双岸星图', nameEn: 'Twin Shores Star Chart', icon: '🗺️',
+      category: 'quest', worldId: 'atlantis-world', usable: false, buyable: false, sellable: false, rarity: 'legendary',
+      desc: '澜音拼合的星图。三条线都收向地心，用它来校准虫洞的三道金环。',
+      descEn: 'Lanyin’s chart. Three lines point to Earth’s heart, where they align the three golden rings.'
+    },
+    lava_pass_seal: {
+      id: 'lava_pass_seal', name: '晶皇通行印', nameEn: 'Crystal Sovereign’s Seal', icon: '🔰',
+      category: 'quest', worldId: 'lava-crystal-world', usable: false, buyable: false, sellable: false, rarity: 'legendary',
+      desc: '熔核守望者授予的信物。在地心之心出示通行印，第三拍后静候。',
+      descEn: 'A token of the Molten Warden. Present it at Earth’s heart and wait after the third beat.'
+    },
+    crystal_core: {
+      id: 'crystal_core', name: '晶核', nameEn: 'Crystal Core', icon: '🔮',
+      category: 'loot', worldId: 'atlantis-world', usable: false, buyable: false, buyPrice: 320, rarity: 'legendary',
+      desc: '远航三界掉落。每两颗加锻造费可锻造一件尚未拥有的水晶核能神器；也可升级静潮回响或晶核裂光。不能用于炼化。',
+      descEn: 'Voyage loot. Forge a missing Crystal Energy relic with two cores and a fee, or upgrade Stilltide Echo or Core Refraction. Not for refinement.'
+    },
+    crystal_energy: {
+      id: 'crystal_energy', name: '核能晶石', nameEn: 'Energy Crystal', icon: '💠',
+      category: 'crystal', worldId: 'atlantis-world', crystalTier: 'clan', clanId: 'crystal_energy', setId: 'crystal_energy',
+      usable: false, buyable: false, buyPrice: 640, rarity: 'legendary',
+      refineProfile: { minPct: 18, maxPct: 30, critChance: 0.35, critPct: 38 },
+      desc: '远航首领掉落。每颗可直接炼化一件已拥有的水晶核能神器，不用于锻造或升级战技。',
+      descEn: 'Voyage boss drop. Refines one owned Crystal Energy relic. Cannot forge relics or upgrade skills.'
     },
     cyber_core: {
       id: 'cyber_core',
@@ -4092,6 +4149,15 @@
       transmuteGold: 90,
       forgeGold: 180,
       relicIds: ['wp_pyro_greatsword', 'top_pyro_plate', 'pants_pyro_greaves', 'boot_pyro_treads', 'fly_pyro_wings', 'acc_pyro_crown']
+    },
+    crystal_energy: {
+      clanId: 'crystal_energy', name: '水晶核能', nameEn: 'Crystal Energy', icon: '💠',
+      coreId: 'crystal_core', crystalId: 'crystal_energy', setId: 'crystal_energy',
+      transmuteGold: null, forgeGold: 220, missingOnly: true,
+      relicIds: [
+        'crystal_energy_accessory', 'crystal_energy_top', 'crystal_energy_weapon',
+        'crystal_energy_boots', 'crystal_energy_pants', 'crystal_energy_flyer'
+      ]
     }
   };
 
@@ -4818,7 +4884,10 @@
     { tier: 8, worldId: 'mars-world', instanceId: 'boss_pyro_overlord', beastIds: ['pyro_overlord'], level: 80 },
     { tier: 9, worldId: 'rainbow-crystal-world', instanceId: 'boss_crystal_guardian', beastIds: ['crystal_chakra_guardian'], level: 90, isBenevolentBoss: true },
     { tier: 10, worldId: 'celestial-palace', instanceId: 'boss_celestial_guardian', beastIds: ['celestial_guardian'], level: 100 },
-    { tier: 11, worldId: 'oriental-cyberpunk-world', instanceId: 'boss_cyber_finale_trio', beastIds: ['cyber_finale_darry', 'cyber_finale_morpheus', 'cyber_finale_victor'], level: 120, isFinalBoss: true }
+    { tier: 11, worldId: 'oriental-cyberpunk-world', instanceId: 'boss_cyber_finale_trio', beastIds: ['cyber_finale_darry', 'cyber_finale_morpheus', 'cyber_finale_victor'], level: 120, isFinalBoss: true },
+    { tier: 12, worldId: 'atlantis-world', instanceId: 'boss_atlantis_echo', beastIds: ['boss_atlantis_echo'], level: 130 },
+    { tier: 13, worldId: 'lava-crystal-world', instanceId: 'boss_lava_warden', beastIds: ['boss_lava_warden'], level: 140 },
+    { tier: 14, worldId: 'alpha-world', instanceId: 'boss_alpha_starcrown', beastIds: ['boss_alpha_starcrown'], level: 150 }
   ];
 
   const WILD_CORE_MILESTONE = 8;
@@ -4834,7 +4903,10 @@
     'egypt-giza-world': 'pyro_core',
     'mars-world': 'pyro_core',
     'rainbow-crystal-world': 'celestial_core',
-    'celestial-palace': 'celestial_core'
+    'celestial-palace': 'celestial_core',
+    'atlantis-world': 'crystal_core',
+    'lava-crystal-world': 'crystal_core',
+    'alpha-world': 'crystal_core'
   };
 
   const HERB_ALCHEMY_RECIPES = [

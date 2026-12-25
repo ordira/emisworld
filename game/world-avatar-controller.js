@@ -222,7 +222,7 @@
     ]);
 
     window.addEventListener('keydown', (e) => {
-      if (!activeAvatar || activeId === 'none' || isEditable(e.target)) return;
+      if (!activeAvatar || activeId === 'none' || isEditable(e.target) || opts.blockInput?.()) return;
       const k = e.code;
       const isComma = k === 'Comma' || e.key === '<' || e.key === ',';
       const isPeriod = k === 'Period' || e.key === '>' || e.key === '.';
@@ -1148,6 +1148,7 @@
       bounds = { minX: -115, maxX: 115, minZ: -115, maxZ: 115, maxY: 95 },
       stepUp = 0.6,
       surfaceIndex = true,
+      spiritFlight = false,
       colliders = [],
       isBlockedPos = null,
       resolveCollision = null,
@@ -1223,10 +1224,14 @@
       colliders,
       resolveCollision,
       collisionEyeHeight,
+      blockInput: opts.blockInput,
       getCarrier,
       walkSpeed,
       sprintSpeed,
-      getEquipStats: () => (EQUIP && Store ? EQUIP.computeStats(Store.getState()) : { speedMult: 1.0, canFly: false }),
+      getEquipStats: () => {
+        const stats = EQUIP && Store ? EQUIP.computeStats(Store.getState()) : { speedMult: 1.0, canFly: false };
+        return spiritFlight ? { ...stats, canFly: true } : stats;
+      },
       getMaxAnisotropy: () => maxAniso,
       onFlyBlocked: () => {
         const touch = (() => {
@@ -1311,7 +1316,7 @@
     // controller sees the key), so isBusy() can pause the character while they run.
     const NAV_KEYS = /^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Space|Comma|Period)$/;
     global.addEventListener('keydown', (e) => {
-      if (!controller.isActive() || !NAV_KEYS.test(e.code || '')) return;
+      if (!controller.isActive() || !NAV_KEYS.test(e.code || '') || opts.blockInput?.()) return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (typeof onUserMove === 'function') onUserMove();

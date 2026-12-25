@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="../" />
+  <title>星际远航 · 守门试炼</title>
+  <link rel="stylesheet" href="battles/battle-ui.css?v=20261222-voyage" />
+  <style>
+    :root {
+      --battle-bg: #0c2541;
+      --hud-card-bg: rgba(9, 29, 49, 0.86);
+      --hud-card-border: rgba(146, 235, 255, 0.56);
+      --hud-pill-bg: rgba(19, 42, 68, 0.9);
+      --hud-log-bg: rgba(7, 22, 40, 0.88);
+      --hud-accent: #94fff3;
+    }
+    body[data-realm="lava-crystal-world"] {
+      --hud-card-bg: rgba(57, 23, 36, 0.87);
+      --hud-card-border: #fbac71;
+      --hud-accent: #ffbe6d;
+    }
+    body[data-realm="alpha-world"] {
+      --hud-card-bg: rgba(16, 47, 45, 0.87);
+      --hud-card-border: #a1edcb;
+      --hud-accent: #c7ffd7;
+    }
+    #trial-signal {
+      display: block;
+      color: #fff5bc;
+      border: 1px solid var(--hud-accent);
+      background: var(--hud-card-bg);
+      white-space: normal;
+    }
+    @media (max-height: 520px) {
+      body.battle-compact-ui .skill-bar { max-height: 26vh; overflow-y: auto; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="arena-canvas"></div>
+  <div class="battle-hud">
+    <div class="player-col">
+      <div class="fighter-card" id="player-card">
+        <div class="fighter-head"><span id="lbl-player-name"></span><span id="lbl-player-lv"></span></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-hp-title">HP</span><span id="lbl-player-hp"></span></div><div class="bar-track"><div class="bar-fill hp-fill" id="bar-player-hp"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-mp-title">MP</span><span id="lbl-player-mp"></span></div><div class="bar-track"><div class="bar-fill mp-fill" id="bar-player-mp"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><span id="lbl-atb-title">ATB</span><span id="lbl-player-atb"></span></div><div class="bar-track"><div class="bar-fill atb-fill" id="bar-player-atb"></div></div></div>
+        <div style="font-size:11px;color:#ffe69b;font-weight:700;" id="lbl-player-equip-stats"></div>
+        <div class="debuff-row" id="debuff-row"></div>
+      </div>
+      <div class="coop-panel" id="coop-panel">
+        <div class="coop-head"><span id="lbl-coop-title"></span><span class="coop-badge" id="lbl-coop-mode"></span></div>
+        <div class="coop-roster" id="coop-roster"></div>
+        <div class="coop-btn-row"><button class="coop-btn" id="btn-coop-invite"></button><button class="coop-btn" id="btn-summon-allies"></button></div>
+      </div>
+    </div>
+    <div class="top-center"><div class="turn-pill" id="turn-pill">⏳</div><button class="lang-pill-btn" id="btn-lang">En</button></div>
+    <div class="enemy-stack" id="enemy-stack"></div>
+  </div>
+  <div class="combat-bottom"><div class="skill-bar" id="skill-bar"></div></div>
+  <div class="result-modal" id="result-modal">
+    <div class="result-card">
+      <h2 id="res-title"></h2><p id="res-sub" style="font-size:13.5px;color:#6c553b;"></p>
+      <div class="result-loot" id="res-loot"></div>
+      <div class="result-actions"><button class="modal-btn primary" id="btn-return-valley"></button><a class="modal-btn" id="btn-open-equip" href="equipment.html"></a><a class="modal-btn" id="btn-open-backpack" href="backpack.html"></a></div>
+    </div>
+  </div>
+
+  <script src="game/ghibli-rpg-data.js?v=20261222-voyage"></script>
+  <script src="game/voyage-combat.js"></script>
+  <script src="equipment/weapons.js?v=20261222-voyage"></script>
+  <script src="equipment/tops.js?v=20261222-voyage"></script>
+  <script src="equipment/pants.js?v=20261222-voyage"></script>
+  <script src="equipment/boots.js?v=20261222-voyage"></script>
+  <script src="equipment/flyers.js?v=20261222-voyage"></script>
+  <script src="equipment/accessories.js?v=20261222-voyage"></script>
+  <script src="equipment/equipment-manager.js?v=20261222-voyage"></script>
+  <script src="game/player-store.js?v=20261222-voyage"></script>
+  <script src="game/bgm-manager.js?v=20261212-mobile2"></script>
+  <script src="game/story-openings.js?v=20261222-voyage"></script>
+  <script src="game/coop-battle-sync.js?v=20261218-party1"></script>
+  <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="battles/voyage-models.js"></script>
+  <script src="game/avatar-loader.js?v=20261212-opt1"></script>
+  <script src="skills/wind-slash.js"></script><script src="skills/gale-storm.js"></script><script src="skills/fire-orb.js"></script>
+  <script src="skills/thunder-gale.js"></script><script src="skills/starfall-breaker.js"></script><script src="skills/herb-heal.js?v=20261214-turn2"></script><script src="skills/dragon-mend.js?v=20261218-party1"></script>
+  <script src="skills/artistic-heart.js"></script><script src="skills/cyber-mind.js"></script>
+  <script src="battles/arena-helpers.js"></script>
+  <script src="battles/voyage-trial.js"></script>
+  <script src="battles/battle-engine.js?v=20261222-voyage"></script>
+  <script src="battles/voyage-arena.js"></script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    window.GHIBLI_BATTLE.initVoyageArena({ THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass });
+  </script>
+</body>
+</html>

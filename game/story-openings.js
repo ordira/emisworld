@@ -349,6 +349,45 @@
         '🧘‍♀️ Clear 3-step lucid meditation trials with celestials',
         '👑 Gather 3 clues to face the Celestial Gate Guardian'
       ]
+    },
+    'atlantis-world': {
+      chapterZh: '星际远航 Ⅰ · 沉默的大陆 · Lv.130',
+      chapterEn: 'Star Voyage I · The Silent Continent · Lv.130',
+      titleZh: '亚特兰蒂斯海沟',
+      titleEn: 'Atlantis Trench',
+      themeColor: 'linear-gradient(135deg, #0b4f6c, #188fa7)',
+      storyZh: '穿越星海虫洞后，{heroZh}的灵体可以去往任何世界。曙光画出了四千条航线，第一条却是往下。水下 750 米，升维者和残存的记忆还在等待对岸的回音。',
+      storyEn: 'After crossing the wormhole, {heroEn} can travel in spirit to any world. Of Aurora’s four thousand routes the first leads down. At 750 metres below the sea, the Ascended and the echoes of old neighbours are waiting for a reply.',
+      previewsZh: [
+        '🪸 珊瑚花园：逆流生长的枝杈描出星海航线',
+        '🪼 水母幽谷：跟随伞盖呼吸数出停顿节拍',
+        '🏛️ 翻转神殿星图，找澜音盖上和解印，解除双岸战械'
+      ],
+      previewsEn: [
+        '🪸 Coral Reef: trace counter-current branches into a star course',
+        '🪼 Jelly Vale: breathe with pulsing bells to find the rhythm',
+        '🏛️ Mirror the stars, find Lanyin’s seal and silence the war engine'
+      ]
+    },
+    'lava-crystal-world': {
+      chapterZh: '星际远航 Ⅱ · 没有见过夜晚的灯 · Lv.140',
+      chapterEn: 'Star Voyage II · Lights That Have Never Seen Night · Lv.140',
+      titleZh: '地心熔岩晶洞', titleEn: 'Lava Crystal Cavern',
+      themeColor: 'linear-gradient(135deg, #44226e, #b44021)',
+      storyZh: '双岸星图背面的三条线都指向地心。千万年来，琥珀矿镇从未见过外面的世界。见到{heroZh}，会发光的小居民们停下矿车，把五种光排成了客人记忆里的星空。',
+      storyEn: 'The lines behind the chart meet at Earth’s heart. After millions of years in isolation the glowing residents stop their carts and arrange five living lights into the stars that {heroEn} remembers.',
+      previewsZh: ['💡 寻访闪闪、慢山、赤尾和蓝翼，找回四件信物', '⚒️ 采烬心灵芝，前往黑曜王座接受晶皇试炼', '🌀 让全镇的灯保持明亮，从地心之心穿越虫洞'],
+      previewsEn: ['💡 Help Glim, Slowhill, Redtail and Bluewing', '⚒️ Gather Emberheart Reishi and face the Warden at the Onyx Throne', '🌀 Keep the lights burning as you cross the Crystal Heart']
+    },
+    'alpha-world': {
+      chapterZh: '星际远航 Ⅲ · 森林给地球的回信 · Lv.150',
+      chapterEn: 'Star Voyage III · A Letter from the Forest · Lv.150',
+      titleZh: '阿尔法星球', titleEn: 'Planet Alpha',
+      themeColor: 'linear-gradient(135deg, #10574d, #387f63)',
+      storyZh: '穿过地心虫洞，一片会呼吸的森林用小汐的声音问：“西岸，你们还在吗？”{heroZh}记起了第三拍后的停顿。让森林听见自己，也别忘了答应慢山的那一缕风。',
+      storyEn: 'Beyond the wormhole the forest asks in Xiaoxi’s voice, “West Bank, are you still there?” {heroEn} remembers the pause after beat three, and a promise to bring Slowhill a breath of wind.',
+      previewsZh: ['🍃 听风、育种、整理年轮，帮铃果寄信', '🌳 解除星冠古树的回声，等待森林开口', '🪽 飞越六枚花环，带着风声重返矿镇'],
+      previewsEn: ['🍃 Listen to the wind, grow seeds and send Bellfruit’s letter', '🌳 Free the Starcrown Elder from the echoes', '🪽 Fly through six hoops and bring the wind home']
     }
   };
 
@@ -375,7 +414,10 @@
     'fairy-cloud-castle': { opening: null, battle: null, ending: null },
     'forest-magic-cottage': { opening: null, battle: null, ending: null },
     'rainbow-crystal-world': { opening: null, battle: null, ending: null },
-    'celestial-palace': { opening: null, battle: null, ending: null }
+    'celestial-palace': { opening: null, battle: null, ending: null },
+    'atlantis-world': { opening: null, battle: null, ending: null },
+    'lava-crystal-world': { opening: null, battle: null, ending: null },
+    'alpha-world': { opening: null, battle: null, ending: null }
   };
 
   function readSeenCgs() {

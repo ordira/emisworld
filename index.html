@@ -561,7 +561,7 @@
   <!-- 底部十三界顺序探索路线栏 -->
   <div class="hud-route-bar parchment-glass hud-layer" id="route-bar"></div>
 
-  <script src="game/ghibli-rpg-data.js?v=20261217-lv30a"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261222-voyage"></script>
   <script src="equipment/weapons.js?v=20261212-canglan1"></script>
   <script src="equipment/tops.js?v=20261212-canglan1"></script>
   <script src="equipment/pants.js?v=20261212-canglan1"></script>
@@ -569,9 +569,9 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261220-batch1"></script>
+  <script src="game/player-store.js?v=20261222-voyage"></script>
   <script src="game/auth-gate.js?v=20261218-inv1"></script>
-  <script src="game/story-openings.js?v=20261212-genderlock1"></script>
+  <script src="game/story-openings.js?v=20261222-voyage"></script>
   <script src="game/bgm-manager.js?v=20261211-auth3"></script>
   <script type="module">
     import * as THREE from 'three';
@@ -1074,9 +1074,13 @@
       }
     ];
 
-    const FUTURE_ANCHORS = [
+    const DEPTH_ANCHORS = [
       {
         id: 'abyssal',
+        worldId: 'atlantis-world',
+        url: 'atlantis-world.html?lang=zh',
+        urlEn: 'atlantis-world.html?lang=en',
+        warpGradient: 'radial-gradient(ellipse at 50% 30%, #42e5dc, #065984 43%, #020e27 85%)',
         x: 15,
         y: -7.5,
         z: 16,
@@ -1084,24 +1088,32 @@
         bannerBg: '#0c2d3a',
         bannerBorder: '#6cf8ec',
         zh: {
-          kicker: '未来垂域 · 海平面以下 -750m',
-          stratumLabel: '🐠 深海海沟 · 平面地图之外',
-          title: '深海秘境 · 亚特兰蒂斯海沟 (未来空间)',
-          desc: '潜藏在半透明海图水层之下：沉没白玉神柱拱门、荧光珊瑚丛与游弋光水母。未来新水下世界可直接锚定此深度！',
-          banner: '🐠 深海秘境 · 未来空间'
+          short: '✧ 亚特兰蒂斯海沟',
+          stratumLabel: '星际航线 · 水下 750 米',
+          title: '深海秘境 · 亚特兰蒂斯海沟',
+          desc: '潜过沉没的白玉神门，跟随荧光珊瑚与光水母，聆听古城发往星海的回声。',
+          locked: '完成曙光终章，开启星际旅行后可潜入海沟。',
+          banner: '✧ 亚特兰蒂斯海沟',
+          sealedBanner: '🔒 海沟 · 星际航线'
         },
         en: {
-          kicker: 'Future Stratum · Depth -750m',
-          stratumLabel: '🐠 Abyssal Trench · Below Sea',
-          title: 'Abyssal Trench · Sunken Realm (Future)',
-          desc: 'Suspended beneath the translucent ocean chart: sunken marble columns, glowing coral & bioluminescent jellies.',
-          banner: '🐠 Abyssal · Future'
+          short: '✧ Atlantis Trench',
+          stratumLabel: 'Interstellar route · 750 m below sea level',
+          title: 'Sunken Realm · Atlantis Trench',
+          desc: 'Swim through the marble gate. Follow the glow of coral and moon jellies to a signal bound for the stars.',
+          locked: 'Finish Aurora’s epilogue and begin interstellar travel to dive here.',
+          banner: '✧ Atlantis Trench',
+          sealedBanner: '🔒 Interstellar Trench'
         },
         camPos: [22, -13, 34],
         camTarget: [15, -7.2, 16]
       },
       {
         id: 'subterranean',
+        worldId: 'lava-crystal-world',
+        url: 'lava-crystal-world.html?lang=zh',
+        urlEn: 'lava-crystal-world.html?lang=en',
+        warpGradient: 'radial-gradient(ellipse at 50% 40%, #ffd987, #cc4934 24%, #642080 56%, #100c21 90%)',
         x: -18,
         y: -8.5,
         z: -9,
@@ -1109,21 +1121,47 @@
         bannerBg: '#27143a',
         bannerBorder: '#e29eff',
         zh: {
-          kicker: '未来垂域 · 地壳以下 -850m',
-          stratumLabel: '💎 地心晶窟 · 平面地图之外',
-          title: '地心秘境 · 晶脉熔岩洞窟 (未来空间)',
-          desc: '倒悬于卷轴大陆底部：玄武岩钟乳石群、紫晶与琥珀晶簇、炽热熔岩脉络。预留给未来的地下洞窟或地心世界！',
-          banner: '💎 地心晶窟 · 未来空间'
+          short: '✧ 熔岩晶洞',
+          stratumLabel: '地心矿脉 · 地下 850 米',
+          title: '地心秘境 · 熔岩晶洞',
+          desc: '走过琥珀矿镇，沿紫晶森林与熔岩峡谷的石桥，寻找会发光的地下生灵。',
+          locked: '解除亚特兰蒂斯的双岸战械封印，取得双岸星图。',
+          sealedBanner: '🔒 地心 · 双岸星图',
+          banner: '✧ 熔岩晶洞'
         },
         en: {
-          kicker: 'Future Stratum · Depth -850m',
-          stratumLabel: '💎 Subterranean Geode · Below Crust',
-          title: 'Subterranean Geode Cavern (Future)',
-          desc: 'Hanging beneath the continental crust: basalt stalactites, amethyst crystal clusters & glowing magma veins.',
-          banner: '💎 Geode Cavern · Future'
+          short: '✧ Lava Crystal Cavern',
+          stratumLabel: 'Crystal veins · 850 m underground',
+          title: 'Deep Realm · Lava Crystal Cavern',
+          desc: 'Cross the bridges from Amber Town to the amethyst forest and lava gorge in search of luminous wildlife.',
+          locked: 'Silence the war engine in Atlantis to receive the Chart of Two Banks.',
+          sealedBanner: '🔒 Cavern · Twin Banks',
+          banner: '✧ Lava Crystal Cavern'
         },
         camPos: [-10, -14, 10],
         camTarget: [-18, -8.2, -9]
+      },
+      {
+        id: 'alpha',
+        worldId: 'alpha-world',
+        url: 'alpha-world.html?lang=zh',
+        urlEn: 'alpha-world.html?lang=en',
+        warpGradient: 'radial-gradient(ellipse at 50% 35%, #ffedac, #5beaab 24%, #1a8174 56%, #052331 90%)',
+        x: 42, y: 19, z: -23,
+        bannerBg: '#103c34', bannerBorder: '#90ffd1',
+        zh: {
+          short: '✧ 阿尔法星球', stratumLabel: '星际航线 · 生命树冠',
+          title: '森之秘境 · 阿尔法星球', banner: '✧ 阿尔法星球',
+          locked: '通过地心晶皇的试炼，在地心之心开启虫洞。', sealedBanner: '🔒 阿尔法 · 地心虫洞',
+          desc: '飞过月露溪谷和露珠小镇，跟着小精灵与灵宠，聆听生命神树的心跳。'
+        },
+        en: {
+          short: '✧ Planet Alpha', stratumLabel: 'Interstellar route · Living canopy',
+          title: 'Forest Realm · Planet Alpha', banner: '✧ Planet Alpha',
+          locked: 'Pass the Warden’s trial to open the wormhole at the Crystal Heart.', sealedBanner: '🔒 Alpha · Core Gate',
+          desc: 'Fly from Moondew Creek to the treetops. Meet the Lumina and their pets, and listen for the heartbeat of the Life Tree.'
+        },
+        camPos: [45, 24, -5], camTarget: [42, 19, -23]
       }
     ];
 
@@ -1271,6 +1309,9 @@
             unlockedIds.add(stop.id);
             highestIdx = i;
           }
+        }
+        for (const anchor of DEPTH_ANCHORS) {
+          if (anchor.worldId && PlayerStore?.isWorldUnlocked(anchor.worldId)) unlockedIds.add(anchor.id);
         }
       }
       return {
@@ -1472,7 +1513,8 @@
         ];
 
         // 两个深海/地心垂域对应的透视海沟深色暗影圈
-        for (const fa of FUTURE_ANCHORS) {
+        for (const fa of DEPTH_ANCHORS) {
+          if (fa.y >= 0) continue;
           const [ux, uy] = toUV(fa.x, fa.z);
           const dg = ctx.createRadialGradient(ux, uy, 8, ux, uy, 115);
           dg.addColorStop(0, fa.id === 'abyssal' ? 'rgba(42, 232, 224, 0.34)' : 'rgba(182, 92, 255, 0.26)');
@@ -2281,7 +2323,7 @@
       const banners = [];
 
       // A) 深海海沟 (15, -7.5, 16)
-      const abConfig = FUTURE_ANCHORS[0];
+      const abConfig = DEPTH_ANCHORS[0];
       const abGroup = new THREE.Group();
       abGroup.position.set(abConfig.x, 0, abConfig.z);
 
@@ -2362,7 +2404,7 @@
 
       const abHit = new THREE.Mesh(new THREE.SphereGeometry(6.2, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
       abHit.position.y = 2.0;
-      abHit.userData = { stopId: 'abyssal', hitType: 'future' };
+      abHit.userData = { stopId: 'abyssal', hitType: 'depth' };
       abPlatform.add(abHit);
       hitTargets.push(abHit);
 
@@ -2370,7 +2412,7 @@
       group.add(abGroup);
 
       // B) 地心晶脉熔岩洞窟 (-18, -8.5, -9)
-      const subConfig = FUTURE_ANCHORS[1];
+      const subConfig = DEPTH_ANCHORS[1];
       const subGroup = new THREE.Group();
       subGroup.position.set(subConfig.x, 0, subConfig.z);
 
@@ -2433,18 +2475,50 @@
 
       const subHit = new THREE.Mesh(new THREE.SphereGeometry(6.2, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
       subHit.position.y = 2.0;
-      subHit.userData = { stopId: 'subterranean', hitType: 'future' };
+      subHit.userData = { stopId: 'subterranean', hitType: 'depth' };
       subPlatform.add(subHit);
       hitTargets.push(subHit);
 
       subGroup.add(subPlatform);
       group.add(subGroup);
 
+      const alpha = DEPTH_ANCHORS.find(anchor => anchor.id === 'alpha');
+      const planet = new THREE.Group();
+      planet.position.set(alpha.x, alpha.y, alpha.z);
+      group.add(planet);
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(3.5, 40, 24),
+        new THREE.MeshStandardMaterial({ color: 0x319f91, emissive: 0x0c5544 }));
+      planet.add(globe);
+      const grove = new THREE.DodecahedronGeometry(1, 1);
+      const groveMat = new THREE.MeshStandardMaterial({ color: 0x88df6c });
+      for (let i = 0; i < 24; i++) {
+        const tuft = new THREE.Mesh(grove, groveMat);
+        tuft.position.setFromSphericalCoords(3.25, Math.acos(i / 12 - .96), i * 2.4);
+        tuft.scale.setScalar(.72 + .44 * Math.sin(i * 3.4));
+        globe.add(tuft);
+      }
+      const orbit = new THREE.Mesh(new THREE.TorusGeometry(4.96, .105, 8, 64),
+        new THREE.MeshBasicMaterial({ color: 0xa2ffdc }));
+      orbit.rotation.set(1.33, .12, .36, 'ZXY');
+      planet.add(orbit);
+      const label = AtlasTextures.createBannerSprite(alpha.zh.banner, alpha.bannerBg, alpha.bannerBorder);
+      label.sprite.position.set(0, -4.6, 2);
+      label.sprite.scale.set(9.2, 2, 1);
+      planet.add(label.sprite);
+      banners.push({ cfg: alpha, banner: label });
+      const planetHit = new THREE.Mesh(new THREE.SphereGeometry(4.5, 12, 10), subHit.material);
+      planetHit.userData = { stopId: alpha.id, hitType: 'depth' };
+      planet.add(planetHit);
+      hitTargets.push(planetHit);
+
       return {
         group,
         hitTargets,
-        refreshLanguage(lang) {
-          banners.forEach(b => b.banner.redraw(b.cfg[lang].banner));
+        refreshLanguage(lang, unlockedIds) {
+          for (const { cfg, banner } of banners) {
+            const label = cfg[lang];
+            banner.redraw(label.sealedBanner && !unlockedIds.has(cfg.id) ? label.sealedBanner : label.banner);
+          }
         },
         update(elapsed, progress) {
           group.visible = progress > 0.35;
@@ -2452,6 +2526,7 @@
           group.scale.setScalar(sc);
           abRing.rotation.z = elapsed * 0.65;
           subRing.rotation.z = -elapsed * 0.55;
+          globe.rotation.y = elapsed * .095;
           jellies.forEach((j, idx) => {
             const a = j.a0 + elapsed * 0.45;
             j.mesh.position.set(Math.cos(a) * j.r, j.y0 + Math.sin(elapsed * 2 + idx) * 0.4, Math.sin(a) * j.r);
@@ -3925,7 +4000,7 @@
           destObj = ENTRANCE_PORTAL;
           destTitle = WORLD_STOPS[0][lang].title;
         } else {
-          const stop = WORLD_STOPS.find(s => s.id === stopId);
+          const stop = WORLD_STOPS.find(s => s.id === stopId) || DEPTH_ANCHORS.find(s => s.id === stopId && s.url);
           if (!stop) return;
           if (!isStopUnlocked(stop.id)) {
             return;
@@ -3960,7 +4035,8 @@
         routeBar.appendChild(entBtn);
 
         const maskedLabel = t.lockedBanner.replace(/^🔒\s*/, '');
-        WORLD_STOPS.forEach((stop) => {
+        const voyages = DEPTH_ANCHORS.filter(anchor => isStopUnlocked(anchor.id));
+        WORLD_STOPS.concat(voyages).forEach((stop) => {
           if ((stop.id === 'candyclay' || stop.id === 'chocolate') && !showCandy) return;
           const unlocked = isStopUnlocked(stop.id);
           const arrow = document.createElement('span');
@@ -4037,7 +4113,7 @@
 
         entrancePortal.setBannerText(t.entranceBanner);
         worldIslands.refreshLanguage(lang);
-        subStrata.refreshLanguage(lang);
+        subStrata.refreshLanguage(lang, unlockState.unlockedIds);
         rebuildRouteBar();
         window.GHIBLI_RPG?.BgmManager?.setLang?.(lang);
         if (_i18n && typeof _i18n.getLang === 'function' && typeof _i18n.setLang === 'function' && _i18n.getLang() !== lang) {
@@ -4052,6 +4128,7 @@
         const showCandy = isCandyWorldVisible();
         document.body.classList.toggle('atlas-awaiting-opening', !unlockState.openingDone);
         worldIslands.applyUnlockState(unlockState.unlockedIds, lang, showCandy);
+        subStrata.refreshLanguage(lang, unlockState.unlockedIds);
         routePaths.applyUnlockState(unlockState.highestUnlockedIdx, unlockState.unlockedIds, showCandy);
         rebuildRouteBar();
         syncMobileHudTop();
@@ -4199,11 +4276,12 @@
             ttTitleEl.textContent = t.entranceTitle;
             ttSubEl.textContent = t.entranceDesc;
             ttHintEl.textContent = t.hintPortal;
-          } else if (hit.hitType === 'future') {
-            const f = FUTURE_ANCHORS.find(a => a.id === stopId);
-            ttTitleEl.textContent = f[lang].title;
-            ttSubEl.textContent = `${fmtHeroAtlas(f[lang].stratumLabel)} · ${f[lang].desc}`;
-            ttHintEl.textContent = t.hintFuture;
+          } else if (hit.hitType === 'depth') {
+            const anchor = DEPTH_ANCHORS.find(a => a.id === stopId);
+            const label = anchor[lang];
+            ttTitleEl.textContent = label.title;
+            ttSubEl.textContent = `${fmtHeroAtlas(label.stratumLabel)} · ${label.desc}`;
+            ttHintEl.textContent = isStopUnlocked(stopId) ? t.hintPortal : (label.locked || t.hintFuture);
           } else {
             const s = WORLD_STOPS.find(w => w.id === stopId);
             if (s && !isStopUnlocked(s.id)) {
@@ -4258,9 +4336,10 @@
             if (hit.stopId === 'entrance' || isStopUnlocked(hit.stopId)) {
               enterWorld(hit.stopId);
             }
-          } else if (hit.hitType === 'future') {
-            const f = FUTURE_ANCHORS.find(a => a.id === hit.stopId);
-            if (f) flyTo(f.camPos, f.camTarget);
+          } else if (hit.hitType === 'depth') {
+            const anchor = DEPTH_ANCHORS.find(a => a.id === hit.stopId);
+            if (isStopUnlocked(hit.stopId)) enterWorld(hit.stopId);
+            else if (anchor) flyTo(anchor.camPos, anchor.camTarget);
           } else if (hit.hitType === 'island') {
             const s = WORLD_STOPS.find(w => w.id === hit.stopId);
             if (s && isStopUnlocked(s.id)) {

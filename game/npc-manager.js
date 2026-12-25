@@ -2104,6 +2104,11 @@
     }
   };
 
+  for (const [worldId, npcs] of Object.entries(global.GHIBLI_RPG?.VoyageTrials || {})) {
+    ENABLED_WORLDS.add(worldId);
+    WORLDS[worldId] = Object.fromEntries(npcs.map(npc => [npc.id, standardNpc(npc.dialogue)]));
+  }
+
   function resolveAssetUrl(relPath) {
     if (!relPath) return [];
     const clean = String(relPath).replace(/^\/+/, '');
@@ -2127,6 +2132,20 @@
   function makeFallbackPortraitSvg(spec) {
     const bg1 = spec.themeColor || '#3b82f6';
     const acc = spec.accentColor || '#ffd875';
+    const creature = CAVERN_PORTRAITS[spec.id];
+    if (creature) {
+      return `
+        <svg class="npcm-fallback-svg" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${spec.name} · ${spec.nameEn}">
+          <defs><radialGradient id="cavern-light">
+            <stop stop-color="${acc}" stop-opacity=".9"/><stop offset="1" stop-color="${bg1}" stop-opacity="0"/>
+          </radialGradient></defs>
+          <ellipse cx="110" cy="135" rx="110" ry="124" fill="url(#cavern-light)"/>
+          <g stroke="${acc}" fill="${bg1}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+            ${creature}
+            <path d="M36 70v18m-8-9h16M172 46v14m-7-7h14m13 141v12m-6-6h12" />
+          </g>
+        </svg>`;
+    }
     const hair = spec.hairColor || '#3b2f2f';
     const outfit = spec.outfitColor || bg1;
     const emoji = spec.emoji || '✨';
@@ -2163,6 +2182,35 @@
       </svg>
     `;
   }
+
+  const CAVERN_PORTRAITS = {
+    npc_lava_glim: `
+      <path d="M75 146Q10 92 42 180L86 165M145 146Q210 92 178 180L134 165" fill-opacity=".6"/>
+      <path d="M110 226L69 164L110 131L151 164Z"/>
+      <circle cx="110" cy="120" r="50"/>
+      <path d="M68 90L62 46L89 65L110 18L131 65L158 46L152 90L110 103Z" fill="currentColor" fill-opacity=".5"/>
+      <path d="M110 46L100 75L110 87L120 75Z" fill="#fff"/>
+      <path d="M91 119v7m38-7v7m-27 10q8 9 16 0" stroke-width="5"/>`,
+    npc_lava_slowhill: `
+      <circle cx="88" cy="140" r="64"/>
+      <path d="M151 139C144 84 52 70 45 138S139 190 125 137S59 119 78 148Q92 163 99 144" fill="none" stroke-width="6"/>
+      <path d="M15 197Q26 211 152 207Q198 204 190 126Q184 96 151 112Q139 118 140 151Q142 189 15 197Z"/>
+      <path d="M154 115L145 79M178 109L188 80"/>
+      <circle cx="145" cy="77" r="8"/><circle cx="188" cy="77" r="8"/>
+      <path d="M159 132q8 8 16 0" fill="none"/>`,
+    npc_lava_redtail: `
+      <path d="M96 128C22 126 23 247 154 207Q223 184 193 87Q198 179 132 172L123 129Z"/>
+      <path d="M114 124L154 159M93 170L62 198M156 171L174 194M177 147L195 160" stroke-width="8"/>
+      <path d="M193 91Q166 72 191 36Q214 71 193 91Z" fill="#ffc052"/>
+      <ellipse cx="85" cy="112" rx="57" ry="40"/>
+      <path d="M52 108v6m46-6v6m-36 12q12 9 24 0" stroke-width="6"/>`,
+    npc_lava_bluewing: `
+      <path d="M110 135Q62 68 12 85Q27 120 12 173Q35 147 47 187Q64 168 110 201Q156 168 173 187Q185 147 208 173Q193 120 208 85Q158 68 110 135Z"/>
+      <path d="M12 85Q50 113 47 187M208 85Q170 113 173 187" fill="none"/>
+      <ellipse cx="110" cy="166" rx="28" ry="49"/>
+      <path d="M70 116L63 57L98 90H122L157 57L150 116Q145 170 110 168Q75 170 70 116Z"/>
+      <path d="M91 117v7m38-7v7m-27 10q8 9 16 0" stroke-width="5"/>`
+  };
 
   function renderPortraitHtml(spec, extraClass) {
     if (!spec) return '';
@@ -3346,6 +3394,7 @@
     const MS = RPG.MarsStory;
     const MG = RPG.MiniGames;
     const EQUIP = global.GHIBLI_EQUIP;
+    const voyage = Boolean(RPG.VoyageTrials?.[mapId]);
 
     const lang = getLang();
     const isEn = lang === 'en';
@@ -3817,7 +3866,7 @@
       const stageTitle = useMinigame
         ? (isEn ? mgSpec.titleEn : mgSpec.title)
         : ((isEn ? qObj.titleEn : qObj.title) || (isEn ? `Stage ${stageIdx + 1}` : `第 ${stageIdx + 1} 阶`));
-      const ageBadgeHtml = (!useMinigame && qObj && qObj.targetAge)
+      const ageBadgeHtml = ((!useMinigame || voyage) && qObj && qObj.targetAge)
         ? `<span style="display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(56,189,248,0.18);border:1px solid rgba(125,211,252,0.42);color:#bae6fd;font-size:11px;font-weight:800;vertical-align:middle;">🎓 ${isEn ? `Age ${qObj.targetAge}` : `适配 ${qObj.targetAge}岁`}</span>`
         : '';
       const toggleModeBtnHtml = mgSpec
@@ -3829,7 +3878,7 @@
       if (useMinigame) {
         bodyHtml = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-            <div style="font-size:12.5px;font-weight:800;color:#fde68a;">${stageTitle}${activeSession.practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}</div>
+            <div style="font-size:12.5px;font-weight:800;color:#fde68a;">${stageTitle}${voyage ? ` · Lv.${mgSpec.config.level}${ageBadgeHtml}` : ''}${activeSession.practiceMode ? (isEn ? ' · Review' : ' · 重温') : ''}</div>
             <div style="display:flex;gap:6px;align-items:center;">
               ${toggleModeBtnHtml}
               <button type="button" class="npcm-mini-btn" id="npcm-trial-back">← ${isEn ? 'Back to Chat' : '先回对话'}</button>
@@ -3951,7 +4000,13 @@
               launchBattle: activeSession.launchBattle
             };
           }
-          if (cfg.boss && cfg.boss.requiresAllNpcs) {
+          if (voyage && stageRes.progress?.done && !stageRes.isReplay) {
+            const clue = npc.rewards.clue;
+            const progress = `${nowNpcProg.doneCount}/${nowNpcProg.totalCount}`;
+            showToast(isEn
+              ? `📖 ${clue.titleEn} · Quests ${progress}`
+              : `📖 ${clue.title} · 委托 ${progress}`);
+          } else if (!voyage && cfg.boss && cfg.boss.requiresAllNpcs) {
             if (!prevNpcsReady && nowNpcProg.allDone) {
               if (isDragonAwaitingCandy) {
                 showToast(isEn
@@ -3967,7 +4022,7 @@
                 ? `🎉 Mentor trial cleared (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})! Complete all mentors to unlock the next chapter.`
                 : `🎉 已完成本位导师三阶试炼 (${nowNpcProg.doneCount}/${nowNpcProg.totalCount})！全员通过后将开启下一阶段！`);
             }
-          } else if (!prevReady && clueProg.allCollected) {
+          } else if (!voyage && !prevReady && clueProg.allCollected) {
             showToast(isEn
               ? `👑 All ${clueProg.total}/${clueProg.total} clues gathered! World Boss awakened!`
               : `👑 ${clueProg.total}/${clueProg.total} 情报全部集齐！本世界大Boss已苏醒，可前往挑战！`);
@@ -4084,7 +4139,10 @@
               const hintZh = formatTemplate((qObj.wrongHints || [])[picked] || '勇敢试错很棒！先别急着找答案，结合提示换个思路再想想吧！', hero, false);
               const hintEn = formatTemplate((qObj.wrongHintsEn || [])[picked] || 'Good try—making guesses is how your brain learns! Check the clue again and try another option.', hero, true);
               const hintMsg = isEn ? hintEn : hintZh;
-              if (!activeSession.practiceMode) {
+              if (voyage && !activeSession.practiceMode) {
+                Store.recordNpcMistake?.(npc.id, { cooldownMs: 0, hint: hintMsg, hintZh, hintEn, pickedIndex: picked });
+              }
+              if (!activeSession.practiceMode && !voyage) {
                 stage.querySelectorAll('[data-npcm-opt]').forEach((b) => { b.disabled = true; });
                 const mRes = Store.recordNpcMistake
                   ? Store.recordNpcMistake(npc.id, { cooldownMs: 360000, hint: hintMsg, hintZh, hintEn, pickedIndex: picked })

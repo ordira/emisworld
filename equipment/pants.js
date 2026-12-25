@@ -137,6 +137,16 @@
       descEn: '[Boss Exclusive Drop] Agile vine-woven forest greaves (+5 ATK, +24 DEF, +90 Max HP, +30 MP, +9% SPD).'
     },
     {
+      id: 'crystal_energy_pants', slot: 'pants',
+      bossDropOnly: true, refinable: true, setId: 'crystal_energy', clanId: 'crystal_energy',
+      dropSource: '阿尔法 · 星冠古树', dropSourceEn: 'Planet Alpha · Starcrown',
+      rarity: 'legendary', name: '星根织光裤', nameEn: 'Starroot Lightweave', icon: '🌿', price: 0,
+      stats: { def: 60, maxHp: 360 },
+      primaryColor: 0x285759, accentColor: 0xc6ffc1, emissive: 0x179774,
+      desc: '星根把林间的光织成丝线。防御 +60，气血上限 +360。',
+      descEn: 'Starbound roots weave forest light into thread. +60 DEF, +360 HP.'
+    },
+    {
       id: 'pants_pyro_greaves',
       slot: 'pants',
       bossDropOnly: true,

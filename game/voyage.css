@@ -1,0 +1,62 @@
+body.voyage {
+  margin: 0;
+  overflow: hidden;
+  background: #0a1824;
+  font: 15px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.alpha { --voyage-ink: #083331; --voyage-accent: #beffbc; }
+.lava { --voyage-ink: #291730; --voyage-accent: #ffdb98; }
+.voyage > canvas, .voyage #shade, .voyage #loading-screen {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+}
+.voyage > canvas { touch-action: none; outline: none; cursor: grab; }
+.voyage > canvas:active { cursor: grabbing; }
+.voyage #shade {
+  pointer-events: none;
+  background: linear-gradient(#09051696, transparent 19%, transparent 73%, #0c0619a0);
+}
+.voyage #loading-screen {
+  z-index: 2000; display: grid; place-content: center; text-align: center;
+  background: radial-gradient(ellipse, var(--voyage-ink), #090d1a);
+  color: var(--voyage-accent); font-size: 18px; letter-spacing: .09em;
+}
+.voyage #loading-screen a { color: inherit; }
+.voyage #loading-screen.hidden, .voyage [hidden], #voyage-enter[hidden],
+.voyage:not(.hud-hidden) #hud-restore-btn, .hud-hidden #voyage-enter, .hud-hidden #caption { display: none !important; }
+.voyage #hud-restore-btn, #voyage-enter, .voyage #caption {
+  position: fixed; z-index: 95; border: 1px solid #fff5c76e;
+  border-radius: 20px; background: var(--voyage-ink,#07273a); color: var(--voyage-accent,#cbfff7);
+  box-shadow: 0 4px 24px #070d244d; padding: 9px 16px; cursor: pointer; font: 600 14px/1.5 "Segoe UI", sans-serif;
+}
+.voyage #hud-restore-btn { top: 14px; right: 14px; }
+#voyage-enter, .voyage #caption {
+  left: 50%; transform: translateX(-50%); bottom: calc(20px + var(--uhud-br-h,96px));
+  width: max-content; max-width: min(470px,82vw); text-align: center;
+}
+.voyage #caption { color: white; font-size: 13px; cursor: default; }
+.voyage #caption strong { margin-right: 10px; color: var(--voyage-accent); }
+.voyage #caption button { color: inherit; background: none; border: 0; cursor: pointer; text-decoration: underline; }
+#voyage-enter:not([hidden]) + #caption { display: none; }
+.voyage-dialog {
+  width: min(450px,84vw); max-height: 77dvh; padding: 22px; border-radius: 24px;
+  background: linear-gradient(145deg,var(--voyage-ink,#073045),#0b1021);
+  color: #fffaf0; border: 1px solid #fff6b86b; box-shadow: 0 24px 100px #090920a6;
+  font: 15px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.voyage-dialog::backdrop { background: #0907209e; backdrop-filter: blur(4px); }
+.voyage-dialog h2 { margin: 0; font: 600 21px/1.5 Georgia, SimSun, serif; color: var(--voyage-accent,#9ffde7); }
+.voyage-dialog p { margin: 10px 0; color: #e7e1fa; font-size: 14px; }
+.voyage-dialog > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.voyage-dialog button {
+  display: block; background: #ffffff0c; border: 1px solid #fff2d82e; border-radius: 12px;
+  color: inherit; font: inherit; text-align: left; margin: 5px 0; padding: 9px 13px; cursor: pointer;
+}
+.voyage-dialog button:hover, .voyage-dialog button:focus-visible { background: #ffffff21; border-color: #ffdea0a0; }
+.voyage-dialog button:disabled { opacity: .65; cursor: default; }
+.voyage-dialog > div button:first-child { flex: 1; }
+.voyage-dialog > button, .voyage-dialog section button { width: 100%; }
+.voyage-dialog nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0; }
+.voyage-dialog nav button { margin: 0; padding: 5px 10px; font-size: 13px; color: var(--voyage-accent); }
+.voyage-dialog small { display: block; margin-top: 3px; }
+.voyage-dialog strong { color: var(--light,var(--voyage-accent)); }
+.voyage .telemetry-bar { color: #fff1d6; font-size: 12px; }

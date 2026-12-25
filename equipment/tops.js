@@ -146,6 +146,16 @@
       descEn: '[Boss Exclusive Drop] Living emerald leaf battle vestment (+28 DEF, +115 HP, +40 MP, +6 ATK, +10% SPD).'
     },
     {
+      id: 'crystal_energy_top', slot: 'top', style: 'plate',
+      bossDropOnly: true, refinable: true, setId: 'crystal_energy', clanId: 'crystal_energy',
+      dropSource: '亚特兰蒂斯 · 无尽回声', dropSourceEn: 'Atlantis · Endless Echo',
+      rarity: 'legendary', name: '白玉潮纹甲', nameEn: 'White Jade Tideplate', icon: '🐚', price: 0,
+      stats: { def: 72, maxHp: 320 },
+      primaryColor: 0xdcfff3, accentColor: 0x32b8c9, emissive: 0x4b9dab,
+      desc: '白玉甲上的水纹会随潮声起伏。防御 +72，气血上限 +320。',
+      descEn: 'The tide moves through white jade. +72 DEF, +320 HP.'
+    },
+    {
       id: 'top_pyro_plate',
       slot: 'top',
       style: 'plate',

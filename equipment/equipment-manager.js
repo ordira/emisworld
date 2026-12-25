@@ -292,6 +292,31 @@
         }
       ]
     },
+    crystal_energy: {
+      id: 'crystal_energy', clanId: 'crystal_energy', icon: '💠',
+      clanName: '水晶核能', clanNameEn: 'Crystal Energy',
+      name: '水晶核能套装', nameEn: 'Crystal Energy Set',
+      sourceWorld: '亚特兰蒂斯 · 熔岩晶洞 · 阿尔法', sourceWorldEn: 'Atlantis · Lava Cavern · Planet Alpha',
+      bossName: '无尽回声 / 熔核守望者 / 星冠古树', bossNameEn: 'Endless Echo / Molten Warden / Starcrown',
+      totalPieces: 6, available: true,
+      bonuses: [
+        {
+          count: 2, stats: { maxMp: 80, def: 20 },
+          label: '2件「听潮」：灵力+80 · 防御+20',
+          labelEn: '2pc Tidecaller: +80 MP · +20 DEF'
+        },
+        {
+          count: 4, stats: { atk: 60, maxHp: 200 },
+          label: '4件「引火」：攻击+60 · 气血+200',
+          labelEn: '4pc Kindling: +60 ATK · +200 HP'
+        },
+        {
+          count: 6, stats: { atk: 90, def: 45, maxHp: 360, maxMp: 160, speed: 0.25 },
+          label: '6件「星海同频」：攻+90 · 防+45 · 血+360 · 蓝+160 · 速+25%',
+          labelEn: '6pc Star Resonance: +90 ATK · +45 DEF · +360 HP · +160 MP · +25% SPD'
+        }
+      ]
+    },
     pyro_abyss: {
       id: 'pyro_abyss',
       clanId: 'pyro',
@@ -370,6 +395,7 @@
     if (clanId === 'celestial') return ['crystal_celestial'];
     if (clanId === 'elf') return ['crystal_elf'];
     if (clanId === 'pyro') return ['crystal_pyro'];
+    if (clanId === 'crystal_energy') return ['crystal_energy'];
     return ['crystal_arcane', 'crystal_star'];
   }
 
@@ -616,7 +642,8 @@
     // 5. Flyer -> bodyPivot back
     const flyItem = getItem(eq.flyer);
     if (flyItem && cat.flyer && rig.bodyPivot) {
-      const built = cat.flyer.buildMesh(THREE, flyItem);
+      const fullSet = flyItem.setId && CATEGORIES.every(({ id }) => getItem(eq[id])?.setId === flyItem.setId);
+      const built = cat.flyer.buildMesh(THREE, flyItem, fullSet);
       const mesh = tagMount(built.group);
       mesh.position.set(...prof.backPos);
       if (prof.backScale) mesh.scale.setScalar(prof.backScale);

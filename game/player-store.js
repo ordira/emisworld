@@ -36,6 +36,12 @@
   const IS_OFFLINE_LOCAL = (typeof location !== 'undefined' && location.protocol === 'file:');
   const NICKNAME_RE = /^[A-Za-z0-9]{2,16}$/;
   const REFLECTION_TARGETS = { herbs: 3, calms: 2, battles: 1 };
+  const MAX_PLAYER_LEVEL = 150;
+  const VOYAGE_WORLDS = ['atlantis-world', 'lava-crystal-world', 'alpha-world'];
+  const VOYAGE_SKILL_WORLDS = {
+    'stilltide-echo': 'atlantis-world',
+    'core-refraction': 'lava-crystal-world'
+  };
   const WORLD_PROGRESSION_ORDER = [
     'ghibli-valley',
     'taohuagu',
@@ -46,7 +52,8 @@
     'egypt-giza-world',
     'mars-world',
     'rainbow-crystal-world',
-    'celestial-palace'
+    'celestial-palace',
+    ...VOYAGE_WORLDS
   ];
 
   const WORLD_CLEAR_REQUIREMENTS = {
@@ -99,6 +106,26 @@
       clues: ['clue_cel_1', 'clue_cel_2', 'clue_cel_3', 'clue_cel_4'],
       npcs: ['npc_cel_envoy', 'npc_cel_alchemy', 'npc_cel_vault', 'npc_cel_meditator'],
       bossId: 'boss_celestial_guardian'
+    },
+    'atlantis-world': {
+      clues: ['clue_atlantis_reef', 'clue_atlantis_jelly', 'clue_atlantis_temple', 'clue_atlantis_seal'],
+      npcs: ['npc_atl_milo', 'npc_atl_xiaoxi', 'npc_atl_lizhou', 'npc_atl_lanyin'],
+      bossId: 'boss_atlantis_echo',
+      voyageLevel: 130,
+      firstClearItem: 'atlantis_star_chart'
+    },
+    'lava-crystal-world': {
+      clues: ['clue_lava_lantern', 'clue_lava_rubbing', 'clue_lava_conduit', 'clue_lava_mirror'],
+      npcs: ['npc_lava_glim', 'npc_lava_slowhill', 'npc_lava_redtail', 'npc_lava_bluewing'],
+      bossId: 'boss_lava_warden',
+      voyageLevel: 140,
+      firstClearItem: 'lava_pass_seal'
+    },
+    'alpha-world': {
+      clues: ['clue_alpha_wind', 'clue_alpha_lamp', 'clue_alpha_letter', 'clue_alpha_whistle'],
+      npcs: ['npc_alpha_reed', 'npc_alpha_pip', 'npc_alpha_ring', 'npc_alpha_bellfruit'],
+      bossId: 'boss_alpha_starcrown',
+      voyageLevel: 150
     }
   };
 
@@ -120,7 +147,8 @@
     'mars-world',
     'rainbow-crystal-world',
     'celestial-palace',
-    'oriental-cyberpunk-finale'
+    'oriental-cyberpunk-finale',
+    ...VOYAGE_WORLDS
   ];
 
   const VALLEY_NPC_CLUE_MAP = {
@@ -175,6 +203,9 @@
       if (id.startsWith('npc_mrs_')) return 'mars-world';
       if (id.startsWith('npc_rc_') || id.startsWith('npc_cry_') || id.startsWith('npc_crystal_')) return 'rainbow-crystal-world';
       if (id.startsWith('npc_cel_')) return 'celestial-palace';
+      for (const wid of VOYAGE_WORLDS) {
+        if (WORLD_CLEAR_REQUIREMENTS[wid].npcs.includes(id)) return wid;
+      }
     }
     return 'ghibli-valley';
   }
@@ -978,7 +1009,7 @@
         base.inventory[k] = Math.floor(base.inventory[k]);
       }
     }
-    base.clues = Array.isArray(raw.clues) ? raw.clues.slice(0, 50) : [];
+    base.clues = Array.isArray(raw.clues) ? raw.clues.slice(0, 100) : [];
     base.completedNpcs = Object.assign({}, raw.completedNpcs || {});
     base.defeatedBeasts = Object.assign({}, raw.defeatedBeasts || {});
     base.battleStats = Object.assign({ wins: 0, totalHerbs: 0, worldKills: {}, worldCoreMisses: {} }, raw.battleStats || {});
@@ -2195,23 +2226,9 @@
     if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) {
       return { leveledUp: false, level: state.level, gold: state.gold, xp: state.xp };
     }
-    const prevLv = Math.max(1, Number(state.level) || 1);
     state.gold = Math.max(0, state.gold + Math.floor(gold));
     state.xp = Math.max(0, state.xp + Math.floor(xp));
-    let leveledUp = false;
-    while (state.xp >= state.level * 80) {
-      state.xp -= state.level * 80;
-      state.level += 1;
-      state.maxHp += 15;
-      state.maxMp += 10;
-      const bounds = getEffectiveBounds(state);
-      state.hp = bounds.maxHp;
-      state.mp = bounds.maxMp;
-      leveledUp = true;
-    }
-    if (prevLv < 30 && state.level >= 30 && state.backyard && !state.backyard.lv30CongratsShown) {
-      state.backyard.lv30CongratsPending = true;
-    }
+    const leveledUp = applyLevelProgression();
     if (leveledUp && !cloudDisabled) {
       commit(false);
       clearTimeout(syncTimer);
@@ -2581,7 +2598,7 @@
   function applyLevelProgression() {
     const prevLv = Math.max(1, Number(state.level) || 1);
     let leveledUp = false;
-    while (state.xp >= state.level * 80) {
+    while (state.level < MAX_PLAYER_LEVEL && state.xp >= state.level * 80) {
       state.xp -= state.level * 80;
       state.level += 1;
       state.maxHp += 15;
@@ -2591,6 +2608,7 @@
       state.mp = bounds.maxMp;
       leveledUp = true;
     }
+    if (state.level === MAX_PLAYER_LEVEL) state.xp = Math.min(state.xp, MAX_PLAYER_LEVEL * 80);
     if (prevLv < 30 && state.level >= 30 && state.backyard && !state.backyard.lv30CongratsShown) {
       state.backyard.lv30CongratsPending = true;
     }
@@ -2851,7 +2869,9 @@
     const crystalChakrasLit = Math.max(0, Math.min(7, Math.floor(Number(state.crystalStory && state.crystalStory.litChakras) || 0)));
     const crystalChakrasReady = String(worldId || '').trim() !== 'rainbow-crystal-world' || crystalChakrasLit >= 7;
     const dragonCandyReady = String(worldId || '').trim() !== 'dragon-masters-world' || hasTalkedCandyChocoNpc() || bossCleared;
-    const prereqsReady = Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady && dragonCandyReady);
+    const prereqsReady = req.voyageLevel
+      ? isWorldUnlocked(worldId) && (bossCleared || (clues.allCollected && npcs.allDone))
+      : Boolean(clues.allCollected && npcs.allDone && crystalChakrasReady && dragonCandyReady);
     const marsStoryReady = String(worldId || '').trim() !== 'mars-world' || Boolean(state.marsStory && state.marsStory.crystalPortalOpened);
     const vanGoghMuseReady = true;
     return {
@@ -2892,9 +2912,20 @@
     return true;
   }
 
+  function getVoyageLevel(worldId) {
+    return WORLD_CLEAR_REQUIREMENTS[worldId]?.voyageLevel || 0;
+  }
+
   function isWorldUnlocked(worldId, activeMapId) {
     const wid = String(worldId || '').trim();
     if (!wid || wid === 'ghibli-valley') return true;
+    const station = VOYAGE_WORLDS.indexOf(wid);
+    if (station >= 0) {
+      if (!state.cyberStory?.auroraEndingSeen) return false;
+      // Travel is unlocked by the first win, independently of each portal's timer.
+      return VOYAGE_WORLDS.slice(0, station).every((id) =>
+        state.bossClears?.[WORLD_CLEAR_REQUIREMENTS[id].bossId]?.count >= 1);
+    }
     if (activeMapId && String(activeMapId) === wid) return true;
 
     if (wid === 'taohuagu') return isWorldCleared('ghibli-valley');
@@ -3790,16 +3821,17 @@
     const portalPermanentClears = Math.max(1, Number(opts.portalPermanentClears) || 3);
     const mappedWorldId = BOSS_TO_WORLD_ID[instanceId];
     const worldReq = mappedWorldId ? WORLD_CLEAR_REQUIREMENTS[mappedWorldId] : null;
-    const reqClueIds = (Array.isArray(opts.requiredClueIds) && opts.requiredClueIds.length > 0)
+    const isVoyage = Boolean(worldReq?.voyageLevel);
+    const reqClueIds = (!isVoyage && Array.isArray(opts.requiredClueIds) && opts.requiredClueIds.length > 0)
       ? opts.requiredClueIds
       : (worldReq ? worldReq.clues : undefined);
-    const reqNpcIds = (Array.isArray(opts.requiredNpcIds) && opts.requiredNpcIds.length > 0)
+    const reqNpcIds = (!isVoyage && Array.isArray(opts.requiredNpcIds) && opts.requiredNpcIds.length > 0)
       ? opts.requiredNpcIds
       : (worldReq ? worldReq.npcs : []);
-    const requiresClues = opts.requiresClues !== undefined
+    const requiresClues = !isVoyage && opts.requiresClues !== undefined
       ? Boolean(opts.requiresClues)
       : Boolean(worldReq ? worldReq.clues.length > 0 : (instanceId === 'boss_portal_warden'));
-    const requiresNpcs = opts.requiresNpcs !== undefined
+    const requiresNpcs = !isVoyage && opts.requiresNpcs !== undefined
       ? Boolean(opts.requiresNpcs)
       : Boolean(reqNpcIds && reqNpcIds.length > 0);
     const raw = (state.bossClears && state.bossClears[instanceId]) || {};
@@ -3813,7 +3845,8 @@
     const cluesReady = requiresClues ? clues.allCollected : true;
     const npcs = getNpcCompletionSummary(reqNpcIds);
     const npcsReady = requiresNpcs ? npcs.allDone : true;
-    const prereqsBaseReady = Boolean(cluesReady && npcsReady);
+    const voyageLocked = isVoyage && !isWorldUnlocked(mappedWorldId);
+    const prereqsBaseReady = !voyageLocked && ((isVoyage && count > 0) || (cluesReady && npcsReady));
     const rawPassActive = Boolean(rawPermanent || rawRemainingMs > 0);
     const needMarsElder = Boolean(
       instanceId === 'boss_pyro_overlord' &&
@@ -3848,8 +3881,9 @@
     const portalOpen = Boolean(prereqsReady && rawPassActive && !storyBlocked);
     const canChallenge = Boolean(prereqsReady && !rawPassActive && count < maxClears);
     let lockReason = null;
-    if (!cluesReady) lockReason = 'need_clues';
-    else if (!npcsReady) lockReason = 'need_npcs';
+    if (voyageLocked) lockReason = 'world_locked';
+    else if (!prereqsBaseReady && !cluesReady) lockReason = 'need_clues';
+    else if (!prereqsBaseReady && !npcsReady) lockReason = 'need_npcs';
     else if (needCrystalChakras) lockReason = 'need_crystal_chakras';
     else if (needDragonCandyExplore) lockReason = 'need_dragon_candy_explore';
     else if (needMarsElder) lockReason = 'need_mars_elder';
@@ -3888,6 +3922,15 @@
 
   function recordBossClear(instanceId = 'boss_portal_warden', { maxClears = 3, portalPermanentClears = 3, unlockDurationMs = 3 * 24 * 60 * 60 * 1000, deferCountUntilEscape = false } = {}) {
     if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return { ok: false, blocked: true };
+    const worldReq = WORLD_CLEAR_REQUIREMENTS[BOSS_TO_WORLD_ID[instanceId]];
+    if (worldReq?.voyageLevel) {
+      const current = getBossClearRecord(instanceId);
+      if (!current.canChallenge) return { ...current, ok: false, blocked: true };
+      if (!current.count && worldReq.firstClearItem) {
+        state.inventory[worldReq.firstClearItem] = 1;
+        markItemUnsortedIfNonHerb(worldReq.firstClearItem);
+      }
+    }
     const now = Date.now();
     state.bossClears = Object.assign({}, state.bossClears || {});
     const prev = state.bossClears[instanceId] || {};
@@ -3974,6 +4017,9 @@
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const dataRef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
     const cfg = getBossCoreConfig(clanId);
+    if (cfg.transmuteGold === null) {
+      return { ok: false, reason: isEn ? 'Crystal Cores are for forging and skills only.' : '晶核只能用于锻造神器或升级战技。' };
+    }
     const coreDef = dataRef && dataRef.ITEMS && dataRef.ITEMS[cfg.coreId];
     const coreName = coreDef ? (isEn ? coreDef.nameEn : coreDef.name) : cfg.coreId;
     if ((state.inventory[cfg.coreId] || 0) < 1) {
@@ -3994,7 +4040,7 @@
     return { ok: true, gold: state.gold, crystalId: cfg.crystalId, clanId: cfg.clanId };
   }
 
-  function forgeClanRelicFromCore(clanId = 'dragon') {
+  function forgeClanRelicFromCore(clanId = 'dragon', requestedId = null) {
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const dataRef = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA;
     const cfg = getBossCoreConfig(clanId);
@@ -4004,6 +4050,9 @@
     }
     const ownedSet = new Set(Array.isArray(state.ownedEquip) ? state.ownedEquip : []);
     const missing = relics.filter((id) => !ownedSet.has(id));
+    if ((requestedId && !missing.includes(requestedId)) || (!missing.length && cfg.missingOnly)) {
+      return { ok: false, reason: isEn ? 'Select a missing relic from this set.' : '请选择本套装中尚未拥有的神器。' };
+    }
     const coreDef = dataRef && dataRef.ITEMS && dataRef.ITEMS[cfg.coreId];
     const coreName = coreDef ? (isEn ? coreDef.nameEn : coreDef.name) : cfg.coreId;
     if ((state.inventory[cfg.coreId] || 0) < 2) {
@@ -4019,29 +4068,10 @@
     else state.inventory[cfg.coreId] = rem;
     cleanSortedItemIfEmpty(cfg.coreId);
 
-    if (missing.length > 0) {
-      const chosenId = missing[0];
-      if (!Array.isArray(state.ownedEquip)) state.ownedEquip = [];
-      state.ownedEquip.push(chosenId);
-      commit(true);
-      return { ok: true, itemId: chosenId, isSpare: false, gold: state.gold, clanId: cfg.clanId };
-    }
-
-    // Set already complete: roll a random relic from this clan set into spareEquipCounts for selling
-    const chosenId = relics[Math.floor(Math.random() * relics.length)];
-    if (!state.spareEquipCounts || typeof state.spareEquipCounts !== 'object' || Array.isArray(state.spareEquipCounts)) {
-      state.spareEquipCounts = {};
-    }
-    state.spareEquipCounts[chosenId] = Math.min(99, (Number(state.spareEquipCounts[chosenId]) || 0) + 1);
+    const chosenId = requestedId || missing[0] || relics[Math.floor(Math.random() * relics.length)];
+    const result = addEquipOrSpare(chosenId);
     commit(true);
-    return {
-      ok: true,
-      itemId: chosenId,
-      isSpare: true,
-      spareCount: state.spareEquipCounts[chosenId],
-      gold: state.gold,
-      clanId: cfg.clanId
-    };
+    return { ...result, gold: state.gold, clanId: cfg.clanId };
   }
 
   function transmuteRiftCoreToCrystal() {
@@ -4129,6 +4159,23 @@
     return state.avatarId;
   }
 
+  function addEquipOrSpare(itemId) {
+    const isSpare = state.ownedEquip.includes(itemId);
+    if (isSpare) {
+      state.spareEquipCounts[itemId] = Math.min(99, (state.spareEquipCounts[itemId] || 0) + 1);
+    } else {
+      state.ownedEquip.push(itemId);
+    }
+    return { ok: true, itemId, isSpare, spareCount: state.spareEquipCounts[itemId] || 0 };
+  }
+
+  function grantEquipOrSpare(itemId) {
+    if (!itemId || (!IS_OFFLINE_LOCAL && isDirectConsoleCall())) return { ok: false };
+    const result = addEquipOrSpare(itemId);
+    commit(true);
+    return result;
+  }
+
   function grantEquip(itemId) {
     if (!IS_OFFLINE_LOCAL && isDirectConsoleCall()) return false;
     if (!itemId) return false;
@@ -4144,6 +4191,8 @@
   function equipItem(slot, itemId) {
     if (!slot || !itemId) return false;
     if (!Array.isArray(state.ownedEquip)) state.ownedEquip = [];
+    const gear = global.GHIBLI_EQUIP?.getItem?.(itemId);
+    if (gear?.setId === 'crystal_energy' && (gear.slot !== slot || !state.ownedEquip.includes(itemId))) return false;
     if (!state.ownedEquip.includes(itemId)) state.ownedEquip.push(itemId);
     state.equipped = Object.assign({}, state.equipped || {});
     state.equipped[slot] = itemId;
@@ -4162,6 +4211,9 @@
 
   function buyEquip(itemId, price = 0) {
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
+    if (global.GHIBLI_EQUIP?.getItem?.(itemId)?.setId === 'crystal_energy') {
+      return { ok: false, reason: isEn ? 'Win or forge this relic.' : '请挑战远航首领或锻造此神器。' };
+    }
     if (!Array.isArray(state.ownedEquip)) state.ownedEquip = [];
     if (state.ownedEquip.includes(itemId)) {
       return { ok: false, reason: isEn ? 'Already owned' : '已经拥有该装备' };
@@ -4194,6 +4246,7 @@
     const items = global.GHIBLI_RPG && global.GHIBLI_RPG.DATA && global.GHIBLI_RPG.DATA.ITEMS;
     const def = items && items[itemId];
     if (!def) return { ok: false, reason: isEn ? 'Unknown item' : '未知物品' };
+    if (def.buyable === false) return { ok: false, reason: isEn ? 'Not sold here' : '此物品不出售' };
     if (def.worldId && def.worldId !== 'ghibli-valley' && !isWorldUnlocked(def.worldId, opts && opts.activeMapId)) {
       return {
         ok: false,
@@ -4326,6 +4379,9 @@
     const isEn = (global.GHIBLI_RPG && global.GHIBLI_RPG.I18N && global.GHIBLI_RPG.I18N.getLang() === 'en');
     const cost = getSkillUpgradeCost(skillId);
     if (!cost) return { ok: false, reason: isEn ? 'Unknown skill' : '未知技能' };
+    if (VOYAGE_SKILL_WORLDS[skillId] && !isVoyageSkillUnlocked(skillId)) {
+      return { ok: false, reason: isEn ? 'Complete all four commissions first.' : '请先完成本站四份委托。' };
+    }
     if (cost.maxed) return { ok: false, reason: isEn ? 'Skill already maxed' : '技能已达最高等级' };
     if (state.gold < cost.gold) return { ok: false, reason: isEn ? 'Not enough gold' : '金币不足' };
     for (const m of cost.materials) {
@@ -4396,8 +4452,14 @@
     };
   }
 
+  function isVoyageSkillUnlocked(skillId) {
+    const world = VOYAGE_SKILL_WORLDS[skillId];
+    return Boolean(world && isWorldUnlocked(world) && getNpcCompletionSummary(WORLD_CLEAR_REQUIREMENTS[world].npcs).allDone);
+  }
+
   function isSkillUnlocked(skillId) {
     if (!skillId) return false;
+    if (VOYAGE_SKILL_WORLDS[skillId]) return isVoyageSkillUnlocked(skillId);
     return Array.isArray(state.unlockedSkills) && state.unlockedSkills.includes(String(skillId));
   }
 
@@ -4434,7 +4496,7 @@
     if (!allowed.includes(crystalId)) {
       return { ok: false, reason: isEn ? 'Invalid center crystal for this gear' : '中央晶石属性与该装备不匹配' };
     }
-    const elements = (data && data.FIVE_ELEMENTS) || [];
+    const elements = item.setId === 'crystal_energy' ? [] : ((data && data.FIVE_ELEMENTS) || []);
     for (const el of elements) {
       if ((state.inventory[el.itemId] || 0) < 1) {
         return {
@@ -4465,7 +4527,7 @@
       ? prof.critPct
       : Math.round(prof.minPct + Math.random() * (prof.maxPct - prof.minPct));
     const crystalPrice = Number(cDef && cDef.buyPrice) || 90;
-    const stepCostGold = 5 * 47 + crystalPrice;
+    const stepCostGold = elements.length * 47 + crystalPrice;
     const nextRec = {
       level: cur.level + 1,
       bonusPct: cur.bonusPct + rollPct,
@@ -8358,6 +8420,7 @@
     setProfile,
     setAvatarId,
     grantEquip,
+    grantEquipOrSpare,
     equipItem,
     unequipSlot,
     equipSet,
@@ -8372,6 +8435,7 @@
     upgradeSkill,
     craftHerb,
     isSkillUnlocked,
+    isVoyageSkillUnlocked,
     unlockSkill,
     refineEquip,
     getUpgradeCapBonus,
@@ -8409,6 +8473,7 @@
     isWorldVisited,
     markWorldVisited,
     isWorldUnlocked,
+    getVoyageLevel,
     getItemCompartment,
     getGroupedInventory,
     getItemSortBuckets,

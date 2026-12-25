@@ -23,13 +23,17 @@
     'forest-magic-cottage': { icon: '🍄', name: '密林小屋药商', nameEn: 'Cottage Herbalist', greeting: '林间小屋，草药飘香。', greetingEn: 'Herbs fresh from the forest!' },
     'mars-world': { icon: '🚀', name: '火星赤岩补给官', nameEn: 'Mars Supply Post', greeting: '火星补给站，欢迎！', greetingEn: 'Welcome to the Mars supply post!' },
     'rainbow-crystal-world': { icon: '💎', name: '虹彩水晶矿商', nameEn: 'Crystal Lapidary', greeting: '水晶矿铺，闪闪发光！', greetingEn: 'Crystals that sparkle and shine!' },
-    'van-gogh-world': { icon: '🎨', name: '星空小镇画坊商', nameEn: 'Starry Town Shop', greeting: '星空夜市，开张啦！', greetingEn: 'The starry night market is open!' }
+    'van-gogh-world': { icon: '🎨', name: '星空小镇画坊商', nameEn: 'Starry Town Shop', greeting: '星空夜市，开张啦！', greetingEn: 'The starry night market is open!' },
+    'atlantis-world': { icon: '🐚', name: '亚特兰蒂斯珠商', nameEn: 'Abyssal Pearl Trader', greeting: '水下七百五十米，深海奇珍任挑！', greetingEn: '750 m below the waves — deep-sea supplies!' },
+    'lava-crystal-world': { icon: '💎', name: '琥珀矿镇晶铺', nameEn: 'Amber Town Crystal Shop', greeting: '第一次见到来自石头外面的客人！', greetingEn: 'Our first visitor from beyond the rock!' },
+    'alpha-world': { icon: '🌱', name: '翠叶集市', nameEn: 'Leaf Market', greeting: '听听叶片里收藏的风声吧。', greetingEn: 'Listen to the wind caught in these leaves.' }
   };
 
   const BUY_CATALOG = {
     herbs: [
       'herb_heal', 'herb_mint', 'herb_bell',
-      'herb_peach_dew', 'herb_dragon_grass', 'herb_cyber_cell', 'herb_magma_flower', 'herb_cloud_lotus'
+      'herb_peach_dew', 'herb_dragon_grass', 'herb_cyber_cell', 'herb_magma_flower', 'herb_cloud_lotus',
+      'herb_moonwake', 'herb_emberheart', 'herb_starbreath'
     ],
     essences: ['essence_metal', 'essence_wood', 'essence_water', 'essence_fire', 'essence_earth'],
     crystals: ['crystal_arcane', 'crystal_star', 'crystal_dragon', 'crystal_elf', 'crystal_pyro', 'crystal_celestial'],
@@ -49,7 +53,10 @@
     'egypt-giza-world': { icon: '🔺', zh: '埃及吉萨', en: 'Giza Pyramids' },
     'mars-world': { icon: '🚀', zh: '火星红岩', en: 'Mars Base' },
     'rainbow-crystal-world': { icon: '💎', zh: '七彩水晶', en: 'Crystal World' },
-    'celestial-palace': { icon: '☁️', zh: '九霄天宫', en: 'Celestial Palace' }
+    'celestial-palace': { icon: '☁️', zh: '九霄天宫', en: 'Celestial Palace' },
+    'atlantis-world': { icon: '🌊', zh: '亚特兰蒂斯海沟', en: 'Atlantis Trench' },
+    'lava-crystal-world': { icon: '💎', zh: '熔岩晶洞', en: 'Lava Crystal Cavern' },
+    'alpha-world': { icon: '🌱', zh: '阿尔法星球', en: 'Planet Alpha' }
   };
 
   /* All UI words live here (edit freely). */

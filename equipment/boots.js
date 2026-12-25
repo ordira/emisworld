@@ -146,6 +146,16 @@
       descEn: '[Boss Exclusive Drop] Swift sylvan forest-wind striders (+5 ATK, +12 DEF, +45 Max HP, +25 MP, +72% SPD).'
     },
     {
+      id: 'crystal_energy_boots', slot: 'boots', winged: true,
+      bossDropOnly: true, refinable: true, setId: 'crystal_energy', clanId: 'crystal_energy',
+      dropSource: '熔岩晶洞 · 熔核守望者', dropSourceEn: 'Lava Cavern · Molten Warden',
+      rarity: 'legendary', name: '逐烬踏光靴', nameEn: 'Emberlight Treads', icon: '🥾', price: 0,
+      stats: { speed: 0.18, def: 24 },
+      primaryColor: 0x473f6b, accentColor: 0xffcb70, emissive: 0xe46734,
+      desc: '踏过余烬，留下金色的脚印。速度 +18%，防御 +24。',
+      descEn: 'Leave golden footprints in the embers. +18% SPD, +24 DEF.'
+    },
+    {
       id: 'boot_pyro_treads',
       slot: 'boots',
       winged: true,

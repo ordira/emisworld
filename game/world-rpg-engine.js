@@ -458,7 +458,11 @@
       if (Number.isFinite(npc.yaw)) visualRoot.rotation.y = npc.yaw;
       g.add(visualRoot);
       let visualCtrl = null;
-      if (BeastVisuals && typeof BeastVisuals.buildNpcVisual === 'function') {
+      const resident = npc.resident && opts.getNpcResident?.(npc);
+      if (resident) {
+        // The resident is animated by the host scene. Only its badge and hit area live here.
+        g.position.copy(resident.position);
+      } else if (BeastVisuals && typeof BeastVisuals.buildNpcVisual === 'function') {
         const built = BeastVisuals.buildNpcVisual(THREE, npc);
         visualRoot.add(built.group);
         visualCtrl = built;
@@ -498,10 +502,10 @@
       rootGroup.add(g);
       rayTargets.push(hit);
 
-      const npcRec = { def: npc, group: g, tag, visualRoot, visualCtrl, glbCtrl: null };
+      const npcRec = { def: npc, group: g, tag, visualRoot, visualCtrl, glbCtrl: null, resident };
       npcInstances.push(npcRec);
 
-      if (GlbLoader && typeof GlbLoader.tryLoadNpcGlb === 'function') {
+      if (!resident && GlbLoader && typeof GlbLoader.tryLoadNpcGlb === 'function') {
         GlbLoader.tryLoadNpcGlb(THREE, npc).then((glbInst) => {
           if (!glbInst) return;
           for (const ch of visualRoot.children.slice()) {
@@ -532,7 +536,7 @@
       const itemDef = (DATA.ITEMS && DATA.ITEMS[spot.itemId]) || { id: spot.itemId, name: spot.itemId, nameEn: spot.itemId, icon: '🌿' };
       const g = new THREE.Group();
       const hSpot = resolveEntitySpot(spot.x, spot.z, 0.75);
-      g.position.set(hSpot.x, hSpot.y, hSpot.z);
+      g.position.set(hSpot.x, Number.isFinite(spot.fixedY) ? spot.fixedY : hSpot.y, hSpot.z);
       const glow = new THREE.Mesh(
         new THREE.CylinderGeometry(0.55, 0.65, 0.14, 16),
         new THREE.MeshBasicMaterial({ color: 0x7effb2, transparent: true, opacity: 0.45 })
@@ -1740,14 +1744,19 @@
       if (e.button !== 0 || !pDown) return;
       const moved = Math.hypot(e.clientX - pDown.x, e.clientY - pDown.y);
       pDown = null;
-      if (moved >= 7) return;
+      if (moved >= 7 || opts.isBusy?.()) return;
       const rect = domEl.getBoundingClientRect ? domEl.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
       pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
       const hits = raycaster.intersectObjects(rayTargets, false);
       const valid = hits.find((h) => h.object.visible && (!h.object.parent || h.object.parent.visible));
+      if (opts.inspect?.(raycaster, valid)) {
+        e.preventDefault();
+        return;
+      }
       if (!valid) return;
+      if (opts.inspect) e.preventDefault();
       const ud = valid.object.userData || {};
       if (ud.wrpgType === 'merchant') {
         global.GHIBLI_RPG?.MarketMerchant?.open(mapId);
@@ -1778,7 +1787,7 @@
       const CC = global.GHIBLI_RPG && global.GHIBLI_RPG.CrystalChakra;
       const crystalOpen = Boolean(CC && typeof CC.isOpen === 'function' && CC.isOpen());
       if (e.code === 'KeyF') {
-        if (modalBg.classList.contains('active') || npcOpen || crystalOpen) return;
+        if (e.defaultPrevented || modalBg.classList.contains('active') || npcOpen || crystalOpen || opts.isBusy?.()) return;
         const p = getPlayerPoint();
         let best = null;
         let bestD = 7.5;
@@ -1845,7 +1854,7 @@
         spawnSafePos &&
         Math.hypot(pPos.x - spawnSafePos.x, pPos.z - spawnSafePos.z) < SPAWN_SAFE_RADIUS
       );
-      const aggroReady = !isEnteringBattle && !inSpawnSafeZone && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !dragonStoryOpen && !crystalChakraOpen && !lv30CongratsOpen;
+      const aggroReady = !isEnteringBattle && !inSpawnSafeZone && now >= battleGraceUntil && now >= (Number(RPG.EncounterGraceUntil) || 0) && !modalBg.classList.contains('active') && !npcDialogOpen && !marsStoryOpen && !vanGoghStoryOpen && !dragonStoryOpen && !crystalChakraOpen && !lv30CongratsOpen && !opts.isBusy?.();
       const clueProg = Store.getClueProgress ? Store.getClueProgress(cfg.clueIds) : { collected: 0, total: 3, allCollected: false };
 
       // 1) Herb respawn & gentle hover
@@ -1863,6 +1872,7 @@
         merchantObj.visualCtrl.animate(dt, elapsed);
       }
       for (const n of npcInstances) {
+        if (n.resident) n.group.position.copy(n.resident.position);
         if (n.glbCtrl) n.glbCtrl.update(dt, elapsed);
         else if (n.visualCtrl && typeof n.visualCtrl.animate === 'function') n.visualCtrl.animate(dt, elapsed);
       }

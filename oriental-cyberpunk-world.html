@@ -600,6 +600,7 @@
       <button class="hud-btn active" id="btn-bloom">霓虹泛光</button>
       <button class="hud-btn" id="btn-quality">画质: 高</button>
       <button class="hud-btn" id="btn-tour">自动巡游</button>
+      <button class="hud-btn" id="btn-atlantis-gate" style="display:none">✦ 定位亚特兰蒂斯虫洞</button>
       <button class="hud-btn" id="btn-hide-hud">纯净视角</button>
       <span class="fps-badge" id="fps-badge">-- FPS</span>
     </div>
@@ -10028,6 +10029,15 @@
             };
           };
           this.bunkerPortalCtrl = buildDawnBunkerSystem();
+          this.atlantisGate = window.GHIBLI_RPG.createStarGate(THREE, this.scene, {
+            center: [0, 68, 0], radius: 9, lang: this.lang,
+            zh: '星海虫洞 · 飞入亚特兰蒂斯', en: 'Wormhole · Atlantis Trench'
+          });
+          document.getElementById('btn-atlantis-gate').onclick = () => {
+            if (!this.atlantisGate.group.visible) return;
+            window.GHIBLI_RPG.WorldViewOptions.beginView();
+            this.cameraCtrl.jumpTo([0, 72, 32], this.atlantisGate.group.position.toArray());
+          };
           this.focusBunkerEntrance = () => {
             this.bunkerPortalCtrl?.reveal?.();
             this.worldAvatar?.controller?.setCameraDetached?.(true);
@@ -10381,6 +10391,20 @@
               : 'oriental-cyberpunk-underground-library.html';
           }, 680);
         };
+        this._triggerAtlantisWarp = () => {
+          const game = window.GHIBLI_RPG;
+          if (isWarping || !game.PlayerStore.isWorldUnlocked('atlantis-world')) return;
+          isWarping = true;
+          portalTooltip.classList.remove('visible');
+          document.getElementById('portal-warp-text').textContent = this.lang === 'en'
+            ? '✦ CROSSING THE INTERSTELLAR WORMHOLE' : '✦ 正在穿越星海虫洞';
+          document.getElementById('portal-warp-sub').textContent = this.lang === 'en'
+            ? 'Atlantis · The Silent Continent · 750 m below the sea' : '亚特兰蒂斯 · 沉默的大陆 · 水下 750 米';
+          portalTransition.classList.add('active');
+          setTimeout(() => {
+            window.location.href = game.I18N.withLang('atlantis-world.html', this.lang);
+          }, 680);
+        };
         this._triggerBunkerWarp = () => {
           if (isWarping) return;
           isWarping = true;
@@ -10410,6 +10434,7 @@
             if (this.libraryGate && this.libraryGate.group.visible && window.GHIBLI_RPG?.CyberStory?.canEnterUndergroundLibrary?.()) {
               list.push(this.libraryGate);
             }
+            if (this.atlantisGate?.group.visible) list.push(this.atlantisGate);
             return list;
           },
           getCheckPoints: () => {
@@ -10430,6 +10455,7 @@
           onTrigger: (p) => {
             if (p === this.hongyadongGate) this._triggerHongyadongWarp();
             else if (p === this.libraryGate) this._triggerLibraryWarp();
+            else if (p === this.atlantisGate) this._triggerAtlantisWarp();
             else this._triggerPortalWarp();
           }
         });
@@ -10440,6 +10466,7 @@
           pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNDC, this.camera);
           const targets = [
+            { gate: this.atlantisGate, kind: 'atlantis' },
             { gate: this.portal, kind: 'egypt' },
             { gate: this.hongyadongGate, kind: 'hongyadong' },
             { gate: this.libraryGate, kind: 'library' },
@@ -10459,10 +10486,14 @@
           this.portal?.setHovered(hit && hit.kind === 'egypt');
           this.hongyadongGate?.setHovered(hit && hit.kind === 'hongyadong');
           this.libraryGate?.setHovered(hit && hit.kind === 'library');
+          this.atlantisGate?.setHovered(hit && hit.kind === 'atlantis');
           this.bunkerPortalCtrl?.setHovered?.(hit && hit.kind === 'bunker');
           dom.style.cursor = hit ? 'pointer' : '';
           if (hit) {
-            if (hit.kind === 'bunker') {
+            if (hit.kind === 'atlantis') {
+              portalTooltip.textContent = this.lang === 'en'
+                ? '✦ Click or fly through · Atlantis Trench' : '✦ 单击或飞入星海虫洞 · 前往亚特兰蒂斯海沟';
+            } else if (hit.kind === 'bunker') {
               portalTooltip.textContent = this.lang === 'en'
                 ? '🕳️ Click or Walk In · Enter Doomsday Ark Bunker (-180m)'
                 : '🕳️ 单击或走进地面隧道 · 潜入末日方舟地堡 (-180m)';
@@ -10504,6 +10535,7 @@
             const hit = hitTestStoryGate(e.clientX, e.clientY);
             if (!hit) return;
             if (hit.kind === 'egypt') this._triggerPortalWarp();
+            else if (hit.kind === 'atlantis') this._triggerAtlantisWarp();
             else if (hit.kind === 'hongyadong') this._triggerHongyadongWarp();
             else if (hit.kind === 'bunker') this._triggerBunkerWarp();
             else if (hit.kind === 'library') {
@@ -10526,6 +10558,7 @@
         this.hongyadongGate?.setLang?.(this.lang);
         this.libraryGate?.setLang?.(this.lang);
         this.bunkerPortalCtrl?.setLang?.(this.lang);
+        this.atlantisGate?.setLang(this.lang);
 
         const map = {
           'loader-title': t.loaderTitle,
@@ -10546,6 +10579,7 @@
           'btn-bloom': t.btnBloom,
           'btn-quality': this.highQuality ? t.btnQualityHigh : t.btnQualityEco,
           'btn-tour': t.btnTour,
+          'btn-atlantis-gate': this.lang === 'en' ? '✦ Locate Atlantis Wormhole' : '✦ 定位亚特兰蒂斯虫洞',
           'btn-hide-hud': t.btnHideHud,
           'hud-restore-btn': t.restoreHud,
           'cam-panorama': t.camPanorama,
@@ -10616,6 +10650,7 @@
         this.ships.update(elapsed);
         this.crowd.update(dt, elapsed, this.ground.trafficState);
         this.portal?.update(dt, elapsed);
+        if (this.atlantisGate?.group.visible) this.atlantisGate.update(elapsed);
         this.portalAutoEntry?.update();
         const curPlayerPos = this.worldAvatar?.isActive() ? this.worldAvatar.getPosition() : this.camera.position;
         this.bunkerPortalCtrl?.update?.(dt, elapsed, curPlayerPos);
@@ -10624,6 +10659,11 @@
           this._gateSyncLastMs = nowMs;
           const storeRef = window.GHIBLI_RPG?.PlayerStore;
           const csNow = storeRef?.getCyberStory?.() || {};
+          if (this.atlantisGate) {
+            const visible = storeRef.isWorldUnlocked('atlantis-world');
+            this.atlantisGate.group.visible = visible;
+            document.getElementById('btn-atlantis-gate').style.display = visible ? '' : 'none';
+          }
           const hydRevealPending = Boolean(window.GHIBLI_RPG?.CyberStory?.isHongyadongRevealPending?.());
           if (this.hongyadongGate) {
             this.hongyadongGate.group.visible = !hydRevealPending && Boolean(csNow.hongyadongUnlocked || storeRef?.isNpcDone?.('npc_cyb_xuanweizi'));
@@ -10696,7 +10736,8 @@
   <script src="equipment/flyers.js?v=20261212-canglan1"></script>
   <script src="equipment/accessories.js?v=20261212-canglan1"></script>
   <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261220-batch1"></script>
+  <script src="game/player-store.js?v=20261222-voyage"></script>
+  <script src="game/star-gate.js"></script>
   <script src="game/habit-widgets.js"></script>
   <script src="game/age-quiz-bank.js?v=20261211-quiz-en1"></script>
   <script src="game/market-merchant.js?v=20261218-forge1"></script>
@@ -10714,7 +10755,7 @@
   <script src="game/world-avatar-controller.js?v=20261212-opt1"></script>
   <script src="game/multiplayer-sync.js?v=20261218-coop1"></script>
   <script src="game/world-hud-layout.js?v=20261217-lv30a"></script>
-  <script src="game/world-view-options.js"></script>
+  <script src="game/world-view-options.js?v=20261223-stargate"></script>
   <script src="game/mobile-controls.js"></script>
 </body>
 </html>

@@ -188,6 +188,16 @@
       descEn: '[Boss Exclusive Drop] Ancient worldtree staff pulsing with sylvan mana (+42 ATK, +4 DEF, +35 HP, +30 MP, +12% SPD).'
     },
     {
+      id: 'crystal_energy_weapon', slot: 'weapon', modelType: 'saber',
+      bossDropOnly: true, refinable: true, setId: 'crystal_energy', clanId: 'crystal_energy',
+      dropSource: '熔岩晶洞 · 熔核守望者', dropSourceEn: 'Lava Cavern · Molten Warden',
+      rarity: 'legendary', name: '晶核分光刃', nameEn: 'Crystal Core Prism Blade', icon: '🗡️', price: 0,
+      stats: { atk: 125, maxMp: 55 },
+      primaryColor: 0x80e2ff, accentColor: 0xffce64, emissive: 0x4f8acf, length: 0.96,
+      desc: '晶刃将炉火折成两道光。攻击 +125，灵力上限 +55。',
+      descEn: 'A crystal blade that splits forgelight in two. +125 ATK, +55 MP.'
+    },
+    {
       id: 'wp_pyro_greatsword',
       slot: 'weapon',
       modelType: 'greatsword',

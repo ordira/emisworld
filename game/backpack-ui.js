@@ -159,12 +159,20 @@
     return scriptPromises[path];
   }
 
+  async function ensureWorldData(R) {
+    if (!R.WORLD_CONFIGS && !R.DATA?.WORLD_CONFIGS) await loadScript('game/world-rpg-data.js?v=20261217-lv30a');
+    if (!R.DATA || !R.WORLD_CONFIGS || !R.WORLD_CLUES) return;
+    if (!R.DATA.BEASTS?.boss_atlantis_echo) await loadScript('game/voyage-combat.js?v=20261222-voyage');
+    if (!R.VoyageTrials) await loadScript('game/voyage-trials.js?v=20261222-voyage');
+    if (R.VoyageTrials && !R.WORLD_CONFIGS['atlantis-world']) await loadScript('game/voyage-maps.js?v=20261222-voyage');
+  }
+
   /** World pages load different script sets — fetch what the bag needs. */
   function ensureDeps() {
     const R = global.GHIBLI_RPG || {};
     const jobs = [];
     if (!R.UITheme && !(doc && doc.getElementById('ui-theme-manager-js'))) jobs.push(loadScript('ui-themes/theme-manager.js', 'ui-theme-manager-js'));
-    if (!R.WORLD_CONFIGS && !(R.DATA && R.DATA.WORLD_CONFIGS)) jobs.push(loadScript('game/world-rpg-data.js?v=20261217-lv30a'));
+    jobs.push(ensureWorldData(R));
     if (!R.HabitWidgets) jobs.push(loadScript('game/habit-widgets.js'));
     if (!R.BACKYARD_DATA) jobs.push(loadScript('game/backyard-data.js?v=20261217-lv30a'));
     return Promise.all(jobs);
@@ -172,7 +180,7 @@
 
   /* --------------------------- world registry --------------------------- */
   function buildWorldRegistry(st, activeSceneId) {
-    const { DATA } = refs();
+    const { DATA, Store } = refs();
     const WCFG = (global.GHIBLI_RPG && global.GHIBLI_RPG.WORLD_CONFIGS) || (DATA && DATA.WORLD_CONFIGS) || {};
     const seen = st.seenOpenings || {};
     const visited = st.visitedWorlds || {};
@@ -206,7 +214,10 @@
       { id: 'egypt-giza-world', idx: 7, icon: '🔺', nextPortalIcon: '🚀', prevBossId: 'boss_cyber_overlord' },
       { id: 'mars-world', idx: 8, icon: '🚀', nextPortalIcon: '🌈', prevBossId: 'boss_egypt_guardian', prevSceneKey: 'egypt-giza-world' },
       { id: 'rainbow-crystal-world', idx: 9, icon: '🌈', nextPortalIcon: '☁️', prevBossId: 'boss_pyro_overlord' },
-      { id: 'celestial-palace', idx: 10, icon: '☁️', nextPortalIcon: '⚡', prevBossId: 'boss_crystal_guardian', prevSceneKey: 'rainbow-crystal-world' }
+      { id: 'celestial-palace', idx: 10, icon: '☁️', nextPortalIcon: '⚡', prevBossId: 'boss_crystal_guardian', prevSceneKey: 'rainbow-crystal-world' },
+      { id: 'atlantis-world', idx: 12, icon: '🌊', nextPortalIcon: '💎', voyage: true },
+      { id: 'lava-crystal-world', idx: 13, icon: '💎', nextPortalIcon: '🌱', voyage: true },
+      { id: 'alpha-world', idx: 14, icon: '🌱', nextPortalIcon: '💎', voyage: true }
     ];
 
     worldSpecs.forEach((sp) => {
@@ -219,7 +230,7 @@
       const prevVisitOk = sp.prevSceneKey ? Boolean(seen[sp.prevSceneKey] || visited[sp.prevSceneKey]) : false;
       const reqClues = cfg.boss && cfg.boss.requiresClues !== undefined ? Boolean(cfg.boss.requiresClues) : (Array.isArray(cfg.clueIds) && cfg.clueIds.length > 0);
       let mergedNpcs = cfg.npcs || [];
-      let preserveNpcOrder = false;
+      let preserveNpcOrder = Boolean(sp.voyage);
       if (sp.id === 'oriental-cyberpunk-world') {
         const rawNpcs = [...mergedNpcs, ...((WCFG.hongyadong && WCFG.hongyadong.npcs) || [])];
         const order = ['npc_cyb_youth_duo', 'npc_cyb_xuanweizi', 'npc_hyd_mo', 'npc_cyb_roboshop'];
@@ -240,7 +251,8 @@
         nextPortalIcon: sp.nextPortalIcon,
         nextPortalZh: sp.id === 'celestial-palace' ? '重返赛博终局' : (cfg.nextPortalZh || ''),
         nextPortalEn: sp.id === 'celestial-palace' ? 'Return to Cyberpunk Finale' : (cfg.nextPortalEn || ''),
-        unlocked: Boolean(bossClearOk || prevVisitOk || hasAnyWorldActivity(sp.id, cfg.clueIds, mergedNpcs))
+        unlocked: sp.voyage ? Boolean(Store?.isWorldUnlocked?.(sp.id))
+          : Boolean(bossClearOk || prevVisitOk || hasAnyWorldActivity(sp.id, cfg.clueIds, mergedNpcs))
       });
     });
 
@@ -256,7 +268,7 @@
       nextPortalZh: '前往赛博终局广场', nextPortalEn: 'Cyberpunk Finale Plaza',
       unlocked: Boolean((clears.boss_celestial_guardian?.count || 0) >= 1 || (clears.boss_cyber_finale_trio?.count || 0) > 0)
     });
-    return defs;
+    return defs.sort((a, b) => a.idx - b.idx);
   }
 
   /* -------------------------------- context ------------------------------ */
@@ -615,6 +627,7 @@
       let status;
       if (rec.portalOpen && w.nextPortalFile) status = `<div class="bp-status is-open"><span>${t.portalOpen}</span>${portalLink(w, ctx)}</div>`;
       else if (rec.portalOpen) status = `<div class="bp-status is-open">${t.portalCleared(rec.count, w.portalPermanentClears || 3)}</div>`;
+      else if (prog.allCollected && rec.npcsReady === false) status = `<div class="bp-status">${t.mentors(rec.doneNpcsCount, rec.totalNpcsCount)}</div>`;
       else if (prog.allCollected) status = `<div class="bp-status is-awake">${esc(t.bossAwake(bossName))}</div>`;
       else status = `<div class="bp-status">${esc(t.needClues(prog.total, bossName))}</div>`;
       const clues = w.clueIds.map((cid) => {
@@ -689,7 +702,8 @@
         const hrs = Math.max(1, Math.ceil(rec.remainingMs / 3600000));
         const d = Math.floor(hrs / 24);
         portalText = t.openFor(d > 0 ? t.dh(d, hrs % 24) : t.h(hrs));
-      } else if (w.requiresClues && prog.allCollected) portalText = t.awakeRule;
+      } else if (rec.npcsReady === false && prog.allCollected) portalText = t.mentors(rec.doneNpcsCount, rec.totalNpcsCount);
+      else if (w.requiresClues && prog.allCollected) portalText = t.awakeRule;
       const last = rec.lastClearedAt ? new Date(rec.lastClearedAt).toLocaleString(isEn ? 'en-US' : 'zh-CN') : t.never;
       const bossCard = `
         <div class="ui-card is-relic bp-boss">

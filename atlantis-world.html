@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04182b" />
+  <title>亚特兰蒂斯海沟 · 深海圣域 3D | Atlantis Trench · Emi's World</title>
+  <script>if(/[?&]resume=1(?:&|$)/.test(location.search)&&!/[?&]from=(?:flee|defeat)(?:&|$)/.test(location.search))document.documentElement.classList.add('amys-skip-loader');</script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --gold: #f9d897;
+      --aqua: #92fcf4;
+      --ink: #031829;
+      --edge: 1px solid rgba(185, 228, 238, 0.34);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #041b34;
+      color: #f4fcff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    button, a {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    [hidden] {
+      display: none !important;
+    }
+
+    #sea, #shade, #veil {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #sea {
+      touch-action: none;
+      outline: none;
+      cursor: grab;
+    }
+    #sea:active {
+      cursor: grabbing;
+    }
+    #shade {
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(0, 14, 33, 0.56), transparent 16%, transparent 76%, rgba(1, 12, 31, 0.68)),
+        radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(0, 13, 35, 0.25) 85%, rgba(0, 9, 28, 0.48));
+    }
+    #veil {
+      opacity: 0;
+      pointer-events: none;
+      z-index: 15;
+      background: radial-gradient(ellipse at 50% 38%, #09546b, #021329);
+      transition: opacity 0.28s ease;
+    }
+    #veil.crossing {
+      opacity: 1;
+    }
+
+    /* ================= 加载进度遮罩层 ================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(ellipse at 50% 24%, #0b647e 0%, #052946 48%, #031124 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.75s ease, visibility 0.75s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    html.amys-skip-loader #loading-screen {
+      display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: none !important;
+    }
+    .loader-card {
+      width: min(460px, 88vw);
+      padding: 32px 30px 28px;
+      border-radius: 22px;
+      background: linear-gradient(155deg, rgba(16, 78, 104, 0.44), rgba(4, 22, 42, 0.86));
+      border: 1px solid rgba(156, 238, 246, 0.38);
+      box-shadow: 0 24px 68px rgba(0, 8, 22, 0.66), inset 0 0 32px rgba(94, 242, 236, 0.10);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      text-align: center;
+    }
+    .loader-emblem {
+      width: 70px;
+      height: 70px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold);
+      background: radial-gradient(circle, rgba(114, 248, 240, 0.24), rgba(14, 68, 96, 0.2) 68%, transparent 100%);
+      border: 1px solid rgba(249, 216, 151, 0.56);
+      box-shadow: 0 0 28px rgba(72, 240, 228, 0.34);
+      animation: crestFloat 2.6s ease-in-out infinite;
+    }
+    .loader-emblem svg {
+      width: 44px;
+      height: 44px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.55;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    @keyframes crestFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-5px) scale(1.04); }
+    }
+    .loader-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #fff5da, #92fcf4, #ffe1a0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .loader-subtitle {
+      font-size: 12.5px;
+      color: rgba(214, 246, 255, 0.86);
+      line-height: 1.6;
+      letter-spacing: 0.5px;
+      margin-bottom: 22px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.10);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(154, 236, 244, 0.32);
+      margin-bottom: 12px;
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #1aa6b8, #7dfcf2, #f9d897);
+      box-shadow: 0 0 14px rgba(116, 252, 242, 0.72);
+      transition: width 0.22s ease-out;
+    }
+    .loader-status {
+      font-size: 12px;
+      color: #dcfaff;
+      letter-spacing: 0.4px;
+      min-height: 18px;
+    }
+    #loader-back {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(146, 252, 244, 0.5);
+      color: var(--aqua);
+      font-size: 13px;
+    }
+
+    /* ================= 标准世界 HUD 元素（由 world-hud-layout.js 统一归位） ================= */
+    .glass-pill {
+      background: rgba(12, 42, 64, 0.58);
+      border: 1px solid rgba(186, 236, 246, 0.30);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 26px rgba(2, 16, 32, 0.32);
+    }
+    .hud-layer {
+      transition: opacity 0.32s ease;
+    }
+    body.hud-hidden .hud-layer,
+    body.hud-hidden #emi-chat-launcher {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      padding: 12px 18px;
+      border-radius: 16px;
+      max-width: min(460px, calc(100vw - 32px));
+    }
+    .hud-header h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: #fff8e8;
+      margin-bottom: 4px;
+    }
+    .hud-header p {
+      font-size: 11.5px;
+      color: rgba(218, 246, 255, 0.86);
+      line-height: 1.45;
+    }
+    .telemetry-bar {
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: #a8f6ff;
+      letter-spacing: 0.6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-top-right {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(190, 238, 248, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4fcff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      position: relative;
+    }
+    .hud-btn:hover {
+      background: rgba(114, 236, 244, 0.22);
+      border-color: rgba(249, 216, 151, 0.72);
+    }
+    .hud-btn.active {
+      background: linear-gradient(135deg, rgba(249, 216, 151, 0.92), rgba(110, 236, 232, 0.88));
+      color: #082032;
+      font-weight: 700;
+      border-color: #fff8e4;
+    }
+    /* 回声已记录的地标在底部场景切换按钮右上角点亮青色星点 */
+    button[data-cam].found::after {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-left: 5px;
+      border-radius: 50%;
+      background: var(--aqua);
+      box-shadow: 0 0 7px var(--aqua);
+      vertical-align: middle;
+    }
+    .fps-badge {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #98f4ff;
+    }
+    #hud-restore-btn {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.hud-hidden #hud-restore-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #rpg-radar {
+      position: fixed;
+      left: 16px;
+      bottom: 74px;
+      z-index: 20;
+      padding: 8px 13px;
+      border-radius: 12px;
+      background: rgba(12, 42, 64, 0.62);
+      border: 1px solid rgba(176, 242, 248, 0.30);
+      backdrop-filter: blur(8px);
+      color: #ecfcff;
+      font-size: 11.5px;
+      line-height: 1.5;
+      max-width: 310px;
+      pointer-events: none;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: 96vw;
+    }
+    .hud-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+    .hud-divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(190, 238, 248, 0.28);
+      margin: 0 2px;
+    }
+    .hud-hints {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: rgba(232, 250, 255, 0.92);
+      text-align: center;
+    }
+    .hud-hints kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      margin: 0 1px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(186, 236, 246, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      color: var(--aqua);
+    }
+
+    /* ================= 亚特兰蒂斯专属交互：回声采集浮窗 & 航海手记 ================= */
+    #observe {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + var(--uhud-br-h, 96px));
+      transform: translateX(-50%);
+      z-index: 32;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1.2px solid rgba(249, 216, 151, 0.78);
+      background: linear-gradient(145deg, rgba(12, 58, 82, 0.90), rgba(4, 23, 44, 0.94));
+      color: #fff5d6;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      box-shadow: 0 10px 28px rgba(0, 12, 28, 0.55), 0 0 18px rgba(114, 248, 240, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      white-space: nowrap;
+      transition: transform 0.18s ease, border-color 0.2s ease, opacity 0.25s ease;
+    }
+    #observe:hover {
+      transform: translateX(-50%) translateY(-2px);
+      border-color: var(--aqua);
+      color: #ffffff;
+    }
+    #observe svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: var(--aqua);
+      stroke-width: 1.65;
+      flex-shrink: 0;
+    }
+
+    #log {
+      margin: auto;
+      width: min(460px, calc(100% - 32px));
+      max-height: 86dvh;
+      padding: 26px 26px 22px;
+      background: radial-gradient(ellipse at top left, #13445b, #03182bf7 84%);
+      color: #eefaff;
+      border: 1px solid rgba(226, 192, 128, 0.72);
+      border-radius: 22px;
+      box-shadow: 0 25px 90px rgba(0, 8, 25, 0.78);
+      text-align: left;
+      user-select: text;
+    }
+    #log::backdrop {
+      background: rgba(0, 12, 32, 0.65);
+      backdrop-filter: blur(6px);
+    }
+    #log .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #log h2 {
+      font-family: Georgia, "Noto Serif SC", "Songti SC", serif;
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ffe2ac;
+    }
+    #close {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: var(--edge);
+      background: rgba(8, 38, 60, 0.72);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #close:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    #close svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none;
+    }
+    #story {
+      margin: 14px 0 20px;
+      color: #c9ecf4;
+      line-height: 1.8;
+      font-size: 13.5px;
+    }
+    #records {
+      display: grid;
+      gap: 10px;
+    }
+    #records button {
+      display: grid;
+      grid-template-columns: 30px 1fr 18px;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      border: 1px solid rgba(147, 201, 211, 0.28);
+      border-radius: 14px;
+      padding: 13px 14px;
+      background: rgba(3, 22, 41, 0.56);
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    #records button:hover {
+      border-color: #ffe0a4;
+      background: rgba(12, 52, 74, 0.62);
+    }
+    #records svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #records svg:first-child {
+      width: 30px;
+      height: 30px;
+      color: #ffdc9b;
+    }
+    #records svg:last-child {
+      width: 16px;
+      height: 16px;
+      color: #9ad8e6;
+    }
+    #records small {
+      display: block;
+      margin-top: 3px;
+      color: #b4dce8;
+      line-height: 1.55;
+      font-size: 12.5px;
+    }
+    #records .found strong {
+      color: var(--aqua);
+    }
+    #note {
+      color: #d8c092;
+      font-size: 12px;
+      margin-top: 16px;
+      text-align: center;
+    }
+
+    body #emi-chat-launcher {
+      background: rgba(5, 37, 56, 0.86);
+      color: #cef8fa;
+      border-color: rgba(150, 206, 213, 0.44);
+    }
+
+    @media (max-width: 640px) {
+      #observe {
+        max-width: 88vw;
+        white-space: normal;
+        text-align: center;
+        font-size: 12.5px;
+        padding: 9px 16px;
+      }
+      #log {
+        padding: 20px 18px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+  <link rel="stylesheet" href="game/voyage.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0">
+    <defs>
+      <symbol id="crest" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="28" stroke-width=".85"/><path d="M11 20a24 24 0 0 1 16-12M37 8a24 24 0 0 1 16 12M10 42a24 24 0 0 0 17 14m10 0a24 24 0 0 0 17-14"/>
+        <path d="M32 7l-4 12 4-3 4 3zM32 16v35M20 22l2 10q10 10 20 0l2-10m-7 5 7-6 2 9m-19-3-7-6-2 9M12 42q6-5 12 0t12 0t12 0l4 1M21 48q4 2 7 0t7 0t8 0" stroke-width="2"/>
+        <path d="M1 32l4-3 4 3-4 3zM55 32l4-3 4 3-4 3zM29 60l3-4 3 4-3 3z" fill="currentColor"/>
+      </symbol>
+      <symbol id="gate" viewBox="0 0 32 32"><path d="M3 28h26M5 25h5V14a6 6 0 0 1 12 0v11h5M6 25V14a10 10 0 0 1 20 0v11M4 14h8m8 0h8M16 2v5m0 7-2.5 4.5L16 23l2.5-4.5z"/></symbol>
+      <symbol id="reef" viewBox="0 0 32 32"><path d="M5 28h22M15 27V10q0-3 3-4V3m-3 13-5-5V5m0 5-4-2V6m9 17-6-4-5-1v-5m5 6v-4m6 10 5-4V11l4-3V5m-4 12 6-3v-3m-6 10 6 1 2-3m-10-13h3"/></symbol>
+      <symbol id="jelly" viewBox="0 0 32 32"><path d="M4 16a12 12 0 0 1 24 0q-3-3-6 0-3-3-6 0-3-3-6 0-3-3-6 0zM10 15c0-5 1-9 6-11 5 2 6 6 6 11M8 18c-4 5 4 5 0 9m6-9c-4 5 5 6 0 11m5-11c-4 5 5 5 0 10m5-10c-3 4 4 5 0 8"/></symbol>
+      <symbol id="temple" viewBox="0 0 32 32"><path d="M3 28h26M5 25h22M4 14h24M4 11h24L16 4zM7 15v9m6-9v9m6-9v9m6-9v9M16 2v2"/></symbol>
+      <symbol id="star" viewBox="0 0 24 24"><path d="M12 1c1 8 3 10 11 11-8 1-10 3-11 11-1-8-3-10-11-11 8-1 10-3 11-11z"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ================= 加载进度界面 ================= -->
+  <div id="loading-screen" role="status">
+    <div class="loader-card">
+      <div class="loader-emblem" aria-hidden="true">
+        <svg><use href="#crest"/></svg>
+      </div>
+      <div class="loader-title" id="loader-title">亚特兰蒂斯海沟 · 深海圣域</div>
+      <div class="loader-subtitle" id="loader-subtitle">程序化深海体积光、水波焦散、白玉神门、荧光珊瑚花园、水母幽谷与沉星神殿</div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="loader-status" id="loader-status">正在下潜至水下 750 米...</div>
+      <a id="loader-back" href="index.html" hidden>返回世界地图</a>
+    </div>
+  </div>
+
+  <!-- ================= 3D 深海画布与过场层 ================= -->
+  <canvas id="sea" tabindex="0" aria-label="Atlantis Trench 3D"></canvas>
+  <div id="shade"></div>
+  <div id="veil"></div>
+
+  <!-- ================= 左上角标题与深海遥测（归入 #uhud-tl） ================= -->
+  <div class="hud-header glass-pill hud-layer">
+    <h1 id="hud-title"><span id="hud-title-text">亚特兰蒂斯海沟 · 深海圣域</span> <span class="hud-tag" id="hud-tag">星际远航</span></h1>
+    <p id="hud-subtitle">白玉神门 · 荧光珊瑚花园 · 水母幽谷 · 沉星神殿 · 魔鬼鱼巡游</p>
+    <div class="telemetry-bar" id="hud-telemetry">N 0° · 水深 −750 m · 碧海晴光</div>
+  </div>
+
+  <!-- ================= 右上角氛围、手记、音效与语言控制（归入 #uhud-tr / #uhud-br） ================= -->
+  <div class="hud-top-right hud-layer">
+    <div class="toolbar-group glass-pill">
+      <button class="hud-btn active" data-mood="day" id="btn-mood-day">碧海晴光</button>
+      <button class="hud-btn" data-mood="dusk" id="btn-mood-dusk">鎏金暮潮</button>
+    </div>
+    <div class="toolbar-group glass-pill">
+      <button class="hud-btn" id="btn-journal" title="J">📜 航海手记 0/3</button>
+      <button class="hud-btn" id="btn-voyage" title="K">✦ 任务</button>
+      <button class="hud-btn" id="btn-audio" aria-pressed="false">🌊 深海潮音</button>
+      <button class="hud-btn" id="btn-orbit">自动巡航</button>
+      <button class="hud-btn" id="btn-eco">流畅模式</button>
+      <button class="hud-btn" id="btn-hide-hud" title="H / U">纯净画面</button>
+      <button class="hud-btn lang-btn" id="btn-lang">En</button>
+    </div>
+    <div class="fps-badge glass-pill" id="fps-badge">60 FPS</div>
+  </div>
+
+  <button class="hud-btn glass-pill hud-layer" id="hud-restore-btn">显示界面 (U)</button>
+
+  <!-- ================= 左下角回声雷达（归入 #uhud-bl） ================= -->
+  <div id="rpg-radar" class="hud-layer">🧭 深海回声 0/3 · 靠近珊瑚、水母或神殿记录回声</div>
+
+  <!-- ================= 底部场景切换与键鼠提示（归入 #uhud-br / #uhud-tr） ================= -->
+  <div class="hud-bottom hud-layer">
+    <div class="hud-controls glass-pill">
+      <button class="hud-btn active" data-cam="panorama" id="cam-panorama">海沟全景</button>
+      <div class="hud-divider"></div>
+      <button class="hud-btn" data-cam="gate" id="cam-gate">白玉神门</button>
+      <button class="hud-btn" data-cam="reef" id="cam-reef">珊瑚花园</button>
+      <button class="hud-btn" data-cam="jelly" id="cam-jelly">水母幽谷</button>
+      <button class="hud-btn" data-cam="temple" id="cam-temple">沉星神殿</button>
+    </div>
+    <div class="hud-hints glass-pill" id="hud-hints">
+      左键旋转 · 右键平移 · 滚轮缩放 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 潜游 · <kbd>Q</kbd>/<kbd>E</kbd> 升降 · <kbd>Shift</kbd> 加速 · <kbd>F</kbd> 记录回声 · <kbd>J</kbd> 手记 · <kbd>B</kbd> 背包
+    </div>
+  </div>
+
+  <!-- ================= 靠近地标时的回声采集提示 & 航海手记弹窗 ================= -->
+  <button id="observe" class="hud-layer" hidden>
+    <svg><use href="#star"/></svg>
+    <span></span>
+  </button>
+
+  <dialog id="voyage-log" class="voyage-dialog"></dialog>
+  <button id="voyage-enter" class="hud-layer" hidden></button>
+  <dialog id="log" aria-labelledby="log-title">
+    <div class="row">
+      <h2 id="log-title">航海手记</h2>
+      <button id="close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <p id="story"></p>
+    <div id="records"></div>
+    <p id="note"></p>
+  </dialog>
+
+  <!-- ================= 全站共享 RPG / 装备 / 集市 / 背包 / 角色 / 统一 HUD 脚本 ================= -->
+  <script src="game/ghibli-rpg-data.js?v=20261222-voyage"></script>
+  <script src="game/voyage-combat.js"></script>
+  <script src="equipment/weapons.js?v=20261222-voyage"></script>
+  <script src="equipment/tops.js?v=20261222-voyage"></script>
+  <script src="equipment/pants.js?v=20261222-voyage"></script>
+  <script src="equipment/boots.js?v=20261222-voyage"></script>
+  <script src="equipment/flyers.js?v=20261222-voyage"></script>
+  <script src="equipment/accessories.js?v=20261222-voyage"></script>
+  <script src="equipment/equipment-manager.js?v=20261222-voyage"></script>
+  <script src="game/player-store.js?v=20261222-voyage"></script>
+  <script src="game/age-quiz-bank.js?v=20261222-voyage"></script>
+  <script src="game/market-merchant.js?v=20261222-voyage"></script>
+  <script src="game/backpack-ui.js?v=20261222-voyage"></script>
+  <script src="game/story-openings.js?v=20261222-voyage"></script>
+  <script src="game/world-rpg-data.js"></script>
+  <script src="minigames/minigame-host.js"></script>
+  <script src="game/voyage-trials.js"></script>
+  <script src="game/voyage-maps.js"></script>
+  <script src="game/npc-manager.js"></script>
+  <script src="game/world-rpg-engine.js"></script>
+  <script src="game/coop-invite-ui.js"></script>
+  <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
+  <script src="game/avatar-loader.js?v=20261212-opt1"></script>
+  <script src="game/world-avatar-controller.js?v=20261222-voyage"></script>
+  <script src="game/multiplayer-sync.js?v=20261218-coop1"></script>
+  <script src="game/beast-visuals.js"></script>
+  <script src="battles/voyage-models.js"></script>
+  <script src="game/atlantis-scene.js?v=20261222-atlantis"></script>
+  <script src="game/voyage-rpg.js"></script>
+  <script src="game/atlantis-voyage.js?v=20261222-voyage"></script>
+  <script src="game/world-hud-layout.js?v=20261217-lv30a"></script>
+  <script src="game/world-view-options.js?v=20261222-voyage"></script>
+  <script src="game/mobile-controls.js"></script>
+</body>
+</html>

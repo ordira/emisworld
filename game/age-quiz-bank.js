@@ -19,7 +19,7 @@
     };
   }
 
-  // Every one of the 41 NPCs owns an exclusive theme & completely non-overlapping quiz bank.
+  // Each NPC has its own theme and question bank.
   const NPC_THEMES = {
     npc_guide:         { world: 'ghibli-valley',          themeZh: '路线测算与晨昏规律作息', themeEn: 'Route Math & Circadian Rhythm' },
     npc_herbalist:     { world: 'ghibli-valley',          themeZh: '风谷草药配比与背包分区', themeEn: 'Valley Herb Dosage & Pack Sorting' },
@@ -5402,6 +5402,15 @@
     }
   };
 
+  function registerVoyageTrials(worlds) {
+    for (const [world, npcs] of Object.entries(worlds)) {
+      for (const npc of npcs) {
+        NPC_THEMES[npc.id] = { world, themeZh: npc.role, themeEn: npc.roleEn };
+        NPC_QUIZ_BANKS[npc.id] = npc.quizBank;
+      }
+    }
+  }
+
   function getNpcTheme(npcId) {
     return NPC_THEMES[npcId] || { world: 'ghibli-valley', themeZh: '综合成长试炼', themeEn: 'Explorer Growth Trial' };
   }
@@ -5510,12 +5519,14 @@
   }
 
   global.GHIBLI_RPG = global.GHIBLI_RPG || {};
+  if (global.GHIBLI_RPG.VoyageTrials) registerVoyageTrials(global.GHIBLI_RPG.VoyageTrials);
   global.GHIBLI_RPG.AgeQuizBank = {
     MIN_AGE,
     MAX_AGE,
     DEFAULT_AGE,
     NPC_THEMES,
     NPC_QUIZ_BANKS,
+    registerVoyageTrials,
     getNpcTheme,
     clampAge,
     computeStageTargetAge,

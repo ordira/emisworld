@@ -9,7 +9,8 @@
     const { THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = threeBundle || {};
     const applyPmremSkyEnv = global.GHIBLI_BATTLE && global.GHIBLI_BATTLE.ArenaHelpers && global.GHIBLI_BATTLE.ArenaHelpers.applyPmremSkyEnv;
   const DATA = window.GHIBLI_RPG.DATA;
-  const Store = window.GHIBLI_RPG.PlayerStore;
+  const playerStore = window.GHIBLI_RPG.PlayerStore;
+  const Store = config.voyage ? global.GHIBLI_BATTLE.createVoyageStore(playerStore, config.sceneId) : playerStore;
   const I18N = window.GHIBLI_RPG.I18N;
   const AvatarLoader = window.GHIBLI_RPG.AvatarLoader;
   const GlbModelLoader = window.GHIBLI_RPG.GlbModelLoader;
@@ -182,19 +183,30 @@
     return check.badge || '';
   }
 
-  const SKILLS = (window.GHIBLI_SKILLS || []).slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+  const SKILLS = (window.GHIBLI_SKILLS || [])
+    .filter(sk => !sk.voyageSkill || Store.isVoyageSkillUnlocked?.(sk.id))
+    .sort((a, b) => (a.order || 99) - (b.order || 99));
 
   const params = new URLSearchParams(window.location.search);
   const explicitBeast = params.get('beast');
-  const beastId = explicitBeast || config.defaultBeastId || 'boar';
-  const instanceId = params.get('instance') || config.defaultInstanceId || ('preview_' + beastId);
+  const beastId = (!config.voyage && explicitBeast) || config.defaultBeastId || 'boar';
+  const leadDef = DATA.BEASTS[beastId] || DATA.BEASTS[config.defaultBeastId] || DATA.BEASTS.boar;
+  const requestedInstance = params.get('instance');
+  // An old arena URL must not award a voyage clear under a different encounter.
+  if ((leadDef.voyage && !config.voyage) || (!leadDef.voyage && DATA.BEASTS[requestedInstance]?.voyage)) {
+    window.location.replace(new URL('battles/battle-voyage.html' + window.location.search, document.baseURI).href);
+    return;
+  }
+  const instanceId = leadDef.voyage && (leadDef.isMidBoss || !/^(atlantis|lava|alpha)_patrol_[1-8]$/.test(requestedInstance))
+    ? beastId : requestedInstance || config.defaultInstanceId || ('preview_' + beastId);
   const reqBattleId = params.get('battle') || '';
   const isCoopAssistJoin = Boolean(reqBattleId && params.get('coop') === '1');
   const roomParam = params.get('room') || '';
-  const rawReturn = params.get('return') || '';
+  const rawReturn = leadDef.voyage ? leadDef.returnPage : params.get('return') || '';
   const cluesParam = params.get('clues') || '';
   const requiredClueIds = cluesParam ? cluesParam.split(',').map((s) => s.trim()).filter(Boolean) : null;
-  const leadDef = DATA.BEASTS[beastId] || DATA.BEASTS[config.defaultBeastId] || DATA.BEASTS.boar;
+  const voyageBoss = Boolean(leadDef.voyage && leadDef.isMidBoss);
+  const voyageLocked = voyageBoss && !Store.getBossClearRecord(instanceId).canChallenge;
   window.GHIBLI_RPG?.BgmManager?.init?.(leadDef.isMidBoss ? 'battle-boss' : 'battle-normal', { position: 'battle' });
   syncBgmButtonPlacement();
 
@@ -655,7 +667,7 @@
     enemyHitMeshes.push(meshGroup);
 
     const enObj = {
-      uid: `e_${idx}`,
+      uid: leadDef.voyage ? def.id : `e_${idx}`,
       index: idx,
       def,
       isBoss: Boolean(def.isBoss),
@@ -694,6 +706,9 @@
       }).catch(() => {});
     }
   });
+
+  const trial = voyageBoss ? global.GHIBLI_BATTLE.createVoyageTrial(enemies[0]) : null;
+  if (trial?.guard) SKILLS.push(trial.guard);
 
   const targetRing = new THREE.Mesh(
     new THREE.RingGeometry(leadDef.isMidBoss ? 2.1 : 1.35, leadDef.isMidBoss ? 2.45 : 1.62, 36),
@@ -782,6 +797,7 @@
   let totalPackXp = 0;
   let bonusGold = 0;
   let droppedEquipItem = null;
+  let spareDrop = false;
   let newlyUnlockedSkill = null;
   let droppedHerbsList = [];
   let droppedEssencesList = [];
@@ -798,8 +814,39 @@
   const skillBtnRefs = new Map();
 
   // Debuffs & 3D status rings around player
-  const playerDebuffs = { slow: 0, stun: 0, root: 0, silence: 0 };
+  const playerDebuffs = { slow: 0, stun: 0, root: 0, silence: 0, confusion: 0 };
   const playerSpeedBuff = { pct: 0, remaining: 0 };
+  const shield = { hp: 0, remaining: 0 };
+
+  function applyStilltide() {
+    playerDebuffs.silence = playerDebuffs.confusion = 0;
+    trial?.clearMirror(false);
+    shield.hp = Math.round(EQUIP.computeStats(Store.getState()).effectiveMaxHp * 0.2);
+    shield.remaining = 4;
+    showFloatNumber(playerPos, `🛡️ +${shield.hp}`, '#82ffeb');
+    for (const vis of allyVisuals.values()) {
+      if (vis.basePos) showFloatNumber(vis.basePos, '🛡️ 20%', '#82ffeb');
+    }
+  }
+
+  function damagePlayer(amount) {
+    const p = Store.getState();
+    const absorbed = Math.min(amount, shield.hp);
+    shield.hp -= absorbed;
+    const damage = amount - absorbed;
+    const nextHp = Math.max(0, p.hp - damage);
+    Store.setHpMp(nextHp, p.mp);
+    showFloatNumber(playerPos, absorbed ? `🛡️ ${absorbed} · −${damage}` : `-${damage}`, absorbed ? '#82ffeb' : '#ff6f6f');
+    return nextHp;
+  }
+
+  function checkVoyageEnrage(enemy) {
+    if (trial && !enemy.enraged && enemy.hp <= enemy.maxHp * enemy.def.enrageHpPct) {
+      enemy.enraged = true;
+      enemy.speed *= 1.15;
+      trial.signal();
+    }
+  }
 
   const slowRingMesh = new THREE.Mesh(
     new THREE.TorusGeometry(1.15, 0.08, 8, 28),
@@ -1142,7 +1189,8 @@
     skillBtnRefs.clear();
 
     const heroLvNow = Store.getState().level || 1;
-    const activeSkills = SKILLS.filter((sk) => (!sk.unlockLevel || heroLvNow >= sk.unlockLevel) && (!sk.requiresUnlock || (Store.isSkillUnlocked && Store.isSkillUnlocked(sk.id))));
+    const activeSkills = SKILLS.filter((sk) => (!sk.unlockLevel || heroLvNow >= sk.unlockLevel)
+      && (sk.voyageSkill || !sk.requiresUnlock || Store.isSkillUnlocked?.(sk.id)));
     activeSkills.forEach((sk) => {
       const btn = document.createElement('button');
       btn.className = 'skill-btn';
@@ -1189,6 +1237,7 @@
     const packName = I18N.pick(packDef, 'name', lang);
 
     let html = `<div class="pack-banner">${leadDef.isMidBoss ? '👑' : '⚔'} ${packName} (${livingCount}/${enemies.length})</div>`;
+    if (trial) html += `<div class="pack-banner" id="trial-signal" role="status">${trial.hint(isEn)}</div>`;
     html += enemies.map((e, idx) => {
       const eName = I18N.pick(e.def, 'name', lang);
       const pct = Math.max(0, (e.hp / e.maxHp) * 100);
@@ -1204,7 +1253,7 @@
       return `
         <div class="enemy-mini-card ${isSel ? 'selected' : ''} ${!e.alive ? 'dead' : ''}" data-eidx="${idx}">
           <div class="fighter-head" style="margin-bottom:4px;font-size:13px;">
-            <span>${eName}${e.isBoss ? `<span class="boss-badge">${e.isMidBoss ? 'MID-BOSS' : 'BOSS'}</span>` : ''}${enrageTag}${debuffTags.join('')}</span>
+            <span>${eName}${e.isBoss ? `<span class="boss-badge">${e.isMidBoss && !e.def.voyage ? 'MID-BOSS' : 'BOSS'}</span>` : ''}${enrageTag}${debuffTags.join('')}</span>
             <span>${isCompactTouchUi ? `Lv.${e.def.level}` : `Lv.${e.def.level} · SPD ${e.speed.toFixed(1)}`}</span>
           </div>
           <div class="bar-row" style="margin-bottom:4px;">
@@ -1259,7 +1308,7 @@
             setNote = `<div style="font-size:12px;color:#5d389e;margin-top:2px;">${prog.set.icon} ${I18N.pick(prog.set, 'name')}: <strong>${prog.ownedCount}/${prog.set.totalPieces}</strong></div>`;
           }
         }
-        extraHtml += `<div>👑 ${isEn ? 'Special 3D Gear Drop: ' : '大Boss专属装备：'}<strong>${droppedEquipItem.icon} ${I18N.pick(droppedEquipItem, 'name')}</strong>${setNote}</div>`;
+        extraHtml += `<div>👑 ${isEn ? 'Special 3D Gear Drop: ' : '大Boss专属装备：'}<strong>${droppedEquipItem.icon} ${I18N.pick(droppedEquipItem, 'name')}${spareDrop ? (isEn ? ' (Spare)' : '（备用）') : ''}</strong>${setNote}</div>`;
       } else if (bonusGold > 0) {
         extraHtml += `<div>👑 ${isEn ? 'All Boss Gear Owned Bonus: ' : '全图鉴额外奖励：'}<strong>+${bonusGold} ${isEn ? 'Gold' : '金币'}</strong></div>`;
       }
@@ -1370,7 +1419,13 @@
       const nextFile = matchedWorld ? matchedWorld.nextPortalFile : 'taohuagu.html';
       const nextZh = matchedWorld ? matchedWorld.nextPortalZh : '十里桃花谷';
       const nextEn = matchedWorld ? matchedWorld.nextPortalEn : 'Peach Blossom Valley';
-      if (rec.lockReason === 'need_clues' || rec.lockReason === 'need_npcs') {
+      if (voyageBoss && rec.lockReason === 'world_locked') {
+        document.getElementById('res-title').textContent = isEn ? '🔒 Voyage route locked' : '🔒 远航路线尚未开放';
+        document.getElementById('res-sub').textContent = isEn
+          ? 'Complete the Aurora finale and the preceding voyage trials first.'
+          : '请先完成曙光终章与前一站的守门试炼。';
+        document.getElementById('res-loot').textContent = '';
+      } else if (rec.lockReason === 'need_clues' || rec.lockReason === 'need_npcs') {
         const cGot = rec.clues ? rec.clues.collected : 0;
         const cTot = rec.clues ? rec.clues.total : 4;
         const nGot = rec.doneNpcsCount || 0;
@@ -1406,7 +1461,7 @@
           ? '<div>Return to Mars Red Rock Base and seek out Martian Light Elder · Xinglan (-10, 16).</div>'
           : '<div>请返回火星红岩基地，前往寻找「火星光体长老 · 星澜 (-10, 16)」。</div>';
       } else {
-        const allowDirectPortalLink = Boolean(nextFile && !leadDef.requirePortalEscapeToCount && instanceId !== 'boss_cyber_overlord' && !rec.needMarsElder);
+        const allowDirectPortalLink = Boolean(nextFile && !voyageBoss && !leadDef.requirePortalEscapeToCount && instanceId !== 'boss_cyber_overlord' && !rec.needMarsElder);
         const portalLinkHtml = allowDirectPortalLink
           ? `<div style="margin-top:8px;"><a class="modal-btn primary" href="${I18N.withLang(nextFile)}" style="display:inline-block;text-decoration:none;font-size:13px;padding:8px 14px;">❀ ${isEn ? `Enter Time Portal · ${nextEn} ↗` : `直接穿越时空隧道 · ${nextZh} ↗`}</a></div>`
           : '';
@@ -1568,6 +1623,11 @@
     const lang = I18N.getLang();
     const pState = Store.getState();
     syncAutoHealLatch(pState);
+    const readySkill = id => {
+      const skill = skillBtnRefs.get(id)?.skill;
+      return isSkillCurrentlyCastable(skill, pState, lang) ? skill : null;
+    };
+    if (trial?.mirror) return readySkill('stilltide-echo') || readySkill('voyage-guard');
     if (autoHealLatched) {
       const herbSk = SKILLS.find((s) => s && s.id === 'herb-heal');
       if (isSkillCurrentlyCastable(herbSk, pState, lang) && canHerbCleanseAnyActiveDebuff(herbSk, pState)) {
@@ -1581,6 +1641,12 @@
       if (canRestoreHpByHerb && isSkillCurrentlyCastable(herbSk, pState, lang)) {
         return herbSk;
       }
+    }
+    if (leadDef.voyage) {
+      const refraction = readySkill('core-refraction');
+      if (trial?.nodes && refraction) return refraction;
+      const attack = readySkill('thunder-gale') || readySkill('starfall-breaker') || refraction;
+      if (attack) return attack;
     }
     return pickFallbackAttackSkill(pState, lang);
   }
@@ -1671,7 +1737,7 @@
     const eqStats = EQUIP.computeStats(p);
     const dispName = (p.nickname === '风谷旅人' && isEn) ? 'Wind Traveler' : p.nickname;
     document.getElementById('lbl-player-name').textContent = dispName;
-    document.getElementById('lbl-player-lv').textContent = `Lv.${p.level}`;
+    document.getElementById('lbl-player-lv').textContent = `Lv.${p.level}` + (p.voyagePower ? ` · ⚔×${p.voyagePower}` : '');
     document.getElementById('lbl-player-hp').textContent = `${p.hp} / ${eqStats.effectiveMaxHp}`;
     document.getElementById('lbl-player-mp').textContent = `${p.mp} / ${eqStats.effectiveMaxMp}`;
     document.getElementById('bar-player-hp').style.width = `${Math.max(0, Math.min(100, (p.hp / eqStats.effectiveMaxHp) * 100))}%`;
@@ -1742,8 +1808,11 @@
         chips.push(`<span class="debuff-chip" style="color:${dDef.color};" title="${I18N.pick(dDef, 'desc', lang)}">${dDef.icon} ${I18N.pick(dDef, 'name', lang)} ${Math.ceil(rem)}s</span>`);
       }
       if (playerSpeedBuff.remaining > 0 && playerSpeedBuff.pct > 0) {
-        chips.push(`<span class="debuff-chip" style="color:#67e8f9;border-color:rgba(103,232,249,0.55);">🌺 ${isEn ? 'Immortal Haste' : '永生加速'} +${playerSpeedBuff.pct}% ${Math.ceil(playerSpeedBuff.remaining)}s</span>`);
+        chips.push(`<span class="debuff-chip" style="color:#67e8f9;border-color:rgba(103,232,249,0.55);">🌺 ${isEn ? 'Haste' : '加速'} +${playerSpeedBuff.pct}% ${Math.ceil(playerSpeedBuff.remaining)}s</span>`);
       }
+      if (shield.hp > 0) chips.push(`<span class="debuff-chip">🛡️ ${shield.hp} · ${Math.ceil(shield.remaining)}s</span>`);
+      const target = getSelectedEnemy();
+      if (target?.fracture > 0) chips.push(`<span class="debuff-chip">💎 ${isEn ? 'Enemy DEF' : '敌防'} −20% · ${Math.ceil(target.fracture)}s</span>`);
       debuffRow.innerHTML = chips.join('');
     }
 
@@ -1752,7 +1821,7 @@
     if (isCompactTouchUi) {
       if (battleEnded) {
         if (outcome === 'locked') {
-          turnPill.textContent = isEn ? '✨ Unlocked' : '✨ 已开放';
+          turnPill.textContent = voyageBoss ? (isEn ? '🔒 Unavailable' : '🔒 暂不可战') : (isEn ? '✨ Unlocked' : '✨ 已开放');
         } else {
           turnPill.textContent = outcome === 'victory'
             ? (isEn ? '🏆 Victory!' : '🏆 胜利！')
@@ -1778,7 +1847,7 @@
       }
     } else if (battleEnded) {
       if (outcome === 'locked') {
-        turnPill.textContent = isEn ? '✨ Portal Unlocked' : '✨ 时空隧道已开放';
+        turnPill.textContent = voyageBoss ? (isEn ? '🔒 Trial unavailable' : '🔒 暂不可战') : (isEn ? '✨ Portal Unlocked' : '✨ 时空隧道已开放');
       } else {
         turnPill.textContent = outcome === 'victory'
           ? (isEn ? '🏆 Victory!' : '🏆 战斗胜利！')
@@ -1896,6 +1965,7 @@
   }
 
   async function handleCastSkill(skill) {
+    if (!skillBtnRefs.has(skill.id)) return;
     const pStatePre = Store.getState();
     const stunBreakHerb = skill && skill.id === 'herb-heal' && playerDebuffs.stun > 0 && canUseStunCureHerb(pStatePre.inventory);
     if (actionBusy || battleEnded || (playerAtb < 100 && !stunBreakHerb)) return;
@@ -1951,6 +2021,7 @@
       }
     });
 
+    if (battleEnded) return;
     if (result.cancelled) {
       actionBusy = false;
       activeTurnBanner = '';
@@ -1963,6 +2034,8 @@
     if (effCd > 0) {
       skillCooldowns[skill.id] = effCd;
     }
+    if (result.stilltide) applyStilltide();
+    if (result.guard) trial?.clearMirror(true);
 
     const cleanseList = result.cleanseAll
       ? Object.keys(playerDebuffs).filter((k) => playerDebuffs[k] > 0)
@@ -2010,14 +2083,30 @@
 
     const eqStats = EQUIP.computeStats(pState);
     const sentHits = [];
+    let countered = false;
+    function resolveHit(enemy, baseDamage) {
+      let damage = baseDamage + (result.includesGear ? 0 : eqStats.atkBonus);
+      // The engine has no flat enemy armor stat; a fracture amplifies incoming hits.
+      if (enemy.fracture > 0) damage *= 1.2;
+      if (playerDebuffs.confusion > 0) damage *= 0.7;
+      if (leadDef.voyage) damage *= pState.voyagePower;
+      if (trial) {
+        const hit = trial.hit(damage, result.refraction);
+        countered = hit.counter;
+        damage = hit.damage;
+      }
+      if (result.refraction && !countered && enemy === targetEnemy) enemy.fracture = 6;
+      return Math.round(damage);
+    }
     if (result.targetMode === 'all' && Array.isArray(result.hits)) {
       result.hits.forEach((h) => {
         const en = enemies.find((e) => e.uid === h.id);
         if (!en || !en.alive) return;
-        const finalDmg = h.damage + eqStats.atkBonus;
+        const finalDmg = resolveHit(en, h.damage);
         localTotalDmg += Math.min(en.hp, finalDmg);
         sentHits.push({ uid: en.uid, dmg: finalDmg });
         en.hp = Math.max(0, en.hp - finalDmg);
+        checkVoyageEnrage(en);
         en.hitFlash = 0.32;
         if (en.hp <= 0) {
           en.alive = false;
@@ -2027,19 +2116,20 @@
         } else {
           en.glbCtrl?.playAction?.('hit');
           en.visualCtrl?.playAction?.('hit');
-          if (h.inflictStatus) applyEnemyStatus(en, h.inflictStatus, h.statusTurns || 2);
+          if (!countered && h.inflictStatus) applyEnemyStatus(en, h.inflictStatus, h.statusTurns || 2);
         }
         showFloatNumber(en.basePos, h.isCrit ? `💥 -${finalDmg}` : `-${finalDmg}`, h.isCrit ? '#ff62c8' : '#ffd95a');
       });
       shakeTime = 0.28;
-      if (eqStats.atkBonus > 0) {
+      if (eqStats.atkBonus > 0 && !result.includesGear) {
         result.log += isEn ? ` (+${eqStats.atkBonus} gear ATK)` : `（装备加成 +${eqStats.atkBonus}）`;
       }
     } else if (result.damage > 0) {
-      const finalDmg = result.damage + eqStats.atkBonus;
+      const finalDmg = resolveHit(targetEnemy, result.damage);
       localTotalDmg += Math.min(targetEnemy.hp, finalDmg);
       sentHits.push({ uid: targetEnemy.uid, dmg: finalDmg });
       targetEnemy.hp = Math.max(0, targetEnemy.hp - finalDmg);
+      checkVoyageEnrage(targetEnemy);
       targetEnemy.hitFlash = 0.32;
       if (targetEnemy.hp <= 0) {
         targetEnemy.alive = false;
@@ -2049,7 +2139,7 @@
       } else {
         targetEnemy.glbCtrl?.playAction?.('hit');
         targetEnemy.visualCtrl?.playAction?.('hit');
-        if (result.inflictStatus) applyEnemyStatus(targetEnemy, result.inflictStatus, result.statusTurns || 2);
+        if (!countered && result.inflictStatus) applyEnemyStatus(targetEnemy, result.inflictStatus, result.statusTurns || 2);
       }
       shakeTime = result.isCrit ? 0.36 : 0.25;
       showFloatNumber(targetEnemy.basePos, result.isCrit ? `💥 -${finalDmg}` : `-${finalDmg}`, result.isCrit ? '#ff62c8' : '#ffd95a');
@@ -2058,6 +2148,14 @@
       }
     }
 
+    if (countered) {
+      spawnBossSkillRing(0xa6faff);
+      showFloatNumber(targetEnemy.basePos.clone().setY(2.6), isEn ? '◈ Counter!' : '◈ 反击！', '#9dffff');
+      if (damagePlayer(Math.max(3, Math.round(targetEnemy.atk - eqStats.defBonus * 0.45))) <= 0) {
+        finishDefeat();
+        return;
+      }
+    }
     const freshSt = Store.getState();
     const partyHealPct = Math.max(0, Math.min(0.6, Number(result.partyHealPct) || 0));
     if (result.heal > 0) {
@@ -2173,6 +2271,7 @@
           enemy.group.position.x = origX;
           const dmg = Math.max(12, Math.round(enemy.atk * mult + (Math.random() - 0.5) * 6));
           target.hp = Math.max(0, target.hp - dmg);
+          checkVoyageEnrage(target);
           target.hitFlash = 0.35;
           if (target.hp <= 0) {
             target.alive = false;
@@ -2295,6 +2394,7 @@
       }
     }
     enemy.turnCount += 1;
+    const guardScale = trial?.advance() ?? 1;
 
     activeTurnBanner = isCompactTouchUi
       ? (chosenSk ? `${chosenSk.icon} ${I18N.pick(chosenSk, 'name')}` : `🐾 ${eName}`)
@@ -2318,11 +2418,9 @@
         const mult = chosenSk ? (chosenSk.dmgMult || 1.1) : 1.0;
         const rawDmg = enemy.atk * mult + (Math.random() - 0.5) * 4;
         const mitigated = Math.floor(eqStats.defBonus * 0.45);
-        const dmg = Math.max(3, Math.round(rawDmg - mitigated));
-        const nextHp = Math.max(0, p.hp - dmg);
-        Store.setHpMp(nextHp, p.mp);
+        const dmg = Math.max(3, Math.round((rawDmg - mitigated) * guardScale));
+        const nextHp = damagePlayer(dmg);
         shakeTime = chosenSk ? 0.34 : 0.24;
-        showFloatNumber(playerPos, `-${dmg}`, '#ff6f6f');
         spawnBurst(playerPos.clone().add(new THREE.Vector3(0, 1.2, 0)), chosenSk ? chosenSk.fxColor : 0xff6247, 14);
 
         if (chosenSk && chosenSk.healPct > 0 && enemy.alive) {
@@ -2420,7 +2518,7 @@
     const isFirstEscapeCycle = Boolean(leadDef.requirePortalEscapeToCount && !hadPrevBossClear);
     xpSuppressReason = (isFirstEscapeCycle && prevBossRec && prevBossRec.pendingEscapeCount) ? 'escape_retry' : null;
     xpSuppressedForEscapeRetry = Boolean(xpSuppressReason);
-    const canRecordOwnBossClear = !isCoopAssistJoin || typeof Store.canChallengeBoss !== 'function' || Store.canChallengeBoss(instanceId, {
+    const canRecordOwnBossClear = voyageBoss || !isCoopAssistJoin || typeof Store.canChallengeBoss !== 'function' || Store.canChallengeBoss(instanceId, {
       maxClears: leadDef.maxClears || 3,
       portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3,
       requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds),
@@ -2437,6 +2535,14 @@
         deferCountUntilEscape: isFirstEscapeCycle,
         unlockDurationMs
       });
+      if (voyageBoss && (!lastBossClearRec || lastBossClearRec.blocked || lastBossClearRec.ok === false)) {
+        outcome = 'locked';
+        coopSync?.leave();
+        document.getElementById('result-modal').classList.add('active');
+        updateStaticHud();
+        updateDynamicBarsAndCooldowns();
+        return;
+      }
     } else if (!leadDef.isMidBoss) {
       Store.markBeastDefeated(instanceId);
       if (typeof Store.recordWildKillsAndRollCore === 'function') {
@@ -2476,7 +2582,14 @@
     if (Array.isArray(leadDef.bossEquipDrops) && leadDef.bossEquipDrops.length > 0 && EQUIP) {
       const ownedSet = new Set(Store.getState().ownedEquip || []);
       const pool = leadDef.bossEquipDrops.filter((id) => !ownedSet.has(id));
-      if (pool.length > 0) {
+      if (voyageBoss) {
+        const choices = pool.length ? pool : leadDef.bossEquipDrops;
+        const drop = Store.grantEquipOrSpare(choices[Math.floor(Math.random() * choices.length)]);
+        if (drop.ok) {
+          droppedEquipItem = EQUIP.getItem(drop.itemId);
+          spareDrop = drop.isSpare;
+        }
+      } else if (pool.length > 0) {
         const dropId = pool[Math.floor(Math.random() * pool.length)];
         if (Store.grantEquip(dropId)) {
           droppedEquipItem = EQUIP.getItem(dropId);
@@ -2488,9 +2601,9 @@
 
     totalPackGold = enemies.reduce((sum, e) => sum + (e.gold || 0), 0);
     totalPackXp = xpSuppressedForEscapeRetry ? 0 : enemies.reduce((sum, e) => sum + (e.xp || 0), 0);
-    const prevHeroLv = Store.getState().level || 1;
+    const prevHeroLv = playerStore.getState().level || 1;
     lastLvlRes = Store.addGoldXp(totalPackGold + bonusGold, totalPackXp);
-    const nextHeroLv = Store.getState().level || 1;
+    const nextHeroLv = playerStore.getState().level || 1;
     if (!newlyUnlockedSkill && nextHeroLv > prevHeroLv) {
       const lvSkill = SKILLS.find((s) => s.unlockLevel && prevHeroLv < s.unlockLevel && nextHeroLv >= s.unlockLevel);
       if (lvSkill) newlyUnlockedSkill = lvSkill;
@@ -2623,7 +2736,7 @@
     coopSync?.leave();
   });
 
-  const coopSync = CoopSyncMod
+  const coopSync = CoopSyncMod && !voyageLocked
     ? CoopSyncMod.create({
         roomCode: Store.getState().roomCode || 'wind-valley',
         beastId,
@@ -2654,6 +2767,7 @@
           alive: e.alive
         })),
         onSyncState: ({ mode, status, enemies: remoteEnemies, party, newEvents }) => {
+          if (leadDef.voyage && remoteEnemies?.length && !remoteEnemies.some(e => e.uid === beastId)) return;
           coopMode = mode || coopMode;
           syncedParty = Array.isArray(party) ? party : [];
           const myId = Store.getState().playerId;
@@ -2661,6 +2775,14 @@
 
           for (const ev of newEvents || []) {
             if (!ev || ev.playerId === myId) continue;
+            if (!battleEnded && ev.skillName === DATA.SKILL_UPGRADES['stilltide-echo']?.name) {
+              applyStilltide();
+            }
+            if (!battleEnded && ev.skillName === DATA.SKILL_UPGRADES['core-refraction']?.name && ev.hits?.[0]?.dmg > 0) {
+              const main = enemies.find(e => e.uid === ev.hits[0].uid);
+              if (main) main.fracture = 6;
+              trial?.breakNodes(true);
+            }
             if ((Number(ev.totalDmg) || 0) > 0 || (Array.isArray(ev.hits) && ev.hits.length > 0)) {
               remoteDamageApplied = true;
             }
@@ -2698,6 +2820,7 @@
               if (Number.isFinite(re.hp) && re.hp < loc.hp) {
                 const diff = loc.hp - Math.max(0, re.hp);
                 loc.hp = Math.max(0, re.hp);
+                checkVoyageEnrage(loc);
                 loc.alive = loc.hp > 0;
                 if (!loc.alive) loc.atb = 0;
                 if (remoteDamageApplied && diff > 0) {
@@ -2707,7 +2830,7 @@
                 }
               }
             }
-            if (status === 'victory' || enemies.every((e) => !e.alive)) {
+            if ((!leadDef.voyage && status === 'victory') || enemies.every((e) => !e.alive)) {
               finishVictory();
               return;
             }
@@ -2757,7 +2880,9 @@
     getDebuffs: () => Object.assign({}, playerDebuffs),
     getBuffs: () => ({
       speedBoostPct: playerSpeedBuff.remaining > 0 ? playerSpeedBuff.pct : 0,
-      speedBoostSec: playerSpeedBuff.remaining
+      speedBoostSec: playerSpeedBuff.remaining,
+      shieldHp: shield.hp,
+      shieldSec: shield.remaining
     }),
     getCooldowns: () => Object.assign({}, skillCooldowns),
     getParty: () => ({ mode: coopMode, syncedParty, aiAlliesEnabled, aiAllies }),
@@ -2774,7 +2899,14 @@
   document.getElementById('combat-log')?.remove();
   buildSkillBarOnce();
   const isPreviewBattle = params.get('preview') === '1';
-  if (!isPreviewBattle && !isCoopAssistJoin && leadDef.isMidBoss && typeof Store.canChallengeBoss === 'function' && !Store.canChallengeBoss(instanceId, { maxClears: leadDef.maxClears || 3, portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3, requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds), requiredClueIds })) {
+  const legacyLocked = !voyageBoss && !isPreviewBattle && !isCoopAssistJoin && leadDef.isMidBoss
+    && typeof Store.canChallengeBoss === 'function' && !Store.canChallengeBoss(instanceId, {
+      maxClears: leadDef.maxClears || 3,
+      portalPermanentClears: leadDef.portalPermanentClears || leadDef.maxClears || 3,
+      requiresClues: Boolean(leadDef.requiresClues !== false || requiredClueIds),
+      requiredClueIds
+    });
+  if (voyageLocked || legacyLocked) {
     battleEnded = true;
     outcome = 'locked';
     document.getElementById('result-modal').classList.add('active');
@@ -2808,7 +2940,7 @@
   }
 
   function fireAiAllyAttack(ally) {
-    if (battleEnded) return;
+    if (battleEnded || trial?.mirror) return;
     ally.atb = 0;
     const living = enemies.filter((e) => e.alive);
     if (!living.length) return;
@@ -2824,7 +2956,7 @@
     if (ally.aoeChance && living.length > 1 && Math.random() < ally.aoeChance) {
       usedSkillName = isEn ? (ally.aoeSkillNameEn || ally.skillNameEn) : (ally.aoeSkillName || ally.skillName);
       for (const target of living) {
-        const dmg = Math.max(12, Math.round(ally.atk * (ally.aoeMult || 0.78) * jitter()));
+        const dmg = Math.max(12, Math.round(ally.atk * (ally.aoeMult || 0.78) * jitter() * (target.fracture > 0 ? 1.2 : 1)));
         ally.totalDmg += Math.min(target.hp, dmg);
         totalHitDmg += dmg;
         target.hp = Math.max(0, target.hp - dmg);
@@ -2847,10 +2979,11 @@
       if (isBurst) {
         usedSkillName = isEn ? (ally.burstSkillNameEn || ally.skillNameEn) : (ally.burstSkillName || ally.skillName);
       }
-      const dmg = Math.max(12, Math.round(ally.atk * mult * jitter()));
+      const dmg = Math.max(12, Math.round(ally.atk * mult * jitter() * (target.fracture > 0 ? 1.2 : 1)));
       ally.totalDmg += Math.min(target.hp, dmg);
       totalHitDmg = dmg;
       target.hp = Math.max(0, target.hp - dmg);
+      checkVoyageEnrage(target);
       target.hitFlash = 0.25;
       if (target.hp <= 0) {
         target.alive = false;
@@ -2910,6 +3043,13 @@
           triggerAutoTurnAction();
         }
       } else {
+        if (shield.remaining > 0) {
+          shield.remaining = Math.max(0, shield.remaining - dt);
+          if (!shield.remaining) shield.hp = 0;
+        }
+        for (const en of enemies) {
+          if (en.fracture > 0) en.fracture = Math.max(0, en.fracture - dt);
+        }
         for (const id of Object.keys(skillCooldowns)) {
           if (skillCooldowns[id] > 0) {
             skillCooldowns[id] = Math.max(0, skillCooldowns[id] - dt);

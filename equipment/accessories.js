@@ -201,6 +201,16 @@
       descEn: '[Boss Exclusive Drop] Crown of blazing magma crystals (+22 ATK, +8 DEF, +45 HP, +45 MP, +6% SPD).'
     },
     {
+      id: 'crystal_energy_accessory', slot: 'accessory', subSlot: 'leftHand',
+      bossDropOnly: true, refinable: true, setId: 'crystal_energy', clanId: 'crystal_energy',
+      dropSource: '亚特兰蒂斯 · 无尽回声', dropSourceEn: 'Atlantis · Endless Echo',
+      rarity: 'legendary', name: '双岸回音坠', nameEn: 'Twin Shores Echo Pendant', icon: '💧', price: 0,
+      stats: { maxMp: 180, def: 18 },
+      primaryColor: 0x57edee, accentColor: 0xffec9c, emissive: 0x22b7d8,
+      desc: '双岸的钟声藏在同一滴水里。灵力上限 +180，防御 +18。',
+      descEn: 'Both shores’ bells in one drop of water. +180 MP, +18 DEF.'
+    },
+    {
       id: 'acc_vangogh_brush',
       slot: 'accessory',
       subSlot: 'leftHand',

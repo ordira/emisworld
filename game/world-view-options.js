@@ -99,6 +99,18 @@
     'celestial-palace.html': {
       keep: ['panorama', 'shangqing', 'xuanqing', 'lingshan', 'cangbao'],
       mood: { type: 'buttons', day: '#btn-mood-dawn', sunset: '#btn-mood-violet', all: '[data-mood]' }
+    },
+    'atlantis-world.html': {
+      keep: ['panorama', 'gate', 'reef', 'jelly', 'temple'],
+      mood: { type: 'buttons', day: '#btn-mood-day', sunset: '#btn-mood-dusk', all: '[data-mood]' }
+    },
+    'lava-crystal-world.html': {
+      keep: ['panorama', 'town', 'forest', 'forge', 'heart'],
+      mood: { type: 'buttons', day: '#btn-mood-day', sunset: '#btn-mood-dusk', all: '[data-mood]' }
+    },
+    'alpha-world.html': {
+      keep: ['panorama', 'village', 'pets', 'training', 'council'],
+      mood: { type: 'buttons', day: '#btn-mood-day', sunset: '#btn-mood-dusk', all: '[data-mood]' }
     }
   };
 
@@ -315,6 +327,7 @@
   function returnHome() {
     const h = hero();
     if (!fpHome || !h || !h.camera || !h.controls) { fpHome = null; return false; }
+    if (RPG.VoyageRpg) RPG.VoyageRpg.cancelView?.();
     h.camera.position.copy(fpHome.pos);
     h.controls.target.copy(fpHome.target);
     h.controls.update();
@@ -322,13 +335,7 @@
     return true;
   }
 
-  doc.addEventListener('click', (e) => {
-    if (synthetic) return;
-    const btn = e.target && e.target.closest && e.target.closest('[data-cam], [data-preset]');
-    if (!btn) return;
-    const key = presetKey(btn);
-    if (!key || key === cfg.closeUpPreset) return;
-    // The world's own handler still flies the camera; we only keep the player where they are.
+  function beginView() {
     RPG.EncounterGraceUntil = Date.now() + 4000;
     const h = hero();
     if (!h) return;
@@ -337,12 +344,20 @@
     } else if (!fpHome && h.camera && h.controls) {
       fpHome = { pos: h.camera.position.clone(), target: h.controls.target.clone() };
     }
+  }
+  doc.addEventListener('click', (e) => {
+    if (synthetic) return;
+    const btn = e.target && e.target.closest && e.target.closest('[data-cam], [data-preset]');
+    if (!btn) return;
+    const key = presetKey(btn);
+    if (!key || key === cfg.closeUpPreset) return;
+    beginView();
   }, true);
 
   // 1st person: leaving the preset view (moving / Focus Hero) returns to the standing spot.
   // Registered before the worlds' own handlers, so it runs first.
   global.addEventListener('keydown', (e) => {
-    if (!fpHome || heroActive() || isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!fpHome || heroActive() || isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || RPG.VoyageRpg?.busy()) return;
     if (NAV_KEYS.test(e.code || '')) {
       returnHome();
     } else if (e.code === 'KeyC') {
@@ -387,6 +402,7 @@
   RPG.WorldViewOptions = {
     config: cfg,
     setPresets: (obj) => { presets = obj || null; },
+    beginView,
     // Where the 1st-person player is standing while a preset view is shown (else null).
     getViewHome: () => ((fpHome && !heroActive()) ? fpHome.pos : null),
     setMood,

@@ -132,7 +132,7 @@
     .eq-pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 330px; overflow-y: auto; padding: 2px; }
     .eq-pick { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 11px; cursor: pointer; font-weight: 700; }
     .eq-pick.is-selected { border-color: var(--ui-relic); box-shadow: 0 0 0 2px var(--ui-relic); }
-    .eq-forge-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0 8px; }
+    .eq-forge-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 6px 0 8px; }
     .eq-forge-tabs .ui-tab { justify-content: center; padding: 6px 4px; font-size: 12px; }
     .eq-forge-btns { display: flex; flex-direction: column; gap: 6px; }
     .eq-forge-btns .ui-btn { justify-content: space-between; white-space: normal; text-align: left; }
@@ -268,15 +268,16 @@
 
   <div class="ui-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="game/ghibli-rpg-data.js?v=20261218-party1"></script>
-  <script src="equipment/weapons.js?v=20261212-canglan1"></script>
-  <script src="equipment/tops.js?v=20261212-canglan1"></script>
-  <script src="equipment/pants.js?v=20261212-canglan1"></script>
-  <script src="equipment/boots.js?v=20261212-canglan1"></script>
-  <script src="equipment/flyers.js?v=20261212-canglan1"></script>
-  <script src="equipment/accessories.js?v=20261212-canglan1"></script>
-  <script src="equipment/equipment-manager.js?v=20261213-heroesfit2"></script>
-  <script src="game/player-store.js?v=20261220-batch1"></script>
+  <script src="game/ghibli-rpg-data.js?v=20261222-voyage"></script>
+  <script src="game/voyage-combat.js?v=20261222-voyage"></script>
+  <script src="equipment/weapons.js?v=20261222-voyage"></script>
+  <script src="equipment/tops.js?v=20261222-voyage"></script>
+  <script src="equipment/pants.js?v=20261222-voyage"></script>
+  <script src="equipment/boots.js?v=20261222-voyage"></script>
+  <script src="equipment/flyers.js?v=20261222-voyage"></script>
+  <script src="equipment/accessories.js?v=20261222-voyage"></script>
+  <script src="equipment/equipment-manager.js?v=20261222-voyage"></script>
+  <script src="game/player-store.js?v=20261222-voyage"></script>
   <script src="game/glb-model-loader.js?v=20261212-advboy1"></script>
   <script src="game/avatar-loader.js?v=20261212-opt1"></script>
   <script src="skills/wind-slash.js"></script>
@@ -288,7 +289,7 @@
   <script src="skills/dragon-mend.js?v=20261218-party1"></script>
   <script src="skills/artistic-heart.js"></script>
   <script src="skills/cyber-mind.js"></script>
-  <script src="game/market-merchant.js?v=20261218-forge1"></script>
+  <script src="game/market-merchant.js?v=20261222-voyage"></script>
 
   <script type="module">
     import * as THREE from 'three';
@@ -320,6 +321,8 @@
         pick: '① Pick gear', noRefine: 'No refinable gear yet — get high-tier or boss gear first.',
         buyMats: '🏮 Buy essences & crystals', forge: '🔮 Core Forge',
         makeCrystal: (n) => `Make ${n}`, makeRelic: (c) => `👑 Forge a ${c} relic`,
+        chooseRelic: 'Choose a missing relic',
+        voyageForge: 'Crystal Cores forge missing relics or upgrade voyage skills. Refine with one Energy Crystal from a voyage boss.',
         makeSpareRelic: (c) => `🎲 Forge Extra ${c} Relic`, setDone: (c) => `✅ ${c} set complete`,
         setDoneHint: (c) => `✅ ${c} set complete · Keep forging (2 cores) for random extra relics to sell`,
         spareBadge: (n) => `📦 Extra sellable relics: ×${n}`, goSell: '💰 Sell at Market',
@@ -357,6 +360,8 @@
         pick: '① 选择装备', noRefine: '还没有可炼化的装备，先获得高阶或 Boss 装备吧。',
         buyMats: '🏮 去集市买精魄和晶石', forge: '🔮 核心工坊',
         makeCrystal: (n) => `提炼${n}`, makeRelic: (c) => `👑 锻造${c}神器`,
+        chooseRelic: '选择尚未拥有的神器',
+        voyageForge: '晶核可锻造缺失的神器或升级远航战技。炼化仅需一颗远航首领掉落的核能晶石。',
         makeSpareRelic: (c) => `🎲 随机锻造${c}神器（可售）`, setDone: (c) => `✅ ${c}套装已集齐`,
         setDoneHint: (c) => `✅ ${c}套装已集齐 · 可继续消耗 2 核随机锻造本套神器出售`,
         spareBadge: (n) => `📦 待售多余神器：×${n}`, goSell: '💰 去商人出售',
@@ -849,7 +854,7 @@
         const refRec = refines[item.id];
 
         if (!isOwned && item.bossDropOnly) {
-          const dropSource = setDef
+          const dropSource = item.setId === 'crystal_energy' ? I18N.pick(item, 'dropSource', lang) : setDef
             ? I18N.pick(setDef, 'bossName', lang)
             : (item.dropSource ? I18N.pick(item, 'dropSource', lang) : (isEn ? 'the Portal Boss' : '时空隧道大Boss'));
           return `
@@ -958,7 +963,7 @@
       const selItem = selectedRefineItemId ? EQUIP.getItem(selectedRefineItemId) : null;
       const allowedCrystals = selItem ? EQUIP.getAllowedCenterCrystals(selItem) : ['crystal_arcane', 'crystal_star'];
       if (!selectedCrystalId || !allowedCrystals.includes(selectedCrystalId)) selectedCrystalId = allowedCrystals[0];
-      const elements = (DATA && DATA.FIVE_ELEMENTS) || [];
+      const elements = selItem?.setId === 'crystal_energy' ? [] : (DATA.FIVE_ELEMENTS || []);
       const inv = st.inventory || {};
       const selRec = selItem ? (refines[selItem.id] || { level: 0, bonusPct: 0 }) : { level: 0, bonusPct: 0 };
       const capBonus = Store.getUpgradeCapBonus ? Store.getUpgradeCapBonus() : 0;
@@ -1013,9 +1018,19 @@
       const tGold = forgeCfg.transmuteGold || 60;
       const fGold = forgeCfg.forgeGold || 120;
       const canTransmuteCore = coreCnt >= 1 && st.gold >= tGold;
-      const canForgeRelic = forgeRelics.length > 0 && coreCnt >= 2 && st.gold >= fGold;
+      const complete = missingClanRelics.length === 0;
+      const canForgeRelic = forgeRelics.length > 0 && !(forgeCfg.missingOnly && complete) && coreCnt >= 2 && st.gold >= fGold;
+      const relicPicker = forgeCfg.missingOnly && !complete ? `
+        <label>${T.chooseRelic}
+          <select class="ui-btn is-block" id="forge-relic-choice">
+            ${missingClanRelics.map((id) => {
+              const piece = EQUIP.getItem(id);
+              return `<option value="${id}">${piece.icon} ${esc(I18N.pick(piece, 'name', lang))}</option>`;
+            }).join('')}
+          </select>
+        </label>` : '';
       const spareRelicsTotal = Object.values(st.spareEquipCounts || {}).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
-      const forgeTabsHtml = ['dragon', 'celestial', 'elf', 'pyro'].map((cid) => {
+      const forgeTabsHtml = Object.keys(coreCfgs).map((cid) => {
         const c = coreCfgs[cid];
         if (!c) return '';
         const cnt = inv[c.coreId] || 0;
@@ -1037,15 +1052,17 @@
                 </div>
                 <div class="ui-tabs eq-forge-tabs">${forgeTabsHtml}</div>
                 <div class="eq-forge-btns">
+                  ${forgeCfg.transmuteGold === null ? `<div class="ui-faint">${T.voyageForge}</div>` : `
                   <button type="button" class="ui-btn" id="btn-core-crystal" ${canTransmuteCore ? '' : 'disabled'}>
                     <span>${targetCrystalDef ? targetCrystalDef.icon : '💎'} ${esc(T.makeCrystal(targetCrystalName))}</span><span class="ui-chip">${T.cost(1, tGold)}</span>
-                  </button>
+                  </button>`}
+                  ${relicPicker}
                   <button type="button" class="ui-btn is-relic" id="btn-core-relic" ${canForgeRelic ? '' : 'disabled'}>
-                    ${missingClanRelics.length === 0
+                    ${complete && forgeCfg.missingOnly ? esc(T.setDone(clanLabel)) : complete
                       ? `<span>${esc(T.makeSpareRelic(clanLabel))}</span><span class="ui-chip">${T.cost(2, fGold)}</span>`
                       : `<span>${esc(T.makeRelic(clanLabel))}</span><span class="ui-chip">${T.cost(2, fGold)}</span>`}
                   </button>
-                  ${missingClanRelics.length === 0
+                  ${complete && !forgeCfg.missingOnly
                     ? `<div class="ui-faint" style="font-size:11px;line-height:1.35;">${esc(T.setDoneHint(clanLabel))}</div>`
                     : ''}
                   ${spareRelicsTotal > 0
@@ -1061,10 +1078,10 @@
               <div class="eq-altar-title">
                 ${selItem ? `${selItem.icon} ${esc(I18N.pick(selItem, 'name', lang))} · +${selRec.level}${selRec.bonusPct ? ` (+${selRec.bonusPct}%)` : ''}` : T.altar}
               </div>
-              <svg viewBox="0 0 320 300" role="img" aria-label="${T.altar}">
-                <circle class="pg-orbit" cx="${cx}" cy="${cy}" r="${R + 12}"/>
-                <polygon class="pg-pent" points="${pentPoints}"/>
-                <polygon class="pg-star" points="${starPoints}"/>
+              <svg viewBox="${elements.length ? '0 0 320 300' : '76 68 168 168'}" role="img" aria-label="${elements.length ? T.altar : esc(I18N.pick(crystalDef, 'name', lang))}">
+                <circle class="pg-orbit" cx="${cx}" cy="${cy}" r="${elements.length ? R + 12 : 56}"/>
+                ${elements.length ? `<polygon class="pg-pent" points="${pentPoints}"/>
+                <polygon class="pg-star" points="${starPoints}"/>` : ''}
                 ${verts.map((v) => {
                   const have = inv[v.el.itemId] || 0;
                   return `
@@ -1116,7 +1133,8 @@
       });
       document.getElementById('btn-refine-shop').onclick = () =>
         window.GHIBLI_RPG.MarketMerchant?.open(retInfo.sceneId || 'ghibli-valley', { mode: 'buy', buyCat: 'essences' });
-      document.getElementById('btn-core-crystal').onclick = () => {
+      const transmuteBtn = document.getElementById('btn-core-crystal');
+      if (transmuteBtn) transmuteBtn.onclick = () => {
         const res = Store.transmuteBossCoreToCrystal
           ? Store.transmuteBossCoreToCrystal(selectedForgeClanId)
           : Store.transmuteRiftCoreToCrystal();
@@ -1130,7 +1148,7 @@
       }
       document.getElementById('btn-core-relic').onclick = () => {
         const res = Store.forgeClanRelicFromCore
-          ? Store.forgeClanRelicFromCore(selectedForgeClanId)
+          ? Store.forgeClanRelicFromCore(selectedForgeClanId, document.getElementById('forge-relic-choice')?.value)
           : Store.forgeDragonRelicFromCore();
         if (res.ok) {
           const it = EQUIP.getItem(res.itemId);
@@ -1173,7 +1191,7 @@
               const curLv = cost ? cost.level : 1;
               const maxLv = cost ? cost.maxLevel : 5;
               const cdNow = (typeof sk.getCooldown === 'function') ? sk.getCooldown(st) : (sk.cooldownSec || 0);
-              const powerPct = (curLv - 1) * (cfg.dmgPctPerLv || cfg.healPctPerLv || 15);
+              const powerPct = (curLv - 1) * (cfg.dmgPctPerLv || cfg.healPctPerLv || (sk.voyageSkill ? 0 : 15));
               const costChips = isUnlocked && cost && !cost.maxed
                 ? cost.materials.map((m) => {
                     const md = DATA.ITEMS[m.itemId];
@@ -1185,7 +1203,7 @@
               const lockSrc = isEn ? (sk.unlockSourceEn || 'a boss') : (sk.unlockSource || '特定大Boss');
               const lockLineText = isLevelLocked
                 ? T.levelLock(sk.unlockLevel, st.level || 1)
-                : T.skillLock(esc(lockSrc));
+                : (sk.voyageSkill ? `🔒 ${esc(lockSrc)}` : T.skillLock(esc(lockSrc)));
               let btn;
               if (!isUnlocked) btn = '';
               else if (cost && cost.maxed) btn = `<button type="button" class="ui-btn is-block" disabled>${T.maxLevel}</button>`;
@@ -1199,6 +1217,7 @@
                       <div class="ui-chips">
                         <span class="ui-chip is-gold">${isUnlocked ? T.lvl(curLv, maxLv) : T.locked}</span>
                         ${powerPct > 0 ? `<span class="ui-chip">💥 +${powerPct}% ${cfg.healPctPerLv ? T.heal : T.power}</span>` : ''}
+                        ${sk.voyageSkill ? `<span class="ui-chip is-mp">${sk.mpCost} MP</span>` : ''}
                         ${cdNow > 0 ? `<span class="ui-chip">⏱️ ${cdNow}s</span>` : ''}
                       </div>
                     </div>

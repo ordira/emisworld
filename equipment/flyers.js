@@ -168,6 +168,16 @@
       descEn: '[Boss Exclusive Drop] Blazing abyssal demon wings (Flight +70% Speed, +20 ATK, +10 DEF, +55 HP, +20 MP).'
     },
     {
+      id: 'crystal_energy_flyer', slot: 'flyer', flyerType: 'glider',
+      bossDropOnly: true, refinable: true, setId: 'crystal_energy', clanId: 'crystal_energy',
+      dropSource: '阿尔法 · 星冠古树', dropSourceEn: 'Planet Alpha · Starcrown',
+      rarity: 'legendary', name: '林冠星帆', nameEn: 'Canopy Starsail', icon: '⛵', price: 0,
+      stats: { speed: 0.25, maxMp: 100, canFly: true },
+      primaryColor: 0x77d7c0, accentColor: 0xf9df98, emissive: 0x267d78,
+      desc: '集齐套装，矿镇的五色星灯在帆下亮起。飞行，速度 +25%，灵力上限 +100。',
+      descEn: 'Complete the set to light the mining town’s five lanterns. Flight, +25% SPD, +100 MP.'
+    },
+    {
       id: 'fly_ai_teleport',
       slot: 'flyer',
       flyerType: 'teleport',
@@ -189,7 +199,7 @@
     }
   ];
 
-  function buildMesh(THREE, item) {
+  function buildMesh(THREE, item, fullSet = false) {
     const g = new THREE.Group();
     const mainMat = new THREE.MeshStandardMaterial({
       color: item.primaryColor,
@@ -253,6 +263,14 @@
         sail.rotation.z = -s * 0.14;
         sail.rotation.y = s * 0.18;
         g.add(sail);
+      }
+      if (item.id === 'crystal_energy_flyer' && fullSet) {
+        const lantern = new THREE.OctahedronGeometry(0.044);
+        [0xff8ade, 0x77ffbf, 0xff6740, 0xffda69, 0x67b9ff].forEach((color, i) => {
+          const star = new THREE.Mesh(lantern, new THREE.MeshBasicMaterial({ color }));
+          star.position.set((i - 2) * 0.24, 0.17 - Math.abs(i - 2) * 0.035, -0.35);
+          g.add(star);
+        });
       }
     } else if (item.flyerType === 'jetpack') {
       for (const s of [-1, 1]) {

@@ -1818,8 +1818,8 @@
           <h2 style="margin:0 0 8px;color:#fde047;font-size:21px;">${isEn ? 'Congratulations · Story Complete!' : '恭喜通关！全宇宙终极剧情圆满完结！'}</h2>
           <p style="font-size:14px;line-height:1.7;color:#e2e8f0;margin:0 0 14px;">
             ${formatFinaleText(isEn
-              ? '{hero}, Zero-7, Xiao Kui, and Maternal AI Aurora have freed Tolito and opened the Interstellar Wormhole! You can still tour every realm freely, craft & refine gear, or replay any trial anytime.'
-              : '{hero}、零七、小葵与觉醒后的母性中央 AI「曙光 Aurora」共同撑开了通向深空的星海虫洞！现在你依然可以自由畅游全宇宙 15 界、精炼神装、重温对话与任何试炼！', lang)}
+              ? '{hero}, Zero-7, Xiao Kui and Aurora have opened the interstellar wormhole! Return to the city and choose “Locate Atlantis Wormhole”. Click or fly through the blue and gold ring above the Grand Pagoda to reach Atlantis.'
+              : '{hero}、零七、小葵与曙光共同开启了星海虫洞！重返赛博城，选择「定位亚特兰蒂斯虫洞」，点击或飞入云顶五重塔上方的金蓝光环，即可前往亚特兰蒂斯。', lang)}
           </p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
             <button type="button" class="cs-btn" id="cs-end-stay">${isEn ? '🕳️ Stay in Doomsday Bunker' : '🕳️ 留在末日地堡参观'}</button>

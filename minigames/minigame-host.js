@@ -262,6 +262,17 @@
     }
   };
 
+  // Each age gets five of the arcade's 30 levels. The stop and the hero's
+  // progress within the voyage select a board without ever gating travel.
+  function registerVoyageTrials(worlds) {
+    for (const [stop, npcs] of Object.values(worlds).entries()) {
+      for (const npc of npcs) {
+        STAGE_MINIGAMES[npc.id] = { ...npc.minigame, stop };
+      }
+    }
+  }
+  if (RPG.VoyageTrials) registerVoyageTrials(RPG.VoyageTrials);
+
   const registry = new Map();
   const loadingPromises = new Map();
 
@@ -489,14 +500,20 @@
   }
 
   function getStageMinigame(npcId, stageIndex) {
-    const spec = STAGE_MINIGAMES[npcId];
+    const spec = getNpcMinigame(npcId);
     if (!spec) return null;
     if (Number(stageIndex) !== Number(spec.stageIndex)) return null;
     return spec;
   }
 
   function getNpcMinigame(npcId) {
-    return STAGE_MINIGAMES[npcId] || null;
+    const spec = STAGE_MINIGAMES[npcId];
+    if (!spec || spec.stop === undefined) return spec || null;
+    const store = RPG.PlayerStore;
+    const age = Math.max(10, Math.min(15, Math.round(store?.getPlayerAge?.() || 11)));
+    const level = Number(store?.getState?.()?.level) || 1;
+    const bonus = level >= 150 ? 2 : level >= 130 ? 1 : 0;
+    return { ...spec, config: { level: 1 + (age - 10) * 5 + spec.stop + bonus } };
   }
 
   function mount(container, gameId, ctx = {}) {
@@ -522,7 +539,7 @@
           freePlay: Boolean(ctx.freePlay),
           npcId: ctx.npcId || '',
           npcName: ctx.npcName || '',
-          onWin: typeof ctx.onWin === 'function' ? ctx.onWin : () => {},
+          onWin: result => { if (!destroyed && typeof ctx.onWin === 'function') ctx.onWin(result); },
           onHint: typeof ctx.onHint === 'function' ? ctx.onHint : () => {},
           onExit: typeof ctx.onExit === 'function' ? ctx.onExit : () => {},
           onToast: typeof ctx.onToast === 'function' ? ctx.onToast : () => {}
@@ -557,6 +574,7 @@
   RPG.MiniGames = {
     GAME_SCRIPTS,
     STAGE_MINIGAMES,
+    registerVoyageTrials,
     register,
     getGame,
     ensureLoaded,
